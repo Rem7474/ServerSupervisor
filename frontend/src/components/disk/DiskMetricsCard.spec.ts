@@ -10,11 +10,9 @@ const sampleMetrics: DiskMetric[] = [
     filesystem: '/dev/sda2',
     size_gb: 100,
     used_gb: 80,
-    avail_gb: 20,
     used_percent: 80,
     inodes_total: 1000,
     inodes_used: 500,
-    inodes_free: 500,
     inodes_percent: 50,
   },
   {
@@ -22,11 +20,9 @@ const sampleMetrics: DiskMetric[] = [
     filesystem: '/dev/sda1',
     size_gb: 50,
     used_gb: 10,
-    avail_gb: 40,
     used_percent: 20,
     inodes_total: 1000,
     inodes_used: 100,
-    inodes_free: 900,
     inodes_percent: 10,
   },
 ]
