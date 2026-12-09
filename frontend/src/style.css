@@ -107,10 +107,19 @@ html {
 }
 
 /* The reopen button of a console panel (CommandLogPanel.vue) is fixed to the
-   viewport corner; leave room under the footer so the last row and the
-   footer line can scroll clear of it. */
+   viewport bottom-left corner; leave room under the footer so the last row
+   and the footer line can scroll clear of it. */
 body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
-  padding-bottom: 4rem;
+  padding-bottom: 4.5rem;
+}
+
+/* ── App shell dark-mode spacing ── */
+[data-bs-theme="dark"] .navbar-vertical {
+  border-inline-end: 1px solid var(--tblr-border-color);
+}
+
+.page-wrapper {
+  min-width: 0;
 }
 
 body {
@@ -139,6 +148,11 @@ body {
 [data-bs-theme="dark"] {
   --tblr-border-color: #2e3c51;
   --tblr-border-color-translucent: rgba(72, 110, 149, 0.14);
+}
+
+/* Clear two-tone alternating row contrast in dark mode for .table-striped */
+[data-bs-theme="dark"] .table-striped {
+  --tblr-table-striped-bg: var(--tblr-bg-surface-secondary);
 }
 
 :root {
@@ -372,6 +386,10 @@ button:focus-visible {
 }
 
 /* ── Min-width utilities ── */
+.min-w-0 {
+  min-width: 0;
+}
+
 .min-w-200 {
   min-width: 200px;
 }
@@ -398,6 +416,15 @@ button:focus-visible {
 
 .text-sm {
   font-size: 0.875rem;
+}
+
+/* ── Key-value card rows ── */
+.kv-label {
+  color: var(--tblr-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 /* Browser autofill (login username/password, saved host IPs, remembered

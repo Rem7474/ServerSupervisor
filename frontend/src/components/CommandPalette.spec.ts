@@ -32,7 +32,7 @@ describe('CommandPalette', () => {
     const wrapper = mountPalette()
     expect(wrapper.get('[aria-label]').attributes('aria-label')).toBe('Palette de commande')
     expect(wrapper.get('.command-palette-input').attributes('placeholder')).toBe(
-      'Rechercher une page, un hôte, un conteneur, un domaine, une IP…'
+      'Rechercher une page, un hôte, un conteneur, une sonde, un runbook, un tag…'
     )
     expect(wrapper.get('.command-palette-esc').text()).toBe('Échap')
   })
@@ -52,7 +52,7 @@ describe('CommandPalette', () => {
     setLocale('en')
     const wrapper = mountPalette()
     expect(wrapper.get('.command-palette-input').attributes('placeholder')).toBe(
-      'Search a page, a host, a container, a domain, an IP…'
+      'Search a page, host, container, probe, runbook, tag…'
     )
     expect(wrapper.get('.command-palette-esc').text()).toBe('Esc')
     expect(wrapper.text()).toContain('Navigation')

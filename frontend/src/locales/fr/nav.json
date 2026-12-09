@@ -1,4 +1,7 @@
 {
+  "sidebar": {
+    "securityAdmin": "Sécurité & Admin"
+  },
   "sections": {
     "control": {
       "label": "Centre de contrôle",

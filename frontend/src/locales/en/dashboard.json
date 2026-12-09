@@ -77,5 +77,17 @@
   "nodesDownCount": "{count} node offline | {count} nodes offline",
   "storageNearFullCount": "{count} storage near full | {count} storages near full",
   "storageOfflineCount": "{count} storage offline | {count} storages offline",
-  "failedTasksCount": "{count} failed task (24h) | {count} failed tasks (24h)"
+  "failedTasksCount": "{count} failed task (24h) | {count} failed tasks (24h)",
+  "availabilityLabel": "Availability",
+  "onlineRatioSuffix": "online",
+  "noHostsShort": "No hosts",
+  "alertsKpiLabel": "Attention",
+  "noAlertsShort": "No alerts",
+  "attentionCount": "{count} active item | {count} active items",
+  "attentionSsl": "{count} SSL certificate expiring soon | {count} SSL certificates expiring soon",
+  "attentionNeverConnected": "{count} registered host with no connected agent | {count} registered hosts with no connected agent",
+  "attentionProxmoxLinks": "{count} suggested Proxmox link to confirm | {count} suggested Proxmox links to confirm",
+  "attentionNpmMonitoring": "{count} NPM proxy host without monitoring enabled | {count} NPM proxy hosts without monitoring enabled",
+  "attentionTrackers": "{count} version tracker without a deployment task | {count} version trackers without a deployment task",
+  "attentionTrackerDrift": "{count} container drifted from tracked version | {count} containers drifted from tracked version"
 }

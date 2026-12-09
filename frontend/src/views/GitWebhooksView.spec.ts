@@ -86,8 +86,8 @@ describe('GitWebhooksView', () => {
     getReleaseTrackers.mockResolvedValue({ data: { trackers: [tracker()] } })
     const wrapper = mount(GitWebhooksView, mountOpts)
     await flushPromises()
-    await wrapper.find('a.nav-link:nth-of-type(1)').trigger('click')
-    const trackersTabLink = wrapper.findAll('a.nav-link')[1]
+    await wrapper.find('button.nav-link:nth-of-type(1)').trigger('click')
+    const trackersTabLink = wrapper.findAll('button.nav-link')[1]
     await trackersTabLink.trigger('click')
 
     expect(wrapper.text()).toContain('Repo')
@@ -102,7 +102,7 @@ describe('GitWebhooksView', () => {
     })
     const wrapper = mount(GitWebhooksView, mountOpts)
     await flushPromises()
-    const trackersTabLink = wrapper.findAll('a.nav-link')[1]
+    const trackersTabLink = wrapper.findAll('button.nav-link')[1]
     await trackersTabLink.trigger('click')
 
     expect(wrapper.text()).toContain('Surveillance seule')

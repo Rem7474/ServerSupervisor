@@ -24,7 +24,7 @@
         {{ container.hostname }}
       </router-link>
     </td>
-    <td>
+    <td v-if="showCompose">
       <DockerComposeBadge :labels="container.labels" />
     </td>
     <td class="small">
@@ -53,16 +53,25 @@
       <span :class="getEntityStateClass(container.state)">{{ getEntityStateLabel(container.state) }}</span>
     </td>
     <td class="small">
-      <DockerPortBadges
-        :ports="ports"
-        kind="internal"
-      />
-    </td>
-    <td class="small">
-      <DockerPortBadges
-        :ports="ports"
-        kind="exposed"
-      />
+      <div
+        v-if="hasExposedPorts || hasInternalPorts"
+        class="d-flex flex-column gap-1"
+      >
+        <DockerPortBadges
+          v-if="hasExposedPorts"
+          :ports="ports"
+          kind="exposed"
+        />
+        <DockerPortBadges
+          v-if="hasInternalPorts"
+          :ports="ports"
+          kind="internal"
+        />
+      </div>
+      <span
+        v-else
+        class="text-muted"
+      >—</span>
     </td>
     <td class="text-secondary small font-monospace">
       <template v-if="container.state === 'running' && ((container.net_rx_bytes ?? 0) > 0 || (container.net_tx_bytes ?? 0) > 0)">
@@ -241,6 +250,7 @@ const props = defineProps<{
   container: Container
   version: VersionComparison | null
   ports: DockerPortMapping[]
+  showCompose?: boolean
   selected: boolean
   canRunDocker: boolean
   /** In-flight lifecycle action for this container, if any. */
@@ -264,6 +274,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const composeInfo = computed(() => getComposeInfo(props.container.labels))
+const hasExposedPorts = computed(() => props.ports.some((p) => Boolean(p.hostPort)))
+const hasInternalPorts = computed(() => props.ports.some((p) => Boolean(p.internalPort)))
 
 function formatBytes(bytes: number | undefined): string {
   return formatBytesShared(bytes || 0)

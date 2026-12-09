@@ -40,6 +40,69 @@
       @dismiss-stale-alert="dataStaleAlert = false"
     />
 
+    <div class="row row-cards mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="card card-sm h-100">
+          <div class="card-body">
+            <div class="subheader">
+              {{ t('apt.kpiPendingPackages') }}
+            </div>
+            <div
+              class="h1 mt-2 mb-0"
+              :class="fleetSummary.pendingPackages > 0 ? 'text-primary' : ''"
+            >
+              {{ fleetSummary.pendingPackages }}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card card-sm h-100">
+          <div class="card-body">
+            <div class="subheader">
+              {{ t('apt.kpiSecurityUpdates') }}
+            </div>
+            <div
+              class="h1 mt-2 mb-0"
+              :class="fleetSummary.securityUpdates > 0 ? 'text-warning' : ''"
+            >
+              {{ fleetSummary.securityUpdates }}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card card-sm h-100">
+          <div class="card-body">
+            <div class="subheader">
+              {{ t('apt.kpiCriticalCves') }}
+            </div>
+            <div
+              class="h1 mt-2 mb-0"
+              :class="fleetSummary.criticalCves > 0 ? 'text-danger' : ''"
+            >
+              {{ fleetSummary.criticalCves }}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card card-sm h-100">
+          <div class="card-body">
+            <div class="subheader">
+              {{ t('apt.kpiRebootRequired') }}
+            </div>
+            <div
+              class="h1 mt-2 mb-0"
+              :class="fleetSummary.rebootRequired > 0 ? 'text-warning' : ''"
+            >
+              {{ fleetSummary.rebootRequired }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <AptToolbar
       v-model:search="hostSearch"
       v-model:quick-filter="hostQuickFilter"
@@ -130,6 +193,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed, unref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconList } from '@tabler/icons-vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
@@ -182,6 +246,31 @@ const {
   dataStaleAlert,
   reconnect,
 } = useApt()
+
+const fleetSummary = computed(() => {
+  const statuses = unref(aptStatuses) || {}
+  const uu = unref(uuStatuses) || {}
+  let pendingPackages = 0
+  let securityUpdates = 0
+  let criticalCves = 0
+  let rebootRequired = 0
+  for (const host of hosts.value) {
+    const st = statuses[host.id]
+    if (st) {
+      pendingPackages += st.pending_packages || 0
+      securityUpdates += st.security_updates || 0
+      if (Array.isArray(st.cve_list)) {
+        for (const cve of st.cve_list) {
+          if (cve.severity === 'CRITICAL') criticalCves += 1
+        }
+      }
+    }
+    if (uu[host.id]?.reboot_required) {
+      rebootRequired += 1
+    }
+  }
+  return { pendingPackages, securityUpdates, criticalCves, rebootRequired }
+})
 
 function onScheduleCreated(): void {
   addToast(t('apt.scheduledTaskCreated'), 'success')

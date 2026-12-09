@@ -96,7 +96,7 @@ describe('AuditLogsView', () => {
   it('renders the translated connexions tab', async () => {
     const wrapper = mountAuditView()
     await flushPromises()
-    await wrapper.findAll('a.nav-link')[1].trigger('click')
+    await wrapper.findAll('button.nav-link')[1].trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Toutes les connexions')
@@ -106,7 +106,7 @@ describe('AuditLogsView', () => {
   it('renders the translated journal tab with category filter options', async () => {
     const wrapper = mountAuditView()
     await flushPromises()
-    await wrapper.findAll('a.nav-link')[2].trigger('click')
+    await wrapper.findAll('button.nav-link')[2].trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain("Journal d'audit")
@@ -134,7 +134,7 @@ describe('AuditLogsView', () => {
 
     expect(getAuditLogs).toHaveBeenCalled()
     expect(getCommandsHistory).not.toHaveBeenCalled()
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Journal')
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Journal')
   })
 
   it('loads the logins tab immediately on mount when ?tab=logins', async () => {
@@ -143,28 +143,28 @@ describe('AuditLogsView', () => {
     await flushPromises()
 
     expect(getLoginEventsAdmin).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Connexions')
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Connexions')
   })
 
   it('switches tabs reactively when route.query.tab changes while already on /audit', async () => {
     route.query = { tab: 'commands' }
     const wrapper = mountAuditView()
     await flushPromises()
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Commandes')
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Commandes')
 
     route.query.tab = 'audit-log'
     await flushPromises()
     expect(getAuditLogs).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Journal')
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Journal')
 
     route.query.tab = 'logins'
     await flushPromises()
     expect(getLoginEventsAdmin).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Connexions')
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Connexions')
 
     route.query.tab = 'commands'
     await flushPromises()
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Commandes')
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Commandes')
   })
 
   it('restricts operators to the commandes tab even if ?tab=audit-log is requested', async () => {
@@ -173,8 +173,8 @@ describe('AuditLogsView', () => {
     const wrapper = mountAuditView()
     await flushPromises()
 
-    expect(wrapper.findAll('a.nav-link').map((a) => a.text())).toEqual(['Commandes'])
-    expect(wrapper.find('a.nav-link.active').text()).toBe('Commandes')
+    expect(wrapper.findAll('button.nav-link').map((a) => a.text())).toEqual(['Commandes'])
+    expect(wrapper.find('button.nav-link.active').text()).toBe('Commandes')
     expect(getCommandsHistory).toHaveBeenCalledTimes(1)
     expect(getAuditLogs).not.toHaveBeenCalled()
   })

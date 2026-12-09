@@ -1,8 +1,7 @@
 <template>
   <div
     ref="dialogRef"
-    class="modal modal-blur fade show"
-    style="display: block;"
+    class="modal modal-blur fade show d-block"
     tabindex="-1"
     role="dialog"
     aria-modal="true"
@@ -25,10 +24,33 @@
             :placeholder="t('common.commandPaletteSearchPlaceholder')"
             autocomplete="off"
             spellcheck="false"
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            :aria-controls="listboxId"
+            :aria-activedescendant="activeOptionId"
           >
+          <button
+            v-if="query.trim()"
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary command-palette-clear"
+            :aria-label="t('common.commandPaletteClearAriaLabel')"
+            :title="t('common.commandPaletteClearAriaLabel')"
+            @click="clearQuery"
+          >
+            <IconX
+              :size="14"
+              class="icon"
+            />
+          </button>
           <kbd class="command-palette-esc">{{ t('common.commandPaletteEscLabel') }}</kbd>
         </div>
-        <div class="command-palette-results">
+        <div
+          :id="listboxId"
+          class="command-palette-results"
+          role="listbox"
+          :aria-label="t('common.commandPaletteAriaLabel')"
+        >
           <EmptyState
             v-if="!results.length"
             :title="query.trim() ? t('common.commandPaletteNoResultsTitle') : t('common.commandPaletteStartTypingTitle')"
@@ -38,14 +60,20 @@
             v-else
             :key="group.key"
             class="command-palette-group"
+            role="group"
+            :aria-label="group.label"
           >
             <div class="command-palette-group-label">
               {{ group.label }}
             </div>
             <button
               v-for="result in group.items"
+              :id="optionId(result.globalIndex)"
               :key="result.key"
+              :ref="(el) => setOptionRef(result.globalIndex, el)"
               type="button"
+              role="option"
+              :aria-selected="result.globalIndex === activeIndex"
               class="command-palette-item"
               :class="{ active: result.globalIndex === activeIndex }"
               @mouseenter="activeIndex = result.globalIndex"
@@ -80,6 +108,19 @@
             </button>
           </div>
         </div>
+        <div class="command-palette-footer d-none d-sm-flex align-items-center justify-content-between gap-3">
+          <div class="d-flex align-items-center gap-3">
+            <span class="command-palette-hint">
+              <kbd>↑</kbd><kbd>↓</kbd> {{ t('common.commandPaletteHintNavigate') }}
+            </span>
+            <span class="command-palette-hint">
+              <kbd>↵</kbd> {{ t('common.commandPaletteHintOpen') }}
+            </span>
+          </div>
+          <span class="command-palette-hint">
+            <kbd>{{ t('common.commandPaletteEscLabel') }}</kbd> {{ t('common.commandPaletteHintClose') }}
+          </span>
+        </div>
       </div>
     </div>
   </div>
@@ -87,9 +128,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconSearch } from '@tabler/icons-vue'
+import { IconSearch, IconX } from '@tabler/icons-vue'
 import { useCommandPalette, PALETTE_GROUP_LABEL_KEYS, type PaletteResult } from '../composables/useCommandPalette'
 import { useModalChrome } from '../composables/useModalChrome'
 import { highlightParts } from '../utils/highlightMatch'
@@ -98,8 +139,39 @@ import EmptyState from './EmptyState.vue'
 const { t } = useI18n()
 const { query, activeIndex, results, isOpen, close, selectResult } = useCommandPalette()
 
+const paletteId = useId()
+const listboxId = `${paletteId}-listbox`
 const inputRef = ref<HTMLInputElement | null>(null)
 const dialogRef = ref<HTMLElement | null>(null)
+const optionRefs = new Map<number, HTMLButtonElement>()
+
+function optionId(index: number): string {
+  return `${paletteId}-option-${index}`
+}
+
+const activeOptionId = computed(() => (results.value.length ? optionId(activeIndex.value) : undefined))
+
+function setOptionRef(index: number, el: Element | ComponentPublicInstance | null): void {
+  if (el instanceof HTMLButtonElement) {
+    optionRefs.set(index, el)
+  } else {
+    optionRefs.delete(index)
+  }
+}
+
+function clearQuery(): void {
+  query.value = ''
+  inputRef.value?.focus()
+}
+
+watch(activeIndex, (idx) => {
+  void nextTick(() => {
+    const el = optionRefs.get(idx)
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' })
+    }
+  })
+})
 
 // Only the scroll lock is missing here — CommandPalette already has its own
 // working ESC (a global window listener in useCommandPalette.ts, shared with
@@ -194,8 +266,37 @@ const groupedResults = computed(() => {
   padding: 0.15rem 0.4rem;
   font-size: 0.7rem;
   line-height: 1.4;
-  color: var(--tblr-secondary);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--ss-text-muted-on-dark);
+  background: var(--ss-overlay-light);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 4px;
+}
+
+.command-palette-clear {
+  flex-shrink: 0;
+  margin-left: 0.25rem;
+}
+
+.command-palette-footer {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--tblr-border-color);
+  background: var(--tblr-bg-surface-secondary);
+  font-size: 0.75rem;
+  color: var(--ss-text-muted-on-dark);
+}
+
+.command-palette-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.command-palette-hint kbd {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  color: var(--ss-text-on-dark);
+  background: var(--ss-overlay-light);
   border: 1px solid var(--tblr-border-color);
   border-radius: 4px;
 }
@@ -231,7 +332,8 @@ const groupedResults = computed(() => {
 }
 
 .command-palette-item.active {
-  background: rgba(var(--tblr-primary-rgb, 32, 107, 196), 0.1);
+  background: rgba(var(--tblr-primary-rgb), 0.16);
+  color: var(--ss-text-strong);
 }
 
 .command-palette-item-label {
@@ -257,9 +359,9 @@ const groupedResults = computed(() => {
    highlight) so it reads correctly on the dark surface and doesn't clash
    with the active/hover row background above. */
 .command-palette-match {
-  background: rgba(var(--tblr-primary-rgb, 32, 107, 196), 0.22);
-  color: var(--tblr-primary, inherit);
-  border-radius: 3px;
-  padding: 0 1px;
+  background: rgba(var(--tblr-primary-rgb), 0.24);
+  color: var(--ss-text-strong);
+  border-radius: 2px;
+  padding: 0;
 }
 </style>

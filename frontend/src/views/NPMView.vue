@@ -1,25 +1,29 @@
 <template>
   <div>
-    <PageRefreshBar
-      v-model="autoRefresh"
-      label="NPM"
-      :interval-sec="NPM_REFRESH_SEC"
-      :last-updated-at="lastUpdatedAt"
-    />
     <div class="page-header mb-4">
-      <div class="page-pretitle">
-        <router-link
-          to="/"
-          class="text-decoration-none"
-        >
-          {{ t('npm.dashboardBreadcrumb') }}
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>{{ t('npm.nginxProxyManagerLabel') }}</span>
+      <div class="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-2">
+        <div>
+          <div class="page-pretitle">
+            <router-link
+              to="/"
+              class="text-decoration-none"
+            >
+              {{ t('npm.dashboardBreadcrumb') }}
+            </router-link>
+            <span class="text-muted mx-1">/</span>
+            <span>{{ t('npm.nginxProxyManagerLabel') }}</span>
+          </div>
+          <h1 class="page-title">
+            {{ t('npm.proxyHostsTitle') }}
+          </h1>
+        </div>
+        <PageRefreshBar
+          v-model="autoRefresh"
+          :interval-sec="NPM_REFRESH_SEC"
+          :last-updated-at="lastUpdatedAt"
+          class="mb-0"
+        />
       </div>
-      <h1 class="page-title">
-        {{ t('npm.proxyHostsTitle') }}
-      </h1>
     </div>
 
     <div
@@ -239,8 +243,7 @@
                     </router-link>
                     <span
                       v-else-if="!h.uptime_probe_id"
-                      class="text-muted"
-                      style="font-size:0.7rem"
+                      class="text-muted npm-sub-label"
                     >—</span>
                   </div>
                   <div class="d-flex flex-column align-items-center gap-1">
@@ -265,13 +268,11 @@
                     </router-link>
                     <span
                       v-else-if="!h.ssl_enabled"
-                      class="text-muted"
-                      style="font-size:0.7rem"
+                      class="text-muted npm-sub-label"
                     >HTTP</span>
                     <span
                       v-else-if="!h.ssl_certificate_id"
-                      class="text-muted"
-                      style="font-size:0.7rem"
+                      class="text-muted npm-sub-label"
                     >—</span>
                   </div>
                 </div>
@@ -335,3 +336,9 @@ const expiringCerts = computed(() =>
 const uptimeBadge = (status: string): string => probeStatusClass(status)
 const sslBadge = (days: number): string => sslDaysClass(days)
 </script>
+
+<style scoped>
+.npm-sub-label {
+  font-size: 0.7rem;
+}
+</style>

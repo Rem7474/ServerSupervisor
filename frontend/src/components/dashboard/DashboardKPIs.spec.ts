@@ -31,6 +31,18 @@ describe('DashboardKPIs — hosts card', () => {
     expect(wrapper.text()).toContain('2 online')
     expect(wrapper.text()).toContain('1 offline')
   })
+
+  it('emits filter-status when clicking online/offline counts and toggles back to all', async () => {
+    const wrapper = mount(DashboardKPIs, { props: { activeStatusFilter: 'all' } })
+    const buttons = wrapper.findAll('button')
+    const offlineBtn = buttons.find((b) => b.text().includes('1 hors ligne'))!
+    await offlineBtn.trigger('click')
+    expect(wrapper.emitted('filter-status')?.[0]).toEqual(['offline'])
+
+    await wrapper.setProps({ activeStatusFilter: 'offline' })
+    await offlineBtn.trigger('click')
+    expect(wrapper.emitted('filter-status')?.[1]).toEqual(['all'])
+  })
 })
 
 describe('DashboardKPIs — updates card', () => {
@@ -68,26 +80,34 @@ describe('DashboardKPIs — updates card', () => {
   })
 })
 
-describe('DashboardKPIs — Proxmox cards', () => {
-  it('shows the Proxmox node/storage cards, translated, once Proxmox is configured', async () => {
+describe('DashboardKPIs — Proxmox & availability/alerts cards', () => {
+  it('shows Proxmox storage (using metricColor thresholds) and attention KPI once Proxmox is configured', async () => {
     useDashboardStore().setProxmoxSummary({
       connection_count: 1, node_count: 3, nodes_down: 1,
-      storage_used: 50, storage_total: 100,
+      storage_used: 80, storage_total: 100,
     })
-    const wrapper = mount(DashboardKPIs)
-    expect(wrapper.text()).toContain('Proxmox — Nœuds')
+    const wrapper = mount(DashboardKPIs, { props: { attentionCount: 2, hasCriticalAttention: true } })
     expect(wrapper.text()).toContain('Proxmox — Stockage')
+    expect(wrapper.text()).toContain('80%')
+    expect(wrapper.find('.text-warning').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Points d\'attention')
+    expect(wrapper.text()).toContain('2 points actifs')
+    expect(wrapper.text()).not.toContain('Proxmox — Nœuds')
 
     setLocale('en')
     await wrapper.vm.$nextTick()
-    expect(wrapper.text()).toContain('Proxmox — Nodes')
     expect(wrapper.text()).toContain('Proxmox — Storage')
+    expect(wrapper.text()).toContain('Attention')
+    expect(wrapper.text()).toContain('2 active items')
   })
 
-  it('falls back to the plain online/offline cards when Proxmox is not configured', () => {
+  it('shows Availability ratio and Attention KPI (without duplicating Online/Offline cards) when Proxmox is not configured', () => {
     const wrapper = mount(DashboardKPIs)
     expect(wrapper.text()).not.toContain('Proxmox')
-    expect(wrapper.text()).toContain('En ligne')
-    expect(wrapper.text()).toContain('Hors ligne')
+    expect(wrapper.text()).toContain('Disponibilité')
+    expect(wrapper.text()).toContain('67%')
+    expect(wrapper.text()).toContain('2 / 3 en ligne')
+    expect(wrapper.text()).toContain('Aucune alerte')
+    expect(wrapper.findAll('.card')).toHaveLength(4)
   })
 })

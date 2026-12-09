@@ -6,18 +6,49 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
-const { getIPInventory, getAllContainers } = vi.hoisted(() => ({
+const {
+  getIPInventory,
+  getAllContainers,
+  getProxmoxNodes,
+  getUptimeProbes,
+  getSSLCertificates,
+  getAllScheduledTasks,
+  getRunbooks,
+  getReleaseTrackers,
+  getGitWebhooks,
+  getNotifications,
+} = vi.hoisted(() => ({
   getIPInventory: vi.fn().mockResolvedValue({ data: { proxmox_guests: [], npm_hosts: [] } }),
   getAllContainers: vi.fn().mockResolvedValue({ data: { containers: [] } }),
+  getProxmoxNodes: vi.fn().mockResolvedValue({ data: [] }),
+  getUptimeProbes: vi.fn().mockResolvedValue({ data: { probes: [] } }),
+  getSSLCertificates: vi.fn().mockResolvedValue({ data: { certificates: [] } }),
+  getAllScheduledTasks: vi.fn().mockResolvedValue({ data: [] }),
+  getRunbooks: vi.fn().mockResolvedValue({ data: [] }),
+  getReleaseTrackers: vi.fn().mockResolvedValue({ data: { trackers: [] } }),
+  getGitWebhooks: vi.fn().mockResolvedValue({ data: { webhooks: [] } }),
+  getNotifications: vi.fn().mockResolvedValue({ data: { notifications: [] } }),
 }))
 
 vi.mock('../api', () => ({
-  default: { getIPInventory, getAllContainers },
+  default: {
+    getIPInventory,
+    getAllContainers,
+    getProxmoxNodes,
+    getUptimeProbes,
+    getSSLCertificates,
+    getAllScheduledTasks,
+    getRunbooks,
+    getReleaseTrackers,
+    getGitWebhooks,
+    getNotifications,
+  },
 }))
 
 import { useAuthStore } from '../stores/auth'
+import { useHostsStore } from '../stores/hosts'
 import { useAlertRulesStore } from '../stores/alertRules'
-import { useCommandPalette } from './useCommandPalette'
+import { useCommandPalette, resetCommandPaletteCacheForTests } from './useCommandPalette'
 import type { PaletteResult } from './useCommandPalette'
 import { setLocale } from '../i18n'
 
@@ -129,5 +160,74 @@ describe('useCommandPalette — alert results', () => {
     setLocale('en')
     const ruleEn = results.value.find((r: PaletteResult) => r.key === 'alert-rule:1')
     expect(ruleEn?.sublabel).toBe('Disabled')
+  })
+})
+
+describe('useCommandPalette — Block 1 extended entities', () => {
+  it('searches Proxmox nodes, uptime probes, SSL certs, runbooks, tasks, trackers, webhooks, active incidents, and host tags', async () => {
+    resetCommandPaletteCacheForTests()
+    getProxmoxNodes.mockResolvedValue({
+      data: [{ id: 'n1', node_name: 'pve-node-01', cluster_name: 'demo-cluster', ip_address: '10.0.20.1', status: 'online' }],
+    })
+    getUptimeProbes.mockResolvedValue({
+      data: { probes: [{ id: 'p1', name: 'API interne', target: '10.0.10.21:8000', last_status: 'down' }] },
+    })
+    getSSLCertificates.mockResolvedValue({
+      data: { certificates: [{ id: 'c1', name: 'Certificat API', host: 'api.example.com', port: 443, days_remaining: 4 }] },
+    })
+    getRunbooks.mockResolvedValue({
+      data: [{ id: 'rb1', name: 'Redémarrage pile web', description: 'Redémarre nginx' }],
+    })
+    getAllScheduledTasks.mockResolvedValue({
+      data: [{ id: 't1', name: 'Backup nocturne', host_name: 'db-01', module: 'restic', action: 'backup' }],
+    })
+    getReleaseTrackers.mockResolvedValue({
+      data: { trackers: [{ id: 'rt1', name: 'Postgres Tracker', docker_image: 'postgres:16', last_release_tag: '16.4' }] },
+    })
+    getGitWebhooks.mockResolvedValue({
+      data: { webhooks: [{ id: 'wh1', name: 'Deploy Frontend', provider: 'github', repo_filter: 'acme/web', host_name: 'web-01' }] },
+    })
+    getNotifications.mockResolvedValue({
+      data: { notifications: [{ id: 'inc1', type: 'alert_incident', rule_name: 'CPU élevé', host_name: 'app-02', severity: 'crit', resolved_at: null }] },
+    })
+
+    const { query, results, open } = mountPalette('admin')
+    const hostsStore = useHostsStore()
+    hostsStore.hosts = [
+      { id: 'h1', name: 'app-02', tags: ['production', 'app'] } as never,
+      { id: 'h2', name: 'db-01', tags: ['production'] } as never,
+    ]
+    open()
+    await flushPromises()
+
+    // Active incident surfaces even on empty query
+    expect(results.value.find((r: PaletteResult) => r.key === 'incident:inc1')?.to).toBe('/alerts?tab=warroom')
+
+    // Proxmox node
+    query.value = 'pve-node-01'
+    expect(results.value.find((r: PaletteResult) => r.key === 'node:n1')?.to).toBe('/proxmox/nodes/n1')
+
+    // Uptime probe & SSL cert
+    query.value = 'api'
+    expect(results.value.find((r: PaletteResult) => r.key === 'probe:p1')?.to).toBe('/monitoring/probes/p1')
+    expect(results.value.find((r: PaletteResult) => r.key === 'ssl:c1')?.to).toBe('/monitoring/ssl/c1')
+
+    // Runbook & Scheduled task
+    query.value = 'redémarrage'
+    expect(results.value.find((r: PaletteResult) => r.key === 'runbook:rb1')?.to).toBe('/runbooks')
+    query.value = 'restic'
+    expect(results.value.find((r: PaletteResult) => r.key === 'task:t1')?.to).toBe('/scheduled-tasks')
+
+    // Release tracker & Git webhook
+    query.value = 'postgres'
+    expect(results.value.find((r: PaletteResult) => r.key === 'tracker:rt1')?.to).toBe('/release-trackers/rt1')
+    query.value = 'acme/web'
+    expect(results.value.find((r: PaletteResult) => r.key === 'webhook:wh1')?.to).toBe('/git-webhooks/wh1')
+
+    // Host tag (with or without # prefix)
+    query.value = '#prod'
+    const tagRes = results.value.find((r: PaletteResult) => r.key === 'tag:production')
+    expect(tagRes?.to).toBe('/?tag=production')
+    expect(tagRes?.sublabel).toBe('2 hôtes')
   })
 })

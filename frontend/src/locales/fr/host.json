@@ -348,5 +348,13 @@
   "deleteProxmoxLinkConfirmMessage": "Le lien entre cet hôte et sa VM/LXC Proxmox sera supprimé. Les métriques basculeront sur la source agent (si disponible).",
   "revokePermissionConfirmTitle": "Révoquer la permission",
   "revokePermissionConfirmMessage": "{username} n'aura plus accès à cet hôte.",
-  "tagsListAriaLabel": "Tags de l'hôte"
+  "tagsListAriaLabel": "Tags de l'hôte",
+  "metricsDisksTabLabel": "Métriques & Disques",
+  "servicesTabLabel": "Services & Conteneurs",
+  "maintenanceTabLabel": "Maintenance",
+  "networkExposureTabLabel": "Réseau & Exposition",
+  "automationTabLabel": "Automatisation & Activité",
+  "networkFlowsPillLabel": "Flux réseau",
+  "customTasksPillLabel": "Tâches perso",
+  "consoleVncButtonLabel": "Console VNC"
 }

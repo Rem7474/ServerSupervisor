@@ -1,5 +1,6 @@
 <template>
-  <div class="row row-cards mb-4">
+  <div class="row row-cards mb-3">
+    <!-- 1. Hosts total (interactive online/offline filters) -->
     <div class="col-6 col-lg-3">
       <div class="card card-sm h-100">
         <div class="card-body">
@@ -9,16 +10,32 @@
           <div class="h1 mb-0">
             {{ hosts.length }}
           </div>
-          <div class="text-secondary small mt-1">
-            <span class="text-success me-2">{{ t('dashboard.onlineCount', { count: onlineCount }) }}</span>
-            <span
+          <div class="d-flex flex-wrap align-items-center gap-2 small mt-1">
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 text-decoration-none kpi-filter-btn"
+              :class="activeStatusFilter === 'online' ? 'text-success fw-semibold' : 'text-success'"
+              :aria-pressed="activeStatusFilter === 'online'"
+              @click="toggleStatusFilter('online')"
+            >
+              {{ t('dashboard.onlineCount', { count: onlineCount }) }}
+            </button>
+            <button
               v-if="offlineCount > 0"
-              class="text-danger"
-            >{{ t('dashboard.offlineCount', { count: offlineCount }) }}</span>
+              type="button"
+              class="btn btn-link btn-sm p-0 text-decoration-none kpi-filter-btn"
+              :class="activeStatusFilter === 'offline' ? 'text-danger fw-semibold' : 'text-danger'"
+              :aria-pressed="activeStatusFilter === 'offline'"
+              @click="toggleStatusFilter('offline')"
+            >
+              {{ t('dashboard.offlineCount', { count: offlineCount }) }}
+            </button>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- 2. Updates (APT + Docker + CVEs) -->
     <div class="col-6 col-lg-3">
       <div class="card card-sm h-100">
         <div class="card-body">
@@ -56,79 +73,89 @@
         </div>
       </div>
     </div>
-    <!-- Proxmox KPIs (hidden when not configured) -->
-    <template v-if="hasProxmox">
-      <div class="col-6 col-lg-3">
-        <div class="card card-sm h-100">
-          <div class="card-body">
-            <div class="subheader">
-              {{ t('dashboard.proxmoxNodesLabel') }}
-            </div>
-            <div
-              class="h1 mb-0"
-              :class="(proxmoxSummary?.nodes_down ?? 0) > 0 ? 'text-danger' : 'text-success'"
-            >
-              {{ (proxmoxSummary?.node_count ?? 0) - (proxmoxSummary?.nodes_down ?? 0) }}
-              <span class="text-secondary fs-4">/ {{ proxmoxSummary?.node_count ?? 0 }}</span>
-            </div>
-            <div class="text-secondary small mt-1">
-              {{ proxmoxSummary?.vm_count ?? 0 }} VM · {{ proxmoxSummary?.lxc_count ?? 0 }} LXC
-            </div>
+
+    <!-- 3. Proxmox storage (when Proxmox configured) OR Fleet availability ratio -->
+    <div
+      v-if="hasProxmox"
+      class="col-6 col-lg-3"
+    >
+      <div class="card card-sm h-100">
+        <div class="card-body">
+          <div class="subheader">
+            {{ t('dashboard.proxmoxStorageLabel') }}
+          </div>
+          <div
+            class="h1 mb-0"
+            :class="getMetricColorClass(proxmoxStoragePct, 'text')"
+          >
+            {{ proxmoxStoragePct.toFixed(0) }}%
+          </div>
+          <div class="text-secondary small mt-1">
+            {{ formatBytes(proxmoxSummary?.storage_used ?? 0) }} / {{ formatBytes(proxmoxSummary?.storage_total ?? 0) }}
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
-        <div class="card card-sm h-100">
-          <div class="card-body">
-            <div class="subheader">
-              {{ t('dashboard.proxmoxStorageLabel') }}
-            </div>
-            <div
-              class="h1 mb-0"
-              :class="proxmoxStoragePct > 80 ? 'text-danger' : proxmoxStoragePct > 60 ? 'text-warning' : 'text-success'"
-            >
-              {{ proxmoxStoragePct.toFixed(0) }}%
-            </div>
-            <div class="text-secondary small mt-1">
-              {{ formatBytes(proxmoxSummary?.storage_used ?? 0) }} / {{ formatBytes(proxmoxSummary?.storage_total ?? 0) }}
-            </div>
+    </div>
+    <div
+      v-else
+      class="col-6 col-lg-3"
+    >
+      <div class="card card-sm h-100">
+        <div class="card-body">
+          <div class="subheader">
+            {{ t('dashboard.availabilityLabel') }}
+          </div>
+          <div
+            class="h1 mb-0"
+            :class="availabilityColorClass"
+          >
+            {{ hosts.length > 0 ? `${onlineRatioPct}%` : '—' }}
+          </div>
+          <div class="text-secondary small mt-1">
+            <template v-if="hosts.length > 0">
+              {{ onlineCount }} / {{ hosts.length }} {{ t('dashboard.onlineRatioSuffix') }}
+            </template>
+            <template v-else>
+              {{ t('dashboard.noHostsShort') }}
+            </template>
           </div>
         </div>
       </div>
-    </template>
-    <template v-else>
-      <div class="col-6 col-lg-3">
-        <div class="card card-sm h-100">
-          <div class="card-body">
-            <div class="subheader">
-              {{ t('common.statusOnline') }}
-            </div>
-            <div class="h1 mb-0 text-success">
-              {{ onlineCount }}
-            </div>
+    </div>
+
+    <!-- 4. Active alerts / attention points -->
+    <div class="col-6 col-lg-3">
+      <div class="card card-sm h-100">
+        <div class="card-body">
+          <div class="subheader">
+            {{ t('dashboard.alertsKpiLabel') }}
+          </div>
+          <div
+            class="h1 mb-0"
+            :class="attentionCount === 0 ? 'text-success' : hasCriticalAttention ? 'text-danger' : 'text-warning'"
+          >
+            {{ attentionCount }}
+          </div>
+          <div class="text-secondary small mt-1">
+            <template v-if="attentionCount === 0">
+              {{ t('dashboard.noAlertsShort') }}
+            </template>
+            <template v-else>
+              {{ t('dashboard.attentionCount', attentionCount) }}
+            </template>
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
-        <div class="card card-sm h-100">
-          <div class="card-body">
-            <div class="subheader">
-              {{ t('common.statusOffline') }}
-            </div>
-            <div class="h1 mb-0 text-danger">
-              {{ offlineCount }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { formatBytes } from '../../utils/formatters'
+import { getMetricColorClass } from '../../utils/metricColor'
 import { useDashboardStore } from '../../stores/dashboard'
 
 interface CVESummary {
@@ -138,13 +165,23 @@ interface CVESummary {
   hosts_with_high?: number
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   cveSummary?: CVESummary | null
   cveTimestampText?: string
+  activeStatusFilter?: string
+  attentionCount?: number
+  hasCriticalAttention?: boolean
 }>(), {
   cveSummary: null,
   cveTimestampText: '',
+  activeStatusFilter: 'all',
+  attentionCount: 0,
+  hasCriticalAttention: false,
 })
+
+const emit = defineEmits<{
+  'filter-status': [status: 'all' | 'online' | 'offline']
+}>()
 
 const { t } = useI18n()
 
@@ -160,4 +197,31 @@ const {
   outdatedVersions,
   proxmoxStoragePct,
 } = storeToRefs(dashboardStore)
+
+const onlineRatioPct = computed(() => {
+  if (!hosts.value.length) return 0
+  return Math.round((onlineCount.value / hosts.value.length) * 100)
+})
+
+const availabilityColorClass = computed(() => {
+  if (!hosts.value.length) return 'text-secondary'
+  if (offlineCount.value === 0) return 'text-success'
+  if (onlineRatioPct.value >= 50) return 'text-warning'
+  return 'text-danger'
+})
+
+function toggleStatusFilter(status: 'online' | 'offline'): void {
+  emit('filter-status', props.activeStatusFilter === status ? 'all' : status)
+}
 </script>
+
+<style scoped>
+.kpi-filter-btn {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.kpi-filter-btn:hover {
+  text-decoration: underline !important;
+}
+</style>

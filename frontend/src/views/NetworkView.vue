@@ -35,10 +35,10 @@
             <div class="subheader">
               {{ t('network.hostsLabel') }}
             </div>
-            <div class="h2 mb-0">
+            <div class="h1 mb-0">
               {{ hosts.length }}
             </div>
-            <div class="text-muted small">
+            <div class="text-secondary small">
               {{ t('network.onlineCountLabel', { n: hostsOnline }) }}
             </div>
           </div>
@@ -50,10 +50,10 @@
             <div class="subheader">
               {{ t('network.containersLabel') }}
             </div>
-            <div class="h2 mb-0">
+            <div class="h1 mb-0">
               {{ containers.length }}
             </div>
-            <div class="text-muted small">
+            <div class="text-secondary small">
               {{ t('network.activeCountLabel', { n: containersRunning }) }}
             </div>
           </div>
@@ -80,8 +80,7 @@
             <div class="d-flex align-items-center gap-1 subheader">
               {{ t('network.networkTrafficLabel') }}
               <span
-                class="ms-1"
-                style="cursor:help; color:var(--ss-text-subtle-on-dark);"
+                class="ms-1 traffic-help-icon"
                 :title="t('network.trafficDeltaTooltip')"
               >
                 <IconInfoCircle :size="14" />
@@ -167,66 +166,17 @@
         </div>
       </div>
 
-      <!-- Tabs: only in graph mode -->
-      <ul
-        v-if="viewMode === 'graph'"
-        class="nav nav-tabs px-3 mb-0"
-      >
-        <li class="nav-item">
-          <button
-            type="button"
-            class="nav-link"
-            :class="{ active: networkTab === 'topology' }"
-            @click="networkTab = 'topology'"
-          >
-            <IconSitemap
-              :size="14"
-              class="me-1"
-            />
-            {{ t('network.topologyTab') }}
-          </button>
-        </li>
-        <li class="nav-item">
-          <button
-            type="button"
-            class="nav-link"
-            :class="{ active: networkTab === 'config' }"
-            @click="networkTab = 'config'"
-          >
-            <IconSettings
-              :size="14"
-              class="me-1"
-            />
-            {{ t('network.configurationTab') }}
-          </button>
-        </li>
-      </ul>
-
       <!-- Card body -->
       <div class="network-card-body">
         <!-- ── GRAPH MODE ── -->
-        <template v-if="viewMode === 'graph'">
-          <!-- Configuration tab -->
-          <NetworkTopologyConfig
-            v-if="networkTab === 'config'"
-            v-model:root-node-name="rootNodeName"
-            v-model:root-node-ip="rootNodeIp"
-            v-model:authelia-label="autheliaLabel"
-            v-model:authelia-ip="autheliaIp"
-            v-model:internet-label="internetLabel"
-            v-model:internet-ip="internetIp"
-            v-model:network-services="networkServices"
-            v-model:host-port-config="hostPortConfig"
-            v-model:root-host-id="rootHostId"
-            v-model:authelia-host-id="autheliaHostId"
-            v-model:root-port-id="rootPortId"
-            v-model:authelia-port-id="autheliaPortId"
-            :hosts="hosts"
-            :containers="containers"
-          />
-
-          <!-- Topology tab -->
-          <template v-else>
+        <EntityTabShell
+          v-if="viewMode === 'graph'"
+          v-model="networkTab"
+          :tabs="networkTabs"
+          nav-class="px-3"
+          nav-margin-class="mb-0"
+        >
+          <template #topology>
             <!-- Filters bar -->
             <div class="graph-filters d-flex align-items-center gap-4 px-3 py-2 border-bottom flex-wrap">
               <label class="form-check form-switch mb-0 d-flex align-items-center gap-2">
@@ -324,7 +274,26 @@
               />
             </Transition>
           </template>
-        </template>
+
+          <template #config>
+            <NetworkTopologyConfig
+              v-model:root-node-name="rootNodeName"
+              v-model:root-node-ip="rootNodeIp"
+              v-model:authelia-label="autheliaLabel"
+              v-model:authelia-ip="autheliaIp"
+              v-model:internet-label="internetLabel"
+              v-model:internet-ip="internetIp"
+              v-model:network-services="networkServices"
+              v-model:host-port-config="hostPortConfig"
+              v-model:root-host-id="rootHostId"
+              v-model:authelia-host-id="autheliaHostId"
+              v-model:root-port-id="rootPortId"
+              v-model:authelia-port-id="autheliaPortId"
+              :hosts="hosts"
+              :containers="containers"
+            />
+          </template>
+        </EntityTabShell>
 
         <!-- ── CARDS MODE ── -->
         <div
@@ -345,10 +314,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconInfoCircle, IconChartBar, IconLayoutGrid, IconSitemap, IconSettings, IconStack2 } from '@tabler/icons-vue'
+import { IconInfoCircle, IconChartBar, IconLayoutGrid, IconStack2 } from '@tabler/icons-vue'
 import WsStatusBar from '../components/WsStatusBar.vue'
+import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import NetworkGraph from '../components/network/NetworkGraph.vue'
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
@@ -358,6 +328,11 @@ import NetworkTopologyConfig from '../components/network/NetworkTopologyConfig.v
 import { useNetwork } from '../composables/useNetwork'
 
 const { t } = useI18n()
+
+const networkTabs = computed<EntityTab[]>(() => [
+  { key: 'topology', label: t('network.topologyTab') },
+  { key: 'config', label: t('network.configurationTab') },
+])
 
 const {
   hosts,
@@ -422,6 +397,11 @@ defineExpose({ handleResetLayout })
 <style scoped>
 .network-topology-card {
   overflow: hidden;
+}
+
+.traffic-help-icon {
+  cursor: help;
+  color: var(--ss-text-subtle-on-dark);
 }
 
 .network-card-body {

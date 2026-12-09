@@ -19,7 +19,7 @@
             class="modal-title d-flex align-items-center gap-2 me-auto"
           >
             <IconDeviceDesktop
-              :size="18"
+              :size="16"
               class="icon"
             />
             {{ t('proxmox.vncTitle', { name: guestName || guestId }) }}

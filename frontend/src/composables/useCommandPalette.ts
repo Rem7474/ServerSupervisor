@@ -1,13 +1,37 @@
 import { ref, computed, onMounted, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { IconServer, IconBrandDocker, IconBell, IconWorld, IconDeviceDesktop } from '@tabler/icons-vue'
+import {
+  IconActivity,
+  IconAlertTriangle,
+  IconBell,
+  IconBrandDocker,
+  IconClock,
+  IconDeviceDesktop,
+  IconGitBranch,
+  IconLock,
+  IconPlayerPlay,
+  IconServer,
+  IconServer2,
+  IconTag,
+  IconWorld,
+} from '@tabler/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import { useHostsStore } from '../stores/hosts'
 import { useAlertRulesStore } from '../stores/alertRules'
 import apiClient from '../api'
 import type { DockerContainer } from '../types/docker'
 import type { NetworkNPMEntry, NetworkProxmoxGuestIP } from '../types/network'
+import type { ScheduledTaskWithHost } from '../types/task'
+import type {
+  GitWebhook,
+  NotificationItem,
+  ProxmoxNode,
+  ReleaseTracker,
+  Runbook,
+  SSLCertificate,
+  UptimeProbe,
+} from '../types/generated'
 import { visibleNavSections } from '../config/navigation'
 import { getAlertMetricMeta } from '../utils/alertMetrics'
 import { getEntityStateLabel } from '../utils/statusClasses'
@@ -18,16 +42,34 @@ export interface PaletteResult {
   sublabel: string
   icon: Component
   to: string
-  group: 'navigation' | 'hosts' | 'containers' | 'guests' | 'alerts' | 'domains'
+  group:
+    | 'incidents'
+    | 'navigation'
+    | 'hosts'
+    | 'nodes'
+    | 'containers'
+    | 'guests'
+    | 'probes'
+    | 'alerts'
+    | 'tasks'
+    | 'trackers'
+    | 'domains'
+    | 'tags'
 }
 
 export const PALETTE_GROUP_LABEL_KEYS: Record<PaletteResult['group'], string> = {
+  incidents: 'common.commandPaletteGroupIncidents',
   navigation: 'common.commandPaletteGroupNavigation',
   hosts: 'common.commandPaletteGroupHosts',
+  nodes: 'common.commandPaletteGroupNodes',
   containers: 'common.commandPaletteGroupContainers',
   guests: 'common.commandPaletteGroupGuests',
+  probes: 'common.commandPaletteGroupProbes',
   alerts: 'common.commandPaletteGroupAlerts',
+  tasks: 'common.commandPaletteGroupTasks',
+  trackers: 'common.commandPaletteGroupTrackers',
   domains: 'common.commandPaletteGroupDomains',
+  tags: 'common.commandPaletteGroupTags',
 }
 
 const MAX_RESULTS_PER_GROUP = 6
@@ -53,7 +95,44 @@ const npmEntries = ref<NetworkNPMEntry[]>([])
 const proxmoxGuestIPs = ref<NetworkProxmoxGuestIP[]>([])
 const ipInventoryLoaded = ref(false)
 const ipInventoryLoading = ref(false)
+const proxmoxNodes = ref<ProxmoxNode[]>([])
+const proxmoxNodesLoaded = ref(false)
+const proxmoxNodesLoading = ref(false)
+const uptimeProbes = ref<UptimeProbe[]>([])
+const sslCertificates = ref<SSLCertificate[]>([])
+const monitoringLoaded = ref(false)
+const monitoringLoading = ref(false)
+const scheduledTasks = ref<ScheduledTaskWithHost[]>([])
+const runbooks = ref<Runbook[]>([])
+const automationLoaded = ref(false)
+const automationLoading = ref(false)
+const releaseTrackers = ref<ReleaseTracker[]>([])
+const gitWebhooks = ref<GitWebhook[]>([])
+const trackersLoaded = ref(false)
+const trackersLoading = ref(false)
+const activeIncidents = ref<NotificationItem[]>([])
+const incidentsLoading = ref(false)
 let globalListenerReady = false
+
+export function resetCommandPaletteCacheForTests(): void {
+  containers.value = []
+  containersLoaded.value = false
+  npmEntries.value = []
+  proxmoxGuestIPs.value = []
+  ipInventoryLoaded.value = false
+  proxmoxNodes.value = []
+  proxmoxNodesLoaded.value = false
+  uptimeProbes.value = []
+  sslCertificates.value = []
+  monitoringLoaded.value = false
+  scheduledTasks.value = []
+  runbooks.value = []
+  automationLoaded.value = false
+  releaseTrackers.value = []
+  gitWebhooks.value = []
+  trackersLoaded.value = false
+  activeIncidents.value = []
+}
 
 export function useCommandPalette() {
   const router = useRouter()
@@ -98,6 +177,96 @@ export function useCommandPalette() {
     }
   }
 
+  async function ensureProxmoxNodesLoaded(): Promise<void> {
+    if (proxmoxNodesLoaded.value || proxmoxNodesLoading.value || !apiClient.getProxmoxNodes) return
+    proxmoxNodesLoading.value = true
+    try {
+      const res = await apiClient.getProxmoxNodes()
+      proxmoxNodes.value = Array.isArray(res.data) ? res.data : []
+      proxmoxNodesLoaded.value = true
+    } catch {
+      // Non-critical
+    } finally {
+      proxmoxNodesLoading.value = false
+    }
+  }
+
+  async function ensureMonitoringLoaded(): Promise<void> {
+    if (monitoringLoaded.value || monitoringLoading.value) return
+    monitoringLoading.value = true
+    try {
+      const [probesRes, certsRes] = await Promise.allSettled([
+        apiClient.getUptimeProbes ? apiClient.getUptimeProbes() : Promise.resolve({ data: { probes: [] } }),
+        apiClient.getSSLCertificates ? apiClient.getSSLCertificates() : Promise.resolve({ data: { certificates: [] } }),
+      ])
+      if (probesRes.status === 'fulfilled') {
+        uptimeProbes.value = probesRes.value.data?.probes || []
+      }
+      if (certsRes.status === 'fulfilled') {
+        sslCertificates.value = certsRes.value.data?.certificates || []
+      }
+      monitoringLoaded.value = true
+    } finally {
+      monitoringLoading.value = false
+    }
+  }
+
+  async function ensureAutomationLoaded(): Promise<void> {
+    if (automationLoaded.value || automationLoading.value) return
+    automationLoading.value = true
+    try {
+      const [tasksRes, runbooksRes] = await Promise.allSettled([
+        apiClient.getAllScheduledTasks ? apiClient.getAllScheduledTasks() : Promise.resolve({ data: [] }),
+        auth.isAdmin && apiClient.getRunbooks ? apiClient.getRunbooks() : Promise.resolve({ data: [] }),
+      ])
+      if (tasksRes.status === 'fulfilled') {
+        scheduledTasks.value = Array.isArray(tasksRes.value.data) ? tasksRes.value.data : []
+      }
+      if (runbooksRes.status === 'fulfilled') {
+        runbooks.value = Array.isArray(runbooksRes.value.data) ? runbooksRes.value.data : []
+      }
+      automationLoaded.value = true
+    } finally {
+      automationLoading.value = false
+    }
+  }
+
+  async function ensureTrackersLoaded(): Promise<void> {
+    if (!auth.isAdmin || trackersLoaded.value || trackersLoading.value) return
+    trackersLoading.value = true
+    try {
+      const [trackersRes, webhooksRes] = await Promise.allSettled([
+        apiClient.getReleaseTrackers ? apiClient.getReleaseTrackers() : Promise.resolve({ data: { trackers: [] } }),
+        apiClient.getGitWebhooks ? apiClient.getGitWebhooks() : Promise.resolve({ data: { webhooks: [] } }),
+      ])
+      if (trackersRes.status === 'fulfilled') {
+        releaseTrackers.value = trackersRes.value.data?.trackers || []
+      }
+      if (webhooksRes.status === 'fulfilled') {
+        gitWebhooks.value = webhooksRes.value.data?.webhooks || []
+      }
+      trackersLoaded.value = true
+    } finally {
+      trackersLoading.value = false
+    }
+  }
+
+  async function refreshActiveIncidents(): Promise<void> {
+    if (incidentsLoading.value || !apiClient.getNotifications) return
+    incidentsLoading.value = true
+    try {
+      const res = await apiClient.getNotifications({ limit: 30 })
+      const list = Array.isArray(res.data)
+        ? res.data
+        : (res.data as { notifications?: NotificationItem[] } | undefined)?.notifications || []
+      activeIncidents.value = list.filter((n) => n.type === 'alert_incident' && !n.resolved_at)
+    } catch {
+      // Non-critical
+    } finally {
+      incidentsLoading.value = false
+    }
+  }
+
   function open(): void {
     // The Ctrl/Cmd+K listener is global (attached once from App.vue, whose
     // script setup runs regardless of the login-vs-authenticated template
@@ -112,6 +281,11 @@ export function useCommandPalette() {
     void alertRulesStore.fetchRules()
     void ensureContainersLoaded()
     void ensureIPInventoryLoaded()
+    void ensureProxmoxNodesLoaded()
+    void ensureMonitoringLoaded()
+    void ensureAutomationLoaded()
+    void ensureTrackersLoaded()
+    void refreshActiveIncidents()
   }
 
   function close(): void {
@@ -294,13 +468,200 @@ export function useCommandPalette() {
       })
   })
 
+  const incidentResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase()
+    const matched = activeIncidents.value.filter((n) => {
+      if (!q) return true
+      return (
+        n.rule_name?.toLowerCase().includes(q) ||
+        n.host_name?.toLowerCase().includes(q) ||
+        n.metric?.toLowerCase().includes(q) ||
+        n.severity?.toLowerCase().includes(q)
+      )
+    })
+    return matched
+      .slice(0, q ? MAX_RESULTS_PER_GROUP : 3)
+      .map((n) => ({
+        key: `incident:${n.id}`,
+        label: n.rule_name || n.metric || n.host_name || String(n.id),
+        sublabel: [n.host_name, n.severity?.toUpperCase()].filter(Boolean).join(' · '),
+        icon: IconAlertTriangle,
+        to: '/alerts?tab=warroom',
+        group: 'incidents' as const,
+      }))
+  })
+
+  const proxmoxNodeResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase()
+    if (!q) return []
+    return proxmoxNodes.value
+      .filter((n) =>
+        n.node_name?.toLowerCase().includes(q) ||
+        n.cluster_name?.toLowerCase().includes(q) ||
+        n.ip_address?.includes(q) ||
+        n.status?.toLowerCase().includes(q)
+      )
+      .slice(0, MAX_RESULTS_PER_GROUP)
+      .map((n) => ({
+        key: `node:${n.id}`,
+        label: n.node_name,
+        sublabel: [n.cluster_name, n.ip_address, getEntityStateLabel(n.status)].filter(Boolean).join(' · '),
+        icon: IconServer2,
+        to: `/proxmox/nodes/${n.id}`,
+        group: 'nodes' as const,
+      }))
+  })
+
+  const probeAndSslResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase()
+    if (!q) return []
+    const items: PaletteResult[] = []
+    for (const p of uptimeProbes.value) {
+      const statusText = p.last_status || ''
+      if (
+        p.name?.toLowerCase().includes(q) ||
+        p.target?.toLowerCase().includes(q) ||
+        statusText.toLowerCase().includes(q)
+      ) {
+        items.push({
+          key: `probe:${p.id}`,
+          label: p.name || p.target,
+          sublabel: [p.target, statusText ? statusText.toUpperCase() : ''].filter(Boolean).join(' · '),
+          icon: IconActivity,
+          to: `/monitoring/probes/${p.id}`,
+          group: 'probes' as const,
+        })
+      }
+    }
+    for (const c of sslCertificates.value) {
+      const daysLabel = c.days_remaining != null ? `${c.days_remaining}d` : ''
+      const certHost = c.server_name || c.host || ''
+      if (
+        c.name?.toLowerCase().includes(q) ||
+        certHost.toLowerCase().includes(q) ||
+        c.host?.toLowerCase().includes(q) ||
+        (q === 'ssl' || q === 'expiring' || q === 'expired')
+      ) {
+        items.push({
+          key: `ssl:${c.id}`,
+          label: c.name || certHost,
+          sublabel: [certHost, daysLabel ? `SSL ${daysLabel}` : 'SSL'].filter(Boolean).join(' · '),
+          icon: IconLock,
+          to: `/monitoring/ssl/${c.id}`,
+          group: 'probes' as const,
+        })
+      }
+    }
+    return items.slice(0, MAX_RESULTS_PER_GROUP)
+  })
+
+  const taskAndRunbookResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase()
+    if (!q) return []
+    const items: PaletteResult[] = []
+    for (const rb of runbooks.value) {
+      if (rb.name?.toLowerCase().includes(q) || rb.description?.toLowerCase().includes(q)) {
+        items.push({
+          key: `runbook:${rb.id}`,
+          label: rb.name,
+          sublabel: rb.description || 'Runbook',
+          icon: IconPlayerPlay,
+          to: '/runbooks',
+          group: 'tasks' as const,
+        })
+      }
+    }
+    for (const task of scheduledTasks.value) {
+      if (
+        task.name?.toLowerCase().includes(q) ||
+        task.host_name?.toLowerCase().includes(q) ||
+        task.module?.toLowerCase().includes(q) ||
+        task.action?.toLowerCase().includes(q)
+      ) {
+        items.push({
+          key: `task:${task.id}`,
+          label: task.name,
+          sublabel: [task.host_name, task.module, task.action].filter(Boolean).join(' · '),
+          icon: IconClock,
+          to: '/scheduled-tasks',
+          group: 'tasks' as const,
+        })
+      }
+    }
+    return items.slice(0, MAX_RESULTS_PER_GROUP)
+  })
+
+  const trackerAndWebhookResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase()
+    if (!q || !auth.isAdmin) return []
+    const items: PaletteResult[] = []
+    for (const tr of releaseTrackers.value) {
+      const target = tr.docker_image || [tr.repo_owner, tr.repo_name].filter(Boolean).join('/')
+      if (tr.name?.toLowerCase().includes(q) || target.toLowerCase().includes(q)) {
+        items.push({
+          key: `tracker:${tr.id}`,
+          label: tr.name,
+          sublabel: [target, tr.last_release_tag].filter(Boolean).join(' · '),
+          icon: IconGitBranch,
+          to: `/release-trackers/${tr.id}`,
+          group: 'trackers' as const,
+        })
+      }
+    }
+    for (const wh of gitWebhooks.value) {
+      if (
+        wh.name?.toLowerCase().includes(q) ||
+        wh.repo_filter?.toLowerCase().includes(q) ||
+        wh.host_name?.toLowerCase().includes(q)
+      ) {
+        items.push({
+          key: `webhook:${wh.id}`,
+          label: wh.name,
+          sublabel: [wh.provider, wh.repo_filter || wh.host_name].filter(Boolean).join(' · '),
+          icon: IconGitBranch,
+          to: `/git-webhooks/${wh.id}`,
+          group: 'trackers' as const,
+        })
+      }
+    }
+    return items.slice(0, MAX_RESULTS_PER_GROUP)
+  })
+
+  const tagResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase().replace(/^#/, '')
+    if (!q) return []
+    const counts = new Map<string, number>()
+    for (const h of hostsStore.hosts) {
+      for (const tag of h.tags || []) {
+        counts.set(tag, (counts.get(tag) || 0) + 1)
+      }
+    }
+    return Array.from(counts.entries())
+      .filter(([tag]) => tag.toLowerCase().includes(q))
+      .slice(0, MAX_RESULTS_PER_GROUP)
+      .map(([tag, count]) => ({
+        key: `tag:${tag}`,
+        label: `#${tag}`,
+        sublabel: t('common.commandPaletteTagHostsCount', { count }, count),
+        icon: IconTag,
+        to: `/?tag=${encodeURIComponent(tag)}`,
+        group: 'tags' as const,
+      }))
+  })
+
   const results = computed<PaletteResult[]>(() => [
+    ...incidentResults.value,
     ...navResults.value,
     ...hostResults.value,
+    ...proxmoxNodeResults.value,
     ...containerResults.value,
     ...guestResults.value,
+    ...probeAndSslResults.value,
     ...alertResults.value,
+    ...taskAndRunbookResults.value,
+    ...trackerAndWebhookResults.value,
     ...domainResults.value,
+    ...tagResults.value,
   ])
 
   // Without this, typing a query that narrows the list below the current

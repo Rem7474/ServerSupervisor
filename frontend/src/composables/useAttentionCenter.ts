@@ -1,11 +1,21 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import apiClient from '../api'
 import { useAuthStore } from '../stores/auth'
+import { i18n } from '../i18n'
 import type { AttentionItem } from '../types/generated'
 
 export type { AttentionItem }
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000
+
+const ATTENTION_I18N_KEYS: Record<string, string> = {
+  ssl: 'dashboard.attentionSsl',
+  'never-connected': 'dashboard.attentionNeverConnected',
+  'proxmox-links': 'dashboard.attentionProxmoxLinks',
+  'npm-monitoring': 'dashboard.attentionNpmMonitoring',
+  trackers: 'dashboard.attentionTrackers',
+  'tracker-drift': 'dashboard.attentionTrackerDrift',
+}
 
 // Module-level singleton: App.vue's navbar badge (liaisons Proxmox
 // suggérées) and DashboardView's "Attention requise" card both need the
@@ -14,16 +24,27 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000
 // the same endpoint from two places) is what actually guarantees they
 // can't drift apart again. Same "shared composable" pattern as
 // useNotifications.ts.
-const items = ref<AttentionItem[]>([])
+const rawItems = ref<AttentionItem[]>([])
 const loading = ref(true)
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 let watcherReady = false
+
+const items = computed<AttentionItem[]>(() =>
+  rawItems.value.map((item) => {
+    const i18nKey = ATTENTION_I18N_KEYS[item.key]
+    if (!i18nKey) return item
+    return {
+      ...item,
+      label: i18n.global.t(i18nKey, item.count),
+    }
+  })
+)
 
 async function refresh(): Promise<void> {
   loading.value = true
   try {
     const res = await apiClient.getAttention()
-    items.value = res.data?.items || []
+    rawItems.value = res.data?.items || []
   } catch {
     // Non-critical — keep the last known items on error.
   } finally {
@@ -61,10 +82,10 @@ export function useAttentionCenter() {
       () => auth.isAuthenticated,
       (isAuth) => {
         if (isAuth) {
-          refresh()
-          if (!refreshTimer) refreshTimer = setInterval(refresh, REFRESH_INTERVAL_MS)
+          void refresh()
+          if (!refreshTimer) refreshTimer = setInterval(() => { void refresh() }, REFRESH_INTERVAL_MS)
         } else {
-          items.value = []
+          rawItems.value = []
           if (refreshTimer) {
             clearInterval(refreshTimer)
             refreshTimer = null

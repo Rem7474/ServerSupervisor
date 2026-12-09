@@ -59,6 +59,7 @@
   "nameColumn": "Name",
   "internalPortColumn": "Internal port",
   "exposedPortColumn": "Exposed host port",
+  "portsColumn": "Ports",
   "networkRxTxColumn": "Network (Rx / Tx)",
   "selectContainerAriaLabel": "Select {name}",
   "upToDateBadge": "Up to date",

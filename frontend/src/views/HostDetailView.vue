@@ -6,9 +6,13 @@
       :can-update-agent="canUpdateAgent"
       :agent-update-loading="agentUpdateLoading"
       :is-agent-up-to-date="isAgentUpToDate"
+      :has-guest-console="hasGuestConsole"
+      :has-vnc-console="hasVncConsole"
+      :console-active="hasVncConsole ? showVncConsole : showLxcConsole"
       @edit="isEditing = true"
       @update-agent="sendAgentUpdate"
       @delete="deleteHost"
+      @open-console="handleOpenConsole"
     />
 
     <WsStatusBar
@@ -59,9 +63,10 @@
         />
 
         <EntityTabShell
-          v-model="activeTab"
+          :model-value="topTab"
           :tabs="hostTabs"
           nav-class="host-detail-tabs"
+          @update:model-value="selectTopTab"
         >
           <template #overview>
             <HostOverviewTab
@@ -73,7 +78,9 @@
               :incidents="hostActiveIncidents"
               :incidents-loading="incidentsLoading"
               :alerts-link="hostAlertsLink"
-              @go-tab="activeTab = $event"
+              :effective-metrics="effectiveMetrics"
+              :disk-metrics="(diskMetrics as DiskMetric[] | null)"
+              @go-tab="navigateToTab"
               @go-commands="goToTimelineCommands"
             />
           </template>
@@ -93,150 +100,287 @@
             />
           </template>
 
-          <template #docker>
-            <HostDockerTab
-              :host-id="hostId"
-              :containers="(containers as any)"
-              :version-comparisons="(versionComparisons as any)"
-              :can-run="canRunApt"
-              @open-command="openCommand"
-              @history-changed="loadCmdHistoryRefresh"
-            />
+          <template #services>
+            <ul class="nav nav-pills mb-3">
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: servicesSubTab === 'docker' }"
+                  @click="selectSubTab('services', 'docker')"
+                >
+                  Docker
+                  <span
+                    v-if="containers.length"
+                    class="badge bg-secondary-lt text-secondary ms-1"
+                  >{{ containers.length }}</span>
+                </button>
+              </li>
+              <li
+                v-if="canRunApt"
+                class="nav-item"
+              >
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: servicesSubTab === 'systeme' }"
+                  @click="selectSubTab('services', 'systeme')"
+                >
+                  {{ t('host.systemTabLabel') }}
+                </button>
+              </li>
+              <li
+                v-if="canRunApt"
+                class="nav-item"
+              >
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: servicesSubTab === 'processus' }"
+                  @click="selectSubTab('services', 'processus')"
+                >
+                  {{ t('host.processesTabLabel') }}
+                </button>
+              </li>
+            </ul>
+
+            <div v-show="servicesSubTab === 'docker'">
+              <HostDockerTab
+                :host-id="hostId"
+                :containers="(containers as any)"
+                :version-comparisons="(versionComparisons as any)"
+                :can-run="canRunApt"
+                @open-command="openCommand"
+                @history-changed="loadCmdHistoryRefresh"
+              />
+            </div>
+            <div
+              v-if="canRunApt && visitedSubTabs.has('systeme')"
+              v-show="servicesSubTab === 'systeme'"
+            >
+              <HostSystemTab
+                :host-id="hostId"
+                :can-run-apt="canRunApt"
+                @open-command="openCommand"
+                @history-changed="loadCmdHistoryRefresh"
+              />
+            </div>
+            <div
+              v-if="canRunApt && visitedSubTabs.has('processus')"
+              v-show="servicesSubTab === 'processus'"
+            >
+              <HostProcessesPanel
+                :host-id="hostId"
+                :can-run="canRunApt"
+                @history-changed="loadCmdHistoryRefresh"
+              />
+            </div>
           </template>
 
-          <template #apt>
-            <HostAptTab
-              :apt-status="aptStatus"
-              :can-run-apt="canRunApt"
-              :apt-cmd-loading="aptCmdLoading"
-              :uu-status="uuStatus"
-              :uu-runs="(uuRuns as any)"
-              :uu-form="(uuForm as any)"
-              :uu-loading="uuLoading"
-              @run-apt-command="sendAptCmd"
-              @uu-install="handleUUInstall"
-              @uu-configure="handleUUConfigure"
-              @uu-run-now="handleUURunNow"
-              @uu-log="(openUULog as any)"
-            />
+          <template #maintenance>
+            <ul class="nav nav-pills mb-3">
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: maintenanceSubTab === 'apt' }"
+                  @click="selectSubTab('maintenance', 'apt')"
+                >
+                  APT
+                  <span
+                    v-if="aptSecurityUpdates > 0"
+                    class="badge bg-danger-lt text-danger ms-1"
+                  >{{ aptSecurityUpdates }}</span>
+                  <span
+                    v-else-if="aptPendingPackages > 0"
+                    class="badge bg-warning-lt text-warning ms-1"
+                  >{{ aptPendingPackages }}</span>
+                </button>
+              </li>
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: maintenanceSubTab === 'backup' }"
+                  @click="selectSubTab('maintenance', 'backup')"
+                >
+                  {{ t('host.backupTabLabel') }}
+                </button>
+              </li>
+            </ul>
+
+            <div v-show="maintenanceSubTab === 'apt'">
+              <HostAptTab
+                :apt-status="aptStatus"
+                :can-run-apt="canRunApt"
+                :apt-cmd-loading="aptCmdLoading"
+                :uu-status="uuStatus"
+                :uu-runs="(uuRuns as any)"
+                :uu-form="(uuForm as any)"
+                :uu-loading="uuLoading"
+                @run-apt-command="sendAptCmd"
+                @uu-install="handleUUInstall"
+                @uu-configure="handleUUConfigure"
+                @uu-run-now="handleUURunNow"
+                @uu-log="(openUULog as any)"
+              />
+            </div>
+            <div
+              v-if="visitedSubTabs.has('backup')"
+              v-show="maintenanceSubTab === 'backup'"
+            >
+              <HostBackupTab
+                :host-id="hostId"
+                :can-run="canRunApt"
+                @watch-run="watchBackupRun"
+              />
+            </div>
           </template>
 
-          <template #backup>
-            <HostBackupTab
-              :host-id="hostId"
-              :can-run="canRunApt"
-              @watch-run="watchBackupRun"
-            />
+          <template #network>
+            <ul class="nav nav-pills mb-3">
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: networkSubTab === 'reseau-flux' }"
+                  @click="selectSubTab('network', 'reseau-flux')"
+                >
+                  {{ t('host.networkFlowsPillLabel') }}
+                </button>
+              </li>
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: networkSubTab === 'exposition' }"
+                  @click="selectSubTab('network', 'exposition')"
+                >
+                  {{ t('host.exposureLabel') }}
+                  <span
+                    v-if="exposureDomainCount > 0"
+                    class="badge bg-secondary-lt text-secondary ms-1"
+                  >{{ exposureDomainCount }}</span>
+                </button>
+              </li>
+            </ul>
+
+            <div
+              v-if="visitedSubTabs.has('reseau-flux')"
+              v-show="networkSubTab === 'reseau-flux'"
+            >
+              <NetworkFlowsTable
+                :host-id="hostId"
+                :initial-data="(networkFlows as any)"
+                :collector-available="host?.collectors?.network_flows !== false"
+                :active="topTab === 'network' && networkSubTab === 'reseau-flux'"
+                :refresh-tick="metricsUpdatedAt"
+              />
+            </div>
+            <div v-show="networkSubTab === 'exposition'">
+              <HostExposureTab
+                :host-id="hostId"
+                @loaded="exposureDomainCount = $event"
+              />
+            </div>
           </template>
 
-          <template #reseau-flux>
-            <NetworkFlowsTable
-              :host-id="hostId"
-              :initial-data="(networkFlows as any)"
-              :collector-available="host?.collectors?.network_flows !== false"
-              :active="activeTab === 'reseau-flux'"
-              :refresh-tick="metricsUpdatedAt"
-            />
-          </template>
+          <template #automation>
+            <ul class="nav nav-pills mb-3">
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: automationSubTab === 'planifiees' }"
+                  @click="selectSubTab('automation', 'planifiees')"
+                >
+                  {{ t('host.scheduledTasksTabLabel') }}
+                  <span
+                    v-if="tasksCount"
+                    class="badge bg-secondary-lt text-secondary ms-1"
+                  >{{ tasksCount }}</span>
+                </button>
+              </li>
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: automationSubTab === 'taches-personnalisees' }"
+                  @click="selectSubTab('automation', 'taches-personnalisees')"
+                >
+                  {{ t('host.customTasksPillLabel') }}
+                  <span
+                    v-if="customTasksCount"
+                    class="badge bg-secondary-lt text-secondary ms-1"
+                  >{{ customTasksCount }}</span>
+                </button>
+              </li>
+              <li class="nav-item">
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: automationSubTab === 'timeline' }"
+                  @click="selectSubTab('automation', 'timeline')"
+                >
+                  Timeline
+                </button>
+              </li>
+              <li
+                v-if="auth.isAdmin"
+                class="nav-item"
+              >
+                <button
+                  type="button"
+                  class="nav-link"
+                  :class="{ active: automationSubTab === 'securite' }"
+                  @click="selectSubTab('automation', 'securite')"
+                >
+                  {{ t('host.permissionsTabLabel') }}
+                </button>
+              </li>
+            </ul>
 
-          <template #exposition>
-            <HostExposureTab
-              :host-id="hostId"
-              @loaded="exposureDomainCount = $event"
-            />
-          </template>
-
-          <template #systeme>
-            <HostSystemTab
-              v-if="canRunApt"
-              :host-id="hostId"
-              :can-run-apt="canRunApt"
-              @open-command="openCommand"
-              @history-changed="loadCmdHistoryRefresh"
-            />
-          </template>
-
-          <template #processus>
-            <HostProcessesPanel
-              v-if="canRunApt"
-              :host-id="hostId"
-              :can-run="canRunApt"
-              @history-changed="loadCmdHistoryRefresh"
-            />
-          </template>
-
-          <template #taches-personnalisees>
-            <HostCustomTasksTab
-              :host-id="hostId"
-              :can-run-apt="canRunApt"
-              :active="activeTab === 'taches-personnalisees'"
-              @open-command="openCommand"
-              @tasks-count="customTasksCount = $event"
-              @history-changed="loadCmdHistoryRefresh"
-            />
-          </template>
-
-          <template #planifiees>
-            <HostTasksTab
-              :host-id="hostId"
-              :can-run-apt="canRunApt"
-              :active="activeTab === 'planifiees'"
-              :collectors="hostCollectors"
-              @open-command="openCommand"
-              @tasks-count="tasksCount = $event"
-              @history-changed="loadCmdHistoryRefresh"
-            />
-          </template>
-
-          <template #timeline>
-            <HostTimelineTab
-              ref="timelineRef"
-              :host-id="hostId"
-              @watch-command="(openCommand as any)"
-            />
-          </template>
-
-          <!-- Security tab: Per-host permissions (admin only) -->
-          <template #securite>
-            <HostSecurityTab
+            <div v-show="automationSubTab === 'planifiees'">
+              <HostTasksTab
+                :host-id="hostId"
+                :can-run-apt="canRunApt"
+                :active="topTab === 'automation' && automationSubTab === 'planifiees'"
+                :collectors="hostCollectors"
+                @open-command="openCommand"
+                @tasks-count="tasksCount = $event"
+                @history-changed="loadCmdHistoryRefresh"
+              />
+            </div>
+            <div v-show="automationSubTab === 'taches-personnalisees'">
+              <HostCustomTasksTab
+                :host-id="hostId"
+                :can-run-apt="canRunApt"
+                :active="topTab === 'automation' && automationSubTab === 'taches-personnalisees'"
+                @open-command="openCommand"
+                @tasks-count="customTasksCount = $event"
+                @history-changed="loadCmdHistoryRefresh"
+              />
+            </div>
+            <div
+              v-if="visitedSubTabs.has('timeline')"
+              v-show="automationSubTab === 'timeline'"
+            >
+              <HostTimelineTab
+                ref="timelineRef"
+                :host-id="hostId"
+                @watch-command="(openCommand as any)"
+              />
+            </div>
+            <div
               v-if="auth.isAdmin"
-              :host-perms="hostPerms"
-              :perm-loading="permLoading"
-              @revoke="revokePermission"
-              @add="openAddPermission"
-            />
-          </template>
-          <template #console>
-            <div class="card">
-              <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <div>
-                  <div class="fw-medium">
-                    {{ proxmoxLink?.guest_name || `VMID ${proxmoxLink?.vmid}` }}
-                    <span class="text-secondary small">({{ proxmoxLink?.node_name }})</span>
-                  </div>
-                  <div class="text-secondary small">
-                    {{ hasVncConsole ? t('host.consoleTabVncDescription') : t('host.consoleTabDescription') }}
-                  </div>
-                </div>
-                <button
-                  v-if="hasVncConsole"
-                  type="button"
-                  class="btn btn-outline-primary"
-                  :disabled="showVncConsole"
-                  @click="openVncConsole"
-                >
-                  {{ t('host.consoleTabOpenVnc') }}
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="btn btn-outline-primary"
-                  :disabled="showLxcConsole"
-                  @click="openLxcConsole"
-                >
-                  {{ t('host.consoleTabOpen') }}
-                </button>
-              </div>
+              v-show="automationSubTab === 'securite'"
+            >
+              <HostSecurityTab
+                :host-perms="hostPerms"
+                :perm-loading="permLoading"
+                @revoke="revokePermission"
+                @add="openAddPermission"
+              />
             </div>
           </template>
         </EntityTabShell>
@@ -294,7 +438,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHostDetail } from '../composables/useHostDetail'
 import { useHostLxcConsole } from '../composables/useHostLxcConsole'
@@ -400,13 +544,102 @@ const {
   openUULog,
 } = useHostDetail()
 
-// "Recent commands" KPI card jumps to the Timeline tab pre-filtered to
+type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'automation'
+type ServicesSubTab = 'docker' | 'systeme' | 'processus'
+type MaintenanceSubTab = 'apt' | 'backup'
+type NetworkSubTab = 'reseau-flux' | 'exposition'
+type AutomationSubTab = 'planifiees' | 'taches-personnalisees' | 'timeline' | 'securite'
+
+const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
+  overview: { top: 'overview' },
+  metrics: { top: 'metrics' },
+  services: { top: 'services' },
+  docker: { top: 'services', sub: 'docker' },
+  systeme: { top: 'services', sub: 'systeme' },
+  processus: { top: 'services', sub: 'processus' },
+  maintenance: { top: 'maintenance' },
+  apt: { top: 'maintenance', sub: 'apt' },
+  backup: { top: 'maintenance', sub: 'backup' },
+  network: { top: 'network' },
+  'reseau-flux': { top: 'network', sub: 'reseau-flux' },
+  exposition: { top: 'network', sub: 'exposition' },
+  automation: { top: 'automation' },
+  planifiees: { top: 'automation', sub: 'planifiees' },
+  'taches-personnalisees': { top: 'automation', sub: 'taches-personnalisees' },
+  timeline: { top: 'automation', sub: 'timeline' },
+  securite: { top: 'automation', sub: 'securite' },
+}
+
+const topTab = ref<TopTab>('overview')
+const servicesSubTab = ref<ServicesSubTab>('docker')
+const maintenanceSubTab = ref<MaintenanceSubTab>('apt')
+const networkSubTab = ref<NetworkSubTab>('reseau-flux')
+const automationSubTab = ref<AutomationSubTab>('planifiees')
+const visitedSubTabs = ref(new Set<string>())
+
+function markSubVisited(sub: string): void {
+  if (!visitedSubTabs.value.has(sub)) {
+    const next = new Set(visitedSubTabs.value)
+    next.add(sub)
+    visitedSubTabs.value = next
+  }
+}
+
+function applyTabSelection(tab: string): void {
+  const mapped = TAB_MAPPING[tab]
+  if (!mapped) return
+  topTab.value = mapped.top
+  if (mapped.top === 'services') {
+    const sub = (mapped.sub as ServicesSubTab | undefined) ?? servicesSubTab.value
+    const allowedSub: ServicesSubTab =
+      (sub === 'systeme' || sub === 'processus') && !canRunApt.value ? 'docker' : sub
+    servicesSubTab.value = allowedSub
+    markSubVisited(allowedSub)
+  } else if (mapped.top === 'maintenance') {
+    const sub = (mapped.sub as MaintenanceSubTab | undefined) ?? maintenanceSubTab.value
+    maintenanceSubTab.value = sub
+    markSubVisited(sub)
+  } else if (mapped.top === 'network') {
+    const sub = (mapped.sub as NetworkSubTab | undefined) ?? networkSubTab.value
+    networkSubTab.value = sub
+    markSubVisited(sub)
+  } else if (mapped.top === 'automation') {
+    const sub = (mapped.sub as AutomationSubTab | undefined) ?? automationSubTab.value
+    const allowedSub: AutomationSubTab =
+      sub === 'securite' && !auth.isAdmin ? 'planifiees' : sub
+    automationSubTab.value = allowedSub
+    markSubVisited(allowedSub)
+  }
+}
+
+watch(activeTab, (tab) => {
+  applyTabSelection(tab)
+}, { immediate: true })
+
+function selectTopTab(tab: string): void {
+  activeTab.value = tab
+  applyTabSelection(tab)
+}
+
+function selectSubTab(group: TopTab, sub: string): void {
+  topTab.value = group
+  activeTab.value = sub
+  applyTabSelection(sub)
+}
+
+function navigateToTab(tab: string): void {
+  activeTab.value = tab
+  applyTabSelection(tab)
+}
+
+// "Recent commands" KPI card jumps to the Timeline sub-view pre-filtered to
 // command-type events — the Timeline tab absorbed the standalone Commands
 // tab (same underlying remote_commands data, Timeline already merged it in
 // as one of its type filters plus richer context).
 const timelineRef = ref<{ filterCommands: () => void } | null>(null)
 function goToTimelineCommands(): void {
   activeTab.value = 'timeline'
+  applyTabSelection('timeline')
   nextTick(() => timelineRef.value?.filterCommands())
 }
 
@@ -424,6 +657,9 @@ function watchBackupRun(run: { command_id?: string; profile?: string; status?: s
     output: '',
   })
 }
+
+const aptSecurityUpdates = computed(() => aptStatus.value?.security_updates || 0)
+const aptPendingPackages = computed(() => aptStatus.value?.pending_packages || 0)
 
 // Local SMART is unreadable inside an LXC/VM. When the host has no local disk
 // health but is linked to Proxmox, we surface the hosting node's disk health
@@ -464,22 +700,22 @@ const {
   isAdmin: () => !!auth.isAdmin, proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
 })
 
+function handleOpenConsole(): void {
+  if (hasVncConsole.value) openVncConsole()
+  else if (hasLxcConsole.value) openLxcConsole()
+}
+
 const hostTabs = useHostTabs({
-  isAdmin: () => !!auth.isAdmin,
-  canRunApt,
   aptStatus,
   containers,
   hostActiveIncidents,
   exposureDomainCount,
   customTasksCount,
   tasksCount,
-  hasGuestConsole,
 })
 </script>
 
 <style scoped>
-/* Same horizontal-scroll behaviour as the Proxmox node tabs: with 15+ tabs the
-   bar must scroll on narrow screens instead of wrapping onto several rows. */
 :deep(.host-detail-tabs) {
   flex-wrap: nowrap;
   overflow-x: auto;
