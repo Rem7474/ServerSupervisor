@@ -1,13 +1,7 @@
 <template>
   <div>
-    <PageRefreshBar
-      v-model="autoRefresh"
-      :label="t('scheduledTasks.pageTitle')"
-      :interval-sec="TASKS_REFRESH_SEC"
-      :last-updated-at="lastUpdatedAt"
-    />
     <div class="page-header mb-3">
-      <div class="d-flex align-items-center justify-content-between gap-3">
+      <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-2">
         <div>
           <div class="page-pretitle">
             <router-link
@@ -23,7 +17,13 @@
             {{ t('scheduledTasks.pageTitle') }}
           </h1>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <PageRefreshBar
+            v-model="autoRefresh"
+            :interval-sec="TASKS_REFRESH_SEC"
+            :last-updated-at="lastUpdatedAt"
+            class="mb-0"
+          />
           <button
             v-if="canManage"
             type="button"
@@ -43,11 +43,6 @@
       @update:search="filterText = $event"
     >
       <template #right>
-        <span class="text-muted small">
-          {{ t('scheduledTasks.taskCountLabel', { filtered: filteredTasks.length, total: tasks.length }, tasks.length) }}
-        </span>
-      </template>
-      <template #bottom>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <select
             v-model="filterHost"
@@ -113,6 +108,9 @@
               {{ t('scheduledTasks.failedStatusOption') }}
             </option>
           </select>
+          <span class="text-muted small text-nowrap">
+            {{ t('scheduledTasks.taskCountLabel', { filtered: filteredTasks.length, total: tasks.length }, tasks.length) }}
+          </span>
         </div>
       </template>
     </DataToolbar>
@@ -875,7 +873,8 @@ watch(() => createForm.value.host_id, () => {
 }
 
 .tasks-filter-select {
-  min-width: 150px;
+  width: auto;
+  min-width: 140px;
 }
 
 @media (max-width: 576px) {

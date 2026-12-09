@@ -47,6 +47,13 @@ const (
 	CodeGitProviderError        = "GIT_PROVIDER_ERROR"
 	CodeInvalidGitBaseURL       = "INVALID_GIT_BASE_URL"
 
+	// Uptime SLA and public status page
+	CodeInvalidSLOTarget         = "INVALID_SLO_TARGET"
+	CodeStatusPagePublicName     = "STATUS_PAGE_PUBLIC_NAME"
+	CodeStatusPageTextTooLong    = "STATUS_PAGE_TEXT_TOO_LONG"
+	CodeStatusPageUnknownProbe   = "STATUS_PAGE_UNKNOWN_PROBE"
+	CodeStatusPageDuplicateProbe = "STATUS_PAGE_DUPLICATE_PROBE"
+
 	// Alert rules (internal/services/alertrule)
 	CodeAlertRuleNotFound                = "ALERT_RULE_NOT_FOUND"
 	CodeAlertSourceTypeImmutable         = "ALERT_SOURCE_TYPE_IMMUTABLE"
@@ -122,6 +129,9 @@ const (
 	CodeProxmoxMetricsSourceInvalid   = "PROXMOX_METRICS_SOURCE_INVALID"
 	CodeProxmoxConsoleQemuUnsupported = "PROXMOX_CONSOLE_QEMU_UNSUPPORTED"
 	CodeProxmoxConsoleNotConfigured   = "PROXMOX_CONSOLE_NOT_CONFIGURED"
+	CodeProxmoxVNCQemuOnly            = "PROXMOX_VNC_QEMU_ONLY"
+	CodeProxmoxConsoleAdminOnly       = "PROXMOX_CONSOLE_ADMIN_ONLY"
+	CodeProxmoxGuestNotFound          = "PROXMOX_GUEST_NOT_FOUND"
 	CodeTrackerComposeTargetRequired  = "TRACKER_COMPOSE_TARGET_REQUIRED"
 	CodeTrackerNoInitialCheck         = "TRACKER_NO_INITIAL_CHECK"
 	CodeTrackerWatchOnly              = "TRACKER_WATCH_ONLY"
@@ -129,6 +139,15 @@ const (
 	CodeDiscoveryCIDRInvalid          = "DISCOVERY_CIDR_INVALID"
 	CodeDiscoveryIPv4Only             = "DISCOVERY_IPV4_ONLY"
 	CodeDiscoveryPrefixRange          = "DISCOVERY_PREFIX_RANGE"
+	CodeDiscoveryPrivateOnly          = "DISCOVERY_PRIVATE_ONLY"
+	CodeDiscoverySubnetNotAllowed     = "DISCOVERY_SUBNET_NOT_ALLOWED"
+	CodeDiscoveryIPInvalid            = "DISCOVERY_IP_INVALID"
+	CodeDiscoveryPortsInvalid         = "DISCOVERY_PORTS_INVALID"
+	CodeDiscoveryTooManyPorts         = "DISCOVERY_TOO_MANY_PORTS"
+	CodeDiscoveryAgentUnsupported     = "DISCOVERY_AGENT_UNSUPPORTED"
+	CodeDiscoveryScanDisabled         = "DISCOVERY_SCAN_DISABLED"
+	CodeDiscoverySNMPInvalid          = "DISCOVERY_SNMP_INVALID"
+	CodeDiscoveryJobActive            = "DISCOVERY_JOB_ACTIVE"
 	CodeSettingsWebhookURLInvalid     = "SETTINGS_WEBHOOK_URL_INVALID"
 	CodeSettingsWebhookNotConfigured  = "SETTINGS_WEBHOOK_NOT_CONFIGURED"
 	CodeSettingsWebhookSendFailed     = "SETTINGS_WEBHOOK_SEND_FAILED"
@@ -264,6 +283,27 @@ var ErrorCatalog = map[string]ErrorMessage{
 		"fr": "URL d'instance invalide : elle doit être une URL http(s) avec un hôte, sans identifiants, paramètres, adresse loopback ni lien-local",
 	},
 
+	CodeInvalidSLOTarget: {
+		"en": "the availability objective must be greater than 0 and at most 100 %",
+		"fr": "l'objectif de disponibilité doit être supérieur à 0 et au plus égal à 100 %",
+	},
+	CodeStatusPagePublicName: {
+		"en": "each published service needs a public name of 1 to 80 characters",
+		"fr": "chaque service publié doit avoir un nom public de 1 à 80 caractères",
+	},
+	CodeStatusPageTextTooLong: {
+		"en": "the status page title is limited to 120 characters and its description to 500",
+		"fr": "le titre de la page de statut est limité à 120 caractères et sa description à 500",
+	},
+	CodeStatusPageUnknownProbe: {
+		"en": "a published service refers to a probe that does not exist",
+		"fr": "un service publié fait référence à une sonde inexistante",
+	},
+	CodeStatusPageDuplicateProbe: {
+		"en": "a probe can only be published once",
+		"fr": "une sonde ne peut être publiée qu'une seule fois",
+	},
+
 	CodeAlertRuleNotFound:             {"en": "alert rule not found", "fr": "règle d'alerte introuvable"},
 	CodeAlertSourceTypeImmutable:      {"en": "changing source_type is not allowed", "fr": "le changement de source_type n'est pas autorisé"},
 	CodeAlertIncidentResolveFailed:    {"en": "rule updated, but resolving its open incidents failed", "fr": "règle mise à jour, mais échec de résolution des incidents ouverts"},
@@ -337,8 +377,11 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeScheduledTaskCronInvalid:      {"en": "invalid cron expression: {reason}", "fr": "expression cron invalide : {reason}"},
 	CodeProxmoxLinkStatusInvalid:      {"en": "invalid status: must be suggested, confirmed or ignored", "fr": "status invalide : doit être suggested, confirmed ou ignored"},
 	CodeProxmoxMetricsSourceInvalid:   {"en": "invalid metrics_source: must be auto, agent or proxmox", "fr": "metrics_source invalide : doit être auto, agent ou proxmox"},
-	CodeProxmoxConsoleQemuUnsupported: {"en": "console is not available for QEMU VMs yet", "fr": "console non disponible pour les VM QEMU pour le moment"},
+	CodeProxmoxConsoleQemuUnsupported: {"en": "the terminal console is for LXC containers: use the VNC console for QEMU VMs", "fr": "la console terminal est réservée aux conteneurs LXC : utilisez la console VNC pour les VM QEMU"},
 	CodeProxmoxConsoleNotConfigured:   {"en": "PVE console is not configured for this connection: credentials required", "fr": "console PVE non configurée pour cette connexion : identifiants requis"},
+	CodeProxmoxVNCQemuOnly:            {"en": "the VNC console is only available for QEMU VMs", "fr": "la console VNC n'est disponible que pour les VM QEMU"},
+	CodeProxmoxConsoleAdminOnly:       {"en": "the Proxmox console is restricted to administrators", "fr": "la console Proxmox est réservée aux administrateurs"},
+	CodeProxmoxGuestNotFound:          {"en": "Proxmox guest not found", "fr": "invité Proxmox introuvable"},
 	CodeTrackerComposeTargetRequired:  {"en": "compose mode: configure a target VM and a compose project to trigger manually", "fr": "mode compose : configurez une VM cible et un projet compose pour déclencher manuellement"},
 	CodeTrackerNoInitialCheck:         {"en": "no initial check has run yet: wait for the next polling cycle before triggering manually", "fr": "aucune vérification initiale effectuée — attendez le prochain cycle de polling avant de déclencher manuellement"},
 	CodeTrackerWatchOnly:              {"en": "tracker is watch-only: configure a target VM and a task to trigger manually", "fr": "tracker en mode surveillance seule — configurez une VM cible et une tâche pour déclencher manuellement"},
@@ -348,6 +391,15 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeSettingsWebhookURLInvalid:     {"en": "invalid {provider} webhook URL: it must be an https URL that does not target a local or private address", "fr": "URL de webhook {provider} invalide : elle doit être en https et ne pas cibler une adresse locale ou privée"},
 	CodeSettingsWebhookNotConfigured:  {"en": "{provider} webhook URL not configured", "fr": "URL de webhook {provider} non configurée"},
 	CodeSettingsWebhookSendFailed:     {"en": "could not send the {provider} test message: {reason}", "fr": "échec de l'envoi du message de test {provider} : {reason}"},
+	CodeDiscoveryPrivateOnly:          {"en": "only private IPv4 addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) can be probed", "fr": "seules les adresses IPv4 privées (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) peuvent être sondées"},
+	CodeDiscoverySubnetNotAllowed:     {"en": "{target} is outside the subnets allowed for active discovery ({allowed})", "fr": "{target} est hors des sous-réseaux autorisés pour la découverte active ({allowed})"},
+	CodeDiscoveryIPInvalid:            {"en": "invalid IPv4 address", "fr": "adresse IPv4 invalide"},
+	CodeDiscoveryPortsInvalid:         {"en": "invalid port list near \"{value}\": use ports (1-65535) and ranges such as 22,80,8000-8100", "fr": "liste de ports invalide près de « {value} » : utilisez des ports (1-65535) et des plages comme 22,80,8000-8100"},
+	CodeDiscoveryTooManyPorts:         {"en": "too many ports: {max} at most per scan", "fr": "trop de ports : {max} au maximum par scan"},
+	CodeDiscoveryAgentUnsupported:     {"en": "this host's agent does not support network discovery: update the agent", "fr": "l'agent de cet hôte ne prend pas en charge la découverte réseau : mettez l'agent à jour"},
+	CodeDiscoveryScanDisabled:         {"en": "active scanning is disabled on this agent: set allow_network_scan: true in its configuration", "fr": "le scan actif est désactivé sur cet agent : ajoutez allow_network_scan: true à sa configuration"},
+	CodeDiscoverySNMPInvalid:          {"en": "invalid or missing SNMP parameter: {field}", "fr": "paramètre SNMP invalide ou manquant : {field}"},
+	CodeDiscoveryJobActive:            {"en": "a discovery job is already running on this agent: wait for it to finish or cancel it", "fr": "une découverte est déjà en cours sur cet agent : attendez sa fin ou annulez-la"},
 	CodeAPIKeyInvalid:                 {"en": "invalid API key", "fr": "clé API invalide"},
 	CodeAPIKeyExpired:                 {"en": "API key expired", "fr": "clé API expirée"},
 	CodeAPIKeyRevoked:                 {"en": "API key revoked", "fr": "clé API révoquée"},

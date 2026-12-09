@@ -28,57 +28,35 @@
       @dismiss-stale-alert="dataStaleAlert = false"
     />
 
-    <!-- Tabs -->
-    <ul class="nav nav-tabs mb-4">
-      <li class="nav-item">
-        <a
-          class="nav-link"
-          :class="{ active: activeTab === 'containers' }"
-          href="#"
-          @click.prevent="activeTab = 'containers'"
-        >
-          {{ t('docker.containersTab') }}
-          <span class="badge bg-azure-lt text-azure ms-1">{{ containers.length }}</span>
-          <span
-            v-if="runningCount > 0"
-            class="badge bg-success-lt text-success ms-1"
-          >{{ t('docker.runningCountBadge', { count: runningCount }, runningCount) }}</span>
-        </a>
-      </li>
-      <li class="nav-item">
-        <a
-          class="nav-link"
-          :class="{ active: activeTab === 'compose' }"
-          href="#"
-          @click.prevent="activeTab = 'compose'"
-        >
-          {{ t('docker.composeProjectsTab') }}
-          <span class="badge bg-azure-lt text-azure ms-1">{{ composeProjects.length }}</span>
-        </a>
-      </li>
-    </ul>
-
     <div class="side-layout">
       <div class="side-main">
-        <DockerContainersTab
-          v-if="activeTab === 'containers'"
-          :containers="containers"
-          :version-comparisons="versionComparisons"
-          :can-run-docker="canRunDocker"
-          :action-loading="dockerActionLoading"
-          :bulk-action-loading="bulkActionLoading"
-          @container-action="handleContainerAction"
-          @bulk-container-action="handleBulkContainerAction"
-        />
-        <ComposeProjectsTab
-          v-if="activeTab === 'compose'"
-          :compose-projects="composeProjects"
-          :containers="containers"
-          :version-comparisons="versionComparisons"
-          :can-run-docker="canRunDocker"
-          :action-loading="composeActionLoading"
-          @compose-action="handleComposeAction"
-        />
+        <EntityTabShell
+          v-model="activeTab"
+          :tabs="dockerTabs"
+          nav-margin-class="mb-4"
+        >
+          <template #containers>
+            <DockerContainersTab
+              :containers="containers"
+              :version-comparisons="versionComparisons"
+              :can-run-docker="canRunDocker"
+              :action-loading="dockerActionLoading"
+              :bulk-action-loading="bulkActionLoading"
+              @container-action="handleContainerAction"
+              @bulk-container-action="handleBulkContainerAction"
+            />
+          </template>
+          <template #compose>
+            <ComposeProjectsTab
+              :compose-projects="composeProjects"
+              :containers="containers"
+              :version-comparisons="versionComparisons"
+              :can-run-docker="canRunDocker"
+              :action-loading="composeActionLoading"
+              @compose-action="handleComposeAction"
+            />
+          </template>
+        </EntityTabShell>
       </div>
 
       <CommandLogPanel
@@ -95,9 +73,11 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '../composables/useLocalStorage'
 import WsStatusBar from '../components/WsStatusBar.vue'
+import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'
 import DockerContainersTab from '../components/docker/DockerContainersTab.vue'
 import ComposeProjectsTab from '../components/docker/ComposeProjectsTab.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
@@ -128,4 +108,24 @@ const {
   dataStaleAlert,
   reconnect,
 } = useDocker()
+
+const dockerTabs = computed<EntityTab[]>(() => [
+  {
+    key: 'containers',
+    label: t('docker.containersTab'),
+    badges: [
+      { value: containers.value.length, badgeClass: 'badge bg-azure-lt text-azure ms-1' },
+      ...(runningCount.value > 0
+        ? [{ value: t('docker.runningCountBadge', { count: runningCount.value }, runningCount.value), badgeClass: 'badge bg-success-lt text-success ms-1' }]
+        : []),
+    ],
+  },
+  {
+    key: 'compose',
+    label: t('docker.composeProjectsTab'),
+    badges: [
+      { value: composeProjects.value.length, badgeClass: 'badge bg-azure-lt text-azure ms-1' },
+    ],
+  },
+])
 </script>

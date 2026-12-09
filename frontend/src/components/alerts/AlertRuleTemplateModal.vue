@@ -2,8 +2,7 @@
   <div v-if="visible">
     <div
       ref="modalRef"
-      class="modal modal-blur fade show"
-      style="display: block"
+      class="modal modal-blur fade show d-block"
       tabindex="-1"
       role="dialog"
       aria-modal="true"

@@ -321,6 +321,8 @@
   "consoleTabLabel": "Console",
   "consoleTabDescription": "Shell interactif sur le conteneur LXC lié (via Proxmox).",
   "consoleTabOpen": "Ouvrir la console",
+  "consoleTabVncDescription": "Écran graphique de la VM QEMU liée (VNC via Proxmox).",
+  "consoleTabOpenVnc": "Ouvrir la console VNC",
   "metricsTabLabel": "Métriques",
   "backupTabLabel": "Sauvegardes",
   "networkTrafficTabLabel": "Trafic réseau",
@@ -346,5 +348,13 @@
   "deleteProxmoxLinkConfirmMessage": "Le lien entre cet hôte et sa VM/LXC Proxmox sera supprimé. Les métriques basculeront sur la source agent (si disponible).",
   "revokePermissionConfirmTitle": "Révoquer la permission",
   "revokePermissionConfirmMessage": "{username} n'aura plus accès à cet hôte.",
-  "tagsListAriaLabel": "Tags de l'hôte"
+  "tagsListAriaLabel": "Tags de l'hôte",
+  "metricsDisksTabLabel": "Métriques & Disques",
+  "servicesTabLabel": "Services & Conteneurs",
+  "maintenanceTabLabel": "Maintenance",
+  "networkExposureTabLabel": "Réseau & Exposition",
+  "automationTabLabel": "Automatisation & Activité",
+  "networkFlowsPillLabel": "Flux réseau",
+  "customTasksPillLabel": "Tâches perso",
+  "consoleVncButtonLabel": "Console VNC"
 }

@@ -6,41 +6,37 @@
     :search-placeholder="t('docker.searchProjectPlaceholder')"
     @update:search="composeSearchInput = $event"
   >
-    <template #bottom>
-      <div class="row g-3">
-        <div class="col-6 col-md-6 col-lg-3">
-          <select
-            v-model="composeHostFilter"
-            class="form-select"
+    <template #right>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <select
+          v-model="composeHostFilter"
+          class="form-select form-select-sm compose-filter-select"
+        >
+          <option value="">
+            {{ t('docker.allHosts') }}
+          </option>
+          <option
+            v-for="h in uniqueHosts"
+            :key="h"
+            :value="h"
           >
-            <option value="">
-              {{ t('docker.allHosts') }}
-            </option>
-            <option
-              v-for="h in uniqueHosts"
-              :key="h"
-              :value="h"
-            >
-              {{ h }}
-            </option>
-          </select>
-        </div>
-        <div class="col-6 col-md-6 col-lg-3">
-          <select
-            v-model="composeStateFilter"
-            class="form-select"
-          >
-            <option value="">
-              {{ t('docker.allStates') }}
-            </option>
-            <option value="running">
-              {{ t('docker.running') }}
-            </option>
-            <option value="stopped">
-              {{ t('docker.stopped') }}
-            </option>
-          </select>
-        </div>
+            {{ h }}
+          </option>
+        </select>
+        <select
+          v-model="composeStateFilter"
+          class="form-select form-select-sm compose-filter-select"
+        >
+          <option value="">
+            {{ t('docker.allStates') }}
+          </option>
+          <option value="running">
+            {{ t('docker.running') }}
+          </option>
+          <option value="stopped">
+            {{ t('docker.stopped') }}
+          </option>
+        </select>
       </div>
     </template>
   </DataToolbar>
@@ -337,8 +333,7 @@
               </div>
               <pre
                 v-if="selectedProject.raw_config"
-                class="m-0 p-3 small"
-                style="max-height: 60vh; overflow-y: auto; background: var(--ss-panel-solid-darker); color: var(--ss-text-on-dark); border-radius: 0 0 4px 0;"
+                class="m-0 p-3 small compose-raw-config"
               >{{ selectedProject.raw_config }}</pre>
               <EmptyState
                 v-else
@@ -563,3 +558,18 @@ async function runTracker(vc: VersionComparison, project?: ComposeProject): Prom
   }
 }
 </script>
+
+<style scoped>
+.compose-filter-select {
+  width: auto;
+  min-width: 140px;
+}
+
+.compose-raw-config {
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--ss-panel-solid-darker);
+  color: var(--ss-text-on-dark);
+  border-radius: 0 0 4px 0;
+}
+</style>

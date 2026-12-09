@@ -5,6 +5,19 @@ import { setLocale } from '../i18n'
 
 const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }))
 vi.mock('../composables/useGlobalToast', () => ({ addToast }))
+vi.mock('../components/proxmox/ProxmoxVncConsole.vue', () => ({
+  __esModule: true,
+  default: defineComponent({
+    name: 'ProxmoxVncConsoleStub',
+    props: { guestId: { type: String, default: '' }, guestName: { type: String, default: '' }, show: Boolean },
+    emits: ['close'],
+    setup(props, { emit }) {
+      return () => h('div', { class: 'vnc-stub', 'data-guest': props.guestId, 'data-show': String(props.show) }, [
+        h('button', { class: 'vnc-stub-close', onClick: () => emit('close') }),
+      ])
+    },
+  }),
+}))
 vi.mock('../components/proxmox/ProxmoxConsole.vue', () => ({
   __esModule: true,
   default: defineComponent({
@@ -266,6 +279,19 @@ describe('HostDetailView — overview KPIs and alerts', () => {
     expect(api.activeTab.value).toBe('apt')
   })
 
+  it('shows the vital-metrics strip (CPU, RAM, Disk, Uptime) when metrics are available', () => {
+    const api = baseUseHostDetail()
+    api.effectiveMetrics = ref({ cpu_usage_percent: 42.5, memory_percent: 78.2, uptime: 90000 } as never)
+    api.diskMetrics = ref([{ mount_point: '/', used_percent: 91.3, used_gb: 91, size_gb: 100 }] as never)
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+
+    expect(wrapper.text()).toContain('42.5%')
+    expect(wrapper.text()).toContain('78.2%')
+    expect(wrapper.text()).toContain('91.3%')
+    expect(wrapper.text()).toContain('1j 1h')
+  })
+
   it('shows the no-active-alerts empty state, then a real incident row', () => {
     const empty = mount(HostDetailView, { global: { stubs } })
     expect(empty.text()).toContain('Aucune alerte active sur cet hôte.')
@@ -288,7 +314,7 @@ describe('HostDetailView — overview KPIs and alerts', () => {
 })
 
 describe('HostDetailView — tabs', () => {
-  it('shows badges for incidents, docker containers, apt security updates, custom/scheduled tasks', () => {
+  it('renders 6 clean top-level tabs and shows harmonized badges', () => {
     const api = baseUseHostDetail()
     api.hostActiveIncidents = ref([{ id: 'i1' }] as never)
     api.containers = ref([{ state: 'running' }] as never)
@@ -297,49 +323,68 @@ describe('HostDetailView — tabs', () => {
     api.tasksCount = ref(7)
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
+    const navTabs = wrapper.findAll('.nav-tabs .nav-link')
+    expect(navTabs).toHaveLength(6)
     const navText = wrapper.find('.nav-tabs').text()
     expect(navText).toContain('1')
     expect(navText).toContain('5')
-    expect(navText).toContain('4')
-    expect(navText).toContain('7')
+    expect(navText).toContain('11')
   })
 
-  it('shows the Système/Processus tabs only when canRunApt is true', () => {
+  it('shows the Système/Processus sub-pills only when canRunApt is true', () => {
     const api = baseUseHostDetail()
     api.canRunApt = ref(false)
+    api.activeTab = ref('services')
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
-    expect(wrapper.find('.nav-tabs').text()).not.toContain('Système')
+    expect(wrapper.text()).not.toContain('Système')
+    expect(wrapper.text()).not.toContain('Processus')
   })
 
-  it('shows the Permissions tab only for admins', () => {
+  it('shows the Permissions sub-pill only for admins', () => {
+    const apiNonAdmin = baseUseHostDetail()
+    apiNonAdmin.activeTab = ref('automation')
+    useHostDetailMock.mockReturnValue(apiNonAdmin)
     const nonAdmin = mount(HostDetailView, { global: { stubs } })
-    expect(nonAdmin.find('.nav-tabs').text()).not.toContain('Permissions')
+    expect(nonAdmin.text()).not.toContain('Permissions')
 
     const api = baseUseHostDetail()
     api.auth = reactive({ isAdmin: true, username: 'alice' })
+    api.activeTab = ref('automation')
     useHostDetailMock.mockReturnValue(api)
     const admin = mount(HostDetailView, { global: { stubs } })
-    expect(admin.find('.nav-tabs').text()).toContain('Permissions')
+    expect(admin.text()).toContain('Permissions')
   })
 
-  it('shows the Console tab only for an admin on a host confirmed-linked to an LXC guest', () => {
+  it('maps legacy deep-link tab keys to the right grouped top-level tab and sub-pill', () => {
+    const api = baseUseHostDetail()
+    api.activeTab = ref('docker')
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+    const activeTopTab = wrapper.find('.nav-tabs .nav-link.active')
+    expect(activeTopTab.text()).toContain('Services & Conteneurs')
+  })
+
+  it('shows the Console header action button (not a tab) only for an admin on a confirmed-linked Proxmox guest', () => {
     const linked = { status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', guest_name: 'ct-web', node_name: 'pve1', vmid: 101 }
-    const tabsFor = (isAdmin: boolean, link: AnyRecord | null) => {
+    const headerTextFor = (isAdmin: boolean, link: AnyRecord | null) => {
       const api = baseUseHostDetail()
       api.auth = reactive({ isAdmin, username: 'alice' })
       api.proxmoxLink = ref(link)
       useHostDetailMock.mockReturnValue(api)
-      return mount(HostDetailView, { global: { stubs } }).find('.nav-tabs').text()
+      const wrapper = mount(HostDetailView, { global: { stubs } })
+      expect(wrapper.find('.nav-tabs').text()).not.toContain('Console')
+      return wrapper.find('.page-header').text()
     }
-    expect(tabsFor(true, linked)).toContain('Console')
-    expect(tabsFor(false, linked)).not.toContain('Console')
-    expect(tabsFor(true, { ...linked, status: 'suggested' })).not.toContain('Console')
-    expect(tabsFor(true, { ...linked, guest_type: 'qemu' })).not.toContain('Console')
-    expect(tabsFor(true, null)).not.toContain('Console')
+    expect(headerTextFor(true, linked)).toContain('Console')
+    expect(headerTextFor(false, linked)).not.toContain('Console')
+    expect(headerTextFor(true, { ...linked, status: 'suggested' })).not.toContain('Console')
+    expect(headerTextFor(true, { ...linked, guest_type: 'vm' })).toContain('Console VNC')
+    expect(headerTextFor(false, { ...linked, guest_type: 'vm' })).not.toContain('Console')
+    expect(headerTextFor(true, null)).not.toContain('Console')
   })
 
-  it('opens the linked guest console when the Console tab is selected, and reopens it from the button after a close', async () => {
+  it('opens the linked LXC guest console from the header Console button, and reopens it after a close', async () => {
     const api = baseUseHostDetail()
     api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', guest_name: 'ct-web', node_name: 'pve1', vmid: 101 })
@@ -347,19 +392,20 @@ describe('HostDetailView — tabs', () => {
     const wrapper = mount(HostDetailView, { global: { stubs } })
     expect(wrapper.find('.console-stub').exists()).toBe(false)
 
-    api.activeTab.value = 'console'
+    const consoleButton = wrapper.findAll('.page-header button').find((b) => b.text().includes('Console'))!
+    await consoleButton.trigger('click')
     await nextTick()
     await flushPromises()
     const panel = wrapper.find('.console-stub')
     expect(panel.attributes('data-guest')).toBe('g1')
     expect(panel.attributes('data-show')).toBe('true')
+    expect(consoleButton.attributes('disabled')).toBeDefined()
 
     await wrapper.find('.console-stub-close').trigger('click')
     expect(wrapper.find('.console-stub').attributes('data-show')).toBe('false')
+    expect(consoleButton.attributes('disabled')).toBeUndefined()
 
-    const openButton = wrapper.findAll('button').find((b) => b.text() === 'Ouvrir la console')!
-    expect(openButton.attributes('disabled')).toBeUndefined()
-    await openButton.trigger('click')
+    await consoleButton.trigger('click')
     expect(wrapper.find('.console-stub').attributes('data-show')).toBe('true')
   })
 
@@ -370,7 +416,8 @@ describe('HostDetailView — tabs', () => {
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
 
-    api.activeTab.value = 'console'
+    const consoleButton = wrapper.findAll('.page-header button').find((b) => b.text().includes('Console'))!
+    await consoleButton.trigger('click')
     await nextTick()
     await flushPromises()
     expect(wrapper.findAll('.console-stub')).toHaveLength(1)
@@ -404,7 +451,8 @@ describe('HostDetailView — tabs', () => {
 
     api.showConsole.value = true
     await nextTick()
-    api.activeTab.value = 'console'
+    const consoleButton = wrapper.findAll('.page-header button').find((b) => b.text().includes('Console'))!
+    await consoleButton.trigger('click')
     await nextTick()
     await flushPromises()
     expect(wrapper.find('.console-stub').attributes('data-terminal')).toBe('true')
@@ -415,7 +463,29 @@ describe('HostDetailView — tabs', () => {
     expect(wrapper.find('.console-stub').attributes('data-terminal')).toBe('false')
   })
 
-  it('does not mount a console for a non-admin even if the Console tab key is active', async () => {
+  it('opens the VNC dialog from the header Console VNC button of a host linked to a QEMU VM, without the LXC terminal', async () => {
+    const api = baseUseHostDetail()
+    api.auth = reactive({ isAdmin: true, username: 'alice' })
+    api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'vm', guest_id: 'g9', guest_name: 'win11', node_name: 'pve1', vmid: 100 })
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+
+    expect(wrapper.find('.vnc-stub').exists()).toBe(false)
+    expect(wrapper.find('.console-stub').exists()).toBe(false)
+
+    const openButton = wrapper.findAll('.page-header button').find((b) => b.text().includes('Console VNC'))!
+    await openButton.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.vnc-stub').attributes('data-guest')).toBe('g9')
+    expect(wrapper.find('.vnc-stub').attributes('data-show')).toBe('true')
+    expect(openButton.attributes('disabled')).toBeDefined()
+
+    await wrapper.find('.vnc-stub-close').trigger('click')
+    expect(wrapper.find('.vnc-stub').attributes('data-show')).toBe('false')
+    expect(wrapper.find('.console-stub').exists()).toBe(false)
+  })
+
+  it('does not mount a console for a non-admin even if the legacy console tab key is active', async () => {
     const api = baseUseHostDetail()
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', node_name: 'pve1', vmid: 101 })
     useHostDetailMock.mockReturnValue(api)

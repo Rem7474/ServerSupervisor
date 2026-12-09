@@ -22,8 +22,10 @@ import { runbooksApi } from './runbooks'
 import { dashboardApi } from './dashboard'
 import { backupApi } from './backup'
 import { maintenanceApi } from './maintenance'
+import { statusPageApi } from './statusPage'
 import { apiKeysApi } from './apiKeys'
 import { hostGroupsApi } from './hostGroups'
+import { discoveryApi } from './discovery'
 
 // Re-export shared helpers/types so `import api, { getApiErrorMessage } from '../api'`
 // and type imports keep resolving.
@@ -54,6 +56,8 @@ export default {
   ...dashboardApi,
   ...backupApi,
   ...maintenanceApi,
+  ...statusPageApi,
   ...apiKeysApi,
   ...hostGroupsApi,
+  ...discoveryApi,
 }

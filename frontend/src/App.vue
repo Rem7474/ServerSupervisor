@@ -6,239 +6,259 @@
       class="skip-link visually-hidden-focusable"
     >{{ t('common.skipToContent') }}</a>
 
-    <!-- Sidebar + Main -->
-    <div v-if="auth.isAuthenticated">
-      <!-- Row 1: brand + global status/actions (always visible, never collapses) -->
-      <header class="navbar navbar-expand-md navbar-dark">
-        <div class="container-xl flex-nowrap">
+    <!-- Authenticated app shell: dark vertical sidebar + page-wrapper -->
+    <template v-if="auth.isAuthenticated && !isStandalone">
+      <aside
+        class="navbar navbar-vertical navbar-expand-lg app-sidebar"
+        data-bs-theme="dark"
+      >
+        <div class="container-fluid">
           <button
             class="navbar-toggler"
             type="button"
             :aria-label="t('common.openNavMenu')"
-            aria-controls="navbar-menu"
+            aria-controls="sidebar-menu"
             :aria-expanded="navbarOpen"
             @click="navbarOpen = !navbarOpen"
           >
             <span class="navbar-toggler-icon" />
           </button>
+
           <router-link
             to="/"
             class="navbar-brand navbar-brand-autodark text-truncate"
           >
-            <IconServer class="icon me-sm-2" />
-            <span class="d-none d-sm-inline">ServerSupervisor</span>
+            <IconServer
+              :size="24"
+              class="icon me-2"
+            />
+            <span>ServerSupervisor</span>
           </router-link>
 
-          <span
-            v-if="hostsDownCount > 0"
-            class="badge bg-danger-lt text-danger ms-2 py-2 hosts-down-badge d-none d-md-inline-flex align-items-center"
+          <nav
+            id="sidebar-menu"
+            :aria-label="t('common.mainNavigation')"
+            :class="['collapse navbar-collapse', { show: navbarOpen }]"
           >
-            <IconAlertTriangle class="icon icon-sm me-1" />
-            {{ hostsDownCount }} {{ t('common.offlineBadge') }}
-          </span>
+            <ul class="navbar-nav pt-lg-2 pb-3">
+              <!-- Promoted 1-click top-level links (Dashboard, Alerts) -->
+              <li
+                v-for="item in sidebarNav.primary"
+                :key="item.to"
+                class="nav-item"
+                :class="{ active: isItemActive(item.to) }"
+              >
+                <router-link
+                  :to="item.to"
+                  class="nav-link"
+                  :class="{ active: isItemActive(item.to) }"
+                  :aria-current="isItemActive(item.to) ? 'page' : undefined"
+                >
+                  <span class="nav-link-icon d-inline-flex align-items-center">
+                    <component
+                      :is="item.icon"
+                      :size="16"
+                      class="icon"
+                    />
+                  </span>
+                  <span class="nav-link-title">{{ item.label }}</span>
+                </router-link>
+              </li>
 
-          <div class="navbar-nav flex-row order-last">
-            <div class="nav-item d-flex flex-row align-items-center gap-2">
+              <!-- Grouped intent sections (1-click links, no dropdown friction) -->
+              <template
+                v-for="group in sidebarNav.groups"
+                :key="group.key"
+              >
+                <li
+                  class="nav-section-title"
+                  role="presentation"
+                >
+                  {{ group.label }}
+                </li>
+                <li
+                  v-for="item in group.items"
+                  :key="item.to"
+                  class="nav-item"
+                  :class="{ active: isItemActive(item.to) }"
+                >
+                  <router-link
+                    :to="item.to"
+                    class="nav-link"
+                    :class="{ active: isItemActive(item.to) }"
+                    :aria-current="isItemActive(item.to) ? 'page' : undefined"
+                  >
+                    <span class="nav-link-icon d-inline-flex align-items-center">
+                      <component
+                        :is="item.icon"
+                        :size="16"
+                        class="icon"
+                      />
+                    </span>
+                    <span class="nav-link-title">{{ item.label }}</span>
+                    <span
+                      v-if="item.to === '/proxmox' && suggestedProxmoxLinksCount > 0"
+                      class="badge bg-azure-lt text-azure ms-auto"
+                      :title="t('common.proxmoxSuggestedLinks', { count: suggestedProxmoxLinksCount }, suggestedProxmoxLinksCount)"
+                    >{{ suggestedProxmoxLinksCount }}</span>
+                  </router-link>
+                </li>
+              </template>
+            </ul>
+          </nav>
+        </div>
+      </aside>
+
+      <div class="page-wrapper">
+        <!-- Slim top utility header -->
+        <header class="navbar d-print-none app-topbar">
+          <div class="container-xl flex-nowrap gap-2">
+            <!-- Left: command palette search trigger + offline hosts alert pill -->
+            <div class="d-flex align-items-center gap-2 min-w-0">
               <button
                 type="button"
-                class="btn btn-outline-secondary d-none d-sm-flex align-items-center gap-2 command-palette-trigger"
+                class="topbar-search-btn d-none d-sm-inline-flex align-items-center gap-2"
                 :title="t('common.searchShortcut')"
+                @click="paletteToggle"
+              >
+                <IconSearch
+                  :size="16"
+                  class="icon flex-shrink-0 topbar-search-icon"
+                />
+                <span class="topbar-search-placeholder text-truncate">{{ t('common.search') }}</span>
+                <kbd class="ms-auto topbar-kbd">Ctrl K</kbd>
+              </button>
+              <button
+                type="button"
+                class="btn btn-icon topbar-icon-btn d-sm-none"
+                :aria-label="t('common.searchAriaLabel')"
                 @click="paletteToggle"
               >
                 <IconSearch
                   :size="16"
                   class="icon"
                 />
-                <span class="text-secondary small">{{ t('common.search') }}</span>
-                <kbd class="ms-2">Ctrl K</kbd>
               </button>
-              <button
-                type="button"
-                class="btn btn-icon d-sm-none"
-                :aria-label="t('common.searchAriaLabel')"
-                @click="paletteToggle"
+              <router-link
+                v-if="hostsDownCount > 0"
+                to="/?status=offline"
+                class="badge bg-danger-lt text-danger hosts-down-badge d-inline-flex align-items-center text-decoration-none"
               >
-                <IconSearch :size="16" />
-              </button>
-              <NotificationBell />
-              <div
-                ref="userMenuRef"
-                class="position-relative user-menu"
-              >
-                <button
-                  class="btn btn-outline-secondary d-flex align-items-center px-2 px-sm-3"
-                  @click="toggleUserMenu"
-                >
-                  <span class="avatar avatar-sm bg-secondary-lt d-none d-sm-flex me-sm-2">
-                    {{ auth.username?.slice(0, 2).toUpperCase() }}
-                  </span>
-                  <span class="d-none d-md-inline me-2">{{ auth.username }}</span>
-                  <IconUser
-                    :size="16"
-                    class="d-sm-none"
-                  />
-                  <span class="caret d-none d-sm-inline" />
-                </button>
+                <IconAlertTriangle
+                  :size="14"
+                  class="icon icon-sm me-1"
+                />
+                {{ hostsDownCount }} {{ t('common.offlineBadge') }}
+              </router-link>
+            </div>
 
+            <!-- Right: notifications + user account -->
+            <div class="navbar-nav flex-row order-last ms-auto">
+              <div class="nav-item d-flex flex-row align-items-center gap-2">
+                <NotificationBell />
                 <div
-                  v-if="userMenuOpen"
-                  class="dropdown-menu dropdown-menu-end show user-dropdown"
+                  ref="userMenuRef"
+                  class="position-relative user-menu"
                 >
-                  <div class="dropdown-header">
-                    {{ t('common.account') }}
-                  </div>
-                  <div class="dropdown-item text-secondary small">
-                    {{ t('common.role', { role: auth.role || t('common.roleUnknown') }) }}
-                  </div>
-                  <div class="dropdown-item d-flex align-items-center justify-content-between">
-                    <span class="text-secondary small">{{ t('common.language') }}</span>
-                    <LocaleSwitcher />
-                  </div>
-                  <div class="dropdown-divider" />
-                  <router-link
-                    to="/account"
-                    class="dropdown-item"
-                    @click="userMenuOpen = false"
-                  >
-                    {{ t('common.myAccount') }}
-                  </router-link>
-                  <div class="dropdown-divider" />
                   <button
-                    class="dropdown-item text-danger"
-                    @click="handleLogout"
+                    type="button"
+                    class="btn topbar-user-btn d-inline-flex align-items-center gap-2"
+                    :aria-expanded="userMenuOpen"
+                    aria-haspopup="menu"
+                    @click="toggleUserMenu"
                   >
-                    {{ t('common.logout') }}
+                    <span class="avatar avatar-xs rounded-circle bg-primary-lt text-primary fw-semibold topbar-user-avatar">
+                      {{ auth.username?.slice(0, 2).toUpperCase() }}
+                    </span>
+                    <span class="d-none d-md-inline topbar-user-name">{{ auth.username }}</span>
+                    <IconChevronDown
+                      :size="14"
+                      class="icon d-none d-sm-inline topbar-user-chevron"
+                      :class="{ 'is-open': userMenuOpen }"
+                    />
                   </button>
+
+                  <div
+                    v-if="userMenuOpen"
+                    class="dropdown-menu dropdown-menu-end show user-dropdown"
+                    role="menu"
+                  >
+                    <div class="px-3 py-2 border-bottom">
+                      <div class="fw-semibold text-body small">
+                        {{ auth.username }}
+                      </div>
+                      <div class="text-secondary small">
+                        {{ t('common.role', { role: auth.role || t('common.roleUnknown') }) }}
+                      </div>
+                    </div>
+                    <div class="px-3 py-2 d-flex align-items-center justify-content-between border-bottom">
+                      <span class="text-secondary small">{{ t('common.language') }}</span>
+                      <LocaleSwitcher />
+                    </div>
+                    <router-link
+                      to="/account"
+                      class="dropdown-item d-flex align-items-center gap-2"
+                      role="menuitem"
+                      @click="userMenuOpen = false"
+                    >
+                      <IconUser
+                        :size="16"
+                        class="icon text-secondary"
+                      />
+                      {{ t('common.myAccount') }}
+                    </router-link>
+                    <div class="dropdown-divider my-1" />
+                    <button
+                      type="button"
+                      class="dropdown-item text-danger d-flex align-items-center gap-2"
+                      role="menuitem"
+                      @click="handleLogout"
+                    >
+                      <IconLogout
+                        :size="16"
+                        class="icon"
+                      />
+                      {{ t('common.logout') }}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+        </header>
+
+        <!-- Offline / server-unreachable banner -->
+        <div
+          v-if="!isOnline || serverUnreachable"
+          class="alert alert-warning alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-network-alert"
+          role="alert"
+        >
+          <div class="container-xl d-flex align-items-center gap-2">
+            <IconAlertTriangle
+              :size="24"
+              class="icon flex-shrink-0"
+            />
+            <span v-if="!isOnline">{{ t('common.offlineNetwork') }}</span>
+            <span v-else>{{ t('common.serverUnreachable') }}</span>
+          </div>
         </div>
-      </header>
 
-      <!-- Row 2: the 6 intent sections (config/navigation.ts) — collapses on mobile.
-           navbar-expand-md only switches #navbar-menu's *internal* collapse
-           behavior; it doesn't hide this <header> itself below md, so with
-           navbarOpen false (default) this row used to stay in the flow as
-           an empty second bar (its own Tabler padding/border, no content)
-           until the burger was clicked. Toggle the header's own visibility
-           directly below md instead of relying on .collapse alone. -->
-      <header
-        class="navbar navbar-expand-md navbar-light navbar-secondary"
-        :class="navbarOpen ? 'd-flex' : 'd-none d-md-flex'"
-      >
-        <div class="container-xl">
-          <nav
-            id="navbar-menu"
-            :aria-label="t('common.mainNavigation')"
-            :class="['collapse navbar-collapse', { show: navbarOpen }]"
-          >
-            <ul class="navbar-nav">
-              <!-- Offline-hosts badge (mobile: row 1's copy is hidden below md) -->
-              <li
-                v-if="hostsDownCount > 0"
-                class="nav-item d-flex d-md-none align-items-center"
-              >
-                <span class="badge bg-danger-lt text-danger ms-2 py-2 hosts-down-badge">
-                  <IconAlertTriangle class="icon icon-sm me-1" />
-                  {{ hostsDownCount }} {{ t('common.offlineBadge') }}
-                </span>
-              </li>
-
-              <li
-                v-for="section in visibleSections"
-                :key="section.key"
-                class="nav-item dropdown"
-                :class="{ active: isSectionActive(section) }"
-              >
-                <button
-                  class="nav-link dropdown-toggle nav-dropdown-toggle"
-                  type="button"
-                  :aria-expanded="openSectionKey === section.key"
-                  :aria-label="section.label"
-                  aria-haspopup="menu"
-                  @click="toggleSection(section.key)"
-                >
-                  <span class="nav-link-icon">
-                    <component
-                      :is="section.icon"
-                      class="icon"
-                    />
-                  </span>
-                  <span class="nav-link-title">{{ section.label }}</span>
-                </button>
-                <div
-                  class="dropdown-menu"
-                  :class="{ show: openSectionKey === section.key }"
-                  role="menu"
-                >
-                  <router-link
-                    v-for="item in section.items"
-                    :key="item.to"
-                    v-slot="{ href, navigate }"
-                    custom
-                    :to="item.to"
-                  >
-                    <a
-                      :href="href"
-                      class="dropdown-item"
-                      :class="{ active: isItemActive(item.to) }"
-                      role="menuitem"
-                      @click="navigate($event); openSectionKey = null"
-                    >
-                      <component
-                        :is="item.icon"
-                        :size="16"
-                        class="icon icon-sm me-2"
-                      />
-                      {{ item.label }}
-                      <span
-                        v-if="item.to === '/proxmox' && suggestedProxmoxLinksCount > 0"
-                        class="badge bg-azure-lt text-azure ms-1"
-                        :title="t('common.proxmoxSuggestedLinks', { count: suggestedProxmoxLinksCount }, suggestedProxmoxLinksCount)"
-                      >{{ suggestedProxmoxLinksCount }}</span>
-                    </a>
-                  </router-link>
-                </div>
-              </li>
-            </ul>
-          </nav>
+        <div
+          v-if="httpError"
+          class="alert alert-danger alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-http-alert"
+          role="alert"
+        >
+          <div class="container-xl d-flex align-items-center justify-content-between gap-3">
+            <span>{{ httpError }}</span>
+            <button
+              type="button"
+              class="btn-close"
+              :aria-label="t('common.close')"
+              @click="httpError = ''"
+            />
+          </div>
         </div>
-      </header>
 
-      <!-- Offline / server-unreachable banner -->
-      <div
-        v-if="!isOnline || serverUnreachable"
-        class="alert alert-warning alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-network-alert"
-        role="alert"
-      >
-        <div class="container-xl d-flex align-items-center gap-2">
-          <IconAlertTriangle
-            :size="24"
-            class="icon flex-shrink-0"
-          />
-          <span v-if="!isOnline">{{ t('common.offlineNetwork') }}</span>
-          <span v-else>{{ t('common.serverUnreachable') }}</span>
-        </div>
-      </div>
-
-      <div
-        v-if="httpError"
-        class="alert alert-danger alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-http-alert"
-        role="alert"
-      >
-        <div class="container-xl d-flex align-items-center justify-content-between gap-3">
-          <span>{{ httpError }}</span>
-          <button
-            type="button"
-            class="btn-close"
-            :aria-label="t('common.close')"
-            @click="httpError = ''"
-          />
-        </div>
-      </div>
-
-      <div class="page-wrapper">
         <main
           id="main-content"
           class="page-body"
@@ -259,9 +279,9 @@
       <!-- Command palette — mounted only while open so its search input gets
            a fresh onMounted focus every time (see CommandPalette.vue) -->
       <CommandPalette v-if="paletteOpen" />
-    </div>
+    </template>
 
-    <!-- Login page (no sidebar) -->
+    <!-- Login page and standalone pages (no sidebar) -->
     <router-view v-else />
   </div>
 </template>
@@ -277,26 +297,27 @@ import ToastContainer from './components/ToastContainer.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import AppFooter from './components/AppFooter.vue'
 import LocaleSwitcher from './components/LocaleSwitcher.vue'
-import { IconAlertTriangle, IconServer, IconSearch, IconUser } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconChevronDown, IconLogout, IconServer, IconSearch, IconUser } from '@tabler/icons-vue'
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import { subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'
 import { useCommandPalette } from './composables/useCommandPalette'
 import { useAttentionCenter } from './composables/useAttentionCenter'
 import apiClient from './api'
-import { visibleNavSections, type NavSection } from './config/navigation'
+import { visibleSidebarNav } from './config/navigation'
 
 const { t } = useI18n()
 const auth = useAuthStore()
 const hostsStore = useHostsStore()
 const router = useRouter()
 const route = useRoute()
+// Pages such as the public status page render without the app shell.
+const isStandalone = computed(() => route.meta.standalone === true)
 
 const { isOpen: paletteOpen, toggle: paletteToggle } = useCommandPalette()
 const navbarOpen = ref(false)
 const userMenuOpen = ref(false)
 const userMenuRef = ref<HTMLElement | null>(null)
-const openSectionKey = ref<string | null>(null)
 const httpError = ref('')
 // True when the backend is unreachable (network error) even though the browser
 // reports it is online — drives the connectivity banner, auto-clears on recovery.
@@ -350,7 +371,7 @@ function handlePageShow(event: PageTransitionEvent): void {
   }
 }
 
-const visibleSections = computed(() => visibleNavSections(auth, t))
+const sidebarNav = computed(() => visibleSidebarNav(auth, t))
 
 function isItemActive(to: string): boolean {
   if (to === '/') return route.path === '/'
@@ -371,10 +392,6 @@ function isItemActive(to: string): boolean {
     if (route.query[key] !== val) return false
   }
   return true
-}
-
-function isSectionActive(section: NavSection): boolean {
-  return section.items.some((item) => isItemActive(item.to))
 }
 
 async function handleLogout(): Promise<void> {
@@ -404,25 +421,15 @@ async function handleLogout(): Promise<void> {
 }
 
 function toggleUserMenu(): void {
-  openSectionKey.value = null
   userMenuOpen.value = !userMenuOpen.value
 }
 
-function toggleSection(key: string): void {
-  userMenuOpen.value = false
-  openSectionKey.value = openSectionKey.value === key ? null : key
-}
-
 function handleOutsideClick(event: MouseEvent): void {
-  if (!userMenuOpen.value && !openSectionKey.value) return
+  if (!userMenuOpen.value) return
   const el = userMenuRef.value
   const target = event.target as Node
-  if (userMenuOpen.value && el && !el.contains(target)) {
+  if (el && !el.contains(target)) {
     userMenuOpen.value = false
-  }
-  const navbar = document.getElementById('navbar-menu')
-  if (navbar && !navbar.contains(target)) {
-    openSectionKey.value = null
   }
 }
 
@@ -448,7 +455,6 @@ onMounted(() => {
   // Auto-close all menus after navigation
   router.afterEach(() => {
     navbarOpen.value = false
-    openSectionKey.value = null
     userMenuOpen.value = false
     // httpError is a one-shot "last actionable HTTP error" flag with no other
     // path back to empty besides an explicit dismiss click or a later error
@@ -495,90 +501,170 @@ onUnmounted(() => {
   top: 0;
 }
 
-/* position: relative already comes from Tabler's own .navbar rule — only
-   the stacking level (not a Tabler default) needs setting here. */
-.navbar {
+.app-sidebar {
   z-index: 1030;
 }
 
-/* Row 2 (the 6 intent-section links) — Tabler ships no .navbar-light in this
-   dark-only app (body[data-bs-theme=dark] forces dark navbar colors on every
-   .navbar regardless of that class), so the two-row split needs its own
-   subtle shade step to read as a distinct row rather than one tall bar.
-   --tblr-bg-surface-secondary (one step darker than --tblr-bg-surface, which
-   row 1/cards use) is Tabler's own token for exactly this "secondary surface"
-   role. */
-.navbar-secondary {
-  background-color: var(--tblr-bg-surface-secondary);
-  border-top: 1px solid var(--tblr-border-color);
-  /* Lower than row 1's shared .navbar z-index (1030): row 1's dropdowns
-     (notification bell, user menu) are absolutely positioned within row 1
-     but visually extend down past row 1's own bottom edge, into row 2's
-     screen area. Row 2 is a sibling stacking context at the same z-index,
-     later in DOM order — without this, it paints over the top of row 1's
-     open dropdowns instead of sitting behind them. Confirmed via
-     elementFromPoint() during visual QA: the "Compte" dropdown-header text
-     was there in the DOM with correct color/position, just painted over. */
+.app-sidebar .navbar-brand {
+  padding-top: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
+.app-sidebar .navbar-nav {
+  padding-top: 0.25rem;
+  gap: 1px;
+}
+
+.navbar-vertical.app-sidebar .navbar-nav .nav-section-title {
+  padding: 0.6rem 1.25rem 0.2rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ss-text-subtle-on-dark);
+  user-select: none;
+}
+
+.navbar-vertical.app-sidebar .navbar-nav .nav-link {
+  padding: 0.3rem 0.75rem;
+  margin: 0 0.5rem;
+  min-height: 2rem;
+  height: auto;
+  border-radius: var(--tblr-border-radius);
+  font-size: 0.875rem;
+  color: var(--ss-text-muted-on-dark);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar-vertical.app-sidebar .navbar-nav .nav-link:hover {
+  background-color: var(--ss-overlay-light);
+  color: var(--ss-text-strong);
+}
+
+.navbar-vertical.app-sidebar .navbar-nav .nav-link.active {
+  background-color: rgba(var(--tblr-primary-rgb), 0.16);
+  color: var(--ss-text-strong);
+  font-weight: 500;
+}
+
+.navbar-vertical.app-sidebar .navbar-nav .nav-link.active .nav-link-icon {
+  color: var(--tblr-primary);
+}
+
+.app-topbar {
+  min-height: 3.5rem;
+  background-color: var(--tblr-bg-surface);
+  border-bottom: 1px solid var(--tblr-border-color);
   z-index: 1020;
 }
 
-/* background/border already come from Tabler's own .nav-link rule (this
-   button also carries that class) — only the button-vs-<a> defaults
-   (block width, left-aligned text) need resetting here. */
-.nav-dropdown-toggle {
-  width: 100%;
-  text-align: left;
-}
-
 .hosts-down-badge {
-  line-height: 1.5;
+  height: 36px;
+  padding: 0 0.75rem;
+  line-height: 1;
+  font-size: 0.75rem;
+  border: 1px solid rgba(var(--tblr-danger-rgb), 0.25);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-/* Tabler's default <kbd> (--tblr-code-bg, a near-black code-block swatch in
-   dark mode + h5-scale font) reads as a mismatched "code snippet" chip next
-   to the button's small, muted "Rechercher…" label instead of a subtle
-   keyboard-shortcut hint. Sized/toned down to match. */
-.command-palette-trigger kbd {
-  padding: 0.15rem 0.4rem;
-  font-size: 0.7rem;
-  line-height: 1.4;
-  color: var(--tblr-secondary);
-  background: rgba(255, 255, 255, 0.06);
+.hosts-down-badge:hover {
+  background-color: rgba(var(--tblr-danger-rgb), 0.22) !important;
+  border-color: rgba(var(--tblr-danger-rgb), 0.45);
+}
+
+/* Unified surface controls for topbar utility cluster (Search, Notifications, Account) */
+.topbar-search-btn {
+  height: 36px;
+  min-width: 230px;
+  padding: 0 0.625rem 0 0.75rem;
+  background-color: var(--tblr-bg-surface-secondary);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius);
+  color: var(--ss-text-muted-on-dark);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.topbar-search-btn:hover {
+  border-color: var(--ss-border-strong);
+  color: var(--ss-text-strong);
+}
+
+.topbar-search-icon {
+  color: var(--ss-text-muted-on-dark);
+}
+
+.topbar-search-btn:hover .topbar-search-icon {
+  color: var(--ss-text-strong);
+}
+
+.topbar-search-placeholder {
+  line-height: 1;
+}
+
+.topbar-kbd {
+  padding: 0.125rem 0.375rem;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  color: var(--ss-text-muted-on-dark);
+  background: var(--ss-overlay-light);
   border: 1px solid var(--tblr-border-color);
   border-radius: 4px;
 }
 
-/* .btn-outline-secondary's hover fills the button background with
-   --tblr-secondary (Tabler's own --tblr-btn-hover-bg) — without this, the
-   "Rechercher…" label (text-secondary) and the kbd hint above (color:
-   --tblr-secondary too) become the same gray as the fill they now sit on,
-   i.e. invisible text on hover. Force both to the button's own hover
-   foreground token instead. Needs !important: Tabler's own .text-secondary
-   utility sets color with !important, so a plain override here is silently
-   discarded — verified live that without it the "Rechercher…" label stays
-   the same dim gray on hover while only the kbd badge brightens. */
-.command-palette-trigger:hover .text-secondary {
-  color: var(--tblr-secondary-fg) !important;
+.topbar-icon-btn {
+  width: 36px;
+  height: 36px;
+  background-color: var(--tblr-bg-surface-secondary);
+  border: 1px solid var(--tblr-border-color);
+  color: var(--ss-text-muted-on-dark);
 }
 
-.command-palette-trigger:hover kbd {
-  color: var(--tblr-secondary-fg);
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.12);
+.topbar-icon-btn:hover {
+  border-color: var(--ss-border-strong);
+  color: var(--ss-text-strong);
 }
 
-/* position: sticky; top: 0 now come from Tabler's own .sticky-top utility
-   (applied in the template) — only the stacking level needs overriding here.
-   Must stay below .navbar-secondary's 1020 (not just below .navbar's 1030):
-   these alerts are siblings of the header, not descendants, so once
-   .navbar-secondary establishes its own stacking context (position + z-index,
-   see its own comment above), every one of its descendants — including its
-   "Réglages"/etc. dropdown menu at z-index 1050 — is composited as a single
-   unit capped at .navbar-secondary's own 1020 relative to these siblings.
-   These alerts used to sit at 1039/1040, i.e. *above* that whole capped unit,
-   so an open row-2 dropdown rendered underneath the alert banner instead of
-   over it. There is no equivalent conflict with .navbar (1030): these values
-   only need to clear .navbar-secondary, the lower of the two rows. */
+.btn.topbar-user-btn {
+  --tblr-btn-bg: var(--tblr-bg-surface-secondary);
+  --tblr-btn-border-color: var(--tblr-border-color);
+  --tblr-btn-color: var(--ss-text-on-dark);
+  --tblr-btn-hover-bg: var(--tblr-bg-surface-secondary);
+  --tblr-btn-hover-border-color: var(--ss-border-strong);
+  --tblr-btn-hover-color: var(--ss-text-strong);
+  --tblr-btn-active-bg: var(--tblr-bg-surface-secondary);
+  --tblr-btn-active-border-color: var(--ss-border-strong);
+  --tblr-btn-active-color: var(--ss-text-strong);
+  min-height: 36px;
+  height: 36px;
+  padding: 0 0.625rem 0 0.375rem;
+  font-size: 0.875rem;
+}
+
+.topbar-user-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 0.6875rem;
+  line-height: 24px;
+}
+
+.topbar-user-name {
+  font-weight: 500;
+  line-height: 1;
+}
+
+.topbar-user-chevron {
+  color: var(--ss-text-muted-on-dark);
+  transition: transform 0.15s ease;
+}
+
+.topbar-user-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* Stay below .app-topbar's 1020 so open utility dropdowns (NotificationBell,
+   user menu) paint over the sticky alert banners instead of behind them. */
 .app-network-alert {
   z-index: 1010;
 }
@@ -591,70 +677,17 @@ onUnmounted(() => {
   z-index: 1035;
 }
 
-/* Same root cause as .command-palette-trigger above: .btn-outline-secondary's
-   hover fills the button background with --tblr-secondary, but the avatar's
-   .bg-secondary-lt sets its own text color to --tblr-secondary with
-   !important — so the "AD" initials stay the same gray as the fill they now
-   sit on and disappear on hover. Force it to the button's own hover
-   foreground token instead. */
-.user-menu > .btn:hover .avatar {
-  color: var(--tblr-secondary-fg) !important;
-}
-
-/* position: absolute already comes from Tabler's own .dropdown-menu rule.
-   top/left are still needed: this app toggles dropdowns via a plain Vue
-   :class binding, not Bootstrap's JS/Popper dropdown, so there's no
-   Popper-computed placement to rely on. min-width/z-index are deliberate
-   overrides of Tabler's own --tblr-dropdown-min-width (11rem) and
-   --tblr-dropdown-zindex (1000). */
-.nav-item.dropdown .dropdown-menu {
-  top: calc(100% + 4px);
-  left: 0;
-  min-width: 200px;
-  z-index: 1050;
-}
-
-/* This element also carries .dropdown-menu, whose Tabler rule already sets
-   position: absolute — only the placement/decoration overrides below are
-   this component's own. */
+/* Aligned with Tabler's native .dropdown-menu and NotificationBell's dropdown */
 .user-dropdown {
-  min-width: 240px;
-  padding: 8px 0;
-  border-radius: 12px;
-  border: 1px solid var(--ss-overlay-light);
+  min-width: 230px;
+  padding: 0 0 0.25rem;
+  border-radius: var(--tblr-border-radius-lg, 8px);
+  border: 1px solid var(--tblr-border-color);
   box-shadow: var(--ss-shadow-floating);
-  top: calc(100% + 10px);
+  top: calc(100% + 8px);
+  left: auto;
   right: 0;
   margin: 0;
+  overflow: hidden;
 }
-
-.user-dropdown::before {
-  content: '';
-  position: absolute;
-  top: -6px;
-  right: 14px;
-  width: 12px;
-  height: 12px;
-  background: inherit;
-  border-left: 1px solid var(--ss-overlay-light);
-  border-top: 1px solid var(--ss-overlay-light);
-  transform: rotate(45deg);
-}
-
-/* Row 1's icon cluster (search/bell/user) lives outside #navbar-menu now —
-   it's a compact, always-visible header row at every viewport width, same as
-   NotificationBell's own dropdown, so it needs none of the old full-width/
-   static-position mobile treatment. Only row 2's section dropdowns still
-   collapse into a stacked vertical list on mobile. */
-@media (max-width: 767.98px) {
-  .nav-item.dropdown .dropdown-menu {
-    position: static;
-    width: 100%;
-    margin-top: 0.35rem;
-    box-shadow: none;
-    border: 1px solid var(--tblr-border-color);
-    border-radius: 0.6rem;
-  }
-}
-
 </style>

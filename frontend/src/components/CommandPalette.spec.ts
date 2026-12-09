@@ -32,7 +32,7 @@ describe('CommandPalette', () => {
     const wrapper = mountPalette()
     expect(wrapper.get('[aria-label]').attributes('aria-label')).toBe('Palette de commande')
     expect(wrapper.get('.command-palette-input').attributes('placeholder')).toBe(
-      'Rechercher une page, un hôte, un conteneur, un domaine, une IP…'
+      'Rechercher une page, un hôte, un conteneur, une sonde, un runbook, un tag…'
     )
     expect(wrapper.get('.command-palette-esc').text()).toBe('Échap')
   })
@@ -52,9 +52,31 @@ describe('CommandPalette', () => {
     setLocale('en')
     const wrapper = mountPalette()
     expect(wrapper.get('.command-palette-input').attributes('placeholder')).toBe(
-      'Search a page, a host, a container, a domain, an IP…'
+      'Search a page, host, container, probe, runbook, tag…'
     )
     expect(wrapper.get('.command-palette-esc').text()).toBe('Esc')
     expect(wrapper.text()).toContain('Navigation')
+  })
+
+  it('exposes ARIA listbox/option semantics, keyboard hints footer, and clears the query via the clear button', async () => {
+    const wrapper = mountPalette()
+    const input = wrapper.get('.command-palette-input')
+    const listbox = wrapper.get('[role="listbox"]')
+    expect(input.attributes('role')).toBe('combobox')
+    expect(input.attributes('aria-controls')).toBe(listbox.attributes('id'))
+    expect(wrapper.find('.command-palette-clear').exists()).toBe(false)
+    expect(wrapper.find('.command-palette-footer').text()).toContain('naviguer')
+
+    const options = wrapper.findAll('[role="option"]')
+    expect(options.length).toBeGreaterThan(1)
+    expect(options[0].attributes('aria-selected')).toBe('true')
+    await options[1].trigger('mouseenter')
+    expect(options[1].attributes('aria-selected')).toBe('true')
+
+    await input.setValue('docker')
+    const clearBtn = wrapper.get('.command-palette-clear')
+    await clearBtn.trigger('click')
+    expect((input.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('.command-palette-clear').exists()).toBe(false)
   })
 })

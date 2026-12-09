@@ -19,8 +19,9 @@
             <!-- Copy -->
             <button
               type="button"
-              class="btn btn-sm btn-ghost-secondary"
+              class="btn btn-icon btn-sm btn-ghost-secondary"
               :title="copied ? t('common.commandLogCopiedTooltip') : t('common.commandLogCopyTooltip')"
+              :aria-label="copied ? t('common.commandLogCopiedTooltip') : t('common.commandLogCopyTooltip')"
               :disabled="!command"
               @click="copy"
             >
@@ -75,7 +76,7 @@
             @click="$emit('close')"
           >
             <IconX
-              :size="24"
+              :size="16"
               class="icon"
             />
           </button>
@@ -119,14 +120,8 @@
           >
             <div class="console-header px-3 pt-3 pb-2">
               <div class="d-flex align-items-start justify-content-between mb-2">
-                <div
-                  class="flex-fill"
-                  style="min-width: 0;"
-                >
-                  <div
-                    class="fw-semibold text-light"
-                    style="font-size: 0.95rem;"
-                  >
+                <div class="flex-fill min-w-0">
+                  <div class="fw-semibold text-light fs-4">
                     {{ command.host_name || command.host_id }}
                   </div>
                   <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
@@ -395,9 +390,11 @@ function download(): void {
 
 .console-fab {
   position: fixed;
-  bottom: 1.5rem;
-  right: 1.5rem;
+  bottom: 1rem;
+  left: 1.5rem;
+  right: auto;
   z-index: 100;
+  box-shadow: var(--ss-shadow-floating);
 }
 
 .console-fab-icon + .console-fab-label {
@@ -414,7 +411,8 @@ function download(): void {
     border-radius: 50%;
     justify-content: center;
     bottom: 1rem;
-    right: 1rem;
+    left: 1rem;
+    right: auto;
   }
 
   .console-fab-label {

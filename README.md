@@ -93,8 +93,8 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 - **Versions** : suivi des releases GitHub/GitLab/Gitea et des digests d'images Docker, notification ou déclenchement automatique (script ou `compose pull && up -d`) — voir [Git Webhooks & Suivi de releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases)
 - **Webhooks Git** : endpoint public HMAC-authentifié déclenché par un push/tag/release, exécute une tâche `tasks.yaml` avec le contexte du commit injecté — voir [Git Webhooks & Suivi de releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases)
 - **Runbooks** : séquences admin-only de plusieurs étapes de commandes multi-hôtes, whitelist stricte côté serveur — voir [Runbooks & Tâches planifiées](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks)
-- **Monitoring** : sondes HTTP/TCP/ICMP synthétiques (uptime) — le check ICMP couvre les équipements non-agentables (switch, imprimante, caméra IP…) — et suivi d'expiration des certificats SSL/TLS, historique et stats par sonde sur `/monitoring` — voir [Monitoring](https://github.com/Rem7474/ServerSupervisor/wiki/Monitoring)
-- **Découverte réseau** : scan ping ICMP d'un sous-réseau IPv4 (`/24` à `/30`) sur la page « Ajouter un hôte » — liste les adresses qui répondent, marque celles déjà enregistrées, ajout en masse des nouvelles avec récupération des clés API en un clic — voir [Host-Discovery](https://github.com/Rem7474/ServerSupervisor/wiki/Host-Discovery)
+- **Monitoring** : sondes HTTP/TCP/ICMP synthétiques (uptime) — le check ICMP couvre les équipements non-agentables (switch, imprimante, caméra IP…) — et suivi d'expiration des certificats SSL/TLS, historique et stats par sonde sur `/monitoring`, objectif de disponibilité (SLO) par sonde avec fenêtres 7/30/90 jours et budget d'erreur restant, page de statut publique optionnelle sur `/status` (services choisis par l'admin, nom public, aucun détail technique exposé) — voir [Monitoring](https://github.com/Rem7474/ServerSupervisor/wiki/Monitoring)
+- **Découverte réseau** : scan ping ICMP d'un sous-réseau IPv4 (`/24` à `/30`) sur la page « Ajouter un hôte » — liste les adresses qui répondent, marque celles déjà enregistrées, ajout en masse des nouvelles avec récupération des clés API en un clic ; depuis un agent du réseau cible : lecture de la table ARP, scan de ports TCP borné (plages privées uniquement, `/24` au plus) et sonde SNMP v2c/v3, les sondes actives exigeant `allow_network_scan: true` côté agent — voir [Host-Discovery](https://github.com/Rem7474/ServerSupervisor/wiki/Host-Discovery)
 - **Audit → Commandes** : historique paginé de toutes les commandes (apt/docker/systemd/journal/processus), toutes sources
 - **Audit → Connexions** : logs de connexion avec statistiques et IPs bloquées (admin)
 - **Audit → Journal** : journal d'audit brut (`audit_logs`), filtrable par catégorie (alertes/authentification/réglages/commandes) et par date, export CSV ; rétention configurable globalement et par catégorie dans Réglages → Rétention
@@ -119,13 +119,14 @@ tâches récentes et résultats de sauvegarde vzdump — avec liaison optionnell
 Sauvegardes / Mises à jour / Services / Journaux sécurité). `token_secret`
 stocké en base, jamais renvoyé au frontend.
 
-**Console interactive LXC** : un shell dans un conteneur directement depuis la
-fiche guest, relayé en WebSocket vers `termproxy` sur le nœud PVE — aucun
-ticket PVE n'atteint jamais le navigateur, aucune session n'est persistée.
-Admin uniquement, tracé dans les logs d'audit, et limité aux LXC (QEMU
-demanderait du VNC/RFB, un protocole différent). Demande un compte PVE avec
-`VM.Console` en plus du token API : l'API Proxmox n'accepte pas le token sur
-cet endpoint.
+**Consoles interactives** : un shell dans un conteneur LXC (relayé en
+WebSocket vers `termproxy`) et l'écran d'une VM QEMU (noVNC, relayé vers
+`vncproxy`/`vncwebsocket`, avec Ctrl+Alt+Suppr et plein écran), directement
+depuis la fiche guest. Le serveur garde les tickets PVE et répond lui-même à
+l'authentification VNC : aucun ticket ni mot de passe n'atteint le navigateur,
+aucune session n'est persistée. Admin uniquement, tracé dans les logs d'audit.
+Demande un compte PVE avec `VM.Console` en plus du token API : l'API Proxmox
+n'accepte pas le token sur ces endpoints.
 
 Guide complet (création du token PVE, identifiants console, permissions en
 écriture, posture admin vs authentifié par action, dépannage) :
@@ -640,6 +641,7 @@ Comportement de `--init` :
 | `collect_network_flows` | Activer la collecte des flux réseau (conntrack) | `false` | `SUPERVISOR_COLLECT_NETWORK_FLOWS` |
 | `network_flows_top_n` | Nombre max de pairs distants remontés | `50` | `SUPERVISOR_NETWORK_FLOWS_TOP_N` |
 | `network_flows_l7_capture` | Lire le SNI TLS des connexions sortantes (nécessite `CAP_NET_RAW`) | `false` | `SUPERVISOR_NETWORK_FLOWS_L7_CAPTURE` |
+| `allow_network_scan` | Autoriser les sondes actives de découverte réseau (scan de ports TCP, SNMP) | `false` | `SUPERVISOR_ALLOW_NETWORK_SCAN` |
 | `disable_ws_push` | Désactiver le canal WebSocket de push de commandes (retour au polling) | `false` | `SUPERVISOR_DISABLE_WS_PUSH` |
 | `log_level` | Niveau de log (`debug`/`info`/`warn`/`error`) | `info` | `SUPERVISOR_LOG_LEVEL` |
 | `log_format` | Format de log (`text`/`json`) | `text` | `SUPERVISOR_LOG_FORMAT` |
@@ -849,6 +851,10 @@ curl http://localhost:8080/api/v1/hosts \
 | `POST` | `/api/v1/hosts` | Enregistrer un hôte | Admin |
 | `POST` | `/api/v1/hosts/bulk` | Enregistrer plusieurs hôtes en un appel (ex: après un scan réseau) | Admin |
 | `POST` | `/api/v1/hosts/discover` | Scanner un sous-réseau IPv4 par ping ICMP (`/24` à `/30`) | Admin |
+| `GET` | `/api/v1/discovery/limits` | Bornes de la découverte par agent (ports, préfixe, sous-réseaux autorisés) | Admin |
+| `POST` | `/api/v1/discovery/arp\|port-scan\|snmp` | Lancer une lecture ARP, un scan de ports ou une sonde SNMP depuis un agent | Admin |
+| `GET` | `/api/v1/discovery/jobs/:id` | État et résultat d'une tâche de découverte | Admin |
+| `POST` | `/api/v1/discovery/jobs/:id/cancel` | Annuler une tâche de découverte | Admin |
 | `GET` | `/api/v1/hosts/:id` | Détails d'un hôte | Viewer+ (par hôte) |
 | `PATCH` | `/api/v1/hosts/:id` | Modifier un hôte | Operator+ (par hôte) |
 | `DELETE` | `/api/v1/hosts/:id` | Supprimer un hôte | Operator+ (par hôte) |
@@ -1032,6 +1038,10 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `PUT` | `/api/v1/uptime/probes/:id` | Modifier une sonde | Admin |
 | `DELETE` | `/api/v1/uptime/probes/:id` | Supprimer une sonde | Admin |
 | `POST` | `/api/v1/uptime/probes/:id/check-now` | Vérification immédiate | Admin |
+| `GET` | `/api/v1/uptime/sla` | SLA par sonde (fenêtres 7/30/90 j, budget d'erreur, couverture réelle) | Authentifié |
+| `GET` | `/api/v1/status-page` | Configuration de la page de statut publique | Admin |
+| `PUT` | `/api/v1/status-page` | Activer/désactiver la page, choisir les services publiés et leur nom public | Admin |
+| `GET` | `/api/public/status` | Données de la page de statut (404 si désactivée, cache 30 s, limité par IP) | Public |
 | `GET` | `/api/v1/ssl/certificates` | Liste des certificats suivis | Authentifié |
 | `GET` | `/api/v1/ssl/certificates/:id` | Détail d'un certificat | Authentifié |
 | `GET` | `/api/v1/ssl/certificates/:id/history` | Historique des checks | Authentifié |
@@ -1162,7 +1172,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `GET` | `/api/v1/hosts/:id/proxmox-candidates` | Guests candidats à la liaison | Authentifié |
 | `GET` | `/api/v1/hosts/:id/proxmox-disks` | Disques Proxmox du nœud hébergeant cet hôte | Authentifié |
 
-> La console LXC est un WebSocket, pas une route REST — voir la section
+> Les consoles LXC et VNC sont des WebSockets, pas des routes REST — voir la section
 > [WebSocket](#websocket-streaming-temps-réel).
 
 #### Settings
@@ -1185,6 +1195,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `/api/v1/ws/apt` | Flux statut APT |
 | `/api/v1/ws/commands/stream/:id` | Sortie live d'une commande par UUID |
 | `/api/v1/ws/proxmox/console/:guest_id` | Console interactive d'un conteneur LXC (relais bidirectionnel vers `termproxy`) — **Admin** |
+| `/api/v1/ws/proxmox/vnc/:guest_id` | Console VNC d'une VM QEMU (RFB relayé vers `vncwebsocket`, authentification VNC faite par le serveur) — **Admin** |
 | `/api/v1/ws/notifications` | Flux notifications (in-app + déclenche le push) |
 
 > Authentification WebSocket : cookie de session envoyé automatiquement à la connexion, avec repli sur l'envoi de `{"type":"auth","token":"<jwt>"}` en message une fois la connexion établie (pour les clients qui ne peuvent pas compter sur le cookie). Il n'y a **pas** de fallback `?token=` en query string — retiré volontairement (fuite potentielle dans les logs de proxy/l'historique navigateur).
@@ -1211,7 +1222,7 @@ Deux couches se superposent : un **rôle global** par utilisateur, et des
 
 | Rôle | Description |
 |---|---|
-| `admin` | Accès complet — gestion des utilisateurs, hôtes, alertes, settings, connexions Proxmox/NPM, console LXC |
+| `admin` | Accès complet — gestion des utilisateurs, hôtes, alertes, settings, connexions Proxmox/NPM, consoles LXC et VNC |
 | `operator` | Peut exécuter des commandes (apt, docker, systemd) et consulter l'historique |
 | `viewer` | Lecture seule — dashboards, métriques, statuts |
 

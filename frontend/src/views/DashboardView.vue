@@ -3,7 +3,7 @@
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
     <div
       class="page-header d-flex flex-column flex-md-row align-items-md-center
-                justify-content-between gap-3 mb-4"
+                justify-content-between gap-3 mb-3"
     >
       <div>
         <div class="page-pretitle">
@@ -99,6 +99,10 @@
     <DashboardKPIs
       v-else
       :cve-summary="(cveSummary as any)"
+      :active-status-filter="statusFilter"
+      :attention-count="bannerItems.length"
+      :has-critical-attention="hasCriticalAttention"
+      @filter-status="statusFilter = $event"
     />
 
     <!-- ─── Cluster Proxmox (conditionnel) ──────────────────────────────────── -->
@@ -112,80 +116,63 @@
       :nodes="(proxmoxNodes as any)"
     />
 
-    <!-- ─── Recherche / filtre ───────────────────────────────────────────────── -->
-    <div class="card mb-4">
-      <div class="card-body">
-        <div class="row g-3 align-items-center">
-          <div class="col-12 col-lg">
-            <label
-              class="form-label"
-              for="dashboard-search"
-            >{{ t('dashboard.searchHostLabel') }}</label>
-            <input
-              id="dashboard-search"
-              v-model="searchQuery"
-              type="text"
-              class="form-control"
-              :placeholder="t('dashboard.searchHostPlaceholder')"
-            >
-          </div>
-          <div class="col-12 col-md-4 col-lg-2">
-            <label
-              class="form-label"
-              for="dashboard-status-filter"
-            >{{ t('dashboard.statusFilterLabel') }}</label>
-            <select
-              id="dashboard-status-filter"
-              v-model="statusFilter"
-              class="form-select"
-            >
-              <option value="all">
-                {{ t('common.all') }}
-              </option>
-              <option value="online">
-                {{ t('common.statusOnline') }}
-              </option>
-              <option value="offline">
-                {{ t('common.statusOffline') }}
-              </option>
-              <option value="warning">
-                Warning
-              </option>
-            </select>
-          </div>
-          <div
-            v-if="allTags.length > 0"
-            class="col-12 col-md-4 col-lg-2"
-          >
-            <label
-              class="form-label"
-              for="dashboard-tag-filter"
-            >{{ t('dashboard.tagLabel') }}</label>
-            <select
-              id="dashboard-tag-filter"
-              v-model="tagFilter"
-              class="form-select"
-            >
-              <option value="all">
-                {{ t('common.all') }}
-              </option>
-              <option
-                v-for="tag in allTags"
-                :key="tag"
-                :value="tag"
-              >
-                {{ tag }}
-              </option>
-            </select>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- ─── Hosts table ──────────────────────────────────────────────────── -->
     <div class="card mb-4">
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h3 class="card-title mb-0">
+          {{ t('dashboard.hostsLabel') }}
+          <span class="badge bg-secondary-lt text-secondary ms-1">{{ sortedHosts.length }}</span>
+        </h3>
+        <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+          <input
+            id="dashboard-search"
+            v-model="searchQuery"
+            type="text"
+            class="form-control form-control-sm dashboard-search-input"
+            :placeholder="t('dashboard.searchHostPlaceholder')"
+            :aria-label="t('dashboard.searchHostLabel')"
+          >
+          <select
+            id="dashboard-status-filter"
+            v-model="statusFilter"
+            class="form-select form-select-sm dashboard-filter-select"
+            :aria-label="t('dashboard.statusFilterLabel')"
+          >
+            <option value="all">
+              {{ t('common.all') }}
+            </option>
+            <option value="online">
+              {{ t('common.statusOnline') }}
+            </option>
+            <option value="offline">
+              {{ t('common.statusOffline') }}
+            </option>
+            <option value="warning">
+              Warning
+            </option>
+          </select>
+          <select
+            v-if="allTags.length > 0"
+            id="dashboard-tag-filter"
+            v-model="tagFilter"
+            class="form-select form-select-sm dashboard-filter-select"
+            :aria-label="t('dashboard.tagLabel')"
+          >
+            <option value="all">
+              {{ t('common.all') }}
+            </option>
+            <option
+              v-for="tag in allTags"
+              :key="tag"
+              :value="tag"
+            >
+              {{ tag }}
+            </option>
+          </select>
+        </div>
+      </div>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter table-striped card-table">
           <thead>
             <tr>
               <th class="host-selection-col">
@@ -559,6 +546,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import RelativeTime from '../components/RelativeTime.vue'
 import WsStatusBar from '../components/WsStatusBar.vue'
@@ -578,6 +566,8 @@ import { useAttentionCenter } from '../composables/useAttentionCenter'
 import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
 
 const { t } = useI18n()
+const route = useRoute()
+const VALID_STATUS_FILTERS = new Set(['all', 'online', 'offline', 'warning'])
 
 const {
   hosts,
@@ -686,6 +676,32 @@ const bannerItems = computed<BannerItem[]>(() => {
   const severityRank: Record<BannerItem['severity'], number> = { danger: 0, warning: 1, info: 2 }
   return list.sort((a, b) => severityRank[a.severity] - severityRank[b.severity])
 })
+
+const hasCriticalAttention = computed(() =>
+  bannerItems.value.some((item) => item.severity === 'danger')
+)
+
+watch(
+  () => route.query?.status,
+  (q) => {
+    const val = typeof q === 'string' && VALID_STATUS_FILTERS.has(q) ? q : 'all'
+    if (statusFilter.value !== val) {
+      statusFilter.value = val
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  () => route.query?.tag,
+  (q) => {
+    const val = typeof q === 'string' && q.trim() ? q.trim() : 'all'
+    if (tagFilter.value !== val) {
+      tagFilter.value = val
+    }
+  },
+  { immediate: true }
+)
 
 function bannerBadgeClass(severity: BannerItem['severity']): string {
   if (severity === 'danger') return 'bg-danger-lt text-danger'
@@ -841,5 +857,15 @@ onBeforeUnmount(() => {
 
 .status-col {
   min-width: 110px;
+}
+
+.dashboard-search-input {
+  width: 14rem;
+  max-width: 100%;
+}
+
+.dashboard-filter-select {
+  width: auto;
+  min-width: 7.5rem;
 }
 </style>

@@ -12,14 +12,10 @@
           <span class="text-muted mx-1">/</span>
           <span>{{ t('host.hostBreadcrumb') }}</span>
         </div>
-        <h1 class="page-title">
-          {{ host?.name || host?.hostname || t('host.loadingLabel') }}
-        </h1>
-        <div class="text-secondary">
-          {{ host?.hostname || t('host.notConnected') }} - {{ host?.os || t('host.unknownOs') }} - {{ host?.ip_address }}
-          <span v-if="host?.last_seen">- {{ t('host.lastActivityLabel') }} <RelativeTime :date="host.last_seen" /></span>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h1 class="page-title mb-0">
+            {{ host?.name || host?.hostname || t('host.loadingLabel') }}
+          </h1>
           <span
             v-if="host"
             :class="hostStatusClass(host.status)"
@@ -28,6 +24,15 @@
             <span :class="['status-dot', host.status === 'online' ? 'status-dot-animated' : '']" />
             {{ formatHostStatus(host.status) }}
           </span>
+        </div>
+        <div class="text-secondary mt-1">
+          {{ host?.hostname || t('host.notConnected') }} - {{ host?.os || t('host.unknownOs') }} - {{ host?.ip_address }}
+          <span v-if="host?.last_seen">- {{ t('host.lastActivityLabel') }} <RelativeTime :date="host.last_seen" /></span>
+        </div>
+        <div
+          v-if="host?.agent_version || host?.tags?.length"
+          class="d-flex flex-wrap align-items-center gap-2 mt-1"
+        >
           <BadgePill
             v-if="host?.agent_version"
             :tone="isAgentUpToDate(host.agent_version) ? 'success' : 'warning'"
@@ -52,6 +57,19 @@
         </div>
       </div>
       <div class="d-flex flex-wrap align-items-center justify-content-lg-end gap-2">
+        <button
+          v-if="hasGuestConsole"
+          type="button"
+          class="btn btn-outline-primary"
+          :disabled="consoleActive"
+          @click="$emit('open-console')"
+        >
+          <IconTerminal2
+            :size="16"
+            class="icon me-1"
+          />
+          {{ hasVncConsole ? t('host.consoleVncButtonLabel') : t('host.consoleTabLabel') }}
+        </button>
         <button
           type="button"
           class="btn btn-outline-secondary"
@@ -94,25 +112,33 @@
 </template>
 
 <script setup lang="ts">
-import { IconPencil, IconRefresh, IconTrash } from '@tabler/icons-vue'
+import { IconPencil, IconRefresh, IconTerminal2, IconTrash } from '@tabler/icons-vue'
 import { useI18n } from 'vue-i18n'
 import RelativeTime from '../RelativeTime.vue'
 import BadgePill from '../common/BadgePill.vue'
 import { formatHostStatus, hostStatusClass } from '../../utils/formatHostStatus'
 import type { HostRecord } from '../../types/hostDetail'
 
-defineProps<{
+withDefaults(defineProps<{
   host: HostRecord | null
   isAdmin: boolean
   canUpdateAgent: boolean
   agentUpdateLoading: boolean
   isAgentUpToDate: (version: string) => boolean
-}>()
+  hasGuestConsole?: boolean
+  hasVncConsole?: boolean
+  consoleActive?: boolean
+}>(), {
+  hasGuestConsole: false,
+  hasVncConsole: false,
+  consoleActive: false,
+})
 
 defineEmits<{
   edit: []
   'update-agent': []
   delete: []
+  'open-console': []
 }>()
 
 const { t } = useI18n()

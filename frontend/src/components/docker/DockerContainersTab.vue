@@ -54,7 +54,9 @@
                 @toggle="toggleSort('hostname')"
               />
             </th>
-            <th>Compose</th>
+            <th v-if="hasVisibleCompose">
+              Compose
+            </th>
             <th>
               <SortableHeader
                 label="Image"
@@ -71,8 +73,7 @@
                 @toggle="toggleSort('state')"
               />
             </th>
-            <th>{{ t('docker.internalPortColumn') }}</th>
-            <th>{{ t('docker.exposedPortColumn') }}</th>
+            <th>{{ t('docker.portsColumn') }}</th>
             <th>{{ t('docker.networkRxTxColumn') }}</th>
             <th />
           </tr>
@@ -84,6 +85,7 @@
             :container="c"
             :version="containerVersion(c)"
             :ports="normalizedPortsForContainer(c)"
+            :show-compose="hasVisibleCompose"
             :selected="selectedIds.has(c.id)"
             :can-run-docker="canRunDocker"
             :action-loading="actionLoading[c.name]"
@@ -179,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconBox } from '@tabler/icons-vue'
 import { useRouter } from 'vue-router'
@@ -256,6 +258,10 @@ const {
 
 const inspectTarget = ref<Container | null>(null)
 const selectedContainer = ref<Container | null>(null)
+
+const hasVisibleCompose = computed(() =>
+  pagedContainers.value.some((c) => Boolean(c.labels?.['com.docker.compose.project'])),
+)
 
 function emitBulkAction(action: string): void {
   const selected = selectedContainers()

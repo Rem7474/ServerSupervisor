@@ -6,14 +6,17 @@
     <!-- Bell button -->
     <button
       type="button"
-      class="btn btn-ghost-secondary d-flex align-items-center justify-content-center position-relative notification-bell-btn"
+      class="d-inline-flex align-items-center justify-content-center position-relative notification-bell-btn"
       :title="unreadCount > 0 ? t('alerts.notificationBellUnreadTitle', { count: unreadCount }, unreadCount) : t('alerts.notificationBellTitle')"
       :aria-label="unreadCount > 0 ? t('alerts.notificationBellUnreadTitle', { count: unreadCount }, unreadCount) : t('alerts.notificationBellTitle')"
       aria-haspopup="true"
       :aria-expanded="isOpen"
       @click.stop="toggleOpen"
     >
-      <IconBell :size="16" />
+      <IconBell
+        :size="16"
+        class="icon"
+      />
       <span
         v-if="unreadCount > 0"
         class="badge bg-danger text-white position-absolute notification-bell-counter"
@@ -170,7 +173,7 @@
       <div class="px-3 py-2 text-center border-top">
         <router-link
           to="/alerts?tab=incidents"
-          class="text-secondary small"
+          class="text-secondary small text-decoration-none"
           @click="isOpen = false"
         >
           {{ t('alerts.notificationBellViewAllLink') }}
@@ -256,6 +259,11 @@ onUnmounted(() => {
   right: 0;
   width: 380px;
   max-width: calc(100vw - 1rem);
+  border-radius: var(--tblr-border-radius-lg, 8px);
+  border: 1px solid var(--tblr-border-color);
+  box-shadow: var(--ss-shadow-floating);
+  overflow: hidden;
+  padding: 0;
 }
 
 /* Below the sm breakpoint the bell sits mid-header, so anchoring to it can't
@@ -276,20 +284,33 @@ onUnmounted(() => {
 }
 
 .notification-bell-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   padding: 0;
+  background-color: var(--tblr-bg-surface-secondary);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius);
+  color: var(--ss-text-muted-on-dark);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.notification-bell-btn:hover {
+  border-color: var(--ss-border-strong);
+  color: var(--ss-text-strong);
 }
 
 .notification-bell-counter {
-  top: 2px;
-  right: 2px;
-  font-size: 0.6rem;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
-  border-radius: 8px;
-  line-height: 16px;
+  top: -5px;
+  right: -5px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  line-height: 14px;
+  border: 2px solid var(--tblr-bg-surface);
 }
 
 .notification-list-scroll {
