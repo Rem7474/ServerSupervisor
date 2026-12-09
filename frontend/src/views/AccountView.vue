@@ -126,7 +126,7 @@
                 </div>
                 <button
                   type="button"
-                  class="btn btn-outline-secondary w-100"
+                  class="btn w-100"
                   @click="activeTab = 'logins'"
                 >
                   {{ t('account.manageMfaButton') }}
@@ -268,7 +268,7 @@
                     <button
                       v-if="!auth.mustChangePassword"
                       type="button"
-                      class="btn btn-outline-secondary"
+                      class="btn"
                       @click="resetPwForm"
                     >
                       {{ t('common.cancel') }}

@@ -88,7 +88,7 @@
           </span>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             :title="consoleButtonTitle"
             @click="guest.guest_type === 'vm' ? openVncConsole() : openConsole()"
           >
@@ -316,7 +316,7 @@
                   v-for="h in [1, 6, 24, 168, 720]"
                   :key="h"
                   type="button"
-                  :class="hours === h ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+                  :class="hours === h ? 'btn btn-primary' : 'btn'"
                   @click="changeRange(h)"
                 >
                   {{ h >= 24 ? (h / 24) + t('proxmox.daySuffix') : h + 'h' }}

@@ -10,7 +10,7 @@
       <div class="d-flex align-items-center gap-2">
         <button
           type="button"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
           :disabled="loading"
           @click="loadProcesses"
         >

@@ -43,7 +43,7 @@
             aria-describedby="github-token-hint"
           >
           <button
-            class="btn btn-outline-secondary"
+            class="btn"
             type="button"
             @click="$emit('update:show-github-token', !showGitHubToken)"
           >
@@ -70,7 +70,7 @@
       </button>
       <button
         type="button"
-        class="btn btn-outline-secondary"
+        class="btn"
         :disabled="testingNtfy || !form.ntfyUrl"
         @click="$emit('test')"
       >

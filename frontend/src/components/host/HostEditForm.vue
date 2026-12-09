@@ -89,7 +89,7 @@
         <div class="col-12 d-flex justify-content-end gap-2">
           <button
             type="button"
-            class="btn btn-outline-secondary"
+            class="btn"
             :disabled="saving"
             @click="$emit('close')"
           >
@@ -140,7 +140,7 @@
                 </div>
                 <button
                   type="button"
-                  class="btn btn-outline-secondary"
+                  class="btn"
                   @click="copyRotatedKey"
                 >
                   {{ rotateCopiedKey ? t('host.copiedLabel') : t('host.copyLabel') }}
@@ -152,7 +152,7 @@
                 </div>
                 <button
                   type="button"
-                  class="btn btn-outline-secondary btn-sm"
+                  class="btn btn-sm"
                   @click="copyRotatedInstallCmd"
                 >
                   {{ rotateCopiedInstallCmd ? t('host.copiedLabel') : t('host.copyLabel') }}
@@ -165,7 +165,7 @@
                 </div>
                 <button
                   type="button"
-                  class="btn btn-outline-secondary btn-sm"
+                  class="btn btn-sm"
                   @click="copyRotatedConfig"
                 >
                   {{ rotateCopiedConfig ? t('host.copiedLabel') : t('host.copyConfigLabel') }}

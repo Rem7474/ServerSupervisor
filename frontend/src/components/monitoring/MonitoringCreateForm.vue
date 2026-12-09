@@ -4,7 +4,7 @@
       <button
         type="button"
         class="btn"
-        :class="createIncludeProbe ? 'btn-primary' : 'btn-outline-secondary'"
+        :class="createIncludeProbe ? 'btn-primary' : ''"
         @click="toggleIncludeProbe"
       >
         {{ t('monitoring.probeTypeToggle') }}
@@ -12,7 +12,7 @@
       <button
         type="button"
         class="btn"
-        :class="createIncludeCert ? 'btn-primary' : 'btn-outline-secondary'"
+        :class="createIncludeCert ? 'btn-primary' : ''"
         @click="toggleIncludeCert"
       >
         {{ t('monitoring.certTypeToggle') }}

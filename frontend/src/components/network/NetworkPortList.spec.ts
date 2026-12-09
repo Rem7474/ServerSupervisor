@@ -97,7 +97,7 @@ describe('NetworkPortList', () => {
     expect(rows[0].text()).toContain('vm-a')
     expect(rows[0].text()).toContain('Non lié')
 
-    await wrapper.findAll('th button').find((b) => b.text().includes('IP'))?.trigger('click')
+    await wrapper.findAll('th button').find((b) => /^IP\b/.test(b.text().trim()))?.trigger('click')
     rows = wrapper.findAll('tbody tr')
     expect(rows[0].text()).toContain('vm-b')
   })

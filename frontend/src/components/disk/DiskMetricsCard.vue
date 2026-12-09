@@ -28,22 +28,46 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('monitoring.mountPoint') }}</th>
-            <th>{{ t('monitoring.usage') }}</th>
-            <th style="width: 220px;">
-              {{ t('monitoring.spaceUsage') }}
+            <th>
+              <SortableHeader
+                :label="t('monitoring.mountPoint')"
+                :active="sortKey === 'mount_point'"
+                :direction="sortDir"
+                @toggle="toggleSort('mount_point')"
+              />
             </th>
-            <th style="width: 220px;">
-              {{ t('monitoring.inodes') }}
+            <th>
+              <SortableHeader
+                :label="t('monitoring.usage')"
+                :active="sortKey === 'used_gb'"
+                :direction="sortDir"
+                @toggle="toggleSort('used_gb')"
+              />
+            </th>
+            <th class="disk-metrics-bar-col">
+              <SortableHeader
+                :label="t('monitoring.spaceUsage')"
+                :active="sortKey === 'used_percent'"
+                :direction="sortDir"
+                @toggle="toggleSort('used_percent')"
+              />
+            </th>
+            <th class="disk-metrics-bar-col">
+              <SortableHeader
+                :label="t('monitoring.inodes')"
+                :active="sortKey === 'inodes_percent'"
+                :direction="sortDir"
+                @toggle="toggleSort('inodes_percent')"
+              />
             </th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="metric in metrics"
+            v-for="metric in sortedMetrics"
             :key="metric.mount_point"
           >
             <td>
@@ -109,6 +133,8 @@ import { useI18n } from 'vue-i18n'
 import { IconClock } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { useDiskMetrics, type DiskMetric } from '../../composables/useDiskMetrics'
 import { getMetricColorClass } from '../../utils/metricColor'
 
@@ -122,6 +148,17 @@ const props = withDefaults(defineProps<{
 })
 
 const { metrics, loading, load } = useDiskMetrics(props.hostId, props.initialMetrics)
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedMetrics } = useTableSort(
+  () => metrics.value,
+  'mount_point',
+  {
+    mount_point: (m) => m.mount_point,
+    used_gb: (m) => m.used_gb,
+    used_percent: (m) => m.used_percent,
+    inodes_percent: (m) => m.inodes_percent,
+  },
+)
 
 onMounted(async () => {
   if (props.initialMetrics) return
@@ -146,6 +183,10 @@ function forecastClass(days: number): string {
    columns leave them, instead of lining up with each other. */
 .disk-metrics-progress-min {
   min-width: 100px;
+}
+
+.disk-metrics-bar-col {
+  width: 220px;
 }
 </style>
 

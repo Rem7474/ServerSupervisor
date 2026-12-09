@@ -121,7 +121,7 @@ describe('AccountApiKeysPanel', () => {
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.find('.card-header button').trigger('click')
-    await wrapper.find('[role="dialog"] .modal-footer .btn-outline-secondary').trigger('click')
+    await wrapper.find('[role="dialog"] .modal-footer button[type="button"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 
     await wrapper.find('.card-header button').trigger('click')

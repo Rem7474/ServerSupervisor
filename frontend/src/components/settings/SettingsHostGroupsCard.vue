@@ -86,7 +86,7 @@
               :key="tag"
               type="button"
               class="btn btn-sm py-0 px-2"
-              :class="formTags.some(t2 => t2.toLowerCase() === tag.toLowerCase()) ? 'btn-primary' : 'btn-outline-secondary'"
+              :class="formTags.some(t2 => t2.toLowerCase() === tag.toLowerCase()) ? 'btn-primary' : ''"
               :aria-pressed="formTags.some(t2 => t2.toLowerCase() === tag.toLowerCase())"
               @click="toggleTag(tag)"
             >
@@ -146,7 +146,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline-secondary"
+          class="btn"
           @click="cancelForm"
         >
           {{ t('settings.cancel') }}

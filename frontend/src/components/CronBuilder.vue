@@ -9,7 +9,7 @@
         <button
           type="button"
           class="btn"
-          :class="expertMode ? 'btn-outline-secondary' : 'btn-secondary'"
+          :class="expertMode ? '' : 'btn-secondary'"
           @click="expertMode = false"
         >
           {{ t('common.cronBuilderVisualModeLabel') }}
@@ -17,7 +17,7 @@
         <button
           type="button"
           class="btn"
-          :class="expertMode ? 'btn-secondary' : 'btn-outline-secondary'"
+          :class="expertMode ? 'btn-secondary' : ''"
           @click="expertMode = true"
         >
           {{ t('common.cronBuilderExpertModeLabel') }}
@@ -56,7 +56,7 @@
             :key="f.key"
             type="button"
             class="btn btn-sm"
-            :class="frequency === f.key ? 'btn-primary' : 'btn-outline-secondary'"
+            :class="frequency === f.key ? 'btn-primary' : ''"
             @click="setFrequency(f.key as 'daily' | 'weekly' | 'monthly' | 'custom')"
           >
             {{ f.label }}

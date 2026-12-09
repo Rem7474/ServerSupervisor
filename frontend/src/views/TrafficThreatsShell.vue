@@ -27,14 +27,14 @@
         <router-link
           to="/traffic"
           class="btn"
-          :class="mode === 'overview' ? 'btn-primary' : 'btn-outline-secondary'"
+          :class="mode === 'overview' ? 'btn-primary' : ''"
         >
           {{ t('security.overviewModeButton') }}
         </router-link>
         <router-link
           to="/threats"
           class="btn"
-          :class="mode === 'threats' ? 'btn-primary' : 'btn-outline-secondary'"
+          :class="mode === 'threats' ? 'btn-primary' : ''"
         >
           {{ t('security.threatsModeButton') }}
         </router-link>

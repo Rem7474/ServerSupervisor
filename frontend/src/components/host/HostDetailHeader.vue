@@ -72,7 +72,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline-secondary"
+          class="btn"
           @click="$emit('edit')"
         >
           <IconPencil

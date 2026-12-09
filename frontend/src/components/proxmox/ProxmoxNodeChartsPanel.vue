@@ -12,7 +12,7 @@
           v-for="opt in timeframeOptions"
           :key="opt.value"
           type="button"
-          :class="timeframe === opt.value ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+          :class="timeframe === opt.value ? 'btn btn-primary' : 'btn'"
           @click="$emit('timeframe-changed', opt.value)"
         >
           {{ t(opt.labelKey) }}

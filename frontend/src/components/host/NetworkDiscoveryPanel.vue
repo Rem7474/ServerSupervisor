@@ -229,7 +229,7 @@
                 <code>{{ item.api_key }}</code>
                 <button
                   type="button"
-                  class="btn btn-outline-secondary btn-sm"
+                  class="btn btn-sm"
                   @click="copyKey(item)"
                 >
                   {{ copiedKeys[item.ip_address] ? t('host.discoveryCopied') : t('host.discoveryCopy') }}

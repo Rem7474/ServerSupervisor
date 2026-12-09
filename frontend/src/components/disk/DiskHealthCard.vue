@@ -28,21 +28,70 @@
       v-else
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter card-table table-sm">
+      <table class="table table-vcenter table-striped card-table table-sm">
         <thead>
           <tr>
-            <th>{{ t('monitoring.device') }}</th>
-            <th>{{ t('common.status') }}</th>
-            <th>{{ t('monitoring.temperature') }}</th>
-            <th>{{ t('monitoring.powerOnHours') }}</th>
-            <th>{{ t('monitoring.sectorsHeader') }}</th>
-            <th>{{ t('monitoring.powerCycles') }}</th>
-            <th>{{ t('monitoring.ssdWear') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.device')"
+                :active="sortKey === 'device'"
+                :direction="sortDir"
+                @toggle="toggleSort('device')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('common.status')"
+                :active="sortKey === 'smart_status'"
+                :direction="sortDir"
+                @toggle="toggleSort('smart_status')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.temperature')"
+                :active="sortKey === 'temperature'"
+                :direction="sortDir"
+                @toggle="toggleSort('temperature')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.powerOnHours')"
+                :active="sortKey === 'power_on_hours'"
+                :direction="sortDir"
+                @toggle="toggleSort('power_on_hours')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.sectorsHeader')"
+                :active="sortKey === 'sectors'"
+                :direction="sortDir"
+                @toggle="toggleSort('sectors')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.powerCycles')"
+                :active="sortKey === 'power_cycles'"
+                :direction="sortDir"
+                @toggle="toggleSort('power_cycles')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.ssdWear')"
+                :active="sortKey === 'percentage_used'"
+                :direction="sortDir"
+                @toggle="toggleSort('percentage_used')"
+              />
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="disk in health"
+            v-for="disk in sortedHealth"
             :key="disk.device"
           >
             <td class="text-truncate">
@@ -124,6 +173,8 @@ import { IconClock } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import BadgePill from '../common/BadgePill.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { useDiskHealth, type DiskHealth } from '../../composables/useDiskHealth'
 import { smartStatusTone } from '../../utils/diskHealth'
 import { formatNumber } from '../../utils/formatters'
@@ -138,6 +189,20 @@ const props = withDefaults(defineProps<{
 })
 
 const { health, loading, load } = useDiskHealth(props.hostId, props.initialHealth)
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedHealth } = useTableSort(
+  () => health.value,
+  'device',
+  {
+    device: (d) => d.device,
+    smart_status: (d) => d.smart_status,
+    temperature: (d) => d.temperature || 0,
+    power_on_hours: (d) => d.power_on_hours || 0,
+    sectors: (d) => (d.realloc_sectors || 0) + (d.pending_sectors || 0) + (d.uncorrectable_sectors || 0),
+    power_cycles: (d) => d.power_cycles ?? 0,
+    percentage_used: (d) => d.percentage_used ?? 0,
+  },
+)
 
 onMounted(async () => {
   if (props.initialHealth) return

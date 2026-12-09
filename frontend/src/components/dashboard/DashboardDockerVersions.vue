@@ -126,7 +126,7 @@
                 <router-link
                   v-if="v.tracker_id"
                   :to="`/release-trackers/${v.tracker_id}`"
-                  class="btn btn-sm btn-outline-secondary"
+                  class="btn btn-sm"
                   :title="t('dashboard.viewTrackerTooltip')"
                 >
                   {{ t('dashboard.viewTracker') }}

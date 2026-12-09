@@ -104,7 +104,7 @@
           >
           <button
             type="button"
-            class="btn btn-outline-secondary btn-sm"
+            class="btn btn-sm"
             :disabled="!searchTerm.trim()"
             @click="$emit('search')"
           >

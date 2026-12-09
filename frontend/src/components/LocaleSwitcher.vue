@@ -9,7 +9,7 @@
       :key="option.locale"
       type="button"
       class="btn btn-icon"
-      :class="locale === option.locale ? 'btn-primary' : 'btn-outline-secondary'"
+      :class="locale === option.locale ? 'btn-primary' : ''"
       :title="t(option.labelKey)"
       :aria-label="t(option.labelKey)"
       :aria-pressed="locale === option.locale"

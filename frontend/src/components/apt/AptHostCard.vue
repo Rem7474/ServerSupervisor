@@ -96,7 +96,7 @@
           <div class="btn-group btn-group-sm">
             <button
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               :disabled="isCmdLoading"
               @click="$emit('run-cmd', 'update')"
             >
@@ -136,7 +136,7 @@
           </div>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-outline-secondary"
+            class="btn btn-icon btn-sm"
             :title="t('apt.scheduleModalTitle')"
             :aria-label="t('apt.scheduleModalTitle')"
             @click="$emit('schedule')"

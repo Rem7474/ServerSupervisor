@@ -17,7 +17,7 @@
         </h1>
         <router-link
           to="/audit?module=apt"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
         >
           <IconList
             :size="16"

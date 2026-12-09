@@ -50,7 +50,7 @@ describe('MonitoringSlaPanel', () => {
     getUptimeSLA.mockResolvedValue({ data: report })
     const wrapper = await mountPanel()
 
-    const headers = wrapper.findAll('th').map((h) => h.text())
+    const headers = wrapper.findAll('th').map((h) => h.text().replace(/[↑↓↕]/g, '').trim())
     expect(headers).toEqual(['Service', 'Objectif', '7 j', '30 j', '90 j', "Budget d'erreur (30 j)", 'Données'])
 
     const api = wrapper.find('tr[data-probe="a"]')

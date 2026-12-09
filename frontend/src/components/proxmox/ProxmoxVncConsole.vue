@@ -28,7 +28,7 @@
           <div class="d-flex gap-2 flex-wrap">
             <button
               type="button"
-              class="btn btn-sm btn-outline-secondary"
+              class="btn btn-sm"
               :disabled="status !== 'connected'"
               :title="t('proxmox.vncCtrlAltDelTooltip')"
               @click="handleCtrlAltDel"
@@ -41,7 +41,7 @@
             </button>
             <button
               type="button"
-              class="btn btn-sm btn-outline-secondary"
+              class="btn btn-sm"
               :aria-pressed="isFullscreen"
               @click="toggleFullscreen"
             >

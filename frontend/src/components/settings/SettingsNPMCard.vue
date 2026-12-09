@@ -112,14 +112,14 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline-secondary"
+          class="btn"
           @click="cancelForm"
         >
           {{ t('settings.cancel') }}
         </button>
         <button
           type="button"
-          class="btn btn-outline-secondary ms-2"
+          class="btn ms-2"
           :disabled="testing"
           @click="testForm"
         >

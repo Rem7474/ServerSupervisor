@@ -11,14 +11,14 @@
         <div class="btn-group btn-group-sm">
           <button
             type="button"
-            :class="filter === 'active' ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+            :class="filter === 'active' ? 'btn btn-primary' : 'btn'"
             @click="filter = 'active'"
           >
             {{ t('host.filterActive') }}
           </button>
           <button
             type="button"
-            :class="filter === 'all' ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+            :class="filter === 'all' ? 'btn btn-primary' : 'btn'"
             @click="filter = 'all'"
           >
             {{ t('host.filterAllServices') }}
@@ -26,7 +26,7 @@
         </div>
         <button
           type="button"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
           :disabled="loading"
           @click="loadServices"
         >
