@@ -43,7 +43,7 @@ describe('SettingsChatWebhooksCard', () => {
     const wrapper = mount(SettingsChatWebhooksCard, {
       props: baseProps({ configured: { slack: false, teams: true, discord: false } }),
     })
-    const [slack, teams] = wrapper.findAll('button.btn-outline-secondary')
+    const [slack, teams] = wrapper.findAll('button[type="button"].btn:not(.btn-primary)')
     expect(slack.attributes('disabled')).toBeDefined()
     expect(teams.attributes('disabled')).toBeUndefined()
     expect(teams.attributes('aria-label')).toContain('Microsoft Teams')

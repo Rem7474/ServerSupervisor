@@ -49,7 +49,7 @@
             >
             <button
               v-if="searchQuery"
-              class="btn btn-icon btn-outline-secondary"
+              class="btn btn-icon"
               type="button"
               :aria-label="t('alerts.clearSearchAriaLabel')"
               @click="clearSearch"
@@ -128,7 +128,7 @@
           </button>
           <button
             v-if="hasActiveFilters"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             type="button"
             @click="resetFilters"
           >

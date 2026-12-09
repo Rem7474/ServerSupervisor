@@ -295,7 +295,7 @@
             </h3>
             <button
               type="button"
-              class="btn btn-sm btn-outline-secondary"
+              class="btn btn-sm"
               :disabled="journalExporting"
               @click="exportJournal"
             >
@@ -408,7 +408,7 @@
             <div class="d-flex gap-2">
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary"
+                class="btn btn-sm"
                 :disabled="journalPage <= 1"
                 @click="selectJournalPage(journalPage - 1)"
               >
@@ -416,7 +416,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary"
+                class="btn btn-sm"
                 :disabled="!journalHasMore"
                 @click="selectJournalPage(journalPage + 1)"
               >

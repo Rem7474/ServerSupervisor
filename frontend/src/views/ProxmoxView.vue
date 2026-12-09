@@ -267,7 +267,7 @@
           </select>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             :disabled="loading"
             :title="t('proxmox.refreshNowTooltip')"
             @click="load"

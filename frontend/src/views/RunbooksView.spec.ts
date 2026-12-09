@@ -155,7 +155,7 @@ describe('RunbooksView', () => {
     await wrapper.find('button.btn-primary').trigger('click')
 
     expect(wrapper.findAll('.border.rounded.p-2.mb-2')).toHaveLength(1)
-    await wrapper.find('button.btn-outline-secondary.btn-sm').trigger('click')
+    await wrapper.find('button.btn.btn-sm:not(.btn-primary):not(.btn-icon)').trigger('click')
     expect(wrapper.findAll('.border.rounded.p-2.mb-2')).toHaveLength(2)
 
     await wrapper.find('button.btn-ghost-danger').trigger('click')

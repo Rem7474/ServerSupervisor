@@ -53,7 +53,7 @@
         <span class="text-secondary">{{ t('alerts.notificationBellEnableHint') }}</span>
         <button
           type="button"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
           @click.stop="enableBrowserNotifications"
         >
           {{ t('alerts.notificationBellEnableButton') }}

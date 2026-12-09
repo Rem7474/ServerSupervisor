@@ -141,7 +141,7 @@
             <button
               type="button"
               class="btn"
-              :class="viewMode === 'graph' ? 'btn-primary' : 'btn-outline-secondary'"
+              :class="viewMode === 'graph' ? 'btn-primary' : ''"
               @click="viewMode = 'graph'"
             >
               <IconChartBar
@@ -153,7 +153,7 @@
             <button
               type="button"
               class="btn"
-              :class="viewMode === 'cards' ? 'btn-primary' : 'btn-outline-secondary'"
+              :class="viewMode === 'cards' ? 'btn-primary' : ''"
               @click="viewMode = 'cards'"
             >
               <IconLayoutGrid

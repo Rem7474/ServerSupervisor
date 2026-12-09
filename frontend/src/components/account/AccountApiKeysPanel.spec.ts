@@ -59,6 +59,14 @@ describe('AccountApiKeysPanel', () => {
     // Revoked keys offer no revoke button; the others name the key in their label.
     expect(rows[3].find('button').exists()).toBe(false)
     expect(rows[0].find('button').attributes('aria-label')).toContain('grafana')
+
+    // Sorting by name puts 'ci' before 'grafana'; clicking all sortable headers works cleanly
+    const headers = wrapper.findAll('thead th button')
+    for (const btn of headers) {
+      await btn.trigger('click')
+    }
+    await headers[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('ci')
     wrapper.unmount()
   })
 
@@ -121,7 +129,7 @@ describe('AccountApiKeysPanel', () => {
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.find('.card-header button').trigger('click')
-    await wrapper.find('[role="dialog"] .modal-footer .btn-outline-secondary').trigger('click')
+    await wrapper.find('[role="dialog"] .modal-footer button[type="button"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 
     await wrapper.find('.card-header button').trigger('click')

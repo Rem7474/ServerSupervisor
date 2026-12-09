@@ -26,18 +26,32 @@
         class="table-responsive"
       >
         <table
-          class="table table-vcenter mb-0"
+          class="table table-vcenter table-striped card-table"
         >
           <thead>
             <tr>
-              <th>{{ t('host.userColumn') }}</th>
-              <th>{{ t('host.levelColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('host.userColumn')"
+                  :active="sortKey === 'username'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('username')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('host.levelColumn')"
+                  :active="sortKey === 'level'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('level')"
+                />
+              </th>
               <th />
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="p in hostPerms"
+              v-for="p in sortedPerms"
               :key="p.username"
             >
               <td>{{ p.username }}</td>
@@ -82,9 +96,11 @@ import { IconLock, IconX } from '@tabler/icons-vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import type { HostRecord } from '../../types/hostDetail'
 
-defineProps<{
+const props = defineProps<{
   hostPerms: HostRecord[]
   permLoading: boolean
 }>()
@@ -95,4 +111,13 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedPerms } = useTableSort(
+  () => props.hostPerms,
+  'username',
+  {
+    username: (p) => p.username ?? '',
+    level: (p) => p.level ?? '',
+  },
+)
 </script>

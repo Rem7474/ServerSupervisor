@@ -60,23 +60,86 @@
 
     <div class="card mb-4">
       <div class="table-responsive scroll-table">
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter table-striped card-table">
           <thead>
             <tr>
-              <th>{{ t('network.portListHostColumn') }}</th>
-              <th>{{ t('network.portListContainerColumn') }}</th>
-              <th>{{ t('network.portListImageColumn') }}</th>
-              <th>{{ t('network.portListHostPortColumn') }}</th>
-              <th>{{ t('network.portListContainerPortColumn') }}</th>
-              <th>{{ t('network.portListProtoColumn') }}</th>
-              <th>IPv4</th>
-              <th>IPv6</th>
-              <th>{{ t('network.portListStateColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListHostColumn')"
+                  :active="portSortKey === 'host_name'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('host_name')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListContainerColumn')"
+                  :active="portSortKey === 'container_name'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('container_name')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListImageColumn')"
+                  :active="portSortKey === 'image'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('image')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListHostPortColumn')"
+                  :active="portSortKey === 'host_port'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('host_port')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListContainerPortColumn')"
+                  :active="portSortKey === 'container_port'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('container_port')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListProtoColumn')"
+                  :active="portSortKey === 'protocol'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('protocol')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  label="IPv4"
+                  :active="portSortKey === 'ipv4'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('ipv4')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  label="IPv6"
+                  :active="portSortKey === 'ipv6'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('ipv6')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('network.portListStateColumn')"
+                  :active="portSortKey === 'state'"
+                  :direction="portSortDir"
+                  @toggle="togglePortSort('state')"
+                />
+              </th>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="row in portRows"
+              v-for="row in sortedPortRows"
               :key="row.key"
             >
               <td>
@@ -445,6 +508,7 @@ import type { NetworkProxmoxGuestIP, NetworkNPMEntry } from '../../types/network
 import SortableHeader from '../common/SortableHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import { formatBytes as formatBytesShared } from '../../utils/formatters'
+import { compareValues } from '../../utils/sort'
 
 interface PortMapping {
   host_port?: number | string
@@ -579,6 +643,32 @@ const portRows = computed<PortRow[]>(() => {
       (row.ipv6 || '').includes(query)
 
     return matchHost && matchProto && matchSearch
+  })
+})
+
+const portSortKey = ref<keyof PortRow>('host_name')
+const portSortDir = ref<'asc' | 'desc'>('asc')
+
+function togglePortSort(key: keyof PortRow): void {
+  if (portSortKey.value === key) {
+    portSortDir.value = portSortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    portSortKey.value = key
+    portSortDir.value = 'asc'
+  }
+}
+
+const sortedPortRows = computed<PortRow[]>(() => {
+  const key = portSortKey.value
+  const dir = portSortDir.value
+  return [...portRows.value].sort((a, b) => {
+    if (key === 'ipv4') {
+      return compareIPs(a.ipv4 || '', b.ipv4 || '', dir)
+    }
+    if (key === 'host_port' || key === 'container_port') {
+      return compareValues(Number(a[key] || 0), Number(b[key] || 0), dir)
+    }
+    return compareValues(a[key] ?? '', b[key] ?? '', dir)
   })
 })
 

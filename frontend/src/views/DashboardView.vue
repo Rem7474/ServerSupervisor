@@ -452,7 +452,7 @@
                   v-for="src in chartSources"
                   :key="src.key"
                   type="button"
-                  :class="chartSource === src.key ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary'"
+                  :class="chartSource === src.key ? 'btn btn-sm btn-primary' : 'btn btn-sm'"
                   :aria-pressed="chartSource === src.key"
                   @click="chartSource = src.key; fetchSummary()"
                 >
@@ -469,7 +469,7 @@
               v-for="h in [1, 6, 24, 168, 720]"
               :key="h"
               type="button"
-              :class="summaryHours === h ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+              :class="summaryHours === h ? 'btn btn-primary' : 'btn'"
               @click="changeSummaryRange(h)"
             >
               {{ h >= 24 ? t('dashboard.rangeDays', { n: h / 24 }) : t('dashboard.rangeHours', { n: h }) }}
@@ -512,7 +512,7 @@
     >
       <button
         type="button"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
         :disabled="aptLoading !== ''"
         @click="sendBulkApt('update')"
       >

@@ -42,12 +42,33 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('alerts.nameColumn') }}</th>
-            <th>{{ t('alerts.metricColumn') }}</th>
-            <th>{{ t('alerts.thresholdsColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.nameColumn')"
+                :active="sortKey === 'name'"
+                :direction="sortDir"
+                @toggle="toggleSort('name')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.metricColumn')"
+                :active="sortKey === 'metric'"
+                :direction="sortDir"
+                @toggle="toggleSort('metric')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.thresholdsColumn')"
+                :active="sortKey === 'threshold_warn'"
+                :direction="sortDir"
+                @toggle="toggleSort('threshold_warn')"
+              />
+            </th>
             <th class="text-end">
               {{ t('alerts.actionsColumn') }}
             </th>
@@ -55,7 +76,7 @@
         </thead>
         <tbody>
           <tr
-            v-for="tpl in templates"
+            v-for="tpl in sortedTemplates"
             :key="tpl.id"
           >
             <td class="fw-semibold">
@@ -111,11 +132,13 @@ import { useI18n } from 'vue-i18n'
 import { IconPencil, IconPlus, IconTargetArrow, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import type { AlertRuleTemplate } from '../../types/generated'
 
 const { t } = useI18n()
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   templates?: AlertRuleTemplate[]
   loading?: boolean
   fetched?: boolean
@@ -126,6 +149,16 @@ withDefaults(defineProps<{
   fetched: false,
   isAdmin: false,
 })
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedTemplates } = useTableSort(
+  () => props.templates,
+  'name',
+  {
+    name: (tpl) => tpl.name,
+    metric: (tpl) => tpl.metric,
+    threshold_warn: (tpl) => tpl.threshold_warn ?? 0,
+  },
+)
 
 defineEmits<{
   (e: 'add'): void

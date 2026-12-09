@@ -54,7 +54,7 @@ Some of these rules are enforced mechanically, not just by review — `npm run l
 | Role | Classes | Notes |
 |---|---|---|
 | Primary page action | `btn btn-primary` | One per screen |
-| Secondary action | `btn btn-outline-secondary` | Never `btn-outline-light`/`btn-ghost-light` — those read as a light-theme leftover on this dark-only app |
+| Secondary action | `btn` | Native Tabler default button (dark surface, `--tblr-border-color`, native dark-mode hover) — never `btn-outline-light`/`btn-ghost-light`/`btn-outline-secondary` |
 | Tertiary / toolbar action | `btn btn-sm btn-ghost-secondary` | |
 | Destructive, in a table row | `btn btn-icon btn-sm btn-ghost-danger` | + explicit `title` and `aria-label` |
 | Destructive, in a modal footer | `btn btn-danger` | Solid red is reserved for this one case |

@@ -34,7 +34,7 @@
           <button
             type="button"
             class="btn"
-            :class="typeFilter === 'all' ? 'btn-primary' : 'btn-outline-secondary'"
+            :class="typeFilter === 'all' ? 'btn-primary' : ''"
             @click="typeFilter = 'all'"
           >
             {{ t('monitoring.filterAll') }}
@@ -42,7 +42,7 @@
           <button
             type="button"
             class="btn"
-            :class="typeFilter === 'probe' ? 'btn-primary' : 'btn-outline-secondary'"
+            :class="typeFilter === 'probe' ? 'btn-primary' : ''"
             @click="typeFilter = 'probe'"
           >
             {{ t('monitoring.filterProbes') }}
@@ -50,7 +50,7 @@
           <button
             type="button"
             class="btn"
-            :class="typeFilter === 'ssl' ? 'btn-primary' : 'btn-outline-secondary'"
+            :class="typeFilter === 'ssl' ? 'btn-primary' : ''"
             @click="typeFilter = 'ssl'"
           >
             {{ t('monitoring.filterSsl') }}
@@ -64,7 +64,7 @@
           <button
             type="button"
             class="btn"
-            :class="statusFilter === 'all' ? 'btn-primary' : 'btn-outline-secondary'"
+            :class="statusFilter === 'all' ? 'btn-primary' : ''"
             @click="statusFilter = 'all'"
           >
             {{ t('monitoring.filterAll') }}
@@ -72,7 +72,7 @@
           <button
             type="button"
             class="btn"
-            :class="statusFilter === 'issues' ? 'btn-primary' : 'btn-outline-secondary'"
+            :class="statusFilter === 'issues' ? 'btn-primary' : ''"
             @click="statusFilter = 'issues'"
           >
             {{ t('monitoring.filterIssues') }}

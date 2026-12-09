@@ -13,7 +13,7 @@
           :key="p.value"
           type="button"
           class="btn btn-sm"
-          :class="period === p.value ? 'btn-primary' : 'btn-outline-secondary'"
+          :class="period === p.value ? 'btn-primary' : ''"
           @click="period = p.value"
         >
           {{ p.label }}

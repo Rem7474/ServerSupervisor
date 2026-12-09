@@ -247,7 +247,7 @@
         <router-link
           v-if="selectedNode?.type !== 'host' && selectedNode?.hostId"
           :to="`/hosts/${selectedNode.hostId}?tab=exposition`"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
         >
           {{ t('network.nodeViewAssociatedHost') }}
         </router-link>
@@ -265,7 +265,7 @@
         <router-link
           v-if="selectedNode?.type === 'service' && selectedNode.guestId"
           :to="`/proxmox/guests/${selectedNode.guestId}`"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
         >
           {{ t('network.nodeViewAssociatedVM') }}
         </router-link>
@@ -278,7 +278,7 @@
           >{{ t('network.nodeOpenInBrowser') }}</a>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             @click="copyUrl(serviceUrl)"
           >
             {{ t('network.nodeCopyUrl') }}

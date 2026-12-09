@@ -174,7 +174,7 @@
       </h3>
       <router-link
         to="/alerts?tab=incidents"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
       >
         {{ t('host.allAlertsLabel') }}
       </router-link>

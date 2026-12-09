@@ -38,7 +38,7 @@ describe('TrafficThreatsFilterBar', () => {
     await wrapper.find('button.btn-primary').trigger('click')
     expect(wrapper.emitted('refresh')).toBeTruthy()
 
-    await wrapper.find('button.btn-outline-secondary').trigger('click')
+    await wrapper.find('button[type="button"].btn:not(.btn-primary)').trigger('click')
     expect(wrapper.emitted('search')).toBeTruthy()
   })
 })

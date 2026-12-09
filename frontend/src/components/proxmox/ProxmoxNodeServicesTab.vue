@@ -4,14 +4,14 @@
       <div class="btn-group btn-group-sm">
         <button
           type="button"
-          :class="filter === 'active' ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+          :class="filter === 'active' ? 'btn btn-primary' : 'btn'"
           @click="filter = 'active'"
         >
           {{ t('proxmox.activeFilterLabel') }}
         </button>
         <button
           type="button"
-          :class="filter === 'all' ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+          :class="filter === 'all' ? 'btn btn-primary' : 'btn'"
           @click="filter = 'all'"
         >
           {{ t('proxmox.allLabel') }}
@@ -19,7 +19,7 @@
       </div>
       <button
         type="button"
-        class="btn btn-sm btn-outline-secondary ms-2"
+        class="btn btn-sm ms-2"
         :disabled="loading"
         @click="emit('refresh')"
       >
@@ -68,20 +68,55 @@
       v-if="filteredServices.length"
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('proxmox.serviceColumn') }}</th>
-            <th>{{ t('proxmox.stateColumn') }}</th>
-            <th>{{ t('proxmox.subStateColumn') }}</th>
-            <th>{{ t('proxmox.startupColumn') }}</th>
-            <th>{{ t('proxmox.descriptionColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('proxmox.serviceColumn')"
+                :active="sortKey === 'name'"
+                :direction="sortDir"
+                @toggle="toggleSort('name')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('proxmox.stateColumn')"
+                :active="sortKey === 'activeState'"
+                :direction="sortDir"
+                @toggle="toggleSort('activeState')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('proxmox.subStateColumn')"
+                :active="sortKey === 'subState'"
+                :direction="sortDir"
+                @toggle="toggleSort('subState')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('proxmox.startupColumn')"
+                :active="sortKey === 'unitState'"
+                :direction="sortDir"
+                @toggle="toggleSort('unitState')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('proxmox.descriptionColumn')"
+                :active="sortKey === 'desc'"
+                :direction="sortDir"
+                @toggle="toggleSort('desc')"
+              />
+            </th>
             <th>{{ t('proxmox.actionsColumn') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="svc in filteredServices"
+            v-for="svc in sortedServices"
             :key="svc.name"
           >
             <td class="font-monospace small fw-medium">
@@ -196,6 +231,8 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconReload } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 
 const { t } = useI18n()
 
@@ -227,6 +264,18 @@ const filteredServices = computed(() => {
   if (filter.value === 'all') return props.services
   return props.services.filter((s) => s['active-state'] === 'active' || s.state === 'running')
 })
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedServices } = useTableSort(
+  () => filteredServices.value,
+  'name',
+  {
+    name: (s) => s.name,
+    activeState: (s) => s['active-state'] || s.state || '',
+    subState: (s) => String(s['sub-state'] ?? ''),
+    unitState: (s) => String(s['unit-state'] ?? ''),
+    desc: (s) => s.desc ?? '',
+  },
+)
 
 function svcStateClass(state?: string): string {
   if (state === 'active') return 'badge bg-success-lt text-success'

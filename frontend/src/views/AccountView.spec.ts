@@ -151,7 +151,7 @@ describe('AccountView', () => {
     const wrapper = mount(AccountView, mountOpts)
     await flushPromises()
 
-    await wrapper.findAll('button.btn-outline-secondary').find((b) => b.text() === 'Gérer le MFA du compte')!.trigger('click')
+    await wrapper.findAll('button.btn').find((b) => b.text() === 'Gérer le MFA du compte')!.trigger('click')
     await flushPromises()
 
     expect(wrapper.findAll('button.nav-link')[2].classes()).toContain('active')

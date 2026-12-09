@@ -89,7 +89,7 @@ describe('AlertRuleTemplateApplyModal', () => {
     await wrapper.find('.btn-close').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
 
-    await wrapper.find('button.btn-outline-secondary').trigger('click')
+    await wrapper.find('.modal-footer button[type="button"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(2)
   })
 })

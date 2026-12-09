@@ -108,4 +108,20 @@ describe('ExposureDomainsPanel — disponibilité column', () => {
       expect(wrapper.text()).toContain(header)
     }
   })
+
+  it('sorts exposed domains across all sortable columns', async () => {
+    const wrapper = mountPanel(makeExposure([
+      { proxy_host_id: 'p1', connection_id: 'c1', connection_name: 'main', domain_name: 'z.example.com', forward_port: 8080, ssl_enabled: true, npm_enabled: true, requests: 100, bytes: 5000, errors_4xx: 2, errors_5xx: 1, suspicious_requests: 5, blocked_requests: 2 },
+      { proxy_host_id: 'p2', connection_id: 'c2', connection_name: 'backup', domain_name: 'a.example.com', forward_port: 80, ssl_enabled: false, npm_enabled: true, requests: 10, bytes: 100, errors_4xx: 0, errors_5xx: 0, suspicious_requests: 0, blocked_requests: 0 },
+    ]))
+    // Default sort: requests desc -> z.example.com (100) first
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('z.example.com')
+    const headers = wrapper.findAll('thead th button')
+    for (const btn of headers) {
+      await btn.trigger('click')
+    }
+    // Click domain asc -> a.example.com first
+    await headers[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('a.example.com')
+  })
 })
