@@ -125,3 +125,16 @@ func TestSendSMTP_RejectsInvalidSender(t *testing.T) {
 		t.Fatalf("err = %v, want an invalid email address error", err)
 	}
 }
+
+func TestEncodeBase64MIME(t *testing.T) {
+	payload := "Alert line 1\r\n.\r\nBcc: evil@example.com\r\n" + strings.Repeat("A", 120)
+	encoded := encodeBase64MIME(payload)
+	if strings.Contains(encoded, "Bcc:") {
+		t.Fatalf("encoded body leaked raw header: %q", encoded)
+	}
+	for _, line := range strings.Split(encoded, "\r\n") {
+		if len(line) > 76 {
+			t.Fatalf("MIME base64 line length = %d, want <= 76", len(line))
+		}
+	}
+}
