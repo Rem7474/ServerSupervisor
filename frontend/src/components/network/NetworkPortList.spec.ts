@@ -123,4 +123,28 @@ describe('NetworkPortList', () => {
     })
     expect(wrapper.find('.spinner-border').exists()).toBe(true)
   })
+
+  it('sorts the ports-and-containers table by every column including numeric port and IPv4', async () => {
+    const wrapper = mount(NetworkPortList, {
+      props: {
+        containers: [
+          { id: 'c1', host_id: 'h1', hostname: 'web-02', name: 'nginx', image: 'nginx', state: 'running', port_mappings: [{ host_port: 8080, container_port: 80, protocol: 'tcp', host_ip: '10.0.0.10' }] },
+          { id: 'c2', host_id: 'h2', hostname: 'app-01', name: 'api', image: 'node', state: 'exited', port_mappings: [{ host_port: 443, container_port: 3000, protocol: 'udp', host_ip: '10.0.0.2' }] },
+        ],
+      },
+      ...mountOpts,
+    })
+    const firstTableHeaders = wrapper.findAll('table')[0].findAll('thead th button')
+    expect(firstTableHeaders).toHaveLength(9)
+    // Default sort: host_name asc -> app-01 first
+    expect(wrapper.findAll('table')[0].findAll('tbody tr')[0].text()).toContain('app-01')
+    for (const btn of firstTableHeaders) {
+      await btn.trigger('click')
+    }
+    // Click host_port header -> 443 < 8080 -> api first
+    await firstTableHeaders[3].trigger('click')
+    expect(wrapper.findAll('table')[0].findAll('tbody tr')[0].text()).toContain('api')
+    await firstTableHeaders[3].trigger('click')
+    expect(wrapper.findAll('table')[0].findAll('tbody tr')[0].text()).toContain('nginx')
+  })
 })

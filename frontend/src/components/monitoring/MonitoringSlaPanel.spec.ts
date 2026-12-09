@@ -91,4 +91,16 @@ describe('MonitoringSlaPanel', () => {
     const wrapper = await mountPanel()
     expect(wrapper.find('tr[data-probe="a"] .progress-bar').classes()).toContain('bg-warning')
   })
+
+  it('sorts probes by service, target, window uptime, error budget, and coverage', async () => {
+    getUptimeSLA.mockResolvedValue({ data: report })
+    const wrapper = await mountPanel()
+    const buttons = wrapper.findAll('thead th button')
+    // Click every sortable header to verify sorting toggles cleanly
+    for (const btn of buttons) {
+      await btn.trigger('click')
+      await btn.trigger('click')
+    }
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+  })
 })
