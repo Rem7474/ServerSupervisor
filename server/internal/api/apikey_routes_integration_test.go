@@ -179,6 +179,7 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 	"POST /api/v1/uptime/probes/:id/check-now":                 true,
 	"GET /api/v1/uptime/probes/:id/history/buckets":            true,
 	"GET /api/v1/uptime/probes/:id/stats":                      true,
+	"GET /api/v1/uptime/sla":                                   true,
 }
 
 // TestAPIKeyRouteClassification walks every route SetupRouter registers under
