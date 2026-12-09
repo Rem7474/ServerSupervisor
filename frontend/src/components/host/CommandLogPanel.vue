@@ -85,10 +85,12 @@
 
       <div class="card-body d-flex flex-column flex-fill p-0 console-body">
         <!-- v-show, not v-if: a hosted terminal (xterm) must survive a switch to
-             the log view and back, or its DOM node and scrollback are lost. -->
+             the log view and back, or its DOM node and scrollback are lost.
+             Avoid Bootstrap's .d-flex here: its `display: flex !important`
+             overrides Vue's inline `display: none` from v-show. -->
         <div
           v-show="mode === 'custom'"
-          class="d-flex flex-column flex-fill console-custom"
+          class="console-custom"
         >
           <slot />
         </div>
@@ -330,6 +332,9 @@ function download(): void {
 }
 
 .console-custom {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   min-height: 0;
 }
 

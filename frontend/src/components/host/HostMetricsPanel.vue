@@ -90,35 +90,38 @@
   </div>
 
   <!-- CPU / Memory charts -->
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="subheader mb-0">
+      {{ t('host.metricsHistoryTitle') }}
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span
+        v-if="historyLoading"
+        class="spinner-border spinner-border-sm text-muted"
+      />
+      <div class="btn-group btn-group-sm">
+        <button
+          v-for="opt in timeRangeOptions"
+          :key="opt.hours"
+          type="button"
+          :class="chartHours === opt.hours ? 'btn btn-primary' : 'btn'"
+          @click="loadHistory(opt.hours)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="row row-cards mb-4">
     <div class="col-lg-6">
-      <div class="card">
-        <div class="card-header d-flex align-items-center justify-content-between">
-          <h3 class="card-title">
+      <div class="card h-100">
+        <div class="card-header">
+          <h3 class="card-title mb-0">
             CPU
           </h3>
-          <div class="d-flex align-items-center gap-2">
-            <span
-              v-if="historyLoading"
-              class="spinner-border spinner-border-sm text-muted"
-            />
-            <div class="btn-group btn-group-sm">
-              <button
-                v-for="opt in timeRangeOptions"
-                :key="opt.hours"
-                type="button"
-                :class="chartHours === opt.hours ? 'btn btn-primary' : 'btn'"
-                @click="loadHistory(opt.hours)"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-          </div>
         </div>
-        <div
-          class="card-body"
-          style="height: 12rem;"
-        >
+        <div class="card-body host-chart-body">
           <ApexChart
             v-if="cpuSeries && cpuChartOptions"
             ref="cpuChartRef"
@@ -126,6 +129,10 @@
             height="100%"
             :options="cpuChartOptions"
             :series="cpuSeries"
+          />
+          <LoadingSkeleton
+            v-else-if="initialLoading"
+            variant="chart"
           />
           <div
             v-else
@@ -137,16 +144,13 @@
       </div>
     </div>
     <div class="col-lg-6">
-      <div class="card">
+      <div class="card h-100">
         <div class="card-header">
-          <h3 class="card-title">
+          <h3 class="card-title mb-0">
             {{ t('host.metricsMemoryTitle') }}
           </h3>
         </div>
-        <div
-          class="card-body"
-          style="height: 12rem;"
-        >
+        <div class="card-body host-chart-body">
           <ApexChart
             v-if="memSeries && memChartOptions"
             ref="memChartRef"
@@ -154,6 +158,10 @@
             height="100%"
             :options="memChartOptions"
             :series="memSeries"
+          />
+          <LoadingSkeleton
+            v-else-if="initialLoading"
+            variant="chart"
           />
           <div
             v-else
@@ -172,6 +180,7 @@ import { computed, ref, shallowRef, onMounted, watch, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApexOptions } from 'apexcharts'
 import MetricsSourceBadge from '../common/MetricsSourceBadge.vue'
+import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { fetchMetricsHistory, type MetricsHistoryPoint } from '../../composables/useHostMetricsHistory'
 import dayjs from '../../utils/dayjs'
 import { getApexChartPalette, AsyncApexChart as ApexChart, type ApexChartInstance } from '../../utils/apexChartTheme'
@@ -214,6 +223,7 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n()
 const chartHours = ref(24)
 const historyLoading = ref(false)
+const initialLoading = ref(false)
 const metricsHistory = ref<HistoryPoint[]>([])
 const cpuPoints = ref<ChartPoint[]>([])
 const memPoints = ref<MemChartPoint[]>([])
@@ -226,15 +236,15 @@ const memChartRef = ref<ApexChartInstance | null>(null)
 
 const hasCpuTemp = computed(() => Number(props.metrics?.cpu_temperature) > 0)
 
-const timeRangeOptions = [
-  { hours: 1,    label: '1h' },
-  { hours: 6,    label: '6h' },
-  { hours: 24,   label: '24h' },
-  { hours: 168,  label: '7d' },
-  { hours: 720,  label: '30d' },
-  { hours: 2160, label: '90d' },
-  { hours: 8760, label: '1y' },
-]
+const timeRangeOptions = computed(() => [
+  { hours: 1,    label: t('monitoring.timeRange1h') },
+  { hours: 6,    label: t('monitoring.timeRange6h') },
+  { hours: 24,   label: t('monitoring.timeRange24h') },
+  { hours: 168,  label: t('monitoring.timeRange7d') },
+  { hours: 720,  label: t('monitoring.timeRange30d') },
+  { hours: 2160, label: t('monitoring.timeRange90d') },
+  { hours: 8760, label: t('monitoring.timeRange1y') },
+])
 
 // Built once (on first data load) rather than as a `computed` over
 // cpuPoints/memPoints: vue3-apexcharts clones the whole `:options` prop via
@@ -254,12 +264,12 @@ function buildCpuChartOptions(): ApexOptions {
     chart: { type: 'area', background: 'transparent', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false }, parentHeightOffset: 0 },
     theme: { mode: 'dark' },
     colors: [palette.cpu],
-    fill: { type: 'solid', opacity: 0.1 },
+    fill: { type: 'solid', opacity: 0.12 },
     stroke: { curve: 'smooth', width: 2 },
-    markers: { size: 0, hover: { size: 5 } },
+    markers: { size: 0, hover: { size: 4 } },
     dataLabels: { enabled: false },
     legend: { show: false },
-    grid: { borderColor: palette.grid },
+    grid: { borderColor: palette.grid, strokeDashArray: 0 },
     xaxis: {
       type: 'datetime',
       min: getMinPointTimestamp(cpuPoints.value),
@@ -283,12 +293,12 @@ function buildMemChartOptions(): ApexOptions {
     chart: { type: 'area', background: 'transparent', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false }, parentHeightOffset: 0 },
     theme: { mode: 'dark' },
     colors: [palette.ram],
-    fill: { type: 'solid', opacity: 0.1 },
+    fill: { type: 'solid', opacity: 0.12 },
     stroke: { curve: 'smooth', width: 2 },
-    markers: { size: 0, hover: { size: 5 } },
+    markers: { size: 0, hover: { size: 4 } },
     dataLabels: { enabled: false },
     legend: { show: false },
-    grid: { borderColor: palette.grid },
+    grid: { borderColor: palette.grid, strokeDashArray: 0 },
     xaxis: {
       type: 'datetime',
       min: getMinPointTimestamp(memPoints.value),
@@ -348,6 +358,7 @@ watch(() => props.refreshTick, () => {
 
 async function loadHistory(hours: number): Promise<void> {
   chartHours.value = hours
+  if (!cpuSeries.value && !memSeries.value) initialLoading.value = true
   historyLoading.value = true
   try {
     const history = await fetchMetricsHistory(props.hostId, hours, props.metricsSource, props.proxmoxGuestId)
@@ -358,6 +369,7 @@ async function loadHistory(hours: number): Promise<void> {
     const err = e as { response?: { data?: unknown }; message?: string }
     console.error(`Failed to fetch metrics history (${hours}h):`, err?.response?.data || err?.message)
   } finally {
+    initialLoading.value = false
     historyLoading.value = false
   }
 }
@@ -402,3 +414,9 @@ watch(toRef(props, 'metricsSource'), () => loadHistory(chartHours.value))
 
 onMounted(() => loadHistory(24))
 </script>
+
+<style scoped>
+.host-chart-body {
+  height: 13rem;
+}
+</style>
