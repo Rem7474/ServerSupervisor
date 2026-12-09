@@ -119,6 +119,7 @@
   "backupProfilesGroupLabel": "Profiles",
   "backupGroupsGroupLabel": "Groups",
   "metricsMemoryTitle": "Memory",
+  "metricsHistoryTitle": "CPU & Memory history",
   "aptTitle": "APT - System updates",
   "aptReadOnlyMode": "Read-only mode",
   "aptPendingPackagesLabel": "Pending packages",

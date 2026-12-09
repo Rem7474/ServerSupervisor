@@ -638,13 +638,14 @@ onUnmounted(() => {
   --tblr-btn-active-color: var(--ss-text-strong);
   min-height: 36px;
   height: 36px;
-  padding: 0 0.625rem 0 0.375rem;
+  padding: 0 0.625rem 0 0.5rem;
   font-size: 0.875rem;
 }
 
-.topbar-user-avatar {
+.btn.topbar-user-btn .topbar-user-avatar {
   width: 24px;
   height: 24px;
+  margin: 0;
   font-size: 0.6875rem;
   line-height: 24px;
 }
@@ -654,12 +655,16 @@ onUnmounted(() => {
   line-height: 1;
 }
 
-.topbar-user-chevron {
+.btn.topbar-user-btn .topbar-user-chevron {
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  margin: 0;
   color: var(--ss-text-muted-on-dark);
   transition: transform 0.15s ease;
 }
 
-.topbar-user-chevron.is-open {
+.btn.topbar-user-btn .topbar-user-chevron.is-open {
   transform: rotate(180deg);
 }
 
