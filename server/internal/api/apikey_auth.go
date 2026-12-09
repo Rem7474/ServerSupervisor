@@ -32,6 +32,7 @@ var apiKeyForbiddenPrefixes = []string{
 	"/api/v1/api-keys",
 	"/api/v1/users",
 	"/api/v1/settings",
+	"/api/v1/status-page",
 	"/api/v1/config",
 	"/api/v1/registry-credentials",
 	"/api/v1/proxmox/instances",
