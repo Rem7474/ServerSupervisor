@@ -523,9 +523,9 @@ const auditTabs = computed<EntityTab[]>(() => {
 })
 
 function onAuditTabChange(key: string): void {
-  if (key === 'commands') switchToCommandes()
-  else if (key === 'logins') switchToConnexions()
-  else if (key === 'audit-log') switchToJournal()
+  if (key === 'commands') void switchToCommandes()
+  else if (key === 'logins') void switchToConnexions()
+  else if (key === 'audit-log') void switchToJournal()
 }
 </script>
 
