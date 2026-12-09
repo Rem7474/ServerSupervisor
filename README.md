@@ -20,6 +20,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 | [Alerting](https://github.com/Rem7474/ServerSupervisor/wiki/Alerting) | Moteur d'alertes (seuils, hystérésis, incidents, ack/escalade, corrélation, maintenance, modèles) |
 | [Monitoring](https://github.com/Rem7474/ServerSupervisor/wiki/Monitoring) | Sondes uptime HTTP/TCP/ICMP et certificats SSL/TLS |
 | [Notifications](https://github.com/Rem7474/ServerSupervisor/wiki/Notifications) | Centre de notifications in-app et Web Push (VAPID) |
+| [API](https://github.com/Rem7474/ServerSupervisor/wiki/API) | Clés API personnelles (portées, routes refusées) et spécification OpenAPI |
 | [Two-Factor-Authentication](https://github.com/Rem7474/ServerSupervisor/wiki/Two-Factor-Authentication) | TOTP et clés de sécurité/passkeys (WebAuthn) |
 | [Host-Discovery](https://github.com/Rem7474/ServerSupervisor/wiki/Host-Discovery) | Scan de sous-réseau et ajout en masse |
 | [Custom-Tasks-Examples](https://github.com/Rem7474/ServerSupervisor/wiki/Custom-Tasks-Examples) | Exemples de `tasks.yaml` prêts à copier |
@@ -98,7 +99,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 - **Audit → Connexions** : logs de connexion avec statistiques et IPs bloquées (admin)
 - **Audit → Journal** : journal d'audit brut (`audit_logs`), filtrable par catégorie (alertes/authentification/réglages/commandes) et par date, export CSV ; rétention configurable globalement et par catégorie dans Réglages → Rétention
 - **Tâches planifiées** : création de tâches cron par hôte (apt, docker, systemd, journal, processus, restic ou custom), déclenchement manuel immédiat, historique des exécutions — voir [Runbooks & Tâches planifiées](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks)
-- **Alertes** : règles d'alertes configurables avec notifications email (SMTP), ntfy ou notifications navigateur (in-app + Web Push) — un canal `notify` webhook générique existe aussi mais est déprécié, voir [Alerting](https://github.com/Rem7474/ServerSupervisor/wiki/Alerting) ; acquittement (« En cours de traitement ») et escalade configurable (relance périodique tant qu'un incident critique reste ouvert et non acquitté) ; corrélation automatique — un hôte hors ligne ne déclenche pas une notification séparée par container Docker/VM Proxmox affecté ; onglet « Vue active » (war-room, onglet par défaut de `/alerts`) — incidents actifs groupés par sévérité, triés du plus ancien au plus récent ; onglet « Modèles » — définir une règle (métrique agent + seuils + notifications) une fois et l'appliquer à plusieurs hôtes en un clic
+- **Alertes** : règles d'alertes configurables avec notifications email (SMTP), ntfy, webhooks Slack / Microsoft Teams / Discord ou notifications navigateur (in-app + Web Push) — un canal `notify` webhook générique existe aussi mais est déprécié, voir [Alerting](https://github.com/Rem7474/ServerSupervisor/wiki/Alerting) ; acquittement (« En cours de traitement ») et escalade configurable (relance périodique tant qu'un incident critique reste ouvert et non acquitté) ; corrélation automatique — un hôte hors ligne ne déclenche pas une notification séparée par container Docker/VM Proxmox affecté ; onglet « Vue active » (war-room, onglet par défaut de `/alerts`) — incidents actifs groupés par sévérité, triés du plus ancien au plus récent ; onglet « Modèles » — définir une règle (métrique agent + seuils + notifications) une fois et l'appliquer à plusieurs hôtes en un clic
 - **Fenêtres de maintenance** : suspend les notifications d'un hôte (ou de tous les hôtes) pendant une intervention planifiée, onglet Maintenance de `/alerts`
 - **Notifications** : centre de notifications in-app sur `/notifications` + push navigateur (Web Push/VAPID), en complément des canaux SMTP/ntfy des alertes — voir [Notifications](https://github.com/Rem7474/ServerSupervisor/wiki/Notifications)
 - **Compte → Sécurité** : gestion MFA/2FA du compte utilisateur dans l'onglet Connexions de `/account` (TOTP et/ou clés de sécurité/passkeys WebAuthn) — voir [Two-Factor-Authentication](https://github.com/Rem7474/ServerSupervisor/wiki/Two-Factor-Authentication)
@@ -147,7 +148,7 @@ interrupteurs de monitoring, dépannage) : **[NPM](https://github.com/Rem7474/Se
 ### Git Webhooks & Suivi de releases
 
 Deux façons de réagir à un événement Git : le **suivi de releases**
-interroge périodiquement GitHub/GitLab/Gitea ou un registre Docker (modèle
+interroge périodiquement GitHub, GitLab/Gitea (publics ou auto-hébergés, URL et token par tracker) ou un registre Docker (modèle
 pull, notification seule ou déclenchement d'une tâche/`compose pull && up -d`,
 avec réconciliation de dérive optionnelle en mode Compose) ; un **webhook
 Git** est appelé directement par votre plateforme à chaque push/tag/release
@@ -197,8 +198,11 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 
 ### Sécurité
 - Authentification JWT avec refresh tokens
-- MFA/2FA optionnel par compte : TOTP et/ou clés de sécurité/passkeys (WebAuthn)
+- SSO OpenID Connect optionnel (mapping de groupes → rôles, création auto des comptes, login local conservable) — paramètres `OIDC_*`, voir [docs/admin-configuration.md](docs/admin-configuration.md)
+- Interface de configuration centralisée (`/settings` → Configuration avancée) : paramètres serveur éditables à chaud, avec la variable d'environnement prioritaire quand elle est définie
+- MFA/2FA optionnel par compte : TOTP et/ou clés de sécurité/passkeys WebAuthn (y compris connexion sans mot de passe via passkey discoverable)
 - API Keys uniques par agent avec rotation
+- Clés API personnelles pour scripts et outils tiers (`Authorization: Bearer ssk_…`) : secret affiché une seule fois et stocké haché, portée lecture ou écriture bornée par le rôle du propriétaire, expiration, révocation, quota par clé, routes sensibles refusées ; spécification OpenAPI 3 servie sur `/api/v1/openapi.json` — voir [API](https://github.com/Rem7474/ServerSupervisor/wiki/API)
 - Vérification stricte de l'appartenance des commandes à chaque hôte
 - Rate limiting par IP avec cleanup automatique et support reverse proxy
 - CORS multi-origines configurable
@@ -388,7 +392,7 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | `SERVER_PORT` | Port d'écoute | `8080` |
 | `BASE_URL` | URL publique (CORS + WebSocket) | `http://localhost:8080` |
 | `TZ` | Fuseau horaire d'interprétation des expressions cron des Tâches planifiées globales et de calcul de leur prochaine exécution — nom IANA/tzdata (ex: `Europe/Paris`). Laissé à `UTC`, une tâche créée pour "23h00" s'exécute réellement à 23h00 UTC, soit 01h00 le lendemain en UTC+2 | `UTC` |
-| `TRUSTED_PROXIES` | CIDRs des reverse proxies (ex: `172.18.0.0/16`) | `` |
+| `TRUSTED_PROXIES` | CIDRs des reverse proxies (ex: `172.18.0.0/16`) — utilisés pour la résolution de l'IP cliente | `` |
 | `ALLOWED_ORIGINS` | Origins CORS supplémentaires autorisées (virgule) | `` |
 | `APP_ENV` | `dev`/`development` assouplit la validation stricte des secrets (JWT auto-généré) ; toute autre valeur = production stricte | `production` |
 | `LOG_LEVEL` | Niveau de log (`debug`/`info`/`warn`/`error`) | `info` |
@@ -428,7 +432,7 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 #### GitHub
 | Variable | Description | Défaut |
 |---|---|---|
-| `GITHUB_TOKEN` | Token GitHub (augmente rate limit 60→5000/h) | `` |
+| `GITHUB_TOKEN` | Token GitHub (augmente rate limit 60→5000/h); GitLab/Gitea utilisent le token propre à chaque tracker | `` |
 | `GITHUB_POLL_INTERVAL` | Intervalle de vérification | `15m` |
 | `DOCKER_IMAGE_POLL_INTERVAL` | Rafraîchissement du cache de versions d'images Docker (balaye toute la flotte, les registres limitent par IP source) | `6h` |
 
@@ -436,9 +440,9 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | Variable | Description | Défaut |
 |---|---|---|
 | `DEMO_MODE` | Mode démonstration (jeu de données figé, actions désactivées) — voir [CONTRIBUTING.md](CONTRIBUTING.md#mode-démo) | `false` |
+| `METRICS_ENABLED` | Expose `GET /metrics` (Prometheus, auto-observabilité du serveur) — voir le wiki [Monitoring](wiki/Prometheus-Metrics.md) | `false` |
+| `METRICS_TOKEN` | Jeton Bearer exigé pour scraper `/metrics` ; sans jeton l'endpoint reste désactivé | `` |
 | `TLS_ENABLED` | **Ne fait pas servir le HTTPS.** Force uniquement le flag `Secure` sur les cookies de session — à activer quand l'app est exposée en HTTPS derrière un reverse proxy. Le serveur lui-même n'écoute qu'en HTTP | `false` |
-| `ALLOWED_ORIGINS` | Origines WebSocket/CORS additionnelles (séparées par des virgules) | `` |
-| `TRUSTED_PROXIES` | Proxies de confiance pour la résolution d'IP cliente | `` |
 | `WEBAUTHN_RP_ID` | Relying Party ID WebAuthn (déduit de `BASE_URL` si absent) | dérivé |
 | `WEBAUTHN_RP_ORIGINS` | Origines WebAuthn autorisées (déduites de `ALLOWED_ORIGINS` si absent) | dérivé |
 
@@ -479,6 +483,9 @@ trop bruyant ou trop laxiste sur votre trafic.
 | `SMTP_TO` | Destinataire par défaut des alertes email | `` |
 | `SMTP_TLS` | Activer TLS | `true` |
 | `NTFY_AUTH_TOKEN` | Token d'authentification ntfy (topics protégés) | `` |
+| `SLACK_WEBHOOK_URL` | URL du webhook entrant Slack (https uniquement, secret) | `` |
+| `TEAMS_WEBHOOK_URL` | URL du webhook entrant Microsoft Teams (https uniquement, secret) | `` |
+| `DISCORD_WEBHOOK_URL` | URL du webhook Discord (https uniquement, secret) | `` |
 
 #### Rétention
 | Variable | Description | Défaut |
@@ -630,6 +637,12 @@ Comportement de `--init` :
 | `web_logs_cursor_file` | Fichier de cursor incrémental web logs | `/var/lib/serversupervisor/web_logs_cursor.json` | `SUPERVISOR_WEB_LOGS_CURSOR_FILE` |
 | `apt_auto_update_on_start` | Lancer `apt update` au démarrage de l'agent | `false` | `SUPERVISOR_APT_AUTO_UPDATE_ON_START` |
 | `insecure_skip_verify` | Ignorer les erreurs TLS (certificats auto-signés) | `false` | `SUPERVISOR_INSECURE_SKIP_VERIFY` |
+| `collect_network_flows` | Activer la collecte des flux réseau (conntrack) | `false` | `SUPERVISOR_COLLECT_NETWORK_FLOWS` |
+| `network_flows_top_n` | Nombre max de pairs distants remontés | `50` | `SUPERVISOR_NETWORK_FLOWS_TOP_N` |
+| `network_flows_l7_capture` | Lire le SNI TLS des connexions sortantes (nécessite `CAP_NET_RAW`) | `false` | `SUPERVISOR_NETWORK_FLOWS_L7_CAPTURE` |
+| `disable_ws_push` | Désactiver le canal WebSocket de push de commandes (retour au polling) | `false` | `SUPERVISOR_DISABLE_WS_PUSH` |
+| `log_level` | Niveau de log (`debug`/`info`/`warn`/`error`) | `info` | `SUPERVISOR_LOG_LEVEL` |
+| `log_format` | Format de log (`text`/`json`) | `text` | `SUPERVISOR_LOG_FORMAT` |
 
 > Toutes les options sont également configurables via variables d'environnement (préfixe `SUPERVISOR_`), utile pour les déploiements Docker/Kubernetes.
 >
@@ -965,6 +978,10 @@ Permissions par hôte (voir [RBAC](#rbac)) :
 | `PATCH` | `/api/v1/alert-rule-templates/:id` | Modifier un modèle | Admin |
 | `DELETE` | `/api/v1/alert-rule-templates/:id` | Supprimer un modèle | Admin |
 | `POST` | `/api/v1/alert-rule-templates/:id/apply` | Appliquer un modèle à N hôtes (`host_ids`) | Admin |
+| `GET` | `/api/v1/host-groups` | Groupes d'hôtes dynamiques, avec leurs membres calculés | Admin |
+| `POST` | `/api/v1/host-groups` | Créer un groupe (règle sur les tags + filtre d'OS optionnel) | Admin |
+| `PUT` | `/api/v1/host-groups/:id` | Modifier un groupe | Admin |
+| `DELETE` | `/api/v1/host-groups/:id` | Supprimer un groupe (refusé s'il est ciblé par une règle) | Admin |
 
 Métriques additionnelles disponibles pour les règles d'alertes :
 - `npm_requests`
@@ -1154,6 +1171,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `GET/PUT` | `/api/v1/settings` | Paramètres globaux | Admin |
 | `POST` | `/api/v1/settings/test-smtp` | Tester la config SMTP | Admin |
 | `POST` | `/api/v1/settings/test-ntfy` | Tester ntfy | Admin |
+| `POST` | `/api/v1/settings/test-webhook/:provider` | Tester un webhook `slack`, `teams` ou `discord` | Admin |
 | `POST` | `/api/v1/settings/cleanup-metrics` | Purger les métriques | Admin |
 | `POST` | `/api/v1/settings/cleanup-audit` | Purger les audit logs | Admin |
 
@@ -1228,7 +1246,7 @@ suivent leur propre posture (voir [Proxmox](https://github.com/Rem7474/ServerSup
 ## Développement
 
 ### Prérequis
-- Go 1.25+ (version exacte dans `server/go.mod` / `agent/go.mod`)
+- Go 1.26+ (version exacte dans `server/go.mod` / `agent/go.mod`)
 - Node.js 22+ (utilisé en CI ; le Dockerfile build sur Node 26)
 - TimescaleDB 2.27.2 (PostgreSQL 16) — prérequis obligatoire (hypertables, time_bucket, retention policies)
 
@@ -1293,7 +1311,7 @@ ServerSupervisor/
 │       ├── releasetracker/          # Helpers purs de comparaison de version (pas le tracker lui-même)
 │       ├── synthetic/               # Sondes uptime HTTP/TCP + vérification de certificats SSL
 │       ├── config/                  # Config env vars + override runtime depuis la table settings
-│       ├── notify/                  # Envoi SMTP + ntfy + template HTML d'alerte
+│       ├── notify/                  # Envoi SMTP + ntfy + webhooks Slack/Teams/Discord + template HTML d'alerte
 │       ├── auth/                    # Génération/vérification TOTP (second facteur)
 │       ├── cookies/                 # Fabrication des cookies de session (flag Secure, SameSite)
 │       ├── networkview/             # Construction du snapshot réseau / inventaire IP

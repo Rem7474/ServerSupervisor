@@ -3,9 +3,9 @@
     <div class="page-header mb-3">
       <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
         <div>
-          <h2 class="page-title">
+          <h1 class="page-title">
             {{ t('webhooks.pageTitle') }}
-          </h2>
+          </h1>
           <div class="text-muted">
             {{ t('webhooks.pageSubtitle') }}
           </div>
@@ -516,26 +516,26 @@
     <WebhookModal
       :visible="showWebhookModal"
       mode="webhook"
-      :item="(editingWebhook as any)"
-      :hosts="(hosts as any)"
+      :item="editingWebhook"
+      :hosts="hosts"
       :saving="saving"
       :error="modalError"
       @close="closeWebhookModal"
-      @submit="(saveWebhook as any)"
+      @submit="saveWebhook"
     />
 
     <WebhookModal
       :visible="showTrackerModal"
       mode="tracker"
-      :item="(editingTracker as any)"
-      :hosts="(hosts as any)"
+      :item="editingTracker"
+      :hosts="hosts"
       :saving="saving"
       :error="modalError"
       :prefill-docker-image="prefillDockerImage"
       :prefill-docker-tag="prefillDockerTag"
       :prefill-compose-project="prefillComposeProject"
       @close="closeTrackerModal"
-      @submit="(saveTracker as any)"
+      @submit="saveTracker"
     />
 
     <TrackableContainersModal
@@ -548,6 +548,8 @@
       <div
         ref="secretModalRef"
         class="modal modal-blur fade show d-block"
+        role="dialog"
+        aria-modal="true"
       >
         <div class="modal-dialog modal-md">
           <div class="modal-content">

@@ -11,9 +11,9 @@
         <span class="text-muted mx-1">/</span>
         <span>{{ t('settings.pageTitle') }}</span>
       </div>
-      <h2 class="page-title">
+      <h1 class="page-title">
         {{ t('settings.pageTitle') }}
-      </h2>
+      </h1>
     </div>
 
     <div class="row">
@@ -110,6 +110,22 @@
               @test="testNtfy"
             />
           </div>
+          <div class="mt-4">
+            <SettingsChatWebhooksCard
+              :urls="chatWebhooks.urls"
+              :configured="{ slack: settings.slackWebhookConfigured, teams: settings.teamsWebhookConfigured, discord: settings.discordWebhookConfigured }"
+              :testing="chatWebhooks.testing"
+              :auth-is-admin="auth.isAdmin"
+              :saving="chatWebhooks.saving.value"
+              :save-msg="chatWebhooks.saveMsg.value"
+              :save-ok="chatWebhooks.saveOk.value"
+              :test-msg="chatWebhooks.testMsg.value"
+              :test-ok="chatWebhooks.testOk.value"
+              @update:url="(p, v) => { chatWebhooks.urls[p] = v }"
+              @save="chatWebhooks.save"
+              @test="chatWebhooks.test"
+            />
+          </div>
         </div>
 
         <!-- Integrations -->
@@ -117,6 +133,11 @@
           <SettingsProxmoxCard :auth-is-admin="auth.isAdmin" />
           <SettingsNPMCard :auth-is-admin="auth.isAdmin" />
           <SettingsRegistryCredentialsCard :auth-is-admin="auth.isAdmin" />
+        </div>
+
+        <!-- Host groups -->
+        <div v-show="tab === 'hostGroups'">
+          <SettingsHostGroupsCard :auth-is-admin="auth.isAdmin" />
         </div>
 
         <!-- Retention -->
@@ -175,7 +196,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  IconAdjustments, IconAlertTriangle, IconBell, IconBrandDocker, IconDatabase, IconPlugConnected, IconShieldSearch,
+  IconAdjustments, IconAlertTriangle, IconBell, IconBrandDocker, IconDatabase, IconPlugConnected, IconShieldSearch, IconTags,
 } from '@tabler/icons-vue'
 import SettingsAdvancedConfigCard from '../components/settings/SettingsAdvancedConfigCard.vue'
 import SettingsDatabaseCard from '../components/settings/SettingsDatabaseCard.vue'
@@ -188,7 +209,10 @@ import SettingsSystemInfoCard from '../components/settings/SettingsSystemInfoCar
 import SettingsProxmoxCard from '../components/settings/SettingsProxmoxCard.vue'
 import SettingsNPMCard from '../components/settings/SettingsNPMCard.vue'
 import SettingsRegistryCredentialsCard from '../components/settings/SettingsRegistryCredentialsCard.vue'
+import SettingsHostGroupsCard from '../components/settings/SettingsHostGroupsCard.vue'
+import SettingsChatWebhooksCard from '../components/settings/SettingsChatWebhooksCard.vue'
 import { useSettings } from '../composables/useSettings'
+import { useChatWebhooks } from '../composables/useChatWebhooks'
 
 const { t } = useI18n()
 
@@ -196,6 +220,7 @@ const SETTINGS_TABS = computed(() => [
   { key: 'general', label: t('settings.tabs.general'), icon: IconAdjustments },
   { key: 'notifications', label: t('settings.tabs.notifications'), icon: IconBell },
   { key: 'integrations', label: t('settings.tabs.integrations'), icon: IconPlugConnected },
+  { key: 'hostGroups', label: t('settings.tabs.hostGroups'), icon: IconTags },
   { key: 'retention', label: t('settings.tabs.retention'), icon: IconDatabase },
   { key: 'threats', label: t('settings.tabs.threats'), icon: IconShieldSearch },
   { key: 'advanced', label: t('settings.tabs.advanced'), icon: IconBrandDocker },
@@ -242,5 +267,8 @@ const {
   testNtfy,
   cleanMetrics,
   cleanAuditLogs,
+  fetchSettings,
 } = useSettings()
+
+const chatWebhooks = useChatWebhooks(fetchSettings)
 </script>

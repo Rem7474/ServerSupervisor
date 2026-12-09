@@ -28,9 +28,9 @@
             <span class="text-muted mx-1">/</span>
             <span>{{ t('common.myAccount') }}</span>
           </div>
-          <h2 class="page-title">
+          <h1 class="page-title">
             {{ t('common.myAccount') }}
-          </h2>
+          </h1>
           <div class="text-secondary">
             {{ t('account.manageAccountSubtitle') }}
           </div>
@@ -44,8 +44,8 @@
         <button
           type="button"
           class="nav-link"
-          :class="{ active: activeTab === 'profil' }"
-          @click="activeTab = 'profil'"
+          :class="{ active: activeTab === 'profile' }"
+          @click="activeTab = 'profile'"
         >
           {{ t('account.profileTab') }}
         </button>
@@ -54,7 +54,7 @@
         <button
           type="button"
           class="nav-link"
-          :class="{ active: activeTab === 'historique' }"
+          :class="{ active: activeTab === 'history' }"
           @click="switchToHistorique"
         >
           {{ t('account.historyTab') }}
@@ -68,16 +68,26 @@
         <button
           type="button"
           class="nav-link"
-          :class="{ active: activeTab === 'connexions' }"
-          @click="activeTab = 'connexions'"
+          :class="{ active: activeTab === 'logins' }"
+          @click="activeTab = 'logins'"
         >
           {{ t('account.connectionsTab') }}
+        </button>
+      </li>
+      <li class="nav-item">
+        <button
+          type="button"
+          class="nav-link"
+          :class="{ active: activeTab === 'apiKeys' }"
+          @click="activeTab = 'apiKeys'"
+        >
+          {{ t('account.apiKeysTab') }}
         </button>
       </li>
     </ul>
 
     <!-- ── Onglet Profil ── -->
-    <div v-show="activeTab === 'profil'">
+    <div v-show="activeTab === 'profile'">
       <div class="row g-4">
         <!-- Profile info card -->
         <div class="col-12 col-lg-4">
@@ -161,7 +171,7 @@
               <button
                 type="button"
                 class="btn btn-outline-secondary w-100"
-                @click="activeTab = 'connexions'"
+                @click="activeTab = 'logins'"
               >
                 {{ t('account.manageMfaButton') }}
               </button>
@@ -184,8 +194,12 @@
             <div class="card-body">
               <form @submit.prevent="submitChangePassword">
                 <div class="mb-3">
-                  <label class="form-label required">{{ t('account.currentPasswordLabel') }}</label>
+                  <label
+                    :for="`${uid}-1`"
+                    class="form-label required"
+                  >{{ t('account.currentPasswordLabel') }}</label>
                   <input
+                    :id="`${uid}-1`"
                     v-model="pwForm.current"
                     type="password"
                     class="form-control"
@@ -201,8 +215,12 @@
                   </div>
                 </div>
                 <div class="mb-3">
-                  <label class="form-label required">{{ t('account.newPasswordLabel') }}</label>
+                  <label
+                    :for="`${uid}-2`"
+                    class="form-label required"
+                  >{{ t('account.newPasswordLabel') }}</label>
                   <input
+                    :id="`${uid}-2`"
                     v-model="pwForm.next"
                     type="password"
                     class="form-control"
@@ -242,8 +260,12 @@
                   </div>
                 </div>
                 <div class="mb-4">
-                  <label class="form-label required">{{ t('account.confirmNewPasswordLabel') }}</label>
+                  <label
+                    :for="`${uid}-3`"
+                    class="form-label required"
+                  >{{ t('account.confirmNewPasswordLabel') }}</label>
                   <input
+                    :id="`${uid}-3`"
                     v-model="pwForm.confirm"
                     type="password"
                     class="form-control"
@@ -258,6 +280,10 @@
                     {{ pwErrors.confirm }}
                   </div>
                 </div>
+
+                <p class="form-hint mb-3">
+                  {{ t('account.passwordChangeRevokesApiKeysHint') }}
+                </p>
 
                 <div
                   v-if="pwError"
@@ -304,7 +330,7 @@
 
     <!-- ── Onglet Historique ── -->
     <div
-      v-show="activeTab === 'historique'"
+      v-show="activeTab === 'history'"
       class="side-layout"
     >
       <!-- Table principale -->
@@ -406,19 +432,26 @@
     </div>
 
     <!-- ── Onglet Connexions ── -->
-    <AccountSecurityPanel v-if="activeTab === 'connexions'" />
+    <AccountSecurityPanel v-if="activeTab === 'logins'" />
+
+    <!-- ── Onglet Clés API ── -->
+    <AccountApiKeysPanel v-if="activeTab === 'apiKeys'" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconClock, IconFileText, IconKey, IconLock } from '@tabler/icons-vue'
+import AccountApiKeysPanel from '../components/account/AccountApiKeysPanel.vue'
 import AccountSecurityPanel from '../components/account/AccountSecurityPanel.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { useAccount } from '../composables/useAccount'
+
+const uid = useId()
 
 const { t } = useI18n()
 

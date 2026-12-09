@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -15,11 +16,13 @@ import (
 	"github.com/serversupervisor/server/internal/dispatch"
 	"github.com/serversupervisor/server/internal/events"
 	"github.com/serversupervisor/server/internal/handlers"
+	"github.com/serversupervisor/server/internal/metrics"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/networkview"
 	"github.com/serversupervisor/server/internal/safego"
 	"github.com/serversupervisor/server/internal/scheduler"
 	alertrulesvc "github.com/serversupervisor/server/internal/services/alertrule"
+	apikeysvc "github.com/serversupervisor/server/internal/services/apikey"
 	aptsvc "github.com/serversupervisor/server/internal/services/apt"
 	auditsvc "github.com/serversupervisor/server/internal/services/audit"
 	authnsvc "github.com/serversupervisor/server/internal/services/authn"
@@ -30,6 +33,7 @@ import (
 	dockersvc "github.com/serversupervisor/server/internal/services/docker"
 	gitwebhooksvc "github.com/serversupervisor/server/internal/services/gitwebhook"
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
+	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
 	networksvc "github.com/serversupervisor/server/internal/services/network"
@@ -43,6 +47,7 @@ import (
 	scheduledtasksvc "github.com/serversupervisor/server/internal/services/scheduledtask"
 	settingssvc "github.com/serversupervisor/server/internal/services/settings"
 	sslsvc "github.com/serversupervisor/server/internal/services/ssl"
+	systemsvc "github.com/serversupervisor/server/internal/services/system"
 	uptimesvc "github.com/serversupervisor/server/internal/services/uptime"
 	usersvc "github.com/serversupervisor/server/internal/services/user"
 	weblogssvc "github.com/serversupervisor/server/internal/services/weblogs"
@@ -57,6 +62,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	r := gin.New()
 	r.Use(gin.Recovery())
 	r.Use(RequestIDMiddleware())
+	r.Use(metrics.Middleware())
 	r.Use(RequestLogger())
 	r.Use(SecurityHeadersMiddleware())
 	r.Use(CORSMiddleware(cfg.BaseURL, cfg.AllowedOrigins))
@@ -79,6 +85,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
 	r.Use(RateLimiterMiddleware(ipRateLimiter))
 	agentRateLimiter := NewIPRateLimiter(cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst, cfg.TrustedProxyCIDRs)
+	// Per-API-key token buckets, same rate/burst as the per-IP limiter: a key
+	// shared by several clients behind different IPs stays bounded too.
+	apiKeyRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
 	// Stricter limiter for the unauthenticated public webhook receiver (5 req/s, burst 10).
 	webhookRateLimiter := NewIPRateLimiter(5, 10, cfg.TrustedProxyCIDRs)
 
@@ -98,7 +107,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	agentH := handlers.NewAgentHandler(db, cfg, wsH.GetStreamHub(), notifHub, bus)
 	aptH := handlers.NewAptHandler(aptsvc.NewService(db, dispatcher), db)
 	dockerH := handlers.NewDockerHandler(dockersvc.NewService(db, dispatcher), db)
-	systemH := handlers.NewSystemHandler(db, cfg, dispatcher, wsH.GetStreamHub())
+	systemH := handlers.NewSystemHandler(db, systemsvc.NewService(dispatcher))
 	networkSvc := networksvc.NewService(db, func(ctx context.Context) (*models.NetworkSnapshot, error) {
 		return networkview.BuildSnapshot(ctx, db)
 	}, bus)
@@ -144,6 +153,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 
 	proxmoxH := handlers.NewProxmoxHandler(proxmoxService)
 	hostPermH := handlers.NewHostPermissionHandler(hostpermsvc.NewService(db))
+	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
 	uptimeH := handlers.NewUptimeHandler(uptimesvc.NewService(db))
 	sslH := handlers.NewSSLHandler(sslsvc.NewService(db))
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
@@ -151,19 +161,24 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	npmH := handlers.NewNPMHandler(npmService)
 	dashboardH := handlers.NewDashboardHandler(dashboardsvc.NewService(db))
 	discoveryH := handlers.NewDiscoveryHandler(discoverysvc.NewService(db))
+	apiKeyService := apikeysvc.NewService(db)
+	apiKeyH := handlers.NewAPIKeyHandler(apiKeyService)
 
 	networkSvc.SetIPInventoryBuilder(func(ctx context.Context) (*models.NetworkIPInventory, error) {
 		return networkview.BuildIPInventory(ctx, db, proxmoxService, npmService)
 	})
 
 	registerPublicRoutes(r, authH, oidcH, db)
+	registerMetricsRoute(r, cfg, db, wsH, notifHub)
 	registerWSRoutes(r, wsH, cfg)
 	registerAgentRoutes(r, db, cfg, agentH, wsH, agentRateLimiter)
+	registerOpenAPIRoute(r)
 
 	v1 := r.Group("/api/v1")
-	v1.Use(JWTMiddleware(cfg))
+	v1.Use(SessionOrAPIKeyMiddleware(cfg, apiKeyService, apiKeyRateLimiter))
 	v1.Use(cookies.CSRFMiddleware())
 	registerAuthRoutes(v1, authH)
+	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
 	registerDockerRoutes(v1, dockerH, systemH, networkH, agentH)
@@ -182,6 +197,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerRunbookRoutes(v1, runbookH)
 	registerProxmoxRoutes(v1, proxmoxH)
 	registerHostPermissionRoutes(v1, hostPermH)
+	registerHostGroupRoutes(v1, hostGroupsH)
 	registerUptimeRoutes(v1, uptimeH)
 	registerSSLRoutes(v1, sslH)
 	registerBackupRoutes(v1, backupH)
@@ -194,6 +210,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	cleanup := func() {
 		ipRateLimiter.Stop()
 		agentRateLimiter.Stop()
+		apiKeyRateLimiter.Stop()
 		webhookRateLimiter.Stop()
 	}
 	return r, releaseTrackerH, proxmoxH, npmH, cleanup
@@ -224,6 +241,22 @@ func registerPublicRoutes(r *gin.Engine, h *handlers.AuthHandler, oidcH *handler
 		}
 		c.JSON(200, gin.H{"status": "ok", "db": "ok"})
 	})
+}
+
+// registerMetricsRoute always mounts GET /metrics so that, when disabled, it
+// answers 404 instead of falling through to the SPA's index.html (200). The
+// handler enforces METRICS_ENABLED and the bearer token.
+func registerMetricsRoute(r *gin.Engine, cfg *config.Config, db *database.DB, wsH *ws.WSHandler, notifHub *ws.NotificationHub) {
+	if cfg.MetricsEnabled && cfg.MetricsToken == "" {
+		slog.Warn("METRICS_ENABLED is true but METRICS_TOKEN is empty: /metrics stays disabled")
+	}
+	agentHub := wsH.GetAgentHub()
+	metrics.SetSources(metrics.Sources{
+		AgentsConnected: agentHub.Count,
+		WSClients:       notifHub.Count,
+		DBStats:         db.Stats,
+	})
+	r.GET("/metrics", metrics.Handler(cfg.MetricsEnabled, cfg.MetricsToken))
 }
 
 func registerWSRoutes(r *gin.Engine, h *ws.WSHandler, cfg *config.Config) {
@@ -269,6 +302,19 @@ func registerAuthRoutes(g *gin.RouterGroup, h *handlers.AuthHandler) {
 	g.POST("/auth/webauthn/register/begin", h.BeginWebAuthnRegistration)
 	g.POST("/auth/webauthn/register/finish", h.FinishWebAuthnRegistration)
 	g.DELETE("/auth/webauthn/credentials/:id", h.DeleteWebAuthnCredential)
+}
+
+// registerAPIKeyRoutes: every user manages their own keys under /auth (closed
+// to API keys, like the rest of /auth); admins also list every key and may
+// revoke any of them through the same DELETE route.
+func registerAPIKeyRoutes(g *gin.RouterGroup, h *handlers.APIKeyHandler) {
+	g.GET("/auth/api-keys", h.ListMine)
+	g.POST("/auth/api-keys", h.Create)
+	g.DELETE("/auth/api-keys/:id", h.Revoke)
+
+	admin := g.Group("")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/api-keys", h.ListAll)
 }
 
 func registerWebLogsRoutes(g *gin.RouterGroup, h *handlers.WebLogsHandler) {
@@ -414,6 +460,7 @@ func registerSettingsRoutes(g *gin.RouterGroup, h *handlers.SettingsHandler) {
 	g.PUT("/settings", h.UpdateSettings)
 	g.POST("/settings/test-smtp", h.TestSmtp)
 	g.POST("/settings/test-ntfy", h.TestNtfy)
+	g.POST("/settings/test-webhook/:provider", h.TestWebhook)
 	g.POST("/settings/cleanup-metrics", h.CleanupMetrics)
 	g.POST("/settings/cleanup-audit", h.CleanupAuditLogs)
 }
@@ -510,6 +557,17 @@ func registerRunbookRoutes(g *gin.RouterGroup, h *handlers.RunbooksHandler) {
 	admin.POST("/runbooks/:id/run", h.RunRunbook)
 	admin.GET("/runbooks/:id/executions", h.ListRunbookExecutions)
 	admin.GET("/runbooks/:id/executions/:execution_id", h.GetRunbookExecution)
+}
+
+// registerHostGroupRoutes is admin-only: a group defines which hosts every
+// alert rule targeting it covers.
+func registerHostGroupRoutes(g *gin.RouterGroup, h *handlers.HostGroupsHandler) {
+	admin := g.Group("")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/host-groups", h.List)
+	admin.POST("/host-groups", h.Create)
+	admin.PUT("/host-groups/:id", h.Update)
+	admin.DELETE("/host-groups/:id", h.Delete)
 }
 
 func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {

@@ -112,7 +112,8 @@
               <span
                 v-if="ruleSourceType(rule) === 'agent'"
                 class="badge bg-secondary-lt text-secondary"
-              >{{ t('alerts.agentSourceLabel', { host: getHostName(rule.host_id) || t('alerts.allHostsBadge') }) }}</span>
+                :title="agentTargetHint(rule)"
+              >{{ t('alerts.agentSourceLabel', { host: agentTargetLabel(rule) }) }}</span>
               <span
                 v-else-if="ruleSourceType(rule) === 'docker'"
                 class="badge bg-teal-lt text-teal"
@@ -237,12 +238,16 @@ function channelLabel(channel: string): string {
   if (channel === 'smtp') return t('alerts.channelEmail')
   if (channel === 'ntfy') return t('alerts.channelNtfyShort')
   if (channel === 'notify') return t('alerts.channelNotify')
+  if (channel === 'slack') return t('alerts.channelSlackLabel')
+  if (channel === 'teams') return t('alerts.channelTeamsLabel')
+  if (channel === 'discord') return t('alerts.channelDiscordLabel')
   return channel
 }
 
 const props = withDefaults(defineProps<{
   rules?: AlertRule[]
   hosts?: Host[]
+  hostGroups?: { id: string; name: string }[]
   loading?: boolean
   fetched?: boolean
   error?: string
@@ -251,6 +256,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   rules: () => [],
   hosts: () => [],
+  hostGroups: () => [],
   loading: false,
   fetched: false,
   error: '',
@@ -288,6 +294,33 @@ const sortedRules = computed(() => {
     return av.toLowerCase().localeCompare(bv.toLowerCase()) * dir
   })
 })
+
+// Group definitions are admin-only: a viewer gets a short label on the badge
+// and the reason in its tooltip.
+function isRestrictedGroup(rule: AlertRule): boolean {
+  return !props.isAdmin && rule.target_type === 'group'
+    && !props.hostGroups.some((g) => g.id === rule.host_group_id)
+}
+
+function agentTargetHint(rule: AlertRule): string | undefined {
+  return isRestrictedGroup(rule) ? t('alerts.targetRestrictedGroupHint') : undefined
+}
+
+// Who an agent rule watches: a host, every host, a group or tags. Rules
+// saved before targeting existed have no target_type (host_id decides).
+function agentTargetLabel(rule: AlertRule): string {
+  const target = rule.target_type || (rule.host_id ? 'host' : 'all')
+  if (target === 'group') {
+    const group = props.hostGroups.find((g) => g.id === rule.host_group_id)
+    if (group) return t('alerts.targetGroupLabel', { name: group.name })
+    return props.isAdmin ? t('alerts.targetUnknownGroupLabel') : t('alerts.targetRestrictedGroupLabel')
+  }
+  if (target === 'tag') {
+    return t('alerts.targetTagsLabel', { tags: (rule.target_tags || []).join(', ') })
+  }
+  if (target === 'host' && rule.host_id) return getHostName(rule.host_id) || rule.host_id
+  return t('alerts.allHostsBadge')
+}
 
 function getHostName(hostId: string | undefined): string | undefined {
   return hostId

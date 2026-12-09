@@ -45,6 +45,7 @@ const (
 	CodeGitProviderRateLimited  = "GIT_PROVIDER_RATE_LIMITED"
 	CodeGitProviderNotFound     = "GIT_PROVIDER_NOT_FOUND"
 	CodeGitProviderError        = "GIT_PROVIDER_ERROR"
+	CodeInvalidGitBaseURL       = "INVALID_GIT_BASE_URL"
 
 	// Alert rules (internal/services/alertrule)
 	CodeAlertRuleNotFound                = "ALERT_RULE_NOT_FOUND"
@@ -69,6 +70,21 @@ const (
 	CodeAlertMetricRequiresProxmox       = "ALERT_METRIC_REQUIRES_PROXMOX"
 	CodeAlertTemplateMetricNotHostScoped = "ALERT_TEMPLATE_METRIC_NOT_HOST_SCOPED"
 	CodeAlertTemplateNotFound            = "ALERT_TEMPLATE_NOT_FOUND"
+	CodeAlertHostGroupNotFound           = "ALERT_HOST_GROUP_NOT_FOUND"
+	CodeAlertTargetHostRequired          = "ALERT_TARGET_HOST_REQUIRED"
+	CodeAlertTargetGroupRequired         = "ALERT_TARGET_GROUP_REQUIRED"
+	CodeAlertTargetTagsRequired          = "ALERT_TARGET_TAGS_REQUIRED"
+	CodeAlertTargetTypeInvalid           = "ALERT_TARGET_TYPE_INVALID"
+	CodeAlertSyntheticMetricRequired     = "ALERT_SYNTHETIC_METRIC_REQUIRED"
+
+	// Host groups (internal/services/hostgroup)
+	CodeHostGroupNotFound         = "HOST_GROUP_NOT_FOUND"
+	CodeHostGroupNameRequired     = "HOST_GROUP_NAME_REQUIRED"
+	CodeHostGroupFieldTooLong     = "HOST_GROUP_FIELD_TOO_LONG"
+	CodeHostGroupNameTaken        = "HOST_GROUP_NAME_TAKEN"
+	CodeHostGroupMatchModeInvalid = "HOST_GROUP_MATCH_MODE_INVALID"
+	CodeHostGroupCriteriaRequired = "HOST_GROUP_CRITERIA_REQUIRED"
+	CodeHostGroupInUse            = "HOST_GROUP_IN_USE"
 
 	// Runbooks (internal/services/runbook)
 	CodeRunbookNotFound            = "RUNBOOK_NOT_FOUND"
@@ -90,6 +106,45 @@ const (
 	CodeRunbookStepModuleInvalid   = "RUNBOOK_STEP_MODULE_INVALID"
 	CodeRunbookStepActionInvalid   = "RUNBOOK_STEP_ACTION_INVALID"
 	CodeRunbookStepTargetRequired  = "RUNBOOK_STEP_TARGET_REQUIRED"
+
+	// Config / scheduled tasks / Proxmox / release trackers / discovery / host permissions
+	CodeHostPermLevelInvalid          = "HOST_PERM_LEVEL_INVALID"
+	CodeConfigParamUnknown            = "CONFIG_PARAM_UNKNOWN"
+	CodeConfigParamEnvOnly            = "CONFIG_PARAM_ENV_ONLY"
+	CodeConfigParamNotEditable        = "CONFIG_PARAM_NOT_EDITABLE"
+	CodeConfigValueInvalid            = "CONFIG_VALUE_INVALID"
+	CodeConfigSaveFailed              = "CONFIG_SAVE_FAILED"
+	CodeConfigResetFailed             = "CONFIG_RESET_FAILED"
+	CodeScheduledTaskModuleInvalid    = "SCHEDULED_TASK_MODULE_INVALID"
+	CodeScheduledTaskActionRequired   = "SCHEDULED_TASK_ACTION_REQUIRED"
+	CodeScheduledTaskCronInvalid      = "SCHEDULED_TASK_CRON_INVALID"
+	CodeProxmoxLinkStatusInvalid      = "PROXMOX_LINK_STATUS_INVALID"
+	CodeProxmoxMetricsSourceInvalid   = "PROXMOX_METRICS_SOURCE_INVALID"
+	CodeProxmoxConsoleQemuUnsupported = "PROXMOX_CONSOLE_QEMU_UNSUPPORTED"
+	CodeProxmoxConsoleNotConfigured   = "PROXMOX_CONSOLE_NOT_CONFIGURED"
+	CodeTrackerComposeTargetRequired  = "TRACKER_COMPOSE_TARGET_REQUIRED"
+	CodeTrackerNoInitialCheck         = "TRACKER_NO_INITIAL_CHECK"
+	CodeTrackerWatchOnly              = "TRACKER_WATCH_ONLY"
+	CodeTrackerNoInitialRelease       = "TRACKER_NO_INITIAL_RELEASE"
+	CodeDiscoveryCIDRInvalid          = "DISCOVERY_CIDR_INVALID"
+	CodeDiscoveryIPv4Only             = "DISCOVERY_IPV4_ONLY"
+	CodeDiscoveryPrefixRange          = "DISCOVERY_PREFIX_RANGE"
+	CodeSettingsWebhookURLInvalid     = "SETTINGS_WEBHOOK_URL_INVALID"
+	CodeSettingsWebhookNotConfigured  = "SETTINGS_WEBHOOK_NOT_CONFIGURED"
+	CodeSettingsWebhookSendFailed     = "SETTINGS_WEBHOOK_SEND_FAILED"
+
+	// API keys (internal/services/apikey, api.APIKeyOrSessionMiddleware)
+	CodeAPIKeyInvalid        = "API_KEY_INVALID"
+	CodeAPIKeyExpired        = "API_KEY_EXPIRED"
+	CodeAPIKeyRevoked        = "API_KEY_REVOKED"
+	CodeAPIKeyReadOnly       = "API_KEY_READ_ONLY"
+	CodeAPIKeyRouteForbidden = "API_KEY_ROUTE_FORBIDDEN"
+	CodeAPIKeyRateLimited    = "API_KEY_RATE_LIMITED"
+	CodeAPIKeyNameInvalid    = "API_KEY_NAME_INVALID"
+	CodeAPIKeyScopeInvalid   = "API_KEY_SCOPE_INVALID"
+	CodeAPIKeyExpiryInvalid  = "API_KEY_EXPIRY_INVALID"
+	CodeAPIKeyLimitReached   = "API_KEY_LIMIT_REACHED"
+	CodeAPIKeyNotFound       = "API_KEY_NOT_FOUND"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -189,20 +244,24 @@ var ErrorCatalog = map[string]ErrorMessage{
 		"fr": "opérateur invalide",
 	},
 	CodeGitProviderUnauthorized: {
-		"en": "invalid or expired GitHub token (401) — check GITHUB_TOKEN in settings",
-		"fr": "token GitHub invalide ou expiré (401) — vérifiez GITHUB_TOKEN dans les paramètres",
+		"en": "invalid or expired {provider} token (401) — check the access token (GITHUB_TOKEN in settings for GitHub)",
+		"fr": "token {provider} invalide ou expiré (401) — vérifiez le token d'accès (GITHUB_TOKEN dans les paramètres pour GitHub)",
 	},
 	CodeGitProviderRateLimited: {
-		"en": "GitHub rate limit reached (403) — configure a GITHUB_TOKEN to raise the limit",
-		"fr": "limite de taux GitHub atteinte (403) — configurez un GITHUB_TOKEN pour augmenter la limite",
+		"en": "{provider} rate limit reached or access denied (403) — check the access token and its permissions",
+		"fr": "limite de taux {provider} atteinte ou accès refusé (403) — vérifiez le token d'accès et ses permissions",
 	},
 	CodeGitProviderNotFound: {
-		"en": "repository not found on GitHub (404) — check owner/repo",
-		"fr": "dépôt introuvable sur GitHub (404) — vérifiez owner/repo",
+		"en": "repository not found on {provider} (404) — check owner/repo and the instance URL",
+		"fr": "dépôt introuvable sur {provider} (404) — vérifiez owner/repo et l'URL de l'instance",
 	},
 	CodeGitProviderError: {
-		"en": "GitHub API error ({status})",
-		"fr": "erreur GitHub API ({status})",
+		"en": "{provider} API error ({status})",
+		"fr": "erreur {provider} API ({status})",
+	},
+	CodeInvalidGitBaseURL: {
+		"en": "invalid instance URL: it must be an http(s) URL with a host, without credentials, query string, loopback or link-local address",
+		"fr": "URL d'instance invalide : elle doit être une URL http(s) avec un hôte, sans identifiants, paramètres, adresse loopback ni lien-local",
 	},
 
 	CodeAlertRuleNotFound:             {"en": "alert rule not found", "fr": "règle d'alerte introuvable"},
@@ -229,27 +288,78 @@ var ErrorCatalog = map[string]ErrorMessage{
 		"en": "Docker, Proxmox and synthetic metrics cannot be used in a template — they do not apply host by host",
 		"fr": "les métriques Docker, Proxmox ou synthétiques ne peuvent pas être utilisées dans un template — elles ne s'appliquent pas hôte par hôte",
 	},
-	CodeAlertTemplateNotFound: {"en": "template not found", "fr": "modèle introuvable"},
+	CodeAlertTemplateNotFound:    {"en": "template not found", "fr": "modèle introuvable"},
+	CodeAlertHostGroupNotFound:   {"en": "host group not found for this rule", "fr": "groupe d'hôtes introuvable pour cette règle"},
+	CodeAlertTargetHostRequired:  {"en": "an agent rule targeting a host must name the host", "fr": "une règle agent ciblant un hôte doit préciser l'hôte"},
+	CodeAlertTargetGroupRequired: {"en": "a rule targeting a group must name the group", "fr": "une règle ciblant un groupe doit préciser le groupe"},
+	CodeAlertTargetTagsRequired:  {"en": "a rule targeting tags must name at least one tag", "fr": "une règle ciblant des tags doit préciser au moins un tag"},
+	CodeAlertTargetTypeInvalid:   {"en": "invalid target type {type} (allowed: host, all, group, tag)", "fr": "type de cible {type} invalide (valeurs autorisées : host, all, group, tag)"},
+	CodeAlertSyntheticMetricRequired: {
+		"en": "the metric {metric} is not a synthetic monitoring metric",
+		"fr": "la métrique {metric} n'est pas une métrique de supervision synthétique",
+	},
+	CodeHostGroupNotFound:         {"en": "host group not found", "fr": "groupe d'hôtes introuvable"},
+	CodeHostGroupNameRequired:     {"en": "the group name is required", "fr": "le nom du groupe est requis"},
+	CodeHostGroupFieldTooLong:     {"en": "the group name and OS filter must not exceed 100 characters", "fr": "le nom du groupe et le filtre d'OS ne doivent pas dépasser 100 caractères"},
+	CodeHostGroupNameTaken:        {"en": "a host group with this name already exists", "fr": "un groupe d'hôtes porte déjà ce nom"},
+	CodeHostGroupMatchModeInvalid: {"en": "invalid match mode (allowed: all, any)", "fr": "mode de correspondance invalide (valeurs autorisées : all, any)"},
+	CodeHostGroupCriteriaRequired: {"en": "a group needs at least one tag or an OS filter", "fr": "un groupe doit définir au moins un tag ou un filtre d'OS"},
+	CodeHostGroupInUse:            {"en": "this group is still targeted by alert rules ({count}): retarget them before deleting it", "fr": "ce groupe est encore ciblé par des règles d'alerte ({count}) : changez leur cible avant de le supprimer"},
 
-	CodeRunbookNotFound:            {"en": "runbook not found", "fr": "runbook introuvable"},
-	CodeRunbookNameRequired:        {"en": "the runbook name is required", "fr": "le nom du runbook est requis"},
-	CodeRunbookCreateFailed:        {"en": "could not create the runbook", "fr": "erreur lors de la création du runbook"},
-	CodeRunbookUpdateFailed:        {"en": "could not update the runbook", "fr": "erreur lors de la mise à jour du runbook"},
-	CodeRunbookNoSteps:             {"en": "this runbook has no steps", "fr": "ce runbook n'a aucune étape"},
-	CodeRunbookRunFailed:           {"en": "could not start the runbook", "fr": "erreur lors du lancement du runbook"},
-	CodeRunbookExecutionNotFound:   {"en": "execution not found", "fr": "exécution introuvable"},
-	CodeRunbookStepsRequired:       {"en": "a runbook must have at least one step", "fr": "le runbook doit avoir au moins une étape"},
-	CodeRunbookStepsInvalid:        {"en": "could not validate the steps", "fr": "erreur lors de la validation des étapes"},
-	CodeAlertRuleIDInvalid:         {"en": "invalid alert rule id", "fr": "identifiant de règle invalide"},
-	CodeAlertChannelInvalid:        {"en": "invalid notification channel: {channel}", "fr": "canal de notification invalide : {channel}"},
-	CodeAlertCommandModuleInvalid:  {"en": "invalid command module: {module}", "fr": "module de commande invalide : {module}"},
-	CodeAlertCommandActionInvalid:  {"en": "invalid action for module {module}: {action}", "fr": "action invalide pour le module {module} : {action}"},
-	CodeAlertCommandTargetRequired: {"en": "module {module} requires a target", "fr": "le module {module} requiert une cible"},
-	CodeRunbookStepHostRequired:    {"en": "step {step}: the host is required", "fr": "étape {step} : l'hôte est requis"},
-	CodeRunbookStepHostNotFound:    {"en": "step {step}: host not found", "fr": "étape {step} : hôte introuvable"},
-	CodeRunbookStepModuleInvalid:   {"en": "step {step}: invalid module ({module})", "fr": "étape {step} : module invalide ({module})"},
-	CodeRunbookStepActionInvalid:   {"en": "step {step}: invalid action for module {module} ({action})", "fr": "étape {step} : action invalide pour le module {module} ({action})"},
-	CodeRunbookStepTargetRequired:  {"en": "step {step}: module {module} requires a target", "fr": "étape {step} : le module {module} requiert une cible"},
+	CodeRunbookNotFound:               {"en": "runbook not found", "fr": "runbook introuvable"},
+	CodeRunbookNameRequired:           {"en": "the runbook name is required", "fr": "le nom du runbook est requis"},
+	CodeRunbookCreateFailed:           {"en": "could not create the runbook", "fr": "erreur lors de la création du runbook"},
+	CodeRunbookUpdateFailed:           {"en": "could not update the runbook", "fr": "erreur lors de la mise à jour du runbook"},
+	CodeRunbookNoSteps:                {"en": "this runbook has no steps", "fr": "ce runbook n'a aucune étape"},
+	CodeRunbookRunFailed:              {"en": "could not start the runbook", "fr": "erreur lors du lancement du runbook"},
+	CodeRunbookExecutionNotFound:      {"en": "execution not found", "fr": "exécution introuvable"},
+	CodeRunbookStepsRequired:          {"en": "a runbook must have at least one step", "fr": "le runbook doit avoir au moins une étape"},
+	CodeRunbookStepsInvalid:           {"en": "could not validate the steps", "fr": "erreur lors de la validation des étapes"},
+	CodeAlertRuleIDInvalid:            {"en": "invalid alert rule id", "fr": "identifiant de règle invalide"},
+	CodeAlertChannelInvalid:           {"en": "invalid notification channel: {channel}", "fr": "canal de notification invalide : {channel}"},
+	CodeAlertCommandModuleInvalid:     {"en": "invalid command module: {module}", "fr": "module de commande invalide : {module}"},
+	CodeAlertCommandActionInvalid:     {"en": "invalid action for module {module}: {action}", "fr": "action invalide pour le module {module} : {action}"},
+	CodeAlertCommandTargetRequired:    {"en": "module {module} requires a target", "fr": "le module {module} requiert une cible"},
+	CodeRunbookStepHostRequired:       {"en": "step {step}: the host is required", "fr": "étape {step} : l'hôte est requis"},
+	CodeRunbookStepHostNotFound:       {"en": "step {step}: host not found", "fr": "étape {step} : hôte introuvable"},
+	CodeRunbookStepModuleInvalid:      {"en": "step {step}: invalid module ({module})", "fr": "étape {step} : module invalide ({module})"},
+	CodeRunbookStepActionInvalid:      {"en": "step {step}: invalid action for module {module} ({action})", "fr": "étape {step} : action invalide pour le module {module} ({action})"},
+	CodeRunbookStepTargetRequired:     {"en": "step {step}: module {module} requires a target", "fr": "étape {step} : le module {module} requiert une cible"},
+	CodeHostPermLevelInvalid:          {"en": "level must be 'viewer' or 'operator'", "fr": "le niveau doit être 'viewer' ou 'operator'"},
+	CodeConfigParamUnknown:            {"en": "unknown configuration parameter: {key}", "fr": "paramètre de configuration inconnu : {key}"},
+	CodeConfigParamEnvOnly:            {"en": "parameter {key} is managed through the Docker environment only", "fr": "le paramètre {key} est géré uniquement via l'environnement Docker"},
+	CodeConfigParamNotEditable:        {"en": "parameter {key} is not editable", "fr": "le paramètre {key} n'est pas modifiable"},
+	CodeConfigValueInvalid:            {"en": "invalid value for {key}: {reason}", "fr": "valeur invalide pour {key} : {reason}"},
+	CodeConfigSaveFailed:              {"en": "could not save {key}: {reason}", "fr": "erreur lors de l'enregistrement de {key} : {reason}"},
+	CodeConfigResetFailed:             {"en": "could not reset {key}: {reason}", "fr": "erreur lors de la réinitialisation de {key} : {reason}"},
+	CodeScheduledTaskModuleInvalid:    {"en": "invalid module: {module}", "fr": "module invalide : {module}"},
+	CodeScheduledTaskActionRequired:   {"en": "action is required", "fr": "action requise"},
+	CodeScheduledTaskCronInvalid:      {"en": "invalid cron expression: {reason}", "fr": "expression cron invalide : {reason}"},
+	CodeProxmoxLinkStatusInvalid:      {"en": "invalid status: must be suggested, confirmed or ignored", "fr": "status invalide : doit être suggested, confirmed ou ignored"},
+	CodeProxmoxMetricsSourceInvalid:   {"en": "invalid metrics_source: must be auto, agent or proxmox", "fr": "metrics_source invalide : doit être auto, agent ou proxmox"},
+	CodeProxmoxConsoleQemuUnsupported: {"en": "console is not available for QEMU VMs yet", "fr": "console non disponible pour les VM QEMU pour le moment"},
+	CodeProxmoxConsoleNotConfigured:   {"en": "PVE console is not configured for this connection: credentials required", "fr": "console PVE non configurée pour cette connexion : identifiants requis"},
+	CodeTrackerComposeTargetRequired:  {"en": "compose mode: configure a target VM and a compose project to trigger manually", "fr": "mode compose : configurez une VM cible et un projet compose pour déclencher manuellement"},
+	CodeTrackerNoInitialCheck:         {"en": "no initial check has run yet: wait for the next polling cycle before triggering manually", "fr": "aucune vérification initiale effectuée — attendez le prochain cycle de polling avant de déclencher manuellement"},
+	CodeTrackerWatchOnly:              {"en": "tracker is watch-only: configure a target VM and a task to trigger manually", "fr": "tracker en mode surveillance seule — configurez une VM cible et une tâche pour déclencher manuellement"},
+	CodeTrackerNoInitialRelease:       {"en": "no initial release recorded: wait for the next polling cycle before triggering manually", "fr": "aucune release initiale enregistrée — attendez le prochain cycle de polling avant de déclencher manuellement"},
+	CodeDiscoveryCIDRInvalid:          {"en": "invalid CIDR address", "fr": "adresse CIDR invalide"},
+	CodeDiscoveryIPv4Only:             {"en": "only IPv4 is supported for network discovery", "fr": "seul IPv4 est pris en charge pour la découverte réseau"},
+	CodeSettingsWebhookURLInvalid:     {"en": "invalid {provider} webhook URL: it must be an https URL that does not target a local or private address", "fr": "URL de webhook {provider} invalide : elle doit être en https et ne pas cibler une adresse locale ou privée"},
+	CodeSettingsWebhookNotConfigured:  {"en": "{provider} webhook URL not configured", "fr": "URL de webhook {provider} non configurée"},
+	CodeSettingsWebhookSendFailed:     {"en": "could not send the {provider} test message: {reason}", "fr": "échec de l'envoi du message de test {provider} : {reason}"},
+	CodeAPIKeyInvalid:                 {"en": "invalid API key", "fr": "clé API invalide"},
+	CodeAPIKeyExpired:                 {"en": "API key expired", "fr": "clé API expirée"},
+	CodeAPIKeyRevoked:                 {"en": "API key revoked", "fr": "clé API révoquée"},
+	CodeAPIKeyReadOnly:                {"en": "this API key is read-only", "fr": "cette clé API est en lecture seule"},
+	CodeAPIKeyRouteForbidden:          {"en": "this endpoint is not available with an API key", "fr": "ce point d'accès n'est pas accessible avec une clé API"},
+	CodeAPIKeyRateLimited:             {"en": "rate limit exceeded for this API key", "fr": "limite de requêtes atteinte pour cette clé API"},
+	CodeAPIKeyNameInvalid:             {"en": "the key name must be 1 to {max} characters", "fr": "le nom de la clé doit faire entre 1 et {max} caractères"},
+	CodeAPIKeyScopeInvalid:            {"en": "the scope must be read or write", "fr": "la portée doit être lecture ou écriture"},
+	CodeAPIKeyExpiryInvalid:           {"en": "the validity must be between 0 (never expires) and {max} days", "fr": "la validité doit être comprise entre 0 (sans expiration) et {max} jours"},
+	CodeAPIKeyLimitReached:            {"en": "you already have {max} active API keys: revoke one first", "fr": "vous avez déjà {max} clés API actives : révoquez-en une d'abord"},
+	CodeAPIKeyNotFound:                {"en": "API key not found", "fr": "clé API introuvable"},
+	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 
 // ErrorResponse is the standalone error-response shape used by call sites

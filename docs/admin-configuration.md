@@ -4,7 +4,7 @@ Ce document décrit l'architecture, le fonctionnement et l'utilisation du systè
 
 ### Emplacement dans l'UI et coexistence avec `/settings`
 
-Le catalogue déclaratif (`registry.go`) n'a **pas** sa propre page : il est intégré comme l'onglet **« Configuration avancée »** de `/settings` (`SettingsAdvancedConfigCard.vue`), aux côtés des onglets Général/Notifications/Intégrations/Rétention/Détection de menaces déjà en place. C'est un choix délibéré, pas une limitation temporaire : `/settings` a des cartes dédiées et déjà éprouvées pour les catégories `notifications` (SMTP, ntfy), `retention` (dont une répartition par catégorie d'audit que le catalogue ne peut pas représenter — c'est une map, pas une valeur scalaire) et `threats` (12 poids/seuils, dont 7 n'ont jamais été portés dans `registry.go`). Plutôt que de dupliquer ces trois domaines dans le catalogue générique, l'onglet « Configuration avancée » **n'affiche que les catégories sans carte dédiée** : `server`, `logging`, `network`, `database`, `auth`, `oidc`, `integrations`. Un paramètre n'est donc jamais éditable depuis deux écrans à la fois. Les anciennes routes `/admin/configuration` et `/admin/config` redirigent vers `/settings?tab=advanced` pour tout lien ou favori existant.
+Le catalogue déclaratif (`registry.go`) n'a **pas** sa propre page : il est intégré comme l'onglet **« Configuration avancée »** de `/settings` (`SettingsAdvancedConfigCard.vue`), aux côtés des onglets Général/Notifications/Intégrations/Rétention/Détection de menaces déjà en place. C'est un choix délibéré, pas une limitation temporaire : `/settings` a des cartes dédiées et déjà éprouvées pour les catégories `notifications` (SMTP, ntfy, webhooks Slack/Teams/Discord), `retention` (dont une répartition par catégorie d'audit que le catalogue ne peut pas représenter — c'est une map, pas une valeur scalaire) et `threats` (15 poids/seuils, tous déclarés dans `registry.go`). Plutôt que de dupliquer ces trois domaines dans le catalogue générique, l'onglet « Configuration avancée » **n'affiche que les catégories sans carte dédiée** : `server`, `logging`, `network`, `database`, `auth`, `oidc`, `integrations`. Un paramètre n'est donc jamais éditable depuis deux écrans à la fois. Les anciennes routes `/admin/configuration` et `/admin/config` redirigent vers `/settings?tab=advanced` pour tout lien ou favori existant.
 
 Si un paramètre `notifications`/`retention`/`threats` est ajouté à `registry.go` à l'avenir, il restera invisible dans cet onglet tant qu'il n'est pas explicitement ajouté à `RELEVANT_CATEGORIES` (`SettingsAdvancedConfigCard.vue`) — un garde-fou volontaire contre la réapparition d'un doublon, pas un oubli.
 
@@ -44,7 +44,7 @@ majorité des paramètres du registre (`server`, `logging`, `network`,
 sous-ensemble de clés historiques que `config.OverrideFromDB` (dans
 `server/internal/config/config.go`, antérieur à cette page d'administration)
 laisse la base de données écraser sans condition dès qu'une valeur y est
-enregistrée — SMTP, ntfy, le token GitHub, toutes les rétentions en jours,
+enregistrée — SMTP, ntfy, les URL de webhook Slack/Teams/Discord, le token GitHub, toutes les rétentions en jours,
 les durées JWT/refresh token, et l'intégralité des paramètres `oidc_*` et
 `threat_*`. Pour ces clés-là, une valeur enregistrée via cette UI est
 **immédiatement active et prend le pas sur une variable d'environnement**
@@ -78,8 +78,10 @@ Docker déjà définie, pas l'inverse.
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | `SERVER_PORT` | `SERVER_PORT` | Serveur | int | `8080` | Non | Oui | Port TCP d'écoute HTTP du serveur |
 | `BASE_URL` | `BASE_URL` | Serveur | string | `http://localhost:8080` | Non | Non | URL racine pour liens et redirections SSO |
-| `TLS_ENABLED` | `TLS_ENABLED` | Serveur | bool | `false` | Non | Non | Active le mode HTTPS natif |
+| `TLS_ENABLED` | `TLS_ENABLED` | Serveur | bool | `false` | Non | Non | Force le flag `Secure` sur les cookies de session (le serveur n'écoute qu'en HTTP ; à activer derrière un reverse proxy HTTPS) |
 | `DEMO_MODE` | `DEMO_MODE` | Serveur | bool | `false` | Non | Oui | Coupe les appels réseau sortants (ENV-only) |
+| `METRICS_ENABLED` | `METRICS_ENABLED` | Serveur | bool | `false` | Non | Oui | Expose `GET /metrics` au format Prometheus (ENV-only, exige `METRICS_TOKEN`) |
+| `METRICS_TOKEN` | `METRICS_TOKEN` | Serveur | string | `""` | Oui | Oui | Jeton Bearer exigé pour scraper `/metrics` (ENV-only ; sans jeton l'endpoint reste désactivé) |
 | `TZ` | `TZ` | Serveur | string | `UTC` | Non | Oui | Fuseau horaire pour crons et affichage |
 | `LOG_LEVEL` | `LOG_LEVEL` | Logging | select | `info` | Non | Non | Niveau des logs (debug, info, warn, error) |
 | `LOG_FORMAT` | `LOG_FORMAT` | Logging | select | `json` | Non | Oui | Format des logs (json, text) |
@@ -104,13 +106,22 @@ Docker déjà définie, pas l'inverse.
 | `OIDC_CLIENT_ID` | `OIDC_CLIENT_ID` | OIDC | string | `""` | Non | Non | Client ID OIDC |
 | `OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` | OIDC | string | `""` | Oui | Non | Client Secret OIDC |
 | `OIDC_REDIRECT_URL` | `OIDC_REDIRECT_URL` | OIDC | string | `""` | Non | Non | URL de callback OIDC |
-| `OIDC_SCOPES` | `OIDC_SCOPES` | OIDC | csv | `openid, profile...` | Non | Non | Portées demandées au fournisseur |
+| `OIDC_SCOPES` | `OIDC_SCOPES` | OIDC | csv | `openid, profile, email, groups` | Non | Non | Portées demandées au fournisseur |
+| `OIDC_USERNAME_CLAIM` | `OIDC_USERNAME_CLAIM` | OIDC | string | `preferred_username` | Non | Non | Claim utilisé comme nom d'utilisateur |
+| `OIDC_EMAIL_CLAIM` | `OIDC_EMAIL_CLAIM` | OIDC | string | `email` | Non | Non | Claim contenant l'email |
+| `OIDC_GROUPS_CLAIM` | `OIDC_GROUPS_CLAIM` | OIDC | string | `groups` | Non | Non | Claim contenant les groupes |
+| `OIDC_ADMIN_GROUP` | `OIDC_ADMIN_GROUP` | OIDC | string | `serversupervisor-admins` | Non | Non | Groupe mappé au rôle `admin` |
+| `OIDC_OPERATOR_GROUP` | `OIDC_OPERATOR_GROUP` | OIDC | string | `serversupervisor-operators` | Non | Non | Groupe mappé au rôle `operator` |
+| `OIDC_VIEWER_GROUP` | `OIDC_VIEWER_GROUP` | OIDC | string | `serversupervisor-viewers` | Non | Non | Groupe mappé au rôle `viewer` |
 | `OIDC_DEFAULT_ROLE` | `OIDC_DEFAULT_ROLE` | OIDC | select | `viewer` | Non | Non | Rôle par défaut (viewer, operator, admin) |
 | `OIDC_AUTO_CREATE_USER` | `OIDC_AUTO_CREATE_USER` | OIDC | bool | `true` | Non | Non | Création auto des comptes à la connexion |
 | `OIDC_ALLOW_LOCAL_LOGIN`| `OIDC_ALLOW_LOCAL_LOGIN`| OIDC | bool | `true` | Non | Non | Maintien du formulaire de login local |
-| `OIDC_INSECURE_SKIP_VERIFY` | `OIDC_INSECURE_SKIP_VERIFY` | OIDC | bool | `false` | Non | Non | Désactive la vérification TLS OIDC |
+| `OIDC_INSECURE_SKIP_VERIFY` | `OIDC_INSECURE_SKIP_VERIFY` | OIDC | bool | `false` | Non | Oui | Désactive la vérification TLS OIDC |
 | `NOTIFY_URL` | `NOTIFY_URL` | Notifications | string | `""` | Non | Non | URL du topic ntfy.sh |
 | `NTFY_AUTH_TOKEN` | `NTFY_AUTH_TOKEN` | Notifications | string | `""` | Oui | Non | Token d'accès topic ntfy privé |
+| `SLACK_WEBHOOK_URL` | `SLACK_WEBHOOK_URL` | Notifications | string | `""` | Oui | Non | URL du webhook entrant Slack (canal `slack`) |
+| `TEAMS_WEBHOOK_URL` | `TEAMS_WEBHOOK_URL` | Notifications | string | `""` | Oui | Non | URL du webhook entrant Microsoft Teams (canal `teams`) |
+| `DISCORD_WEBHOOK_URL` | `DISCORD_WEBHOOK_URL` | Notifications | string | `""` | Oui | Non | URL du webhook Discord (canal `discord`) |
 | `SMTP_HOST` | `SMTP_HOST` | Notifications | string | `""` | Non | Non | Hôte du serveur SMTP sortant |
 | `SMTP_PORT` | `SMTP_PORT` | Notifications | int | `587` | Non | Non | Port SMTP (587 STARTTLS, 465 SMTPS) |
 | `SMTP_USER` | `SMTP_USER` | Notifications | string | `""` | Non | Non | Identifiant SMTP |
@@ -125,8 +136,21 @@ Docker déjà définie, pas l'inverse.
 | `AUDIT_RETENTION_DAYS` | `AUDIT_RETENTION_DAYS` | Rétention | int | `90` | Non | Non | Rétention des logs d'audit (jours) |
 | `WEB_LOGS_RETENTION_DAYS`| `WEB_LOGS_RETENTION_DAYS`| Rétention | int | `30` | Non | Non | Rétention des logs HTTP (jours) |
 | `NETWORK_FLOWS_RETENTION_DAYS` | `NETWORK_FLOWS_RETENTION_DAYS` | Rétention | int | `14` | Non | Non | Rétention des flux réseau (jours) |
-| `THREAT_WEIGHT_*` | `THREAT_WEIGHT_*` | Menaces | float | *variables* | Non | Non | Coefficients de score de menace web |
-| `THREAT_THRESHOLD_*` | `THREAT_THRESHOLD_*` | Menaces | float | *variables* | Non | Non | Seuils d'alerte (Medium, High, Critical) |
+| `THREAT_WEIGHT_WORDPRESS` | `THREAT_WEIGHT_WORDPRESS` | Menaces | float | `2` | Non | Non | Scans WordPress |
+| `THREAT_WEIGHT_ADMIN_PANEL` | `THREAT_WEIGHT_ADMIN_PANEL` | Menaces | float | `3` | Non | Non | Panneaux d'admin |
+| `THREAT_WEIGHT_PATH_TRAVERSAL` | `THREAT_WEIGHT_PATH_TRAVERSAL` | Menaces | float | `5` | Non | Non | Traversée de répertoires |
+| `THREAT_WEIGHT_KNOWN_SCANNER` | `THREAT_WEIGHT_KNOWN_SCANNER` | Menaces | float | `4` | Non | Non | Scanners connus |
+| `THREAT_WEIGHT_SUSPICIOUS_METHOD` | `THREAT_WEIGHT_SUSPICIOUS_METHOD` | Menaces | float | `2` | Non | Non | Méthodes HTTP suspectes |
+| `THREAT_WEIGHT_STATUS_2XX` | `THREAT_WEIGHT_STATUS_2XX` | Menaces | float | `0.1` | Non | Non | Réponses 2xx |
+| `THREAT_WEIGHT_STATUS_3XX` | `THREAT_WEIGHT_STATUS_3XX` | Menaces | float | `1` | Non | Non | Réponses 3xx |
+| `THREAT_WEIGHT_STATUS_404` | `THREAT_WEIGHT_STATUS_404` | Menaces | float | `2` | Non | Non | Réponses 404 |
+| `THREAT_WEIGHT_STATUS_4XX` | `THREAT_WEIGHT_STATUS_4XX` | Menaces | float | `1.5` | Non | Non | Autres réponses 4xx |
+| `THREAT_WEIGHT_STATUS_5XX` | `THREAT_WEIGHT_STATUS_5XX` | Menaces | float | `3` | Non | Non | Réponses 5xx |
+| `THREAT_WEIGHT_BREADTH` | `THREAT_WEIGHT_BREADTH` | Menaces | float | `3` | Non | Non | Étendue du ciblage |
+| `THREAT_WEIGHT_HITS` | `THREAT_WEIGHT_HITS` | Menaces | float | `2` | Non | Non | Volume de requêtes |
+| `THREAT_THRESHOLD_MEDIUM` | `THREAT_THRESHOLD_MEDIUM` | Menaces | float | `15` | Non | Non | Seuil Modéré |
+| `THREAT_THRESHOLD_HIGH` | `THREAT_THRESHOLD_HIGH` | Menaces | float | `50` | Non | Non | Seuil Élevé |
+| `THREAT_THRESHOLD_CRITICAL` | `THREAT_THRESHOLD_CRITICAL` | Menaces | float | `150` | Non | Non | Seuil Critique |
 
 ---
 
@@ -158,7 +182,7 @@ Tous les endpoints sont sécurisés et strictement réservés au rôle `admin` :
         "has_conflict": false
       }
     ],
-    "total_params": 52,
+    "total_params": 75,
     "env_count": 12,
     "ui_count": 4,
     "default_count": 36,
@@ -215,15 +239,15 @@ Tous les endpoints sont sécurisés et strictement réservés au rôle `admin` :
 
 ## 5. Guide Développeur : Comment Ajouter un Nouveau Paramètre Configurable
 
-L'architecture est entièrement déclarative et extensible. Pour ajouter un nouveau paramètre (ex: `SLACK_WEBHOOK_URL`) :
+L'architecture est entièrement déclarative et extensible. Pour ajouter un nouveau paramètre (ex: `OPSGENIE_API_URL`) :
 
-1. Ouvrez [`server/internal/config/registry.go`](file:///d:/GitHub/ServerSupervisor/server/internal/config/registry.go).
+1. Ouvrez [`server/internal/config/registry.go`](../server/internal/config/registry.go).
 2. Ajoutez l'entrée dans le tableau `AllParams` :
    ```go
    {
-       Key:             "SLACK_WEBHOOK_URL",
-       SettingKey:      "slack_webhook_url",
-       EnvVar:          "SLACK_WEBHOOK_URL",
+       Key:             "OPSGENIE_API_URL",
+       SettingKey:      "opsgenie_api_url",
+       EnvVar:          "OPSGENIE_API_URL",
        Type:            TypeString,
        DefaultValue:    "",
        Category:        "notifications",
@@ -237,14 +261,14 @@ L'architecture est entièrement déclarative et extensible. Pour ajouter un nouv
    ```
 3. Si le paramètre doit être mappé directement sur le struct `Config` de l'application :
    - Ajoutez le champ dans le struct `Config` (`server/internal/config/config.go`).
-   - Dans `Load()`, lisez la variable : `SlackWebhookURL: getEnv("SLACK_WEBHOOK_URL", "")`.
+   - Dans `Load()`, lisez la variable : `SlackWebhookURL: getEnv("OPSGENIE_API_URL", "")`.
    - Dans `OverrideFromDB()`, appliquez la surcharge DB :
      ```go
-     if v, ok := settings["slack_webhook_url"]; ok && v != "" {
+     if v, ok := settings["opsgenie_api_url"]; ok && v != "" {
          c.SlackWebhookURL = v
      }
      ```
-4. Ajoutez sa traduction dans `frontend/src/locales/{fr,en}/config.json`, sous `params.SLACK_WEBHOOK_URL.label`/`.description` — sans ça, `TestEveryParamHasAFrontendTranslation` (`server/internal/config/registry_test.go`) échoue, et l'UI n'a que le texte français brut envoyé par le backend en repli.
+4. Ajoutez sa traduction dans `frontend/src/locales/{fr,en}/config.json`, sous `params.OPSGENIE_API_URL.label`/`.description` — sans ça, `TestEveryParamHasAFrontendTranslation` (`server/internal/config/registry_test.go`) échoue, et l'UI n'a que le texte français brut envoyé par le backend en repli.
 5. Si la catégorie choisie est `notifications`, `retention` ou `threats`, le paramètre est géré par la carte Settings dédiée (`SettingsSmtpCard`/`SettingsNotificationsCard`/`SettingsRetentionCard`/`SettingsThreatDetectionCard`), pas par le catalogue générique — étendez cette carte plutôt que `SettingsAdvancedConfigCard.vue`, pour ne pas recréer le doublon que ce document décrit plus haut. Pour toute autre catégorie, il apparaît automatiquement dans :
    - L'API `GET /api/v1/config`.
    - L'onglet « Configuration avancée » de `/settings`, avec champ adapté, validation et gestion des secrets.

@@ -27,7 +27,8 @@ export function useAccount() {
 
   const signal = useAbortSignal()
   const requestedTab = new URLSearchParams(window.location.search).get('tab')
-  const activeTab = ref(requestedTab === 'connexions' ? 'connexions' : 'profil')
+  const tabFromQuery: Record<string, string> = { logins: 'logins', 'api-keys': 'apiKeys' }
+  const activeTab = ref(tabFromQuery[requestedTab ?? ''] ?? 'profile')
 
   const profile = ref<Profile | null>(null)
 
@@ -177,7 +178,7 @@ export function useAccount() {
   }
 
   function switchToHistorique() {
-    activeTab.value = 'historique'
+    activeTab.value = 'history'
     if (!allCommands.value.length && !cmdsLoading.value) void loadMyCommands()
   }
 

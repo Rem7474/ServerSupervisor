@@ -53,6 +53,11 @@ export const AlertSourceAgent: AlertSourceType = "agent";
 export const AlertSourceProxmox: AlertSourceType = "proxmox";
 export const AlertSourceDocker: AlertSourceType = "docker";
 /**
+ * AlertSourceSynthetic covers the uptime/SSL metrics, evaluated once per
+ * rule rather than per host.
+ */
+export const AlertSourceSynthetic: AlertSourceType = "synthetic";
+/**
  * AlertMetricCapability describes a metric the UI can build a rule on.
  */
 export interface AlertMetricCapability {
@@ -164,6 +169,16 @@ export interface AlertRule {
   name?: string;
   source_type?: AlertSourceType;
   host_id?: string;
+  /**
+   * TargetType selects the hosts an agent rule evaluates (AlertTarget*
+   * constants): HostID, every host, the members of HostGroupID, or the
+   * hosts carrying one of TargetTags. Resolved on every evaluation, so a
+   * host gaining a tag is covered without editing the rule. Empty for
+   * Docker/Proxmox rules, which carry their own scope.
+   */
+  target_type?: string;
+  host_group_id?: string;
+  target_tags?: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
   metric: string;
@@ -297,6 +312,14 @@ export interface AlertRuleCreate {
   enabled: boolean;
   source_type: AlertSourceType;
   host_id?: string;
+  /**
+   * TargetType/HostGroupID/TargetTags — see AlertRule's field doc. An
+   * empty TargetType keeps the historical behavior: HostID when set,
+   * every host otherwise.
+   */
+  target_type: string;
+  host_group_id?: string;
+  target_tags: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
   metric: string;
@@ -379,6 +402,13 @@ export interface AlertRuleUpdate {
   enabled?: boolean;
   source_type?: AlertSourceType;
   host_id?: string;
+  /**
+   * TargetType, when set, replaces the whole target at once: HostID,
+   * HostGroupID and TargetTags are taken as sent (nil clears them).
+   */
+  target_type?: string;
+  host_group_id?: string;
+  target_tags: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
   metric?: string;
@@ -397,6 +427,70 @@ export interface AlertRuleUpdate {
    */
   baseline_window_seconds?: number /* int */;
   actions?: AlertActions;
+}
+/**
+ * Agent rule target types — see AlertRule.TargetType.
+ */
+export const AlertTargetHost = "host";
+/**
+ * Agent rule target types — see AlertRule.TargetType.
+ */
+export const AlertTargetAll = "all";
+/**
+ * Agent rule target types — see AlertRule.TargetType.
+ */
+export const AlertTargetGroup = "group";
+/**
+ * Agent rule target types — see AlertRule.TargetType.
+ */
+export const AlertTargetTag = "tag";
+
+//////////
+// source: apikey.go
+
+/**
+ * API key scopes. Whatever the scope, a key never reaches the routes closed to
+ * API keys (account, users, API keys, settings/config — see
+ * api.apiKeyForbiddenRoute) nor more than its owner's role allows.
+ */
+export const APIKeyScopeRead = "read"; // GET/HEAD only
+/**
+ * API key scopes. Whatever the scope, a key never reaches the routes closed to
+ * API keys (account, users, API keys, settings/config — see
+ * api.apiKeyForbiddenRoute) nor more than its owner's role allows.
+ */
+export const APIKeyScopeWrite = "write"; // every method
+/**
+ * APIKey is a personal API key as listed to its owner (or to an admin). The
+ * secret is never part of it: only the public Prefix identifies the key.
+ */
+export interface APIKey {
+  id: number /* int64 */;
+  name: string;
+  prefix: string;
+  scope: string; // read | write
+  username: string;
+  expires_at?: string;
+  last_used_at?: string;
+  revoked_at?: string;
+  created_at: string;
+}
+/**
+ * APIKeyCreateRequest is the body of POST /api/v1/auth/api-keys.
+ * ExpiresInDays = 0 means the key never expires.
+ */
+export interface APIKeyCreateRequest {
+  name: string;
+  scope: string;
+  expires_in_days: number /* int */;
+}
+/**
+ * APIKeyCreated is returned once, at creation: Secret is the full key and
+ * cannot be retrieved again.
+ */
+export interface APIKeyCreated {
+  key: APIKey;
+  secret: string;
 }
 
 //////////
@@ -627,6 +721,11 @@ export interface AuditLog {
    * browser's filter.
    */
   category: string;
+  /**
+   * APIKeyID is the API key that authenticated the request which produced
+   * this entry; nil for a session, the agent or a background job.
+   */
+  api_key_id?: number /* int64 */;
 }
 
 //////////
@@ -1065,6 +1164,57 @@ export interface HostExposure {
   total_requests: number /* int64 */;
   total_suspicious_requests: number /* int64 */;
   total_blocked_requests: number /* int64 */;
+}
+
+//////////
+// source: hostgroup.go
+
+/**
+ * Host group match modes: a host must carry every tag of the group ("all")
+ * or at least one of them ("any").
+ */
+export const HostGroupMatchAll = "all";
+/**
+ * Host group match modes: a host must carry every tag of the group ("all")
+ * or at least one of them ("any").
+ */
+export const HostGroupMatchAny = "any";
+/**
+ * HostGroup is a dynamic set of hosts defined by a matching rule over
+ * Host.Tags (and optionally Host.OS), never by a stored host list: who belongs
+ * to it is computed on every read and every alert evaluation, so tagging a
+ * new host is enough for it to join the group and every rule targeting it.
+ */
+export interface HostGroup {
+  id: string;
+  name: string;
+  description: string;
+  /**
+   * MatchMode is HostGroupMatchAll or HostGroupMatchAny.
+   */
+  match_mode: string;
+  tags: string[];
+  /**
+   * OSContains, when set, additionally requires Host.OS to contain this
+   * text (case-insensitive), e.g. "debian".
+   */
+  os_contains: string;
+  created_at: string;
+  updated_at: string;
+  /**
+   * MemberIDs is computed at read time from the current hosts, not stored.
+   */
+  member_ids: string[];
+}
+/**
+ * HostGroupRequest is the body of POST/PUT /host-groups.
+ */
+export interface HostGroupRequest {
+  name: string;
+  description: string;
+  match_mode: string;
+  tags: string[];
+  os_contains: string;
 }
 
 //////////
@@ -1943,7 +2093,9 @@ export interface RunbookUpdate {
  * threat-detection weights) are persisted to the settings table. The threat
  * weights use *float64 rather than float64 because 0 is a legitimate value
  * for a weight (e.g. "ignore 2xx entirely") and must be distinguishable from
- * "not provided" — same reasoning as SMTPTLS being a *bool.
+ * "not provided" — same reasoning as SMTPTLS being a *bool. The three chat
+ * webhook URLs (Slack/Teams/Discord) are secrets: an empty value or the masked
+ * sentinel leaves the stored URL untouched.
  */
 export interface SettingsUpdateRequest {
   smtp_host: string;
@@ -1954,6 +2106,9 @@ export interface SettingsUpdateRequest {
   smtp_to: string;
   smtp_tls?: boolean;
   ntfy_url: string;
+  slack_webhook_url: string;
+  teams_webhook_url: string;
+  discord_webhook_url: string;
   github_token: string;
   metrics_retention_days: number /* int */;
   audit_retention_days: number /* int */;
@@ -2230,6 +2385,12 @@ export interface ReleaseTracker {
    * false for non-compose trackers or ones with no digest recorded yet.
    */
   drift_detected?: boolean;
+  /**
+   * GitBaseURL is the self-hosted instance root for gitlab/gitea trackers
+   * (empty = the public instance). Always empty for github.
+   */
+  git_base_url: string;
+  has_git_token: boolean;
 }
 /**
  * ReleaseTrackerRequest is the create/update body for a release tracker — the
@@ -2262,6 +2423,13 @@ export interface ReleaseTrackerRequest {
   rollback_on_failure: boolean;
   registry_credentials_id: string;
   reconcile_drift: boolean;
+  /**
+   * Self-hosted GitLab/Gitea instance. git_token is write-only; an empty
+   * value keeps the stored token on update, clear_git_token erases it.
+   */
+  git_base_url: string;
+  git_token: string;
+  clear_git_token: boolean;
 }
 export interface ReleaseTrackerExecution {
   id: string;
@@ -2380,16 +2548,6 @@ export interface RefreshToken {
   id: string;
   user_id: number /* int64 */;
   expires_at: string;
-  created_at: string;
-}
-/**
- * APIKey allows automated access
- */
-export interface APIKey {
-  id: string;
-  user_id: number /* int64 */;
-  name: string;
-  expires_at?: string;
   created_at: string;
 }
 /**

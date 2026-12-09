@@ -8,6 +8,7 @@ package alertrule
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -21,7 +22,7 @@ type Repository interface {
 	GetAlertRuleByID(ctx context.Context, id int64) (*models.AlertRule, error)
 	CreateAlertRule(ctx context.Context, rule *models.AlertRule) error
 	UpdateAlertRule(ctx context.Context, rule *models.AlertRule) error
-	DeleteAlertRule(ctx context.Context, id int64) error
+	DeleteAlertRule(ctx context.Context, id int64, actor string) error
 	HostExists(ctx context.Context, id string) (bool, error)
 	DockerContainerExists(ctx context.Context, id, hostID string) (bool, error)
 	ComposeProjectExists(ctx context.Context, name, hostID string) (bool, error)
@@ -35,6 +36,7 @@ type Repository interface {
 	AcknowledgeAlertIncident(ctx context.Context, id int64, username string) error
 	GetAlertIncidents(ctx context.Context, limit, offset int) ([]models.AlertIncident, error)
 	GetAllHosts(ctx context.Context) ([]models.Host, error)
+	GetHostGroupByID(ctx context.Context, id string) (*models.HostGroup, error)
 
 	// rule templates (ROADMAP.md item #9)
 	CreateAlertRuleTemplate(ctx context.Context, t *models.AlertRuleTemplate) error
@@ -118,6 +120,9 @@ func (s *Service) Create(ctx context.Context, req models.AlertRuleCreate) (*mode
 		Enabled:               req.Enabled,
 		SourceType:            req.SourceType,
 		HostID:                req.HostID,
+		TargetType:            req.TargetType,
+		HostGroupID:           req.HostGroupID,
+		TargetTags:            req.TargetTags,
 		ProxmoxScope:          req.ProxmoxScope,
 		DockerScope:           req.DockerScope,
 		Metric:                req.Metric,
@@ -131,7 +136,7 @@ func (s *Service) Create(ctx context.Context, req models.AlertRuleCreate) (*mode
 		Actions:               req.Actions,
 	}
 	if err := rule.Validate(); err != nil {
-		return nil, apperr.Validation(err.Error())
+		return nil, ruleValidationError(err)
 	}
 	if err := s.validateScope(ctx, &rule); err != nil {
 		return nil, err
@@ -166,8 +171,21 @@ func (s *Service) Update(ctx context.Context, id int64, req models.AlertRuleUpda
 	if req.Enabled != nil {
 		next.Enabled = *req.Enabled
 	}
-	if req.HostID != nil {
+	switch {
+	case req.TargetType != nil:
+		// A new target type replaces the whole target: the fields it does
+		// not use are cleared by Validate.
+		next.TargetType = *req.TargetType
 		next.HostID = req.HostID
+		next.HostGroupID = req.HostGroupID
+		next.TargetTags = req.TargetTags
+	case req.HostID != nil:
+		// Clients unaware of targets keep working: a host_id alone retargets
+		// the rule to that host.
+		next.HostID = req.HostID
+		if next.SourceType == models.AlertSourceAgent {
+			next.TargetType = models.AlertTargetHost
+		}
 	}
 	if req.Metric != nil {
 		next.Metric = *req.Metric
@@ -211,7 +229,7 @@ func (s *Service) Update(ctx context.Context, id int64, req models.AlertRuleUpda
 		return err
 	}
 	if err := next.Validate(); err != nil {
-		return apperr.Validation(err.Error())
+		return ruleValidationError(err)
 	}
 	if err := s.validateScope(ctx, &next); err != nil {
 		return err
@@ -234,13 +252,15 @@ func (s *Service) Update(ctx context.Context, id int64, req models.AlertRuleUpda
 }
 
 // Delete removes a rule, returning apperr.NotFound when it does not exist.
-func (s *Service) Delete(ctx context.Context, id int64) error {
+// Delete removes a rule; its open incidents are resolved silently and
+// audited under actor's name.
+func (s *Service) Delete(ctx context.Context, id int64, actor string) error {
 	if _, err := s.repo.GetAlertRuleByID(ctx, id); err == sql.ErrNoRows {
 		return apperr.NotFound("alert rule not found").I18n(apperr.CodeAlertRuleNotFound, nil)
 	} else if err != nil {
 		return err
 	}
-	return s.repo.DeleteAlertRule(ctx, id)
+	return s.repo.DeleteAlertRule(ctx, id, actor)
 }
 
 // ===== incidents =====
@@ -300,8 +320,48 @@ func (s *Service) validateScope(ctx context.Context, rule *models.AlertRule) err
 		return s.validateProxmoxScope(ctx, rule.ProxmoxScope)
 	case models.AlertSourceDocker:
 		return s.validateDockerScope(ctx, rule.DockerScope)
+	case models.AlertSourceAgent:
+		if rule.TargetType == models.AlertTargetGroup && rule.HostGroupID != nil {
+			g, err := s.getHostGroup(ctx, *rule.HostGroupID)
+			if err != nil {
+				return err
+			}
+			// Store the group's canonical id whatever UUID spelling was sent.
+			rule.HostGroupID = &g.ID
+		}
 	}
 	return nil
+}
+
+// getHostGroup loads a group an agent rule targets, mapping a missing one to
+// a validation error on the rule.
+func (s *Service) getHostGroup(ctx context.Context, id string) (*models.HostGroup, error) {
+	g, err := s.repo.GetHostGroupByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperr.Validation("host group not found for this rule").I18n(apperr.CodeAlertHostGroupNotFound, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// agentTargets resolves the hosts an agent rule covers right now, the same
+// way the engine does (models.AlertRule.ResolveAgentTargets).
+func (s *Service) agentTargets(ctx context.Context, rule models.AlertRule) ([]models.Host, error) {
+	hosts, err := s.repo.GetAllHosts(ctx)
+	if err != nil {
+		return nil, apperr.Failed("failed to fetch hosts")
+	}
+	groups := map[string]models.HostGroup{}
+	if rule.TargetType == models.AlertTargetGroup && rule.HostGroupID != nil {
+		g, err := s.getHostGroup(ctx, *rule.HostGroupID)
+		if err != nil {
+			return nil, err
+		}
+		groups[g.ID] = *g
+	}
+	return rule.ResolveAgentTargets(hosts, groups), nil
 }
 
 func (s *Service) validateDockerScope(ctx context.Context, scope *models.DockerMetricScope) error {
@@ -361,6 +421,7 @@ var validAlertOperators = map[string]bool{">": true, "<": true, ">=": true, "<="
 
 var validAlertChannels = map[string]bool{
 	"smtp": true, "ntfy": true, "browser": true, "notify": true,
+	"slack": true, "teams": true, "discord": true,
 }
 
 var commandModuleActions = map[string][]string{
@@ -392,6 +453,7 @@ var validAlertMetrics = map[string]bool{
 	"docker_container_state": true, "docker_compose_degraded_services": true,
 	"restic_backup_age_hours": true, "restic_repo_size_bytes": true,
 	"bandwidth_vs_rolling_avg": true,
+	"uptime_down_count":        true, "ssl_min_days_remaining": true,
 }
 
 func validateAlertRuleMetricOperator(metric, operator string) error {
@@ -473,6 +535,16 @@ func validateAlertActions(actions *models.AlertActions) error {
 		}
 	}
 	return nil
+}
+
+// ruleValidationError keeps the i18n code of a catalogued rule validation
+// error and wraps the remaining plain errors as a 400.
+func ruleValidationError(err error) error {
+	var ae *apperr.Error
+	if errors.As(err, &ae) {
+		return ae
+	}
+	return apperr.Validation(err.Error())
 }
 
 func normalizeRuleSourceType(source models.AlertSourceType, metric string) models.AlertSourceType {

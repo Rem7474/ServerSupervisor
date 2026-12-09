@@ -17,10 +17,13 @@
 **Alertes & Monitoring**
 - [Alerting](Alerting.md)
 - [Monitoring](Monitoring.md)
+- [Prometheus-Metrics](Prometheus-Metrics.md)
 - [Notifications](Notifications.md)
 
 **Compte & Sécurité**
+- [API](API.md)
 - [Two-Factor-Authentication](Two-Factor-Authentication.md)
+- [SSO-OIDC](SSO-OIDC.md)
 
 **Hôtes**
 - [Host-Discovery](Host-Discovery.md)

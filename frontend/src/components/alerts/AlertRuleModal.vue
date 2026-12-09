@@ -70,11 +70,12 @@
               <AlertRuleStepSource
                 v-model:form="form"
                 :rule="rule"
-                :hosts="(hosts as any)"
-                :capabilities="(capabilities as any)"
+                :hosts="hosts"
+                :host-groups="hostGroups"
+                :capabilities="capabilities"
                 :capabilities-loading="capabilitiesLoading"
                 :capabilities-error="capabilitiesError"
-                :host-metrics="(hostMetrics as any)"
+                :host-metrics="hostMetrics"
                 :host-metrics-loading="hostMetricsLoading"
                 :host-metrics-error="hostMetricsError"
                 :metric-cards="metricCards"
@@ -82,12 +83,12 @@
                 :metric-allows-guest-scope="metricAllowsGuestScope"
                 :metric-allows-storage-scope="metricAllowsStorageScope"
                 :metric-allows-disk-scope="metricAllowsDiskScope"
-                :proxmox-connections="(proxmoxConnections as any)"
-                :proxmox-nodes="(proxmoxNodes as any)"
-                :proxmox-storages="(proxmoxStorages as any)"
-                :proxmox-guests="(proxmoxGuests as any)"
-                :proxmox-disks="(proxmoxDisks as any)"
-                :docker-hosts="(dockerHosts as any)"
+                :proxmox-connections="proxmoxConnections"
+                :proxmox-nodes="proxmoxNodes"
+                :proxmox-storages="proxmoxStorages"
+                :proxmox-guests="proxmoxGuests"
+                :proxmox-disks="proxmoxDisks"
+                :docker-hosts="dockerHosts"
                 :docker-capabilities-loading="dockerCapabilitiesLoading"
                 @select-metric="selectMetric"
                 @set-source-type="setSourceType"
@@ -97,8 +98,8 @@
             <div v-if="step === 2">
               <AlertRuleStepConditions
                 v-model:form="form"
-                :rule="(rule as any)"
-                :test-results="(testResults as any)"
+                :rule="rule"
+                :test-results="testResults"
                 :has-no-data-results="hasNoDataResults"
                 :can-download-test-logs="canDownloadTestLogs"
                 :downloading-logs="downloadingLogs"
@@ -112,10 +113,11 @@
                 v-model:channel-smtp="channelSmtp"
                 v-model:channel-ntfy="channelNtfy"
                 v-model:channel-browser="channelBrowser"
+                v-model:channel-chat="channelChat"
                 v-model:command-trigger-enabled="commandTriggerEnabled"
                 :form="form"
-                :rule="(rule as any)"
-                :test-results="(testResults as any)"
+                :rule="rule"
+                :test-results="testResults"
                 :test-error="testError"
                 :browser-permission="browserPermission"
               />
@@ -216,23 +218,35 @@ import { getApiErrorMessage } from '../../api/client'
 
 interface Host {
   id: string
-  name?: string
+  name: string
+  tags?: string[] | null
+}
+
+interface HostGroupOption {
+  id: string
+  name: string
+  member_ids: string[]
 }
 
 interface TestResult {
-  has_data?: boolean
-  [key: string]: unknown
+  host_id: string
+  host_name: string
+  has_data: boolean
+  current_value: number
+  would_fire: boolean
 }
 
 interface TestResults {
+  any_fires?: boolean
+  evaluated_at?: string
   results?: TestResult[]
-  [key: string]: unknown
 }
 
 const props = withDefaults(defineProps<{
   visible?: boolean
   rule?: AlertRule | null
   hosts?: Host[]
+  hostGroups?: HostGroupOption[]
   capabilities?: AlertRuleCapabilities | null
   capabilitiesLoading?: boolean
   capabilitiesError?: string
@@ -242,6 +256,7 @@ const props = withDefaults(defineProps<{
   visible: false,
   rule: null,
   hosts: () => [],
+  hostGroups: () => [],
   capabilities: null,
   capabilitiesLoading: false,
   capabilitiesError: '',
@@ -332,6 +347,7 @@ const {
   channelSmtp,
   channelNtfy,
   channelBrowser,
+  channelChat,
   commandTriggerEnabled,
   hydrateFormFromRule,
   onMetricChange,
@@ -352,8 +368,13 @@ const canProceedStep = computed(() => {
   if (step.value === 1) {
     const hasBase = !!form.value.metric && !!form.value.name?.trim()
     if (!hasBase) return false
-    // "All hosts" is a valid selection for agent-based rules.
-    if (form.value.source_type === 'agent') return true
+    if (form.value.source_type === 'agent') {
+      // "All hosts" needs nothing more; the other targets need their pick.
+      if (form.value.target_type === 'host') return !!form.value.host_id
+      if (form.value.target_type === 'group') return !!form.value.host_group_id
+      if (form.value.target_type === 'tag') return form.value.target_tags.length > 0
+      return true
+    }
     // Synthetic rules are global by construction — no scope to validate.
     if (form.value.source_type === 'synthetic') return true
 
@@ -448,7 +469,10 @@ watch(
 watch(
   () => [
     form.value.source_type,
+    form.value.target_type,
     form.value.host_id,
+    form.value.host_group_id,
+    form.value.target_tags.join(','),
     form.value.metric,
     form.value.operator,
     form.value.threshold_warn,
@@ -489,7 +513,11 @@ watch(
   () => metricSupportsHostFilter.value,
   (supportsHost) => {
     if (!supportsHost || form.value.source_type === 'proxmox') {
+      // A global metric (not tied to a host) can only target every host.
+      form.value.target_type = 'all'
       form.value.host_id = null
+      form.value.host_group_id = null
+      form.value.target_tags = []
     }
   }
 )

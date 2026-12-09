@@ -128,8 +128,9 @@
         :class="navbarOpen ? 'd-flex' : 'd-none d-md-flex'"
       >
         <div class="container-xl">
-          <div
+          <nav
             id="navbar-menu"
+            :aria-label="t('common.mainNavigation')"
             :class="['collapse navbar-collapse', { show: navbarOpen }]"
           >
             <ul class="navbar-nav">
@@ -201,7 +202,7 @@
                 </div>
               </li>
             </ul>
-          </div>
+          </nav>
         </div>
       </header>
 
@@ -238,7 +239,7 @@
       </div>
 
       <div class="page-wrapper">
-        <div
+        <main
           id="main-content"
           class="page-body"
         >
@@ -247,7 +248,7 @@
               <router-view />
             </ErrorBoundary>
           </div>
-        </div>
+        </main>
         <AppFooter />
       </div>
 
@@ -363,8 +364,8 @@ function isItemActive(to: string): boolean {
   if (targetPath === '/audit') {
     const targetTab = targetParams.get('tab')
     const currentTab = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
-    if (targetTab === 'commandes') return !currentTab || currentTab === 'commandes'
-    if (targetTab === 'journal') return currentTab === 'journal' || currentTab === 'connexions'
+    if (targetTab === 'commands') return !currentTab || currentTab === 'commands'
+    if (targetTab === 'audit-log') return currentTab === 'audit-log' || currentTab === 'logins'
   }
   for (const [key, val] of targetParams.entries()) {
     if (route.query[key] !== val) return false

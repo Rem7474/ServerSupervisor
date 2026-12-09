@@ -11,9 +11,9 @@
         <span class="text-muted mx-1">/</span>
         <span>Docker</span>
       </div>
-      <h2 class="page-title">
+      <h1 class="page-title">
         Docker
-      </h2>
+      </h1>
       <div class="text-secondary">
         {{ t('docker.pageSubtitle') }}
       </div>
@@ -62,22 +62,22 @@
       <div class="side-main">
         <DockerContainersTab
           v-if="activeTab === 'containers'"
-          :containers="(containers as any)"
-          :version-comparisons="(versionComparisons as any)"
+          :containers="containers"
+          :version-comparisons="versionComparisons"
           :can-run-docker="canRunDocker"
-          :action-loading="(dockerActionLoading as any)"
+          :action-loading="dockerActionLoading"
           :bulk-action-loading="bulkActionLoading"
-          @container-action="(handleContainerAction as any)"
-          @bulk-container-action="(handleBulkContainerAction as any)"
+          @container-action="handleContainerAction"
+          @bulk-container-action="handleBulkContainerAction"
         />
         <ComposeProjectsTab
           v-if="activeTab === 'compose'"
-          :compose-projects="(composeProjects as any)"
-          :containers="(containers as any)"
-          :version-comparisons="(versionComparisons as any)"
+          :compose-projects="composeProjects"
+          :containers="containers"
+          :version-comparisons="versionComparisons"
           :can-run-docker="canRunDocker"
-          :action-loading="(composeActionLoading as any)"
-          @compose-action="(handleComposeAction as any)"
+          :action-loading="composeActionLoading"
+          @compose-action="handleComposeAction"
         />
       </div>
 

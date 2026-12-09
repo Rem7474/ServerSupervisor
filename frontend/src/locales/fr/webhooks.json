@@ -48,6 +48,7 @@
   "exampleAppPlaceholder": "mon-app",
   "webhookUrlLabel": "URL du Webhook",
   "hmacSecretLabel": "Secret HMAC",
+  "toggleSecretVisibility": "Afficher ou masquer le secret",
   "regenerateButton": "Régénérer",
   "providerConfigPrefix": "Configuration {provider}:",
   "gitlabHeaderLabel": "Header:",
@@ -69,7 +70,9 @@
   "createTrackersButton": "Créer {count} tracker | Créer {count} trackers",
   "couldNotLoadContainersError": "Impossible de charger les conteneurs détectés.",
   "bulkCreationFailedError": "La création groupée a échoué.",
-  "trackersCreatedSummary": "{created} tracker(s) créé(s), {failed} en échec : {names}",
+  "trackersCreatedSummary": "{created}, {failed} : {names}",
+  "trackersCreatedCount": "{count} tracker créé | {count} trackers créés",
+  "trackersFailedCount": "{count} en échec | {count} en échec",
   "configurationTitle": "Configuration",
   "checkingLabel": "Vérification...",
   "checkNowButton": "Vérifier maintenant",
@@ -245,5 +248,13 @@
   "createTaskButton": "Créer une tâche",
   "monitorOnlyModeHint": "Mode surveillance seule: configurez une VM cible et une tâche pour autoriser l'exécution manuelle.",
   "manualRunUnavailableError": "Exécution manuelle non disponible dans ce mode.",
-  "triggerError": "Erreur lors du déclenchement"
+  "triggerError": "Erreur lors du déclenchement",
+  "gitBaseUrlLabel": "URL de l'instance",
+  "gitBaseUrlPlaceholder": "ex : https://git.example.lan",
+  "gitBaseUrlHint": "Laissez vide pour l'instance publique (gitlab.com / codeberg.org). Les instances auto-hébergées sur un réseau privé sont acceptées ; les adresses loopback et lien-local sont refusées.",
+  "gitTokenLabel": "Token d'accès",
+  "gitTokenHint": "Nécessaire pour les dépôts privés. Stocké sur le serveur, jamais réaffiché.",
+  "gitTokenStoredPlaceholder": "•••••••• (token enregistré, laissez vide pour le conserver)",
+  "gitTokenClearLabel": "Supprimer le token enregistré",
+  "gitBaseUrlInvalidError": "L'URL de l'instance doit être une URL http(s) valide, sans identifiants, paramètres ni fragment."
 }

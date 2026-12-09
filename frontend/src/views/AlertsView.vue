@@ -13,9 +13,9 @@
             <span class="text-muted mx-1">/</span>
             <span>{{ TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle') }}</span>
           </div>
-          <h2 class="page-title">
+          <h1 class="page-title">
             {{ TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle') }}
-          </h2>
+          </h1>
         </div>
         <div class="col-auto ms-auto d-flex gap-2">
           <button
@@ -65,6 +65,7 @@
         <AlertRuleList
           :rules="rules"
           :hosts="hosts"
+          :host-groups="hostGroups"
           :loading="loading"
           :fetched="fetched"
           :error="saveError"
@@ -145,6 +146,7 @@
         :visible="showModal"
         :rule="editingRule"
         :hosts="hosts"
+        :host-groups="hostGroups"
         :capabilities="capabilities"
         :capabilities-loading="capabilitiesLoading"
         :capabilities-error="capabilitiesError"
@@ -174,6 +176,7 @@ import ErrorBoundary from '../components/common/ErrorBoundary.vue'
 import EntityTabShell from '../components/EntityTabShell.vue'
 import type { EntityTab } from '../components/EntityTabShell.vue'
 import { IconAlertTriangle, IconPlus } from '@tabler/icons-vue'
+import { useAutoRefresh } from '../composables/useAutoRefresh'
 import { useAlertsPage } from '../composables/useAlertsPage'
 import { useNotificationHistory } from '../composables/useNotificationHistory'
 import { useAlertRuleTemplates } from '../composables/useAlertRuleTemplates'
@@ -204,6 +207,7 @@ const {
   trackersError,
   rules,
   hosts,
+  hostGroups,
   loading,
   fetched,
   fetchError,
@@ -398,7 +402,7 @@ function onTabClick(key: string): void {
   alertsTab.value = key
 }
 
-let incidentsPollTimer: ReturnType<typeof setInterval> | null = null
+useAutoRefresh(loadIncidents, { intervalSec: 300 })
 
 watch(alertsTab, (tab) => {
   router.replace({ query: { ...route.query, tab } })
@@ -426,8 +430,6 @@ onMounted(async () => {
   } else {
     await switchToWarRoom()
   }
-
-  incidentsPollTimer = setInterval(loadIncidents, 300_000)
 })
 
 // Shares the single app-wide notifications WebSocket connection (owned by
@@ -441,9 +443,5 @@ const unsubscribeIncidentsNotifications = onNotificationsMessage(onNotificationH
 onUnmounted(() => {
   unsubscribeNotifications()
   unsubscribeIncidentsNotifications()
-  if (incidentsPollTimer) {
-    clearInterval(incidentsPollTimer)
-    incidentsPollTimer = null
-  }
 })
 </script>

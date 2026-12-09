@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/serversupervisor/server/internal/apperr"
 )
 
 // ========== Alerts ==========
@@ -66,6 +68,9 @@ const (
 	AlertSourceAgent   AlertSourceType = "agent"
 	AlertSourceProxmox AlertSourceType = "proxmox"
 	AlertSourceDocker  AlertSourceType = "docker"
+	// AlertSourceSynthetic covers the uptime/SSL metrics, evaluated once per
+	// rule rather than per host.
+	AlertSourceSynthetic AlertSourceType = "synthetic"
 )
 
 // ===== Alert capability discovery (metric catalogs + scope options) =====
@@ -164,10 +169,18 @@ type AlertActions struct {
 }
 
 type AlertRule struct {
-	ID                 int64               `json:"id" db:"id"`
-	Name               *string             `json:"name,omitempty" db:"name"`
-	SourceType         AlertSourceType     `json:"source_type,omitempty" db:"source_type"`
-	HostID             *string             `json:"host_id" db:"host_id"`
+	ID         int64           `json:"id" db:"id"`
+	Name       *string         `json:"name,omitempty" db:"name"`
+	SourceType AlertSourceType `json:"source_type,omitempty" db:"source_type"`
+	HostID     *string         `json:"host_id" db:"host_id"`
+	// TargetType selects the hosts an agent rule evaluates (AlertTarget*
+	// constants): HostID, every host, the members of HostGroupID, or the
+	// hosts carrying one of TargetTags. Resolved on every evaluation, so a
+	// host gaining a tag is covered without editing the rule. Empty for
+	// Docker/Proxmox rules, which carry their own scope.
+	TargetType         string              `json:"target_type,omitempty" db:"target_type"`
+	HostGroupID        *string             `json:"host_group_id,omitempty" db:"host_group_id"`
+	TargetTags         []string            `json:"target_tags,omitempty" db:"target_tags"`
 	ProxmoxScope       *ProxmoxMetricScope `json:"proxmox_scope,omitempty" db:"proxmox_scope"`
 	DockerScope        *DockerMetricScope  `json:"docker_scope,omitempty" db:"docker_scope"`
 	Metric             string              `json:"metric" db:"metric"`
@@ -303,10 +316,16 @@ type PushSubscription struct {
 // ========== Alert Rules - Create/Update Helpers ==========
 
 type AlertRuleCreate struct {
-	Name               string              `json:"name" binding:"required"`
-	Enabled            bool                `json:"enabled"`
-	SourceType         AlertSourceType     `json:"source_type"`
-	HostID             *string             `json:"host_id"`
+	Name       string          `json:"name" binding:"required"`
+	Enabled    bool            `json:"enabled"`
+	SourceType AlertSourceType `json:"source_type"`
+	HostID     *string         `json:"host_id"`
+	// TargetType/HostGroupID/TargetTags — see AlertRule's field doc. An
+	// empty TargetType keeps the historical behavior: HostID when set,
+	// every host otherwise.
+	TargetType         string              `json:"target_type"`
+	HostGroupID        *string             `json:"host_group_id"`
+	TargetTags         []string            `json:"target_tags"`
 	ProxmoxScope       *ProxmoxMetricScope `json:"proxmox_scope"`
 	DockerScope        *DockerMetricScope  `json:"docker_scope"`
 	Metric             string              `json:"metric" binding:"required"`
@@ -378,10 +397,15 @@ type ApplyAlertRuleTemplateResult struct {
 }
 
 type AlertRuleUpdate struct {
-	Name               *string             `json:"name"`
-	Enabled            *bool               `json:"enabled"`
-	SourceType         *AlertSourceType    `json:"source_type"`
-	HostID             *string             `json:"host_id"`
+	Name       *string          `json:"name"`
+	Enabled    *bool            `json:"enabled"`
+	SourceType *AlertSourceType `json:"source_type"`
+	HostID     *string          `json:"host_id"`
+	// TargetType, when set, replaces the whole target at once: HostID,
+	// HostGroupID and TargetTags are taken as sent (nil clears them).
+	TargetType         *string             `json:"target_type"`
+	HostGroupID        *string             `json:"host_group_id"`
+	TargetTags         []string            `json:"target_tags"`
 	ProxmoxScope       *ProxmoxMetricScope `json:"proxmox_scope"`
 	DockerScope        *DockerMetricScope  `json:"docker_scope"`
 	Metric             *string             `json:"metric"`
@@ -407,6 +431,23 @@ func IsDockerMetric(metric string) bool {
 	default:
 		return false
 	}
+}
+
+// IsSyntheticMetric reports whether a metric belongs to synthetic monitoring
+// (uptime probes, SSL certificates).
+func IsSyntheticMetric(metric string) bool {
+	switch metric {
+	case "uptime_down_count", "ssl_min_days_remaining":
+		return true
+	default:
+		return false
+	}
+}
+
+// SyntheticTarget is the single pseudo-host a synthetic rule is evaluated
+// against, so it opens at most one incident per rule.
+func SyntheticTarget(metric string) Host {
+	return Host{ID: "synthetic:" + metric, Name: "Monitoring synthétique", Status: "online", LastSeen: time.Now()}
 }
 
 func IsProxmoxMetric(metric string) bool {
@@ -549,10 +590,103 @@ func (ds *DockerMetricScope) Validate(metric string) error {
 	return nil
 }
 
+// Agent rule target types — see AlertRule.TargetType.
+const (
+	AlertTargetHost  = "host"
+	AlertTargetAll   = "all"
+	AlertTargetGroup = "group"
+	AlertTargetTag   = "tag"
+)
+
 func (ar *AlertRule) NormalizeCompatibility() {
 	if ar.SourceType == "" {
 		ar.SourceType = InferAlertSourceType(ar.Metric)
 	}
+	// A rule saved before targets existed only has host_id: that host when
+	// set, every host otherwise — the coverage it always had.
+	if ar.SourceType == AlertSourceAgent && ar.TargetType == "" {
+		if ar.HostID != nil && strings.TrimSpace(*ar.HostID) != "" {
+			ar.TargetType = AlertTargetHost
+		} else {
+			ar.TargetType = AlertTargetAll
+		}
+	}
+}
+
+// validateAgentTarget checks the target of an agent rule and clears the
+// fields its target type does not use, so a stale host_id or group id can
+// never linger behind another target type.
+func (ar *AlertRule) validateAgentTarget() error {
+	switch ar.TargetType {
+	case AlertTargetHost:
+		if ar.HostID == nil || strings.TrimSpace(*ar.HostID) == "" {
+			return apperr.Validation("an agent rule targeting a host must name the host").I18n(apperr.CodeAlertTargetHostRequired, nil)
+		}
+		ar.HostGroupID = nil
+		ar.TargetTags = nil
+	case AlertTargetAll:
+		ar.HostID = nil
+		ar.HostGroupID = nil
+		ar.TargetTags = nil
+	case AlertTargetGroup:
+		if ar.HostGroupID == nil || strings.TrimSpace(*ar.HostGroupID) == "" {
+			return apperr.Validation("a rule targeting a group must name the group").I18n(apperr.CodeAlertTargetGroupRequired, nil)
+		}
+		ar.HostID = nil
+		ar.TargetTags = nil
+	case AlertTargetTag:
+		ar.TargetTags = NormalizeTags(ar.TargetTags)
+		if len(ar.TargetTags) == 0 {
+			return apperr.Validation("a rule targeting tags must name at least one tag").I18n(apperr.CodeAlertTargetTagsRequired, nil)
+		}
+		ar.HostID = nil
+		ar.HostGroupID = nil
+	default:
+		return apperr.Validation("invalid target type").I18n(apperr.CodeAlertTargetTypeInvalid, map[string]string{"type": ar.TargetType})
+	}
+	return nil
+}
+
+// clearAgentTarget drops the agent-only target fields from a Docker/Proxmox rule.
+func (ar *AlertRule) clearAgentTarget() {
+	ar.HostID = nil
+	ar.TargetType = ""
+	ar.HostGroupID = nil
+	ar.TargetTags = nil
+}
+
+// ResolveAgentTargets returns the hosts an agent rule evaluates right now.
+// groups maps host group id to group; a group-targeted rule whose group is
+// missing from it resolves to no host at all rather than to every host.
+func (ar AlertRule) ResolveAgentTargets(hosts []Host, groups map[string]HostGroup) []Host {
+	out := make([]Host, 0)
+	switch ar.TargetType {
+	case AlertTargetHost:
+		if ar.HostID == nil {
+			return out
+		}
+		for _, h := range hosts {
+			if h.ID == *ar.HostID {
+				return append(out, h)
+			}
+		}
+	case AlertTargetGroup:
+		if ar.HostGroupID == nil {
+			return out
+		}
+		if g, ok := groups[*ar.HostGroupID]; ok {
+			return g.Members(hosts)
+		}
+	case AlertTargetTag:
+		for _, h := range hosts {
+			if HostHasAnyTag(h, ar.TargetTags) {
+				out = append(out, h)
+			}
+		}
+	case AlertTargetAll:
+		return append(out, hosts...)
+	}
+	return out
 }
 
 func (ar *AlertRule) Validate() error {
@@ -560,8 +694,8 @@ func (ar *AlertRule) Validate() error {
 
 	switch ar.SourceType {
 	case AlertSourceAgent:
-		if ar.HostID == nil || strings.TrimSpace(*ar.HostID) == "" {
-			return fmt.Errorf("une alerte agent doit cibler un hote")
+		if err := ar.validateAgentTarget(); err != nil {
+			return err
 		}
 		if IsProxmoxMetric(ar.Metric) {
 			return fmt.Errorf("la metrique %s est reservee a la source Proxmox", ar.Metric)
@@ -575,7 +709,7 @@ func (ar *AlertRule) Validate() error {
 		if !IsProxmoxMetric(ar.Metric) {
 			return fmt.Errorf("la metrique %s est reservee a la source agent", ar.Metric)
 		}
-		ar.HostID = nil
+		ar.clearAgentTarget()
 		ar.DockerScope = nil
 		if err := ar.ProxmoxScope.Validate(ar.Metric); err != nil {
 			return err
@@ -584,11 +718,18 @@ func (ar *AlertRule) Validate() error {
 		if !IsDockerMetric(ar.Metric) {
 			return fmt.Errorf("la metrique %s n'est pas une metrique Docker", ar.Metric)
 		}
-		ar.HostID = nil
+		ar.clearAgentTarget()
 		ar.ProxmoxScope = nil
 		if err := ar.DockerScope.Validate(ar.Metric); err != nil {
 			return err
 		}
+	case AlertSourceSynthetic:
+		if !IsSyntheticMetric(ar.Metric) {
+			return apperr.Validation("not a synthetic metric").I18n(apperr.CodeAlertSyntheticMetricRequired, map[string]string{"metric": ar.Metric})
+		}
+		ar.clearAgentTarget()
+		ar.ProxmoxScope = nil
+		ar.DockerScope = nil
 	default:
 		return fmt.Errorf("source_type invalide")
 	}

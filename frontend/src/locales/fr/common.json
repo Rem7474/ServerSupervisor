@@ -9,6 +9,7 @@
   "justNow": "il y a quelques secondes",
   "secondsAgo": "il y a {n}s",
   "skipToContent": "Aller au contenu principal",
+  "mainNavigation": "Navigation principale",
   "openNavMenu": "Ouvrir le menu de navigation",
   "offlineBadge": "HORS LIGNE",
   "searchShortcut": "Rechercher (Ctrl+K)",
@@ -127,11 +128,6 @@
   "cronDayAbbrevThu": "jeu",
   "cronDayAbbrevFri": "ven",
   "cronDayAbbrevSat": "sam",
-  "footerWsConnectedLabel": "Connecté",
-  "footerWsConnectingLabel": "Connexion…",
-  "footerWsReconnectingLabel": "Reconnexion…",
-  "footerWsErrorLabel": "Erreur WS",
-  "footerWsDisconnectedLabel": "Déconnecté",
   "footerAllRightsReserved": "Tous droits réservés.",
   "bulkActionsAriaLabel": "Actions groupées — {count} hôte sélectionné | Actions groupées — {count} hôtes sélectionnés",
   "bulkSelectedCountLabel": "{count} hôte sélectionné | {count} hôtes sélectionnés",
@@ -222,5 +218,12 @@
   "fieldInvalidEmail": "Email invalide",
   "fieldInvalidUrl": "URL invalide",
   "saveError": "Erreur lors de l'enregistrement",
-  "stateWarnings": "Avertissements"
+  "stateWarnings": "Avertissements",
+  "adminOnly": "Réservé aux admins",
+  "bytes": "Octets",
+  "hits": "Requêtes",
+  "timeline": "Chronologie",
+  "uptime": "Disponibilité",
+  "task": "Tâche",
+  "sourceType": "Type de source"
 }

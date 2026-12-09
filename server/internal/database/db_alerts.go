@@ -19,10 +19,11 @@ func (db *DB) CreateAlertRule(ctx context.Context, rule *models.AlertRule) error
 	proxmoxScopeJSON, _ := json.Marshal(rule.ProxmoxScope)
 	dockerScopeJSON, _ := json.Marshal(rule.DockerScope)
 	return db.conn.QueryRowContext(ctx,
-		`INSERT INTO alert_rules (name, source_type, host_id, proxmox_scope, docker_scope, metric, operator, threshold_warn, threshold_crit, threshold_clear_warn, threshold_clear_crit, duration_seconds, actions, enabled, baseline_window_seconds)
- VALUES ($1,$2,$3,CAST($4 AS JSONB),CAST($5 AS JSONB),$6,$7,$8,$9,$10,$11,$12,CAST($13 AS JSONB),$14,$15)
+		`INSERT INTO alert_rules (name, source_type, host_id, proxmox_scope, docker_scope, metric, operator, threshold_warn, threshold_crit, threshold_clear_warn, threshold_clear_crit, duration_seconds, actions, enabled, baseline_window_seconds, target_type, host_group_id, target_tags)
+ VALUES ($1,$2,$3,CAST($4 AS JSONB),CAST($5 AS JSONB),$6,$7,$8,$9,$10,$11,$12,CAST($13 AS JSONB),$14,$15,$16,$17,CAST($18 AS JSONB))
  RETURNING id, created_at, updated_at`,
 		rule.Name, rule.SourceType, rule.HostID, string(proxmoxScopeJSON), string(dockerScopeJSON), rule.Metric, rule.Operator, rule.ThresholdWarn, rule.ThresholdCrit, rule.ThresholdClearWarn, rule.ThresholdClearCrit, rule.DurationSeconds, string(actionsJSON), rule.Enabled, rule.BaselineWindowSeconds,
+		rule.TargetType, rule.HostGroupID, marshalTags(rule.TargetTags),
 	).Scan(&rule.ID, &rule.CreatedAt, &rule.UpdatedAt)
 }
 
@@ -48,16 +49,69 @@ duration_seconds = $12,
 actions = CAST($13 AS JSONB),
 enabled = $14,
 baseline_window_seconds = $15,
+target_type = $16,
+host_group_id = $17,
+target_tags = CAST($18 AS JSONB),
 updated_at = NOW()
- WHERE id = $16`,
-		rule.Name, rule.SourceType, rule.HostID, string(proxmoxScopeJSON), string(dockerScopeJSON), rule.Metric, rule.Operator, rule.ThresholdWarn, rule.ThresholdCrit, rule.ThresholdClearWarn, rule.ThresholdClearCrit, rule.DurationSeconds, string(actionsJSON), rule.Enabled, rule.BaselineWindowSeconds, rule.ID,
+ WHERE id = $19`,
+		rule.Name, rule.SourceType, rule.HostID, string(proxmoxScopeJSON), string(dockerScopeJSON), rule.Metric, rule.Operator, rule.ThresholdWarn, rule.ThresholdCrit, rule.ThresholdClearWarn, rule.ThresholdClearCrit, rule.DurationSeconds, string(actionsJSON), rule.Enabled, rule.BaselineWindowSeconds,
+		rule.TargetType, rule.HostGroupID, marshalTags(rule.TargetTags), rule.ID,
 	)
 	return err
 }
 
-func (db *DB) DeleteAlertRule(ctx context.Context, id int64) error {
-	_, err := db.conn.ExecContext(ctx, `DELETE FROM alert_rules WHERE id = $1`, id)
-	return err
+// DeleteAlertRule removes a rule. Its open incidents are resolved in the
+// same transaction (silently: nothing evaluates them once the rule is gone,
+// and the foreign key would otherwise leave them open with a NULL rule_id),
+// each with an alert_resolved_rule_deleted audit entry attributed to actor.
+func (db *DB) DeleteAlertRule(ctx context.Context, id int64, actor string) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx,
+		`UPDATE alert_incidents SET resolved_at = NOW()
+		 WHERE rule_id = $1 AND resolved_at IS NULL
+		 RETURNING id, host_id, severity`, id)
+	if err != nil {
+		return err
+	}
+	type resolved struct {
+		id               int64
+		hostID, severity string
+	}
+	var incidents []resolved
+	for rows.Next() {
+		var r resolved
+		if err := rows.Scan(&r.id, &r.hostID, &r.severity); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		incidents = append(incidents, r)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	const action = "alert_resolved_rule_deleted"
+	for _, inc := range incidents {
+		details := fmt.Sprintf(`{"rule_id":%d,"incident_id":%d,"severity":%q}`, id, inc.id, inc.severity)
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO audit_logs (username, action, host_id, ip_address, details, status, category)
+			 VALUES ($1, $2, $3, '', $4, 'success', $5)`,
+			actor, action, inc.hostID, details, models.CategorizeAuditAction(action)); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_rules WHERE id = $1`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
@@ -65,7 +119,7 @@ func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
 		`SELECT ar.id, ar.name, ar.source_type, ar.host_id, ar.proxmox_scope, ar.docker_scope, ar.metric, ar.operator,
         ar.threshold_warn, ar.threshold_crit, ar.threshold_clear_warn, ar.threshold_clear_crit,
         ar.duration_seconds, ar.actions, ar.last_fired, ar.enabled, ar.created_at, ar.updated_at,
-        ar.baseline_window_seconds,
+        ar.baseline_window_seconds, ar.target_type, ar.host_group_id, ar.target_tags::text,
         COALESCE(ic.active_count, 0)
  FROM alert_rules ar
  LEFT JOIN (
@@ -89,16 +143,19 @@ func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
 		var actionsJSON, proxmoxScopeJSON, dockerScopeJSON []byte
 		var lastFired, updatedAt sql.NullTime
 		var baselineWindowSeconds sql.NullInt64
+		var hostGroupID sql.NullString
+		var targetTagsJSON string
 
 		if err := rows.Scan(
 			&r.ID, &name, &sourceType, &hostID, &proxmoxScopeJSON, &dockerScopeJSON, &r.Metric, &r.Operator, &thresholdWarn, &thresholdCrit,
 			&thresholdClearWarn, &thresholdClearCrit, &r.DurationSeconds,
 			&actionsJSON, &lastFired, &r.Enabled, &r.CreatedAt, &updatedAt,
-			&baselineWindowSeconds,
+			&baselineWindowSeconds, &r.TargetType, &hostGroupID, &targetTagsJSON,
 			&r.ActiveIncidentCount,
 		); err != nil {
 			continue
 		}
+		applyAlertRuleTarget(&r, hostGroupID, targetTagsJSON)
 
 		if name.Valid {
 			r.Name = &name.String

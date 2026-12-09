@@ -73,7 +73,9 @@
   "discoveryPinging": "Pinging each address…",
   "discoveryNoAddressesTitle": "No addresses found",
   "discoveryNoAddressesSubtitle": "Check the subnet you entered.",
-  "discoveryScanSummary": "{scanned} address(es) scanned, {candidates} new available",
+  "discoveryScanSummary": "{scanned}, {candidates}",
+  "discoveryScannedCount": "{count} address scanned | {count} addresses scanned",
+  "discoveryCandidatesCount": "{count} new available | {count} new available",
   "discoveryDeselectAll": "Deselect all",
   "discoverySelectAll": "Select all",
   "discoveryIpColumn": "IP address",
@@ -343,5 +345,6 @@
   "deleteProxmoxLinkConfirmTitle": "Remove Proxmox link",
   "deleteProxmoxLinkConfirmMessage": "The link between this host and its Proxmox VM/LXC will be removed. Metrics will fall back to the agent source (if available).",
   "revokePermissionConfirmTitle": "Revoke permission",
-  "revokePermissionConfirmMessage": "{username} will no longer have access to this host."
+  "revokePermissionConfirmMessage": "{username} will no longer have access to this host.",
+  "tagsListAriaLabel": "Host tags"
 }
