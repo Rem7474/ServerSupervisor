@@ -84,5 +84,9 @@
   "impactedPackagesLabel": "{count} impacted package | {count} impacted packages",
   "packagesLabel": "Packages:",
   "noCveDetected": "No CVE detected",
-  "unspecifiedPackage": "Unspecified package"
+  "unspecifiedPackage": "Unspecified package",
+  "kpiPendingPackages": "Pending packages",
+  "kpiSecurityUpdates": "Security updates",
+  "kpiCriticalCves": "Critical CVEs",
+  "kpiRebootRequired": "Reboot required"
 }

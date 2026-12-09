@@ -5,72 +5,66 @@
     :search-placeholder="t('docker.searchContainerPlaceholder')"
     @update:search="emit('update:search', $event)"
   >
-    <template #bottom>
-      <div class="row g-3">
-        <div class="col-6 col-md-6 col-lg-4">
-          <select
-            v-model="hostFilter"
-            class="form-select"
-            :aria-label="t('docker.allHosts')"
+    <template #right>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <select
+          v-model="hostFilter"
+          class="form-select form-select-sm docker-filter-select"
+          :aria-label="t('docker.allHosts')"
+        >
+          <option value="">
+            {{ t('docker.allHosts') }}
+          </option>
+          <option
+            v-for="h in uniqueHosts"
+            :key="h"
+            :value="h"
           >
-            <option value="">
-              {{ t('docker.allHosts') }}
-            </option>
-            <option
-              v-for="h in uniqueHosts"
-              :key="h"
-              :value="h"
-            >
-              {{ h }}
-            </option>
-          </select>
-        </div>
-        <div class="col-6 col-md-6 col-lg-4">
-          <select
-            v-model="stateFilter"
-            class="form-select"
-            :aria-label="t('docker.allStates')"
-          >
-            <option value="">
-              {{ t('docker.allStates') }}
-            </option>
-            <option value="running">
-              {{ t('docker.running') }}
-            </option>
-            <option value="restarting">
-              {{ t('docker.stateRestarting') }}
-            </option>
-            <option value="paused">
-              {{ t('docker.statePaused') }}
-            </option>
-            <option value="created">
-              {{ t('docker.stateCreated') }}
-            </option>
-            <option value="exited">
-              {{ t('docker.stopped') }}
-            </option>
-            <option value="dead">
-              {{ t('docker.stateDead') }}
-            </option>
-          </select>
-        </div>
-        <div class="col-12 col-md-12 col-lg-4">
-          <select
-            v-model="composeFilter"
-            class="form-select"
-            :aria-label="t('docker.allContainers')"
-          >
-            <option value="">
-              {{ t('docker.allContainers') }}
-            </option>
-            <option value="compose">
-              Docker Compose
-            </option>
-            <option value="standalone">
-              Standalone
-            </option>
-          </select>
-        </div>
+            {{ h }}
+          </option>
+        </select>
+        <select
+          v-model="stateFilter"
+          class="form-select form-select-sm docker-filter-select"
+          :aria-label="t('docker.allStates')"
+        >
+          <option value="">
+            {{ t('docker.allStates') }}
+          </option>
+          <option value="running">
+            {{ t('docker.running') }}
+          </option>
+          <option value="restarting">
+            {{ t('docker.stateRestarting') }}
+          </option>
+          <option value="paused">
+            {{ t('docker.statePaused') }}
+          </option>
+          <option value="created">
+            {{ t('docker.stateCreated') }}
+          </option>
+          <option value="exited">
+            {{ t('docker.stopped') }}
+          </option>
+          <option value="dead">
+            {{ t('docker.stateDead') }}
+          </option>
+        </select>
+        <select
+          v-model="composeFilter"
+          class="form-select form-select-sm docker-filter-select"
+          :aria-label="t('docker.allContainers')"
+        >
+          <option value="">
+            {{ t('docker.allContainers') }}
+          </option>
+          <option value="compose">
+            Docker Compose
+          </option>
+          <option value="standalone">
+            Standalone
+          </option>
+        </select>
       </div>
     </template>
   </DataToolbar>
@@ -95,3 +89,10 @@ const composeFilter = defineModel<string>('composeFilter', { required: true })
 
 const { t } = useI18n()
 </script>
+
+<style scoped>
+.docker-filter-select {
+  width: auto;
+  min-width: 140px;
+}
+</style>

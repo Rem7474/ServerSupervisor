@@ -8,6 +8,8 @@ const proxmoxSummary = ref<{
   nodes_down?: number; storage_near_full?: number; storage_offline?: number; recent_failed_tasks?: number
 } | null>(null)
 const attentionItems = ref<Array<{ key: string; label: string; to: string; severity: string; count?: number }>>([])
+const statusFilter = ref('all')
+const routeQuery = ref<Record<string, string>>({})
 
 vi.mock('../composables/useDashboard', () => ({
   useDashboard: () => ({
@@ -23,7 +25,7 @@ vi.mock('../composables/useDashboard', () => ({
     diskUsage: ref({}),
     loading: ref(false),
     searchQuery: ref(''),
-    statusFilter: ref('all'),
+    statusFilter,
     tagFilter: ref('all'),
     allTags: ref([]),
     sortKey: ref('name'),
@@ -63,7 +65,7 @@ vi.mock('../composables/useAttentionCenter', () => ({
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
-  useRoute: () => ({ path: '/' }),
+  useRoute: () => ({ path: '/', get query() { return routeQuery.value } }),
 }))
 
 import DashboardView from './DashboardView.vue'
@@ -93,6 +95,8 @@ beforeEach(() => {
   cveSummary.value = null
   proxmoxSummary.value = null
   attentionItems.value = []
+  statusFilter.value = 'all'
+  routeQuery.value = {}
 })
 
 describe('DashboardView — banner items', () => {
@@ -139,5 +143,20 @@ describe('DashboardView — banner items', () => {
     attentionItems.value = [{ key: 'proxmox-links', label: 'Liaisons suggérées', to: '/proxmox', severity: 'info', count: 2 }]
     const wrapper = mountView()
     expect(wrapper.text()).toContain('Liaisons suggérées')
+  })
+})
+
+describe('DashboardView — inline filters and route query sync', () => {
+  it('renders search and status filters inside the Hosts table card-header', () => {
+    const wrapper = mountView()
+    const header = wrapper.find('.card-header #dashboard-search')
+    expect(header.exists()).toBe(true)
+    expect(wrapper.find('.card-header #dashboard-status-filter').exists()).toBe(true)
+  })
+
+  it('syncs route.query.status=offline into statusFilter on mount', () => {
+    routeQuery.value = { status: 'offline' }
+    mountView()
+    expect(statusFilter.value).toBe('offline')
   })
 })

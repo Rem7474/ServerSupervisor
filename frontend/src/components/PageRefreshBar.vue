@@ -1,5 +1,8 @@
 <template>
-  <div class="page-refresh-bar">
+  <div
+    class="page-refresh-bar"
+    :class="{ 'page-refresh-bar--compact': compact }"
+  >
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span
         class="live-dot"
@@ -36,6 +39,7 @@ const props = defineProps<{
   intervalSec: number
   lastUpdatedAt: Date | null
   label?: string
+  compact?: boolean
 }>()
 
 defineEmits<{
@@ -58,6 +62,10 @@ const lastUpdatedLabel = computed(() => {
   margin-bottom: 0.75rem;
 }
 
+.page-refresh-bar--compact {
+  margin-bottom: 0;
+}
+
 .live-dot {
   width: 8px;
   height: 8px;
@@ -75,6 +83,12 @@ const lastUpdatedLabel = computed(() => {
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
 }
 
 .cursor-pointer { cursor: pointer; }

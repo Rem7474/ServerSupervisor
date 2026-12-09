@@ -11,11 +11,14 @@
               {{ t('nav.sections.control.items.dashboard') }}
             </router-link>
             <span class="text-muted mx-1">/</span>
-            <span>{{ TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle') }}</span>
+            <span>{{ t('nav.sections.control.items.alerts') }}</span>
           </div>
           <h1 class="page-title">
-            {{ TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle') }}
+            {{ t('nav.sections.control.items.alerts') }}
           </h1>
+          <div class="text-secondary small">
+            {{ TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle') }}
+          </div>
         </div>
         <div class="col-auto ms-auto d-flex gap-2">
           <button
@@ -29,6 +32,18 @@
               class="icon me-1"
             />
             {{ t('alerts.newAlertButton') }}
+          </button>
+          <button
+            v-else-if="alertsTab === 'templates' && auth.isAdmin"
+            type="button"
+            class="btn btn-primary btn-sm"
+            @click="startAddTemplate"
+          >
+            <IconPlus
+              :size="14"
+              class="icon me-1"
+            />
+            {{ t('alerts.newTemplateButton') }}
           </button>
         </div>
       </div>

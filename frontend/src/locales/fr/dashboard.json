@@ -77,5 +77,17 @@
   "nodesDownCount": "{count} nœud hors ligne | {count} nœuds hors ligne",
   "storageNearFullCount": "{count} stockage presque plein | {count} stockages presque pleins",
   "storageOfflineCount": "{count} stockage hors ligne | {count} stockages hors ligne",
-  "failedTasksCount": "{count} tâche échouée (24h) | {count} tâches échouées (24h)"
+  "failedTasksCount": "{count} tâche échouée (24h) | {count} tâches échouées (24h)",
+  "availabilityLabel": "Disponibilité",
+  "onlineRatioSuffix": "en ligne",
+  "noHostsShort": "Aucun hôte",
+  "alertsKpiLabel": "Points d'attention",
+  "noAlertsShort": "Aucune alerte",
+  "attentionCount": "{count} point actif | {count} points actifs",
+  "attentionSsl": "{count} certificat SSL bientôt expiré | {count} certificats SSL bientôt expirés",
+  "attentionNeverConnected": "{count} hôte enregistré sans agent connecté | {count} hôtes enregistrés sans agent connecté",
+  "attentionProxmoxLinks": "{count} liaison Proxmox suggérée à confirmer | {count} liaisons Proxmox suggérées à confirmer",
+  "attentionNpmMonitoring": "{count} proxy host NPM sans monitoring activé | {count} proxy hosts NPM sans monitoring activé",
+  "attentionTrackers": "{count} suivi de version sans tâche de déploiement | {count} suivis de version sans tâche de déploiement",
+  "attentionTrackerDrift": "{count} conteneur en dérive par rapport à la version suivie | {count} conteneurs en dérive par rapport à la version suivie"
 }

@@ -139,6 +139,28 @@ describe('CommandLogPanel', () => {
       expect(wrapper.find('.my-terminal').exists()).toBe(true)
     })
   })
+  it('renders accessible btn-icon copy button and 16px close icon without inline styles', () => {
+    const wrapper = mount(CommandLogPanel, {
+      props: {
+        show: true,
+        command: { ...baseCommand, output: 'ok' },
+      },
+    })
+    const copyBtn = wrapper.find('button[title="Copier la sortie"]')
+    expect(copyBtn.exists()).toBe(true)
+    expect(copyBtn.classes()).toContain('btn-icon')
+    expect(copyBtn.attributes('aria-label')).toBe('Copier la sortie')
+
+    const closeBtn = wrapper.find('button[title="Fermer"]')
+    const closeSvg = closeBtn.find('svg')
+    expect(closeSvg.attributes('width')).toBe('16')
+    expect(closeSvg.attributes('height')).toBe('16')
+
+    const headerInfo = wrapper.find('.console-header .flex-fill')
+    expect(headerInfo.classes()).toContain('min-w-0')
+    expect(headerInfo.attributes('style')).toBeUndefined()
+  })
+
   it('keeps the custom slot mounted when the mode switches to log', async () => {
     const wrapper = mount(CommandLogPanel, {
       props: { show: true, mode: 'custom' },

@@ -104,7 +104,7 @@
             :to="`/proxmox/nodes/${node.id}`"
             class="text-decoration-none"
           >
-            <div class="d-flex align-items-center gap-2 p-2 rounded hover-bg">
+            <div class="d-flex align-items-center gap-2 p-2 px-3 rounded node-row">
               <!-- Status dot -->
               <span :class="node.status === 'online' ? 'badge bg-success node-status-dot' : 'badge bg-danger node-status-dot'" />
               <div class="flex-grow-1 min-width-0">
@@ -116,7 +116,7 @@
                   </span>
                 </div>
                 <!-- CPU bar -->
-                <div class="progress mb-1 progress-thin">
+                <div class="progress mb-1 progress-thin node-progress">
                   <div
                     class="progress-bar"
                     :class="cpuBarColor(node.cpu_usage * 100)"
@@ -124,7 +124,7 @@
                   />
                 </div>
                 <!-- RAM bar -->
-                <div class="progress progress-thin">
+                <div class="progress progress-thin node-progress">
                   <div
                     class="progress-bar"
                     :class="ramBarColor(nodRamPct(node))"
@@ -217,11 +217,19 @@ function formatBytes(bytes: number): string {
 </script>
 
 <style scoped>
-.hover-bg {
-  transition: background 0.15s;
+.node-row {
+  background-color: var(--tblr-bg-surface-secondary);
+  border: 1px solid var(--tblr-border-color);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.hover-bg:hover {
-  background: rgba(var(--tblr-body-color-rgb), 0.04);
+
+.node-row:hover {
+  background-color: rgba(var(--tblr-primary-rgb), 0.08);
+  border-color: var(--ss-border-strong);
+}
+
+.node-progress {
+  background-color: var(--ss-overlay-light);
 }
 .min-width-0 {
   min-width: 0;

@@ -2,19 +2,28 @@
   <div>
     <div :class="{ 'card-header': cardHeader }">
       <ul
-        class="nav nav-tabs"
+        role="tablist"
+        class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
         :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
       >
         <li
-          v-for="t in tabs"
+          v-for="(t, idx) in tabs"
           :key="t.key"
-          class="nav-item"
+          role="presentation"
+          class="nav-item flex-shrink-0"
         >
           <button
+            :id="tabId(t.key)"
+            :ref="(el) => setTabButtonRef(t.key, el)"
             type="button"
-            class="nav-link"
+            role="tab"
+            class="nav-link text-nowrap"
             :class="{ active: modelValue === t.key }"
+            :aria-selected="modelValue === t.key"
+            :aria-controls="panelId(t.key)"
+            :tabindex="modelValue === t.key ? 0 : -1"
             @click="emit('update:modelValue', t.key)"
+            @keydown="onTabKeydown($event, idx)"
           >
             {{ t.label }}
             <span
@@ -29,7 +38,10 @@
     <div
       v-for="t in tabs"
       v-show="modelValue === t.key"
+      :id="panelId(t.key)"
       :key="t.key"
+      role="tabpanel"
+      :aria-labelledby="tabId(t.key)"
     >
       <slot
         v-if="!t.lazy || visited.has(t.key)"
@@ -41,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, useId, watch, type ComponentPublicInstance } from 'vue'
 
 export interface EntityTabBadge {
   value: number | string
@@ -86,6 +98,48 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+const shellId = useId()
+const tabButtonRefs = new Map<string, HTMLButtonElement>()
+
+function tabId(key: string): string {
+  return `${shellId}-tab-${key}`
+}
+
+function panelId(key: string): string {
+  return `${shellId}-panel-${key}`
+}
+
+function setTabButtonRef(key: string, el: Element | ComponentPublicInstance | null): void {
+  if (el instanceof HTMLButtonElement) {
+    tabButtonRefs.set(key, el)
+  } else {
+    tabButtonRefs.delete(key)
+  }
+}
+
+function onTabKeydown(event: KeyboardEvent, currentIndex: number): void {
+  const total = props.tabs.length
+  if (total === 0) return
+
+  let targetIndex: number | null = null
+  if (event.key === 'ArrowRight') {
+    targetIndex = (currentIndex + 1) % total
+  } else if (event.key === 'ArrowLeft') {
+    targetIndex = (currentIndex - 1 + total) % total
+  } else if (event.key === 'Home') {
+    targetIndex = 0
+  } else if (event.key === 'End') {
+    targetIndex = total - 1
+  }
+
+  if (targetIndex === null) return
+  event.preventDefault()
+  const nextTab = props.tabs[targetIndex]
+  if (!nextTab) return
+  emit('update:modelValue', nextTab.key)
+  tabButtonRefs.get(nextTab.key)?.focus()
+}
+
 // Tracks which lazy tabs have been activated at least once. Watches the prop
 // (rather than only the click handler above) so a tab switch driven from
 // outside the shell — e.g. a view restoring the active tab from a ?tab=
@@ -93,3 +147,11 @@ const emit = defineEmits<{
 const visited = ref(new Set<string>())
 watch(() => props.modelValue, (key) => visited.value.add(key), { immediate: true })
 </script>
+
+<style scoped>
+.ui-entity-tabs {
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+</style>

@@ -1,10 +1,7 @@
 <template>
   <div>
     <!-- MFA card -->
-    <div
-      class="card mb-4"
-      style="max-width: 640px;"
-    >
+    <div class="card mb-4 security-card">
       <div class="card-body">
         <div class="d-flex align-items-center justify-content-between mb-3">
           <div class="fw-semibold">
@@ -64,14 +61,11 @@
               >
                 {{ t('account.expiresInLabel', { countdown: formatCountdown(setupSecondsLeft) }) }}
               </span>
-              <div
-                class="progress flex-fill"
-                style="height: 4px;"
-              >
+              <div class="progress progress-thin flex-fill">
                 <div
-                  class="progress-bar"
+                  class="progress-bar mfa-countdown-bar"
                   :class="setupSecondsLeft < 120 ? 'bg-danger' : 'bg-azure'"
-                  :style="{ width: setupProgressPct + '%', transition: 'width 1s linear' }"
+                  :style="{ width: setupProgressPct + '%' }"
                 />
               </div>
             </div>
@@ -83,8 +77,7 @@
               <img
                 :src="setup.qr_code"
                 :alt="t('account.qrCodeAlt')"
-                class="border rounded"
-                style="width: 160px; height: 160px;"
+                class="border rounded mfa-qr-code"
               >
               <div class="flex-fill">
                 <div class="text-secondary small mb-1">
@@ -209,8 +202,7 @@
     <!-- Passkeys / security keys -->
     <div
       v-if="webauthnSupported"
-      class="card mb-4"
-      style="max-width: 640px;"
+      class="card mb-4 security-card"
     >
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title mb-0">
@@ -343,10 +335,7 @@
     </div>
 
     <!-- Sessions actives -->
-    <div
-      class="card"
-      style="max-width: 640px;"
-    >
+    <div class="card security-card">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title mb-0">
           <IconDeviceDesktop
@@ -457,3 +446,18 @@ const {
   deletePasskey,
 } = useAccountSecurity()
 </script>
+
+<style scoped>
+.security-card {
+  max-width: 640px;
+}
+
+.mfa-countdown-bar {
+  transition: width 1s linear;
+}
+
+.mfa-qr-code {
+  width: 160px;
+  height: 160px;
+}
+</style>

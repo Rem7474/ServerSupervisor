@@ -57,4 +57,16 @@ describe('PageRefreshBar', () => {
     expect(wrapper.get('button').attributes('title')).toBe('Click to pause')
     expect(wrapper.text()).toContain('last updated Never')
   })
+
+  it('applies the compact modifier class only when compact is true', () => {
+    const standard = mount(PageRefreshBar, {
+      props: { modelValue: true, intervalSec: 30, lastUpdatedAt: null },
+    })
+    expect(standard.find('.page-refresh-bar').classes()).not.toContain('page-refresh-bar--compact')
+
+    const compact = mount(PageRefreshBar, {
+      props: { modelValue: true, intervalSec: 30, lastUpdatedAt: null, compact: true },
+    })
+    expect(compact.find('.page-refresh-bar').classes()).toContain('page-refresh-bar--compact')
+  })
 })

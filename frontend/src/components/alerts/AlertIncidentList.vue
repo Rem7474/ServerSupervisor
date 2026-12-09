@@ -76,10 +76,7 @@
                 {{ t(opt.labelKey) }}
               </button>
             </div>
-            <div
-              class="vr opacity-50"
-              style="height: 24px;"
-            />
+            <div class="vr opacity-50 incident-filter-divider" />
             <div class="d-flex flex-wrap align-items-center gap-2">
               <span class="text-muted small me-1 fw-semibold">{{ t('alerts.statusFilterLabel') }}</span>
               <button
@@ -185,7 +182,7 @@
       <table class="table table-vcenter card-table">
         <thead>
           <tr>
-            <th style="width: 90px;">
+            <th class="incident-col-compact">
               {{ t('alerts.stateColumn') }}
             </th>
             <th>{{ t('alerts.typeColumn') }}</th>
@@ -208,7 +205,7 @@
                 @toggle="toggleSort('resolved_at')"
               />
             </th>
-            <th style="width: 90px;" />
+            <th class="incident-col-compact" />
           </tr>
         </thead>
         <tbody>
@@ -278,8 +275,7 @@
                 </td>
                 <td>
                   <div
-                    class="fw-semibold text-truncate"
-                    style="max-width: 220px;"
+                    class="fw-semibold text-truncate incident-title-cell"
                     :title="row.item.rule_name"
                   >
                     {{ notificationTitle(row.item) }}
@@ -302,9 +298,8 @@
                   <span v-else>{{ row.item.host_name || t('alerts.warRoomUnknownSource') }}</span>
                   <div
                     v-if="row.item.source_label && row.item.source_label !== row.item.host_name"
-                    class="text-muted small text-truncate"
+                    class="text-muted small text-truncate incident-source-cell"
                     :title="row.item.source_label"
-                    style="max-width: 260px;"
                   >
                     {{ row.item.source_label }}
                   </div>
@@ -707,5 +702,21 @@ function formatDate(dateStr: string | undefined | null): string {
 }
 .rotate-90 {
   transform: rotate(90deg);
+}
+
+.incident-filter-divider {
+  height: 24px;
+}
+
+.incident-col-compact {
+  width: 90px;
+}
+
+.incident-title-cell {
+  max-width: 220px;
+}
+
+.incident-source-cell {
+  max-width: 260px;
 }
 </style>

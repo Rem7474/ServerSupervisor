@@ -106,6 +106,11 @@ const navigationSections: NavSectionDef[] = [
   },
 ]
 
+export interface SidebarNav {
+  primary: NavItem[]
+  groups: NavSection[]
+}
+
 // Shared by the navbar and the command palette so the two never disagree
 // about which destinations a given role can see. Returns only sections that
 // still have at least one visible item (Security/Settings are 100%
@@ -137,4 +142,60 @@ export function visibleNavSections(
         })),
     }))
     .filter((section) => section.items.length > 0)
+}
+
+// Sidebar projection built from visibleNavSections so permissions and i18n
+// stay single-sourced with CommandPalette:
+// - Dashboard (/) and Alerts (/alerts) are promoted as direct 1-click primary links.
+// - Remaining routes are grouped into 4 clear intent sections (Hosts, Automation,
+//   Infrastructure, Security & Admin) so every destination is reachable in 1 click.
+const PRIMARY_DESTINATIONS = new Set(['/', '/alerts'])
+
+export function visibleSidebarNav(
+  auth: { isAdmin: boolean; hasPermission: (permission: string) => boolean },
+  t: (key: string) => string
+): SidebarNav {
+  const sections = visibleNavSections(auth, t)
+  const byKey = new Map(sections.map((section) => [section.key, section]))
+
+  const control = byKey.get('control')
+  const primary = (control?.items ?? []).filter((item) => PRIMARY_DESTINATIONS.has(item.to))
+  const extraControlItems = (control?.items ?? []).filter((item) => !PRIMARY_DESTINATIONS.has(item.to))
+
+  const groups: NavSection[] = []
+
+  const hosts = byKey.get('hosts')
+  const hostItems = [...(hosts?.items ?? []), ...extraControlItems]
+  if (hostItems.length > 0) {
+    groups.push({
+      key: 'hosts',
+      label: hosts?.label ?? t('nav.sections.hosts.label'),
+      icon: hosts?.icon ?? IconServer,
+      items: hostItems,
+    })
+  }
+
+  const automation = byKey.get('automation')
+  if (automation) {
+    groups.push(automation)
+  }
+
+  const infrastructure = byKey.get('infrastructure')
+  if (infrastructure) {
+    groups.push(infrastructure)
+  }
+
+  const security = byKey.get('security')
+  const settings = byKey.get('settings')
+  const securityAdminItems = [...(security?.items ?? []), ...(settings?.items ?? [])]
+  if (securityAdminItems.length > 0) {
+    groups.push({
+      key: 'securityAdmin',
+      label: t('nav.sidebar.securityAdmin'),
+      icon: IconShieldLock,
+      items: securityAdminItems,
+    })
+  }
+
+  return { primary, groups }
 }

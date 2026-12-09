@@ -72,7 +72,7 @@ describe('App.vue — offline hosts badge', () => {
     vi.clearAllMocks()
   })
 
-  it('shows the count of offline hosts and hides the badge when none are offline', async () => {
+  it('renders a clickable link to /?status=offline with the count and hides when none are offline', async () => {
     const { wrapper, hostsStore } = mountApp()
     hostsStore.setHosts([
       { id: '1', status: 'offline' } as never,
@@ -81,12 +81,16 @@ describe('App.vue — offline hosts badge', () => {
     ])
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('2 HORS LIGNE')
+    const badge = wrapper.find('a.hosts-down-badge')
+    expect(badge.exists()).toBe(true)
+    expect(badge.attributes('href')).toBe('/?status=offline')
+    expect(badge.classes()).toContain('text-decoration-none')
+    expect(badge.text()).toContain('2 HORS LIGNE')
 
     hostsStore.setHosts([{ id: '1', status: 'online' } as never])
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).not.toContain('HORS LIGNE')
+    expect(wrapper.find('a.hosts-down-badge').exists()).toBe(false)
     wrapper.unmount()
   })
 })
@@ -138,15 +142,37 @@ describe('App.vue — connectivity/HTTP error banners', () => {
   })
 })
 
-describe('App.vue — nav section active state', () => {
-  it('marks the section containing the current route as active', async () => {
+describe('App.vue — vertical sidebar structure & active state', () => {
+  it('renders Tabler dark vertical sidebar with promoted Dashboard/Alerts links, 4 intent groups, and a mobile toggle', async () => {
     const { wrapper, router } = mountApp()
     await router.push('/alerts')
     await flushPromises()
 
-    const activeSection = wrapper.find('li.nav-item.dropdown.active')
-    expect(activeSection.exists()).toBe(true)
-    expect(activeSection.text()).toContain('Centre de contrôle')
+    const sidebar = wrapper.find('aside.navbar.navbar-vertical.navbar-expand-lg')
+    expect(sidebar.exists()).toBe(true)
+    expect(sidebar.attributes('data-bs-theme')).toBe('dark')
+
+    // Promoted top-level 1-click links
+    const navLinks = sidebar.findAll('a.nav-link')
+    expect(navLinks[0].attributes('href')).toBe('/')
+    expect(navLinks[0].text()).toContain('Dashboard')
+    expect(navLinks[1].attributes('href')).toBe('/alerts')
+    expect(navLinks[1].text()).toContain('Alertes')
+    expect(navLinks[1].classes()).toContain('active')
+    expect(navLinks[1].attributes('aria-current')).toBe('page')
+
+    // Section headers for the 4 intent groups
+    const sectionTitles = sidebar.findAll('li.nav-section-title').map((el) => el.text())
+    expect(sectionTitles).toEqual(['Hôtes', 'Automatisation', 'Infrastructure', 'Sécurité & Admin'])
+
+    // Mobile burger toggles #sidebar-menu visibility
+    const toggler = sidebar.find('button.navbar-toggler')
+    expect(toggler.attributes('aria-expanded')).toBe('false')
+    expect(sidebar.find('#sidebar-menu').classes()).not.toContain('show')
+    await toggler.trigger('click')
+    expect(toggler.attributes('aria-expanded')).toBe('true')
+    expect(sidebar.find('#sidebar-menu').classes()).toContain('show')
+
     wrapper.unmount()
   })
 })
@@ -156,7 +182,7 @@ describe('App.vue — /audit tab-aware nav item highlighting', () => {
     const { wrapper, router } = mountApp()
     await router.push(path)
     await flushPromises()
-    const labels = wrapper.findAll('a.dropdown-item.active').map((a) => a.text())
+    const labels = wrapper.findAll('#sidebar-menu a.nav-link.active').map((a) => a.text())
     wrapper.unmount()
     return labels
   }
@@ -178,24 +204,17 @@ describe('App.vue — /audit tab-aware nav item highlighting', () => {
   })
 })
 
-describe('App.vue — user menu / section dropdown outside-click handling', () => {
-  it('closes the user menu when clicking outside it, and closes an open section when the user menu is opened', async () => {
+describe('App.vue — user menu outside-click handling', () => {
+  it('closes the user menu when clicking outside it', async () => {
     const { wrapper } = mountApp()
 
     await wrapper.find('.user-menu > .btn').trigger('click')
     expect(wrapper.find('.user-dropdown').exists()).toBe(true)
 
-    // Clicking fully outside both the user menu and the nav closes it.
+    // Clicking outside the user menu closes it.
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.user-dropdown').exists()).toBe(false)
-
-    // Opening a nav section dropdown closes the user menu (mutually exclusive).
-    await wrapper.find('.user-menu > .btn').trigger('click')
-    expect(wrapper.find('.user-dropdown').exists()).toBe(true)
-    await wrapper.find('.nav-dropdown-toggle').trigger('click')
-    expect(wrapper.find('.user-dropdown').exists()).toBe(false)
-    expect(wrapper.find('.dropdown-menu.show').exists()).toBe(true)
 
     wrapper.unmount()
   })
@@ -280,10 +299,12 @@ describe('App.vue — standalone pages', () => {
     const { wrapper, router } = mountApp()
     await router.push('/')
     await flushPromises()
+    expect(wrapper.find('aside.navbar-vertical').exists()).toBe(true)
     expect(wrapper.find('header.navbar').exists()).toBe(true)
 
     await router.push('/status')
     await flushPromises()
+    expect(wrapper.find('aside.navbar-vertical').exists()).toBe(false)
     expect(wrapper.find('header.navbar').exists()).toBe(false)
     expect(wrapper.find('.standalone-page').exists()).toBe(true)
     wrapper.unmount()

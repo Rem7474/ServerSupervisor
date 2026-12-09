@@ -1,12 +1,6 @@
 <template>
   <div>
-    <PageRefreshBar
-      v-model="autoRefresh"
-      :label="t('account.usersPageLabel')"
-      :interval-sec="USERS_REFRESH_SEC"
-      :last-updated-at="lastUpdatedAt"
-    />
-    <div class="page-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div class="page-header d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-2 mb-4">
       <div>
         <div class="page-pretitle">
           <router-link
@@ -25,6 +19,12 @@
           {{ t('account.rolesManagementSubtitle') }}
         </div>
       </div>
+      <PageRefreshBar
+        v-model="autoRefresh"
+        :interval-sec="USERS_REFRESH_SEC"
+        :last-updated-at="lastUpdatedAt"
+        class="mb-0"
+      />
     </div>
 
     <!-- Create User Form -->
@@ -153,7 +153,7 @@
               <th>{{ t('account.userColumnLabel') }}</th>
               <th>{{ t('account.roleLabel') }}</th>
               <th>{{ t('account.creationColumnLabel') }}</th>
-              <th style="width: 200px;" />
+              <th class="users-actions-col" />
             </tr>
           </thead>
           <tbody>
@@ -265,3 +265,9 @@ const {
   deleteUser,
 } = useUsers()
 </script>
+
+<style scoped>
+.users-actions-col {
+  width: 200px;
+}
+</style>

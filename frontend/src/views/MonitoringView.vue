@@ -3,6 +3,16 @@
     <div class="page-header mb-3">
       <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
         <div>
+          <div class="page-pretitle">
+            <router-link
+              to="/"
+              class="text-decoration-none"
+            >
+              {{ t('nav.sections.control.items.dashboard') }}
+            </router-link>
+            <span class="text-muted mx-1">/</span>
+            <span>{{ t('monitoring.pageTitle') }}</span>
+          </div>
           <h1 class="page-title">
             {{ t('monitoring.pageTitle') }}
           </h1>

@@ -1,16 +1,15 @@
 <template>
   <div>
+    <PageRefreshBar
+      v-model="autoRefresh"
+      :interval-sec="REFRESH_SEC"
+      :last-updated-at="lastUpdatedAt"
+    />
+
     <MonitoringKpiStrip
       :down-count="downCount"
       :expiring-count="expiringCount"
       :total-monitored="totalMonitored"
-    />
-
-    <PageRefreshBar
-      v-model="autoRefresh"
-      :label="t('monitoring.pageTitle')"
-      :interval-sec="REFRESH_SEC"
-      :last-updated-at="lastUpdatedAt"
     />
 
     <div
@@ -25,10 +24,65 @@
       :search="search"
       :search-placeholder="t('monitoring.searchHostPlaceholder')"
       @update:search="search = $event"
-    />
+    >
+      <template #right>
+        <div
+          class="btn-group btn-group-sm"
+          role="group"
+          :aria-label="t('monitoring.filterTypeAriaLabel')"
+        >
+          <button
+            type="button"
+            class="btn"
+            :class="typeFilter === 'all' ? 'btn-primary' : 'btn-outline-secondary'"
+            @click="typeFilter = 'all'"
+          >
+            {{ t('monitoring.filterAll') }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            :class="typeFilter === 'probe' ? 'btn-primary' : 'btn-outline-secondary'"
+            @click="typeFilter = 'probe'"
+          >
+            {{ t('monitoring.filterProbes') }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            :class="typeFilter === 'ssl' ? 'btn-primary' : 'btn-outline-secondary'"
+            @click="typeFilter = 'ssl'"
+          >
+            {{ t('monitoring.filterSsl') }}
+          </button>
+        </div>
+        <div
+          class="btn-group btn-group-sm"
+          role="group"
+          :aria-label="t('monitoring.filterStatusAriaLabel')"
+        >
+          <button
+            type="button"
+            class="btn"
+            :class="statusFilter === 'all' ? 'btn-primary' : 'btn-outline-secondary'"
+            @click="statusFilter = 'all'"
+          >
+            {{ t('monitoring.filterAll') }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            :class="statusFilter === 'issues' ? 'btn-primary' : 'btn-outline-secondary'"
+            @click="statusFilter = 'issues'"
+          >
+            {{ t('monitoring.filterIssues') }}
+          </button>
+        </div>
+      </template>
+    </DataToolbar>
 
     <div
-      v-if="loading && !pagedRows.length"
+      v-if="loading && !visibleRows.length"
       class="row row-cards"
     >
       <div class="col-12">
@@ -40,16 +94,16 @@
     </div>
 
     <EmptyState
-      v-else-if="!pagedRows.length"
-      :title="search ? t('monitoring.noResultsTitle') : t('monitoring.noProbesTitle')"
-      :subtitle="search ? t('monitoring.noResultsSubtitle') : t('monitoring.noProbesSubtitle')"
-      :cta-label="!search && auth.role === 'admin' ? t('monitoring.newTrackerButton') : ''"
+      v-else-if="!visibleRows.length"
+      :title="hasActiveFilters ? t('monitoring.noResultsTitle') : t('monitoring.noProbesTitle')"
+      :subtitle="hasActiveFilters ? t('monitoring.noResultsSubtitle') : t('monitoring.noProbesSubtitle')"
+      :cta-label="!hasActiveFilters && auth.role === 'admin' ? t('monitoring.newTrackerButton') : ''"
       @cta="openCreateProbe"
     />
 
     <MonitoringRowsTable
       v-else
-      :rows="pagedRows"
+      :rows="visibleRows"
       :sort="rowSort"
       :probe-stats="probeStats"
       :probe-history="probeHistory"
@@ -59,7 +113,7 @@
       :page="rowPage"
       :total-pages="rowTotalPages"
       :page-size="PAGE_SIZE"
-      :filtered-count="filteredCount"
+      :filtered-count="hasQuickFilters ? visibleRows.length : filteredCount"
       :probe-badge="probeBadge"
       :probe-status-label="probeStatusLabel"
       :uptime-badge-class="uptimeBadgeClass"
@@ -94,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import EmptyState from '../EmptyState.vue'
@@ -154,6 +209,28 @@ const {
   saveCert,
   confirmDeleteCert,
 } = useMonitoringOverview()
+
+const typeFilter = ref<'all' | 'probe' | 'ssl'>('all')
+const statusFilter = ref<'all' | 'issues'>('all')
+
+const hasQuickFilters = computed(() => typeFilter.value !== 'all' || statusFilter.value !== 'all')
+const hasActiveFilters = computed(() => Boolean(search.value.trim()) || hasQuickFilters.value)
+
+const visibleRows = computed(() => pagedRows.value.filter((row) => {
+  if (typeFilter.value === 'probe' && !row.probe) return false
+  if (typeFilter.value === 'ssl' && !row.cert) return false
+  if (statusFilter.value === 'issues') {
+    const probeIssue = Boolean(row.probe?.enabled && row.probe.last_status === 'down')
+    const certIssue = Boolean(
+      row.cert?.enabled && (
+        Boolean(row.cert.last_error) ||
+        (row.cert.days_remaining != null && row.cert.days_remaining < 30)
+      ),
+    )
+    if (!probeIssue && !certIssue) return false
+  }
+  return true
+}))
 
 // Only openCreateProbe is called from outside (MonitoringView's single
 // "Nouveau suivi" button) — the cert-only entry point was removed when the

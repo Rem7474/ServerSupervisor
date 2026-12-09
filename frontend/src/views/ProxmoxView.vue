@@ -1,33 +1,37 @@
 <template>
   <div>
-    <PageRefreshBar
-      v-model="autoRefresh"
-      :label="t('proxmox.breadcrumbTitle')"
-      :interval-sec="PROXMOX_REFRESH_SEC"
-      :last-updated-at="lastUpdatedAt"
-    />
     <div class="page-header mb-4">
-      <div class="page-pretitle">
-        <router-link
-          to="/"
-          class="text-decoration-none"
-        >
-          {{ t('nav.sections.control.items.dashboard') }}
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>{{ t('proxmox.breadcrumbTitle') }}</span>
-      </div>
-      <h1 class="page-title">
-        {{ t('proxmox.breadcrumbTitle') }}
-      </h1>
-      <div class="text-secondary">
-        {{ t('proxmox.overviewPageDescription') }}
+      <div class="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-2">
+        <div>
+          <div class="page-pretitle">
+            <router-link
+              to="/"
+              class="text-decoration-none"
+            >
+              {{ t('nav.sections.control.items.dashboard') }}
+            </router-link>
+            <span class="text-muted mx-1">/</span>
+            <span>{{ t('proxmox.breadcrumbTitle') }}</span>
+          </div>
+          <h1 class="page-title">
+            {{ t('proxmox.breadcrumbTitle') }}
+          </h1>
+          <div class="text-secondary">
+            {{ t('proxmox.overviewPageDescription') }}
+          </div>
+        </div>
+        <PageRefreshBar
+          v-model="autoRefresh"
+          :interval-sec="PROXMOX_REFRESH_SEC"
+          :last-updated-at="lastUpdatedAt"
+          class="mb-0"
+        />
       </div>
     </div>
 
     <!-- Summary cards -->
     <div class="row row-cards mb-4">
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="d-flex align-items-center">
@@ -41,7 +45,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -53,7 +57,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -66,7 +70,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -81,7 +85,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -99,7 +103,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -249,7 +253,6 @@
           <select
             v-model="filterConnection"
             class="form-select form-select-sm proxmox-filter-select"
-            style="width:auto"
           >
             <option value="">
               {{ t('proxmox.allConnectionsOption') }}
@@ -312,7 +315,7 @@
                   @toggle="toggleNodeSort('lxc_count')"
                 />
               </th>
-              <th style="width: 200px;">
+              <th class="proxmox-metric-col">
                 <SortableHeader
                   :label="t('proxmox.cpuColumn')"
                   :active="nodeSortKey === 'cpu_usage'"
@@ -320,7 +323,7 @@
                   @toggle="toggleNodeSort('cpu_usage')"
                 />
               </th>
-              <th style="width: 200px;">
+              <th class="proxmox-metric-col">
                 <SortableHeader
                   :label="t('proxmox.ramColumn')"
                   :active="nodeSortKey === 'mem_used'"
@@ -402,26 +405,33 @@
               </td>
               <td>
                 <router-link
+                  v-if="(node.vm_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=vms`"
                   class="badge bg-azure-lt text-azure text-decoration-none"
                 >
                   {{ node.vm_count }}
                 </router-link>
+                <span
+                  v-else
+                  class="text-muted"
+                >0</span>
               </td>
               <td>
                 <router-link
+                  v-if="(node.lxc_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=lxc`"
                   class="badge bg-azure-lt text-azure text-decoration-none"
                 >
                   {{ node.lxc_count }}
                 </router-link>
+                <span
+                  v-else
+                  class="text-muted"
+                >0</span>
               </td>
               <td>
                 <div class="d-flex align-items-center gap-2">
-                  <div
-                    class="progress progress-xs flex-grow-1"
-                    style="min-width:60px"
-                  >
+                  <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
                     <div
                       class="progress-bar"
                       :class="cpuColor(node.cpu_usage ?? 0)"
@@ -433,10 +443,7 @@
               </td>
               <td>
                 <div class="d-flex align-items-center gap-2">
-                  <div
-                    class="progress progress-xs flex-grow-1"
-                    style="min-width:60px"
-                  >
+                  <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
                     <div
                       class="progress-bar"
                       :class="ramColor(node.mem_used ?? 0, node.mem_total ?? 0)"
@@ -573,6 +580,18 @@ function formatDate(iso: string | undefined): string {
 
 .health-card-active {
   box-shadow: 0 0 0 2px var(--tblr-primary);
+}
+
+.proxmox-filter-select {
+  width: auto;
+}
+
+.proxmox-metric-col {
+  width: 200px;
+}
+
+.proxmox-metric-bar {
+  min-width: 60px;
 }
 
 @media (max-width: 768px) {

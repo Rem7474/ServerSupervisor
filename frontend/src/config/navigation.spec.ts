@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { visibleNavSections } from './navigation'
+import { visibleNavSections, visibleSidebarNav } from './navigation'
 
 const passthroughT = (key: string) => key
 
@@ -42,5 +42,29 @@ describe('visibleNavSections', () => {
     expect(allDestinations).not.toContain('/audit?tab=commands')
     expect(allDestinations).not.toContain('/audit?tab=audit-log')
     expect(allDestinations).not.toContain('/settings')
+  })
+})
+
+describe('visibleSidebarNav', () => {
+  it('promotes Dashboard and Alerts as primary 1-click links and groups the rest into 4 intent sections for admins', () => {
+    const sidebar = visibleSidebarNav(authFor('admin'), passthroughT)
+
+    expect(sidebar.primary.map((i) => i.to)).toEqual(['/', '/alerts'])
+    expect(sidebar.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure', 'securityAdmin'])
+
+    // Every route in visibleNavSections must be reachable in the sidebar
+    const sectionRoutes = visibleNavSections(authFor('admin'), passthroughT).flatMap((s) => s.items.map((i) => i.to))
+    const sidebarRoutes = [...sidebar.primary, ...sidebar.groups.flatMap((g) => g.items)].map((i) => i.to)
+    expect(new Set(sidebarRoutes)).toEqual(new Set(sectionRoutes))
+  })
+
+  it('hides Security & Admin for operators and viewers while keeping Commands operator-only', () => {
+    const operatorNav = visibleSidebarNav(authFor('operator'), passthroughT)
+    expect(operatorNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure'])
+    expect(operatorNav.groups.find((g) => g.key === 'hosts')?.items.map((i) => i.to)).toContain('/audit?tab=commands')
+
+    const viewerNav = visibleSidebarNav(authFor('viewer'), passthroughT)
+    expect(viewerNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure'])
+    expect(viewerNav.groups.find((g) => g.key === 'hosts')?.items.map((i) => i.to)).not.toContain('/audit?tab=commands')
   })
 })
