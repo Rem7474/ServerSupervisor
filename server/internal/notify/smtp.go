@@ -2,6 +2,7 @@ package notify
 
 import (
 	"crypto/tls"
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"net/mail"
@@ -30,13 +31,21 @@ func sanitizeHeader(value string) string {
 	return value
 }
 
-func sanitizeBody(value string) string {
-	// Prevent body from injecting additional headers before the blank line
-	// by stripping raw CR/LF. Since this is a short text notification,
-	// replacing newlines with spaces is acceptable.
-	value = strings.ReplaceAll(value, "\r", " ")
-	value = strings.ReplaceAll(value, "\n", " ")
-	return value
+func encodeBase64MIME(body string) string {
+	encoded := base64.StdEncoding.EncodeToString([]byte(body))
+	if encoded == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(len(encoded) + len(encoded)/76*2)
+	for i := 0; i < len(encoded); i += 76 {
+		if i > 0 {
+			b.WriteString("\r\n")
+		}
+		end := min(i+76, len(encoded))
+		b.WriteString(encoded[i:end])
+	}
+	return b.String()
 }
 
 // isHTMLContent checks if body contains HTML tags (simple heuristic)
@@ -67,10 +76,11 @@ func (n *notifier) SendSMTP(cfg *config.Config, from, to, subject, body string) 
 	contentType := "text/plain; charset=utf-8"
 	if isHTMLContent(body) {
 		contentType = "text/html; charset=utf-8"
-	} else {
-		// Sanitize plain text body
-		body = sanitizeBody(body)
 	}
+
+	// Base64-encode the body so neither plain text nor HTML payloads can
+	// inject MIME headers or smuggle an SMTP DATA terminator (\r\n.\r\n).
+	encodedBody := encodeBase64MIME(body)
 
 	msg := strings.Join([]string{
 		"From: " + sanitizeHeader(from),
@@ -78,8 +88,9 @@ func (n *notifier) SendSMTP(cfg *config.Config, from, to, subject, body string) 
 		"Subject: " + sanitizeHeader(subject),
 		"MIME-Version: 1.0",
 		"Content-Type: " + contentType,
+		"Content-Transfer-Encoding: base64",
 		"",
-		body,
+		encodedBody,
 	}, "\r\n")
 
 	auth := smtp.PlainAuth("", cfg.SMTPUser, cfg.SMTPPass, cfg.SMTPHost)
