@@ -200,6 +200,21 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 			return float64(*status.RepoSizeBytes), true
 		}
 		return 0, false
+	case "exposure_max_severity":
+		// Rank of the host's most severe open, unacknowledged exposure finding:
+		// 0 none, 1 low, 2 medium, 3 high, 4 critical. A host that has never
+		// reported exposure data yields 0, not "unknown" — no finding, no alert.
+		rank, err := db.ExposureMaxSeverityRank(ctx, host.ID)
+		if err != nil {
+			return 0, false
+		}
+		return float64(rank), true
+	case "exposure_new_listener":
+		n, err := db.CountOpenExposureFindings(ctx, host.ID, "new_listener")
+		if err != nil {
+			return 0, false
+		}
+		return float64(n), true
 	case "uptime_down_count":
 		// Global: how many enabled uptime probes are currently DOWN.
 		n, err := db.CountDownProbes(ctx)

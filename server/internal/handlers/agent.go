@@ -26,6 +26,11 @@ func NewAgentHandler(db *database.DB, cfg *config.Config, streamHub *ws.CommandS
 	return &AgentHandler{svc: agentsvc.NewService(db, cfg, streamHub, notifPusher, bus)}
 }
 
+// SetExposureIngestor wires the exposure domain into the report path.
+func (h *AgentHandler) SetExposureIngestor(i agentsvc.ExposureIngestor) {
+	h.svc.SetExposureIngestor(i)
+}
+
 // AddCompletionListener registers a listener notified on terminal command states.
 func (h *AgentHandler) AddCompletionListener(listener agentsvc.CommandCompletionListener) {
 	h.svc.AddCompletionListener(listener)

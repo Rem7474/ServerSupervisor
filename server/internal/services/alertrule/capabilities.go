@@ -25,6 +25,8 @@ func (s *Service) AgentCapabilities() []models.AlertMetricCapability {
 		{Metric: "disk_smart_status", Label: "SMART disque", Unit: "", Icon: "\U0001f6e1", BadgeClass: "bg-yellow-lt text-yellow", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
 		{Metric: "disk_temperature", Label: "Temp. disque", Unit: "°C", Icon: "\U0001f321", BadgeClass: "bg-orange-lt text-orange", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: true},
 		{Metric: "restic_backup_age_hours", Label: "Ancienneté backup Restic", Unit: "h", Icon: "\U0001f4be", BadgeClass: "bg-lime-lt text-lime", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
+		{Metric: "exposure_max_severity", Label: "Exposition réseau — gravité max", Unit: "", Icon: "\U0001f6e1", BadgeClass: "bg-red-lt text-red", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
+		{Metric: "exposure_new_listener", Label: "Exposition réseau — nouveaux ports ouverts", Unit: "", Icon: "\U0001f50c", BadgeClass: "bg-yellow-lt text-yellow", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
 		{Metric: "restic_repo_size_bytes", Label: "Taille dépôt Restic", Unit: " o", Icon: "\U0001f5c4", BadgeClass: "bg-lime-lt text-lime", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
 	}
 }

@@ -18,6 +18,7 @@ const (
 	TopicDocker    = "docker"
 	TopicNetwork   = "network"
 	TopicApt       = "apt"
+	TopicExposure  = "exposure"
 )
 
 // HostTopic returns the per-host topic for the host-detail view of hostID.
