@@ -1127,6 +1127,51 @@ export interface UnattendedUpgradesConfigureRequest {
 }
 
 //////////
+// source: exposure.go
+
+/**
+ * ExposureReport mirrors agent/internal/collector.ExposureReport: the host's
+ * passive network-attack-surface snapshot (listening sockets, Docker daemon
+ * TCP exposure, effective sshd policy). The agent only reports facts; findings
+ * are derived server-side (internal/services/exposure). Distinct from
+ * HostExposure (host_exposure.go), which correlates NPM domains to a host.
+ */
+export interface ExposureReport {
+  listeners: HostListener[];
+  truncated?: boolean;
+  docker_daemon?: DockerDaemonExposure;
+  sshd?: SSHDExposure;
+  collected_at: string;
+}
+/**
+ * HostListener is one listening socket. Scope is loopback | any | specific.
+ */
+export interface HostListener {
+  proto: string; // tcp | udp
+  bind_ip: string;
+  port: number /* int */;
+  pid?: number /* int */;
+  process?: string;
+  scope: string;
+}
+/**
+ * DockerDaemonExposure describes how dockerd listens beyond its unix socket.
+ */
+export interface DockerDaemonExposure {
+  tcp_hosts: string[];
+  tls_verify: boolean;
+}
+/**
+ * SSHDExposure is the effective sshd policy reported by `sshd -T`.
+ */
+export interface SSHDExposure {
+  password_auth: boolean;
+  permit_root_login: string;
+  x11_forwarding: boolean;
+  allow_tcp_forwarding: string;
+}
+
+//////////
 // source: host.go
 
 /**
@@ -2094,6 +2139,10 @@ export interface AgentCapabilities {
    */
   network_flows: boolean;
   /**
+   * Exposure: the agent collects listening sockets / Docker daemon / sshd posture.
+   */
+  exposure: boolean;
+  /**
    * NetworkDiscovery: the agent ships the discovery module (ARP read).
    * NetworkScan: the agent's allow_network_scan opt-in for active probes
    * (port scan, SNMP).
@@ -2159,6 +2208,7 @@ export interface AgentReport {
   restic_profiles?: string[];
   restic_groups?: string[];
   network_flows?: NetworkFlowsReport;
+  exposure?: ExposureReport;
   timestamp: string;
 }
 

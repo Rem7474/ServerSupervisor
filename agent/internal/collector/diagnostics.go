@@ -62,6 +62,15 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 		}
 	}
 
+	if cfg.CollectExposure {
+		if msg := sshdLastError(); msg != "" {
+			issues = append(issues, DiagnosticIssue{
+				Collector: "exposure", Severity: DiagnosticWarning,
+				Message: "sshd est installé mais « sshd -T » échoue — la politique SSH n'est pas remontée : " + msg,
+			})
+		}
+	}
+
 	if cfg.CollectSMART {
 		if ok, detail := CheckSMARTAvailability(); !ok {
 			issues = append(issues, DiagnosticIssue{Collector: "smart", Severity: DiagnosticWarning, Message: detail})

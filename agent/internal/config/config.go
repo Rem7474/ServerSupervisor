@@ -53,6 +53,11 @@ type Config struct {
 	// well-known-port heuristic — it never fails a report cycle.
 	NetworkFlowsL7Capture bool `yaml:"network_flows_l7_capture"`
 
+	// CollectExposure reports listening sockets, the Docker daemon's TCP
+	// exposure and the effective sshd policy (passive reads only). Findings are
+	// computed server-side; the agent never decides what is "risky".
+	CollectExposure bool `yaml:"collect_exposure"`
+
 	// Restic backup supervision. Only paths and feature flags live here —
 	// credentials (repository password, storage backend keys) stay in the
 	// resticconf file on disk (ResticConfPath) and are never read into this
@@ -247,6 +252,9 @@ func Load(path string) (*Config, error) {
 	if env := os.Getenv("SUPERVISOR_NETWORK_FLOWS_L7_CAPTURE"); env != "" {
 		cfg.NetworkFlowsL7Capture = env == "true" || env == "1"
 	}
+	if env := os.Getenv("SUPERVISOR_COLLECT_EXPOSURE"); env != "" {
+		cfg.CollectExposure = env == "true" || env == "1"
+	}
 	if env := os.Getenv("SUPERVISOR_COLLECT_RESTIC"); env != "" {
 		cfg.CollectRestic = env == "true" || env == "1"
 	}
@@ -317,6 +325,7 @@ func defaultConfig() *Config {
 		CollectNetworkFlows:            true,
 		NetworkFlowsTopN:               50,
 		NetworkFlowsL7Capture:          false,
+		CollectExposure:                true,
 		CollectRestic:                  false,
 		ResticEnableProgress:           true,
 		ResticProgressFPS:              0.1,
@@ -424,6 +433,11 @@ network_flows_top_n: 50
 # extracted (no DNS, no HTTP); capture is bounded to a few seconds and a few
 # thousand packets per cycle.
 network_flows_l7_capture: false
+
+# Network exposure: listening sockets (with owning process), Docker daemon TCP
+# exposure and the effective sshd policy. Passive reads only; the server
+# derives the findings.
+collect_exposure: true
 
 # Restic backup supervision. Only paths/flags — never put restic/Swift/SMTP
 # credentials here; they stay in resticconf on disk (restic_conf_path).
