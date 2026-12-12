@@ -204,6 +204,10 @@ function toRgba(color: string, alpha: number, fallback: string): string {
   return fallback
 }
 
+export function resolveApexChartColor(cssVarName: string, fallback: string): string {
+  return resolveCssColorForCanvas(getCssVarValue(cssVarName, fallback), fallback)
+}
+
 export function getApexChartPalette(): ApexChartPalette {
   const pageBackground = resolveCssColorForCanvas(
     getCssVarValue('--tblr-bg-surface', getCssVarValue('--tblr-body-bg', '#111827')),
