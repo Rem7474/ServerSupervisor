@@ -60,6 +60,7 @@ numérotation #1-#26) mais qui font partie du même plan d'exécution.
 |---|---|---|---|
 | 27 | Console interactive LXC (xterm.js ↔ PVE `termproxy`) | Ouvrir un shell sur un conteneur obligeait à sortir de ServerSupervisor (UI Proxmox ou SSH) | Fait |
 | 28 | Console QEMU/VM (VNC/RFB) | QEMU n'expose pas `termproxy` mais du VNC/RFB : la console #27 ne couvre pas les VM | Fait |
+| 29 | Exposition réseau des hôtes (ports en écoute, Docker/SSH, constats + acquittement) | Aucune visibilité sur la surface d'attaque : API Docker sans TLS, bases ouvertes sur le LAN | Partiel (agent, serveur, API, alertes ; UI, pare-feu Proxmox, EOL Docker restants) |
 
 ### Later / optional — ne pas engager sans demande prouvée
 

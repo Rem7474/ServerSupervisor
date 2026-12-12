@@ -107,10 +107,21 @@ type Service struct {
 	streamHub           StreamHub
 	notifPusher         NotificationPusher
 	bus                 *events.Bus
+	exposure            ExposureIngestor
 	completionListeners []CommandCompletionListener
 	completionMu        sync.RWMutex
 	interceptors        []CommandInterceptor
 }
+
+// ExposureIngestor stores a host's passive network-exposure report and derives
+// its findings (satisfied by *exposure.Service). Optional: nil disables ingestion.
+type ExposureIngestor interface {
+	Ingest(ctx context.Context, hostID string, report *models.ExposureReport) error
+}
+
+// SetExposureIngestor wires the exposure domain after construction (it depends
+// on the same repository, but keeping it a port avoids an import cycle).
+func (s *Service) SetExposureIngestor(i ExposureIngestor) { s.exposure = i }
 
 func NewService(repo Repository, cfg *config.Config, streamHub StreamHub, notifPusher NotificationPusher, bus *events.Bus) *Service {
 	return &Service{repo: repo, cfg: cfg, streamHub: streamHub, notifPusher: notifPusher, bus: bus}
@@ -609,6 +620,12 @@ func (s *Service) storeDiskAndMetadata(ctx context.Context, hostID, safeHostID s
 	if report.NetworkFlows != nil && report.NetworkFlows.Available {
 		if err := s.repo.InsertNetworkFlowMetrics(ctx, hostID, report.NetworkFlows); err != nil {
 			slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to store network flow metrics for host %s: %v", safeHostID, err))
+		}
+	}
+
+	if report.Exposure != nil && s.exposure != nil {
+		if err := s.exposure.Ingest(ctx, hostID, report.Exposure); err != nil {
+			slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to store exposure for host %s: %v", safeHostID, err))
 		}
 	}
 

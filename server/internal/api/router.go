@@ -31,6 +31,7 @@ import (
 	dashboardsvc "github.com/serversupervisor/server/internal/services/dashboard"
 	discoverysvc "github.com/serversupervisor/server/internal/services/discovery"
 	dockersvc "github.com/serversupervisor/server/internal/services/docker"
+	exposuresvc "github.com/serversupervisor/server/internal/services/exposure"
 	gitwebhooksvc "github.com/serversupervisor/server/internal/services/gitwebhook"
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
@@ -150,6 +151,8 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	releaseTrackerH := handlers.NewReleaseTrackerHandler(releasetrackersvc.NewService(db, cfg, dispatcher, notifHub, pushSvc))
 	runbookH := handlers.NewRunbooksHandler(runbooksvc.NewService(db, dispatcher))
 	backupH := handlers.NewBackupHandler(backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc), db)
+	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
+	agentH.SetExposureIngestor(exposureH.Service())
 	agentH.AddCompletionListener(gitWebhookH)
 	agentH.AddCompletionListener(releaseTrackerH)
 	agentH.AddCompletionListener(runbookH)
@@ -191,6 +194,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerAuthRoutes(v1, authH)
 	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
+	registerExposureRoutes(v1, exposureH, db)
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
 	registerDockerRoutes(v1, dockerH, systemH, networkH, agentH)
 	registerAPTRoutes(v1, aptH)
@@ -330,6 +334,21 @@ func registerAPIKeyRoutes(g *gin.RouterGroup, h *handlers.APIKeyHandler) {
 	admin := g.Group("")
 	admin.Use(AdminOnlyMiddleware())
 	admin.GET("/api-keys", h.ListAll)
+}
+
+// registerExposureRoutes: the per-host surface/findings are viewer-level like the
+// other host tabs; acknowledging is Operator+ on the finding's host (checked in
+// the handler, since :id there is the finding id, not the host id).
+func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db *database.DB) {
+	hostViewer := g.Group("/hosts/:id/exposure")
+	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
+	hostViewer.GET("/surface", h.GetHostSurface)
+	hostViewer.GET("/findings", h.GetHostFindings)
+
+	g.GET("/exposure/findings", h.ListFindings)
+	g.GET("/exposure/summary", h.GetSummary)
+	g.POST("/exposure/findings/:id/ack", h.Acknowledge)
+	g.DELETE("/exposure/findings/:id/ack", h.Unacknowledge)
 }
 
 func registerWebLogsRoutes(g *gin.RouterGroup, h *handlers.WebLogsHandler) {

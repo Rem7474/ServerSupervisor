@@ -164,6 +164,10 @@ const (
 	CodeAPIKeyExpiryInvalid  = "API_KEY_EXPIRY_INVALID"
 	CodeAPIKeyLimitReached   = "API_KEY_LIMIT_REACHED"
 	CodeAPIKeyNotFound       = "API_KEY_NOT_FOUND"
+
+	// Network exposure (internal/services/exposure)
+	CodeExposureFindingNotFound  = "EXPOSURE_FINDING_NOT_FOUND"
+	CodeExposureAckReasonMissing = "EXPOSURE_ACK_REASON_MISSING"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -411,6 +415,8 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeAPIKeyExpiryInvalid:           {"en": "the validity must be between 0 (never expires) and {max} days", "fr": "la validité doit être comprise entre 0 (sans expiration) et {max} jours"},
 	CodeAPIKeyLimitReached:            {"en": "you already have {max} active API keys: revoke one first", "fr": "vous avez déjà {max} clés API actives : révoquez-en une d'abord"},
 	CodeAPIKeyNotFound:                {"en": "API key not found", "fr": "clé API introuvable"},
+	CodeExposureFindingNotFound:       {"en": "exposure finding not found or already resolved", "fr": "constat d'exposition introuvable ou déjà résolu"},
+	CodeExposureAckReasonMissing:      {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 

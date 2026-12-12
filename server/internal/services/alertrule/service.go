@@ -453,7 +453,8 @@ var validAlertMetrics = map[string]bool{
 	"docker_container_state": true, "docker_compose_degraded_services": true,
 	"restic_backup_age_hours": true, "restic_repo_size_bytes": true,
 	"bandwidth_vs_rolling_avg": true,
-	"uptime_down_count":        true, "ssl_min_days_remaining": true,
+	"exposure_max_severity":    true, "exposure_new_listener": true,
+	"uptime_down_count": true, "ssl_min_days_remaining": true,
 }
 
 func validateAlertRuleMetricOperator(metric, operator string) error {
