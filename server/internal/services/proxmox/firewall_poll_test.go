@@ -48,6 +48,14 @@ func (f *fakeFirewall) GetFirewallAliases(proxmoxclient.FirewallScope) ([]proxmo
 	return nil, nil
 }
 
+func (f *fakeFirewall) GetLXCConfig(node string, vmid int) (map[string]any, error) {
+	return map[string]any{"net0": "name=eth0,bridge=vmbr0,firewall=1,ip=dhcp", "net1": "name=eth1,bridge=vmbr1", "memory": 512}, nil
+}
+
+func (f *fakeFirewall) GetVMConfig(node string, vmid int) (map[string]any, error) {
+	return nil, errors.New("vm config unavailable")
+}
+
 func (f *fakeFirewall) GetFirewallGroups() ([]proxmoxclient.PVEFirewallGroup, error) { return nil, nil }
 
 func TestScopeRef(t *testing.T) {
@@ -171,5 +179,35 @@ func TestPollFirewallRecordsChangesAndAccess(t *testing.T) {
 	p.pollFirewall(ctx, f, conn, nil, guests[:1])
 	if c, _ := db.ListPVEFirewallChanges(ctx, connID, 0); len(c) != 1 {
 		t.Fatalf("recovery with identical rules must not add a change, got %d", len(c))
+	}
+}
+
+func TestNICFirewallFlags(t *testing.T) {
+	got := nicFirewallFlags(map[string]any{
+		"net0":   "name=eth0,bridge=vmbr0,firewall=1",
+		"net1":   "virtio=AA:BB,bridge=vmbr0,firewall=0",
+		"net2":   "virtio=AA:BB,bridge=vmbr0",
+		"net3":   42, // not a string: counted as off, never a panic
+		"memory": "firewall=1",
+	})
+	want := map[string]bool{"net0": true, "net1": false, "net2": false, "net3": false}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: want %v got %v", k, v, got[k])
+		}
+	}
+}
+
+func TestCollectFirewallReadsGuestNICs(t *testing.T) {
+	f := &fakeFirewall{}
+	snap, err := collectFirewall(f, proxmoxclient.FirewallScope{Kind: proxmoxclient.FirewallLXC, Node: "pve", VMID: 1})
+	if err != nil || !snap.NICs["net0"] || snap.NICs["net1"] {
+		t.Fatalf("snap=%+v err=%v", snap.NICs, err)
+	}
+	if _, err := collectFirewall(f, proxmoxclient.FirewallScope{Kind: proxmoxclient.FirewallQEMU, Node: "pve", VMID: 2}); err == nil {
+		t.Fatal("a failing guest config read must surface")
 	}
 }

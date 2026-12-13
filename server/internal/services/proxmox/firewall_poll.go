@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/serversupervisor/server/internal/database"
@@ -33,6 +35,8 @@ type firewallReader interface {
 	GetFirewallIPSets(proxmoxclient.FirewallScope) ([]proxmoxclient.PVEFirewallIPSet, error)
 	GetFirewallAliases(proxmoxclient.FirewallScope) ([]proxmoxclient.PVEFirewallAlias, error)
 	GetFirewallGroups() ([]proxmoxclient.PVEFirewallGroup, error)
+	GetLXCConfig(node string, vmid int) (map[string]any, error)
+	GetVMConfig(node string, vmid int) (map[string]any, error)
 }
 
 // fwGuest identifies a guest whose firewall is to be read.
@@ -74,12 +78,46 @@ func collectFirewall(r firewallReader, scope proxmoxclient.FirewallScope) (pvefi
 			return snap, fmt.Errorf("aliases: %w", err)
 		}
 	}
+	if scope.Kind == proxmoxclient.FirewallLXC || scope.Kind == proxmoxclient.FirewallQEMU {
+		var cfg map[string]any
+		if scope.Kind == proxmoxclient.FirewallLXC {
+			cfg, err = r.GetLXCConfig(scope.Node, scope.VMID)
+		} else {
+			cfg, err = r.GetVMConfig(scope.Node, scope.VMID)
+		}
+		if err != nil {
+			return snap, fmt.Errorf("config: %w", err)
+		}
+		snap.NICs = nicFirewallFlags(cfg)
+	}
 	if scope.Kind == proxmoxclient.FirewallCluster {
 		if snap.Groups, err = r.GetFirewallGroups(); err != nil {
 			return snap, fmt.Errorf("groups: %w", err)
 		}
 	}
 	return snap, nil
+}
+
+var nicKeyRe = regexp.MustCompile(`^net\d+$`)
+
+// nicFirewallFlags reads, for each netN line of a guest config, whether the
+// device carries firewall=1. A guest firewall only filters such devices.
+func nicFirewallFlags(cfg map[string]any) map[string]bool {
+	out := map[string]bool{}
+	for k, v := range cfg {
+		if !nicKeyRe.MatchString(k) {
+			continue
+		}
+		line, _ := v.(string)
+		on := false
+		for _, part := range strings.Split(line, ",") {
+			if strings.TrimSpace(part) == "firewall=1" {
+				on = true
+			}
+		}
+		out[k] = on
+	}
+	return out
 }
 
 // firewallDue reports whether the connection's firewall is due for a read and,

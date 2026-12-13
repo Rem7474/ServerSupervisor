@@ -22,6 +22,10 @@ type Snapshot struct {
 	IPSets  []proxmoxclient.PVEFirewallIPSet  `json:"ipsets"`
 	Aliases []proxmoxclient.PVEFirewallAlias  `json:"aliases"`
 	Groups  []proxmoxclient.PVEFirewallGroup  `json:"groups"`
+	// NICs maps a guest network device ("net0") to whether its firewall flag
+	// is set. A guest's firewall only filters traffic on devices where it is.
+	// Empty outside guest scopes.
+	NICs map[string]bool `json:"nics,omitempty"`
 }
 
 // Normalize returns a copy in canonical form: PVE digests removed (they change
@@ -42,6 +46,12 @@ func (s Snapshot) Normalize() Snapshot {
 		out.Options = &o
 	}
 	out.Rules = normalizeRules(s.Rules)
+	if len(s.NICs) > 0 {
+		out.NICs = make(map[string]bool, len(s.NICs))
+		for k, v := range s.NICs {
+			out.NICs[k] = v
+		}
+	}
 	for _, set := range s.IPSets {
 		n := proxmoxclient.PVEFirewallIPSet{Name: set.Name, Comment: set.Comment}
 		n.Entries = append([]proxmoxclient.PVEFirewallIPSetItem{}, set.Entries...)

@@ -23,6 +23,7 @@ const (
 	ChangeGroupAdded    = "group_added"
 	ChangeGroupRemoved  = "group_removed"
 	ChangeGroupRules    = "group_rules_changed"
+	ChangeNICFirewall   = "nic_firewall_changed"
 )
 
 // Change is one semantic difference between two snapshots. Ref names the
@@ -46,6 +47,7 @@ func Diff(old, next Snapshot) []Change {
 	out = append(out, diffIPSets(o.IPSets, n.IPSets)...)
 	out = append(out, diffAliases(o.Aliases, n.Aliases)...)
 	out = append(out, diffGroups(o.Groups, n.Groups)...)
+	out = append(out, diffNICs(o.NICs, n.NICs)...)
 	return out
 }
 
@@ -280,4 +282,40 @@ func diffGroups(o, n []proxmoxclient.PVEFirewallGroup) []Change {
 		}
 	}
 	return out
+}
+
+func diffNICs(o, n map[string]bool) []Change {
+	names := map[string]bool{}
+	for k := range o {
+		names[k] = true
+	}
+	for k := range n {
+		names[k] = true
+	}
+	sorted := make([]string, 0, len(names))
+	for k := range names {
+		sorted = append(sorted, k)
+	}
+	sort.Strings(sorted)
+	var out []Change
+	for _, k := range sorted {
+		ov, oOK := o[k]
+		nv, nOK := n[k]
+		if oOK && nOK && ov == nv {
+			continue
+		}
+		out = append(out, Change{Kind: ChangeNICFirewall, Ref: k, Detail: nicState(ov, oOK) + " -> " + nicState(nv, nOK)})
+	}
+	return out
+}
+
+func nicState(v, present bool) string {
+	switch {
+	case !present:
+		return "(absent)"
+	case v:
+		return "firewall=1"
+	default:
+		return "firewall=0"
+	}
 }

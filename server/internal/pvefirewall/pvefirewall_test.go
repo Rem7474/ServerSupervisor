@@ -173,3 +173,32 @@ func TestNormalizeDoesNotMutateInput(t *testing.T) {
 		t.Fatal("Normalize mutated its receiver")
 	}
 }
+
+func TestDiffNICFirewall(t *testing.T) {
+	a, b := base(), base()
+	a.NICs = map[string]bool{"net0": true, "net1": false, "net2": true}
+	b.NICs = map[string]bool{"net0": false, "net1": false, "net3": true}
+	got := map[string]string{}
+	for _, c := range Diff(a, b) {
+		if c.Kind != ChangeNICFirewall {
+			t.Fatalf("unexpected %+v", c)
+		}
+		got[c.Ref] = c.Detail
+	}
+	want := map[string]string{
+		"net0": "firewall=1 -> firewall=0",
+		"net2": "firewall=1 -> (absent)",
+		"net3": "(absent) -> firewall=1",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: want %q got %q", k, v, got[k])
+		}
+	}
+	if a.Hash() == b.Hash() {
+		t.Fatal("a NIC flag change must change the hash")
+	}
+}
