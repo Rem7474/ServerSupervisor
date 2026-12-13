@@ -181,6 +181,19 @@ describe('NetworkPolicyView', () => {
     expect(api.unackNetworkPolicyFinding).toHaveBeenCalledWith('host_without_zone', 'h2')
   })
 
+  it('describes the enforcement findings with the guest and the denied flow', async () => {
+    seed({ findings: [
+      finding({ code: 'zone_member_unfiltered', severity: 'medium', subject: 'h3', host_name: 'wiki', detail: { guest: 'pve/100' } }),
+      finding({ code: 'flow_declared_not_enforced', severity: 'medium', subject: 'f1:h3:tcp/8080', host_name: 'wiki', detail: { src: '192.168.1.200', proto: 'tcp', port: 8080 } }),
+    ] })
+    const w = mount(NetworkPolicyView, mountOpts)
+    await flushPromises()
+    await w.find('[data-test="tab-compliance"]').trigger('click')
+    expect(w.find('[data-test="finding-h3"]').text()).toContain('pve/100')
+    expect(w.find('[data-test="finding-f1:h3:tcp/8080"]').text()).toContain('192.168.1.200')
+    expect(w.find('[data-test="finding-f1:h3:tcp/8080"]').text()).toContain('tcp/8080')
+  })
+
   it('shows the error when loading fails', async () => {
     api.getNetworkPolicy.mockRejectedValue(new Error('boom'))
     api.getNetworkPolicyCompliance.mockResolvedValue({ data: {} })

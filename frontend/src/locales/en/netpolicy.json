@@ -67,7 +67,9 @@
   "host": "Host",
   "findings": {
     "listener_not_in_policy": "Port {port} open ({process}) with no declared flow to this machine",
-    "host_without_zone": "Address {address} is in no zone"
+    "host_without_zone": "Address {address} is in no zone",
+    "zone_member_unfiltered": "The Proxmox firewall of {guest} is inactive: the zone is not enforced",
+    "flow_declared_not_enforced": "Flow from {src} to port {port} is declared but denied by the Proxmox firewall"
   },
   "ack": "Accept",
   "unack": "Withdraw acceptance",

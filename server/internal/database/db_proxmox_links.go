@@ -398,3 +398,36 @@ func (db *DB) BackfillProxmoxNodeSensorSources(ctx context.Context) error {
 
 	return nil
 }
+
+// GuestFirewallRef locates the firewall scope of the guest behind a host.
+type GuestFirewallRef struct {
+	HostID       string
+	ConnectionID string
+	NodeName     string
+	GuestType    string // lxc | qemu
+	VMID         int
+}
+
+// ListConfirmedGuestFirewallRefs returns, for every host linked to a Proxmox
+// guest with a confirmed link, where to find that guest's firewall snapshot.
+func (db *DB) ListConfirmedGuestFirewallRefs(ctx context.Context) ([]GuestFirewallRef, error) {
+	rows, err := db.conn.QueryContext(ctx, `
+		SELECT l.host_id, g.connection_id, g.node_name,
+		       CASE g.guest_type WHEN 'vm' THEN 'qemu' ELSE g.guest_type END, g.vmid
+		FROM proxmox_guest_links l
+		JOIN proxmox_guests g ON g.id = l.guest_id
+		WHERE l.status = 'confirmed'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []GuestFirewallRef{}
+	for rows.Next() {
+		var r GuestFirewallRef
+		if err := rows.Scan(&r.HostID, &r.ConnectionID, &r.NodeName, &r.GuestType, &r.VMID); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

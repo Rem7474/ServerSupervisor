@@ -15,6 +15,19 @@ type fakeCompliance struct {
 	listeners map[string][]models.HostListener
 	acks      map[string]database.NetworkPolicyAck
 	failList  bool
+	refs      []database.GuestFirewallRef
+	snaps     map[string][]database.PVEFirewallSnapshot
+	failSnaps bool
+}
+
+func (f *fakeCompliance) ListConfirmedGuestFirewallRefs(context.Context) ([]database.GuestFirewallRef, error) {
+	return f.refs, nil
+}
+func (f *fakeCompliance) ListPVEFirewallSnapshots(_ context.Context, id string) ([]database.PVEFirewallSnapshot, error) {
+	if f.failSnaps {
+		return nil, errors.New("boom")
+	}
+	return f.snaps[id], nil
 }
 
 func (f *fakeCompliance) GetAllHosts(context.Context) ([]models.Host, error) { return f.hosts, nil }
@@ -104,7 +117,7 @@ func TestComplianceFlowCoverage(t *testing.T) {
 		return []database.NetworkFlowRule{f}
 	}
 	open := func(flows []database.NetworkFlowRule) bool {
-		fs := EvaluateCompliance(zones, flows, src.hosts[:1], map[string][]models.HostListener{"h1": {tcp(8080, "any")}}, now)
+		fs := EvaluateCompliance(zones, flows, src.hosts[:1], map[string][]models.HostListener{"h1": {tcp(8080, "any")}}, nil, now)
 		return len(fs) == 1
 	}
 	cases := []struct {
@@ -144,7 +157,7 @@ func TestComplianceDedupesDualStackListeners(t *testing.T) {
 	zones := []database.NetworkZone{{Key: "apps", Members: []database.NetworkZoneMember{{Kind: "cidr", Ref: "10.0.0.0/24"}}}}
 	hosts := []models.Host{{ID: "h1", Name: "wiki", IPAddress: "10.0.0.20"}}
 	ls := map[string][]models.HostListener{"h1": {tcp(80, "any"), {Proto: "tcp", Port: 80, Scope: "any", BindIP: "::"}}}
-	if fs := EvaluateCompliance(zones, nil, hosts, ls, time.Now()); len(fs) != 1 {
+	if fs := EvaluateCompliance(zones, nil, hosts, ls, nil, time.Now()); len(fs) != 1 {
 		t.Fatalf("findings = %d, want 1", len(fs))
 	}
 }

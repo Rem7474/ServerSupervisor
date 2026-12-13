@@ -653,6 +653,15 @@ function describeFinding(f: NetworkPolicyFinding): string {
       process: String(f.detail?.process || '?'),
     })
   }
+  if (f.code === 'zone_member_unfiltered') {
+    return t('netpolicy.findings.zone_member_unfiltered', { guest: String(f.detail?.guest ?? '') })
+  }
+  if (f.code === 'flow_declared_not_enforced') {
+    return t('netpolicy.findings.flow_declared_not_enforced', {
+      src: String(f.detail?.src ?? ''),
+      port: `${f.detail?.proto}/${f.detail?.port}`,
+    })
+  }
   return t('netpolicy.findings.host_without_zone', { address: String(f.detail?.address ?? '') })
 }
 

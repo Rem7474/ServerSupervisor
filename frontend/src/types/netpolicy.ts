@@ -6,7 +6,11 @@ export type FlowOrigin = 'manual' | 'learned' | 'imported' | 'npm'
 export type EndpointKind = 'zone' | 'host' | 'proxmox_guest' | 'cidr' | 'ip'
 export type MemberKind = Exclude<EndpointKind, 'zone'>
 export type FindingSeverity = 'high' | 'medium' | 'low'
-export type FindingCode = 'host_without_zone' | 'listener_not_in_policy'
+export type FindingCode =
+  | 'host_without_zone'
+  | 'listener_not_in_policy'
+  | 'zone_member_unfiltered'
+  | 'flow_declared_not_enforced'
 
 export interface NetworkZoneMember {
   id: string
