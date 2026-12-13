@@ -150,3 +150,18 @@ func (h *NetPolicyHandler) DeleteFlow(c *gin.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
+
+// NPMStatus returns the result of the latest NPM flow reconciliation.
+func (h *NetPolicyHandler) NPMStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"last_sync": h.svc.LastNPMSync()})
+}
+
+// SyncNPM reconciles the flows derived from NPM now.
+func (h *NetPolicyHandler) SyncNPM(c *gin.Context) {
+	res, err := h.svc.SyncNPM(c.Request.Context(), netPolicyActor(c))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}

@@ -43,6 +43,11 @@ type Actor struct {
 type Service struct {
 	repo Repository
 	now  func() time.Time
+
+	npm      NPMRepository
+	resolve  NameResolver
+	grace    time.Duration
+	npmState npmState
 }
 
 // NewService builds the service.

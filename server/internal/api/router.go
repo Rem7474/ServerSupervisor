@@ -161,11 +161,18 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
 	uptimeH := handlers.NewUptimeHandler(uptimesvc.NewService(db))
 	sslH := handlers.NewSSLHandler(sslsvc.NewService(db))
-	netPolicyH := handlers.NewNetPolicyHandler(netpolicysvc.NewService(db))
+	netPolicySvc := netpolicysvc.NewService(db)
+	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
+	netPolicySvc.EnableNPM(db, nil, 0)
+	npmH.SetAfterPoll(func(ctx context.Context) {
+		if err := netPolicySvc.AutoSyncNPM(ctx); err != nil {
+			slog.ErrorContext(ctx, "network policy: NPM flow sync failed", "error", err)
+		}
+	})
 	dashboardH := handlers.NewDashboardHandler(dashboardsvc.NewService(db))
 	discoveryAgentSvc := discoverysvc.NewAgentService(db, dispatcher, cfg, wsH.GetStreamHub())
 	agentH.AddCommandInterceptor(discoveryAgentSvc)
@@ -707,10 +714,12 @@ func registerDashboardRoutes(g *gin.RouterGroup, h *handlers.DashboardHandler) {
 func registerNetPolicyRoutes(g *gin.RouterGroup, h *handlers.NetPolicyHandler) {
 	g.GET("/network/policy", h.Overview)
 	g.GET("/network/policy/seed", h.SeedProposals)
+	g.GET("/network/policy/npm", h.NPMStatus)
 
 	admin := g.Group("")
 	admin.Use(AdminOnlyMiddleware())
 	admin.POST("/network/policy/seed/import", h.ImportSeed)
+	admin.POST("/network/policy/npm/sync", h.SyncNPM)
 	admin.POST("/network/policy/zones", h.CreateZone)
 	admin.PUT("/network/policy/zones/:key", h.UpdateZone)
 	admin.DELETE("/network/policy/zones/:key", h.DeleteZone)
