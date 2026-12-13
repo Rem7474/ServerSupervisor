@@ -27,6 +27,8 @@ type fakeRepo struct {
 	nodes        []models.ProxmoxNode
 	enabledConns []database.ProxmoxConnectionFull
 	connByID     map[string]*models.ProxmoxConnection
+	fwSnaps      []database.PVEFirewallSnapshot
+	fwChanges    []database.PVEFirewallChange
 	guestsByNode map[string][]models.ProxmoxGuest
 	guestByID    map[string]*models.ProxmoxGuest
 	nodeByID     map[string]*models.ProxmoxNode
@@ -42,6 +44,12 @@ func (f *fakeRepo) CreateAuditLog(_ context.Context, username, action, _, ip, de
 	return 1, nil
 }
 
+func (f *fakeRepo) ListPVEFirewallSnapshots(context.Context, string) ([]database.PVEFirewallSnapshot, error) {
+	return f.fwSnaps, nil
+}
+func (f *fakeRepo) ListPVEFirewallChanges(context.Context, string, int) ([]database.PVEFirewallChange, error) {
+	return f.fwChanges, nil
+}
 func (f *fakeRepo) ListProxmoxConnections(context.Context) ([]models.ProxmoxConnection, error) {
 	return nil, nil
 }
