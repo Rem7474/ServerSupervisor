@@ -52,6 +52,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/network/policy',
+    name: 'NetworkPolicy',
+    component: () => import('../views/NetworkPolicyView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/apt',
     name: 'APT',
     component: () => import('../views/AptView.vue'),
