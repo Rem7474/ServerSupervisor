@@ -67,7 +67,9 @@
   "host": "Hôte",
   "findings": {
     "listener_not_in_policy": "Port {port} ouvert ({process}) sans flux déclaré vers cette machine",
-    "host_without_zone": "Adresse {address} absente de toutes les zones"
+    "host_without_zone": "Adresse {address} absente de toutes les zones",
+    "zone_member_unfiltered": "Le pare-feu Proxmox de {guest} est inactif : la zone n'est pas appliquée",
+    "flow_declared_not_enforced": "Flux de {src} vers le port {port} déclaré mais refusé par le pare-feu Proxmox"
   },
   "ack": "Accepter",
   "unack": "Retirer l'acceptation",

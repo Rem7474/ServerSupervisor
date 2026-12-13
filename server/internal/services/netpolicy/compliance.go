@@ -20,8 +20,10 @@ import (
 
 // Finding codes.
 const (
-	FindingHostWithoutZone     = "host_without_zone"
-	FindingListenerNotInPolicy = "listener_not_in_policy"
+	FindingHostWithoutZone      = "host_without_zone"
+	FindingListenerNotInPolicy  = "listener_not_in_policy"
+	FindingZoneMemberUnfiltered = "zone_member_unfiltered"
+	FindingFlowNotEnforced      = "flow_declared_not_enforced"
 )
 
 // Finding severities.
@@ -38,6 +40,8 @@ type ComplianceRepository interface {
 	ListNetworkPolicyAcks(ctx context.Context) ([]database.NetworkPolicyAck, error)
 	SetNetworkPolicyAck(ctx context.Context, a database.NetworkPolicyAck) error
 	DeleteNetworkPolicyAck(ctx context.Context, code, subject string) (bool, error)
+	ListConfirmedGuestFirewallRefs(ctx context.Context) ([]database.GuestFirewallRef, error)
+	ListPVEFirewallSnapshots(ctx context.Context, connID string) ([]database.PVEFirewallSnapshot, error)
 }
 
 // Finding is one gap between the policy and the observed state.
@@ -105,7 +109,11 @@ func (s *Service) Compliance(ctx context.Context) (*ComplianceReport, error) {
 		}
 	}
 	if rep.Configured {
-		rep.Findings = EvaluateCompliance(zones, flows, hosts, listeners, rep.At)
+		enf, err := s.loadEnforcement(ctx)
+		if err != nil {
+			return nil, err
+		}
+		rep.Findings = EvaluateCompliance(zones, flows, hosts, listeners, enf, rep.At)
 	}
 	byKey := map[string]database.NetworkPolicyAck{}
 	for _, a := range acks {
@@ -125,7 +133,7 @@ func (s *Service) Compliance(ctx context.Context) (*ComplianceReport, error) {
 // EvaluateCompliance is the pure rule set. Hosts are judged by address: the
 // zone a host belongs to is the zone claiming its IP.
 func EvaluateCompliance(zones []database.NetworkZone, flows []database.NetworkFlowRule, hosts []models.Host,
-	listeners map[string][]models.HostListener, now time.Time) []Finding {
+	listeners map[string][]models.HostListener, enf map[string]Enforcement, now time.Time) []Finding {
 	idx := newZoneIndex(zones, hosts)
 	out := []Finding{}
 	for _, h := range hosts {
@@ -138,6 +146,11 @@ func EvaluateCompliance(zones []database.NetworkZone, flows []database.NetworkFl
 			out = append(out, Finding{Code: FindingHostWithoutZone, Severity: SeverityLow, Subject: h.ID,
 				HostID: h.ID, HostName: h.Name, Detail: map[string]any{"address": addr.String()}})
 			continue
+		}
+		if e, ok := enf[h.ID]; ok && e.Readable && !e.Active {
+			out = append(out, Finding{Code: FindingZoneMemberUnfiltered, Severity: SeverityMedium, Subject: h.ID,
+				HostID: h.ID, HostName: h.Name, Zone: zone.Key,
+				Detail: map[string]any{"guest": e.Guest}})
 		}
 		seen := map[string]bool{}
 		for _, l := range listeners[h.ID] {
@@ -161,6 +174,7 @@ func EvaluateCompliance(zones []database.NetworkZone, flows []database.NetworkFl
 				Detail: map[string]any{"proto": l.Proto, "port": l.Port, "process": l.Process, "bind_ip": l.BindIP}})
 		}
 	}
+	out = append(out, notEnforcedFlows(flows, hosts, idx, enf, now)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if severityRank[out[i].Severity] != severityRank[out[j].Severity] {
 			return severityRank[out[i].Severity] < severityRank[out[j].Severity]
@@ -241,7 +255,7 @@ func (s *Service) AckFinding(ctx context.Context, a Actor, code, subject, reason
 	if reason == "" {
 		return apperr.Validation("a reason is required: say why this is accepted")
 	}
-	if code != FindingHostWithoutZone && code != FindingListenerNotInPolicy {
+	if !knownFindingCodes[code] {
 		return apperr.Validation("unknown finding code")
 	}
 	if strings.TrimSpace(subject) == "" {
@@ -268,4 +282,9 @@ func (s *Service) UnackFinding(ctx context.Context, a Actor, code, subject strin
 	}
 	s.audit(ctx, a, "network_policy_finding_unack", code+" "+subject, nil)
 	return nil
+}
+
+var knownFindingCodes = map[string]bool{
+	FindingHostWithoutZone: true, FindingListenerNotInPolicy: true,
+	FindingZoneMemberUnfiltered: true, FindingFlowNotEnforced: true,
 }
