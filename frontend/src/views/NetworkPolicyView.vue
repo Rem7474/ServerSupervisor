@@ -263,8 +263,12 @@
         >
           <div class="row g-2">
             <div class="col-md-3">
-              <label class="form-label">{{ t('netpolicy.source') }}</label>
+              <label
+                class="form-label"
+                :for="`${uid}-src`"
+              >{{ t('netpolicy.source') }}</label>
               <select
+                :id="`${uid}-src`"
                 v-model="flowDraft.src"
                 class="form-select"
               >
@@ -278,8 +282,12 @@
               </select>
             </div>
             <div class="col-md-3">
-              <label class="form-label">{{ t('netpolicy.destination') }}</label>
+              <label
+                class="form-label"
+                :for="`${uid}-dst`"
+              >{{ t('netpolicy.destination') }}</label>
               <select
+                :id="`${uid}-dst`"
                 v-model="flowDraft.dst"
                 class="form-select"
               >
@@ -293,8 +301,12 @@
               </select>
             </div>
             <div class="col-md-2">
-              <label class="form-label">{{ t('netpolicy.proto') }}</label>
+              <label
+                class="form-label"
+                :for="`${uid}-proto`"
+              >{{ t('netpolicy.proto') }}</label>
               <select
+                :id="`${uid}-proto`"
                 v-model="flowDraft.proto"
                 class="form-select"
               >
@@ -313,16 +325,24 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">{{ t('netpolicy.ports') }}</label>
+              <label
+                class="form-label"
+                :for="`${uid}-ports`"
+              >{{ t('netpolicy.ports') }}</label>
               <input
+                :id="`${uid}-ports`"
                 v-model="flowDraft.ports"
                 class="form-control"
                 placeholder="80,443,8000:8100"
               >
             </div>
             <div class="col-12">
-              <label class="form-label">{{ t('netpolicy.reason') }}</label>
+              <label
+                class="form-label"
+                :for="`${uid}-reason`"
+              >{{ t('netpolicy.reason') }}</label>
               <input
+                :id="`${uid}-reason`"
                 v-model="flowDraft.reason"
                 class="form-control"
                 :placeholder="t('netpolicy.reasonHint')"
@@ -552,7 +572,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -564,6 +584,7 @@ import { formatDateTimeSeconds } from '../utils/formatters'
 import type { FindingSeverity, NetworkPolicyFinding } from '../types/netpolicy'
 
 const { t } = useI18n()
+const uid = useId()
 const auth = useAuthStore()
 const { confirm } = useConfirmDialog()
 const isAdmin = auth.isAdmin
