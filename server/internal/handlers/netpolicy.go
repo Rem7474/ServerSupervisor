@@ -165,3 +165,40 @@ func (h *NetPolicyHandler) SyncNPM(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+// Compliance lists the gaps between the policy and the reported state.
+func (h *NetPolicyHandler) Compliance(c *gin.Context) {
+	out, err := h.svc.Compliance(c.Request.Context())
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// AckFinding accepts a finding, with a mandatory reason.
+func (h *NetPolicyHandler) AckFinding(c *gin.Context) {
+	var req struct {
+		Code    string `json:"code"`
+		Subject string `json:"subject"`
+		Reason  string `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, apperr.Validation("invalid request body"))
+		return
+	}
+	if err := h.svc.AckFinding(c.Request.Context(), netPolicyActor(c), req.Code, req.Subject, req.Reason); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// UnackFinding withdraws an acknowledgement.
+func (h *NetPolicyHandler) UnackFinding(c *gin.Context) {
+	if err := h.svc.UnackFinding(c.Request.Context(), netPolicyActor(c), c.Query("code"), c.Query("subject")); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

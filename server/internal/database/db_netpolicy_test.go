@@ -85,3 +85,32 @@ func TestNetworkPolicyDefaultZonesAndRules(t *testing.T) {
 		t.Fatal("second delete must report not found")
 	}
 }
+
+func TestNetworkPolicyAcks(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+
+	a := database.NetworkPolicyAck{Code: "host_without_zone", Subject: "h1", Reason: "invité", AckedBy: "admin"}
+	if err := db.SetNetworkPolicyAck(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	// A second ack on the same finding replaces the first.
+	a.Reason, a.AckedBy = "toléré", "bob"
+	if err := db.SetNetworkPolicyAck(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	acks, err := db.ListNetworkPolicyAcks(ctx)
+	if err != nil || len(acks) != 1 || acks[0].Reason != "toléré" || acks[0].AckedBy != "bob" {
+		t.Fatalf("acks = %+v err=%v", acks, err)
+	}
+	// The reason is enforced by the schema, not only by the service.
+	if err := db.SetNetworkPolicyAck(ctx, database.NetworkPolicyAck{Code: "c", Subject: "s", Reason: "  ", AckedBy: "x"}); err == nil {
+		t.Fatal("blank reason must be refused")
+	}
+	if ok, err := db.DeleteNetworkPolicyAck(ctx, "host_without_zone", "h1"); err != nil || !ok {
+		t.Fatalf("delete = %v %v", ok, err)
+	}
+	if ok, _ := db.DeleteNetworkPolicyAck(ctx, "host_without_zone", "h1"); ok {
+		t.Fatal("second delete must report nothing removed")
+	}
+}
