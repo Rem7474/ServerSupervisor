@@ -37,7 +37,7 @@ var apiKeyForbiddenPrefixes = []string{
 	"/api/v1/registry-credentials",
 	"/api/v1/proxmox/instances",
 	"/api/v1/proxmox/firewall", // network exposure map: rules, open ports, findings
-	"/api/v1/network/policy", // intended network segmentation: zones, members, allowed flows
+	"/api/v1/network/policy",   // intended network segmentation: zones, members, allowed flows
 	"/api/v1/npm/connections",
 	"/api/v1/webhooks/git",
 	"/api/v1/push/",
