@@ -48,6 +48,8 @@ type Service struct {
 	resolve  NameResolver
 	grace    time.Duration
 	npmState npmState
+
+	compliance ComplianceRepository
 }
 
 // NewService builds the service.

@@ -171,6 +171,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
 	netPolicySvc.EnableNPM(db, nil, 0)
+	netPolicySvc.EnableCompliance(db)
 	npmH.SetAfterPoll(func(ctx context.Context) {
 		if err := netPolicySvc.AutoSyncNPM(ctx); err != nil {
 			slog.ErrorContext(ctx, "network policy: NPM flow sync failed", "error", err)
@@ -734,11 +735,14 @@ func registerNetPolicyRoutes(g *gin.RouterGroup, h *handlers.NetPolicyHandler) {
 	g.GET("/network/policy", h.Overview)
 	g.GET("/network/policy/seed", h.SeedProposals)
 	g.GET("/network/policy/npm", h.NPMStatus)
+	g.GET("/network/policy/compliance", h.Compliance)
 
 	admin := g.Group("")
 	admin.Use(AdminOnlyMiddleware())
 	admin.POST("/network/policy/seed/import", h.ImportSeed)
 	admin.POST("/network/policy/npm/sync", h.SyncNPM)
+	admin.POST("/network/policy/compliance/ack", h.AckFinding)
+	admin.DELETE("/network/policy/compliance/ack", h.UnackFinding)
 	admin.POST("/network/policy/zones", h.CreateZone)
 	admin.PUT("/network/policy/zones/:key", h.UpdateZone)
 	admin.DELETE("/network/policy/zones/:key", h.DeleteZone)

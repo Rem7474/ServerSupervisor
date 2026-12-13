@@ -16,16 +16,21 @@ import (
 func newNetPolicyRouter(t *testing.T, role string) *gin.Engine {
 	t.Helper()
 	db, _ := testutil.NewPostgresDBWithConfig(t)
-	h := handlers.NewNetPolicyHandler(netpolicysvc.NewService(db))
+	svc := netpolicysvc.NewService(db)
+	svc.EnableCompliance(db)
+	h := handlers.NewNetPolicyHandler(svc)
 	r := gin.New()
 	r.Use(withRole(role))
 	r.GET("/network/policy", h.Overview)
 	r.GET("/network/policy/seed", h.SeedProposals)
 	r.GET("/network/policy/npm", h.NPMStatus)
+	r.GET("/network/policy/compliance", h.Compliance)
 	admin := r.Group("")
 	admin.Use(withRoleGate("admin"))
 	admin.POST("/network/policy/seed/import", h.ImportSeed)
 	admin.POST("/network/policy/npm/sync", h.SyncNPM)
+	admin.POST("/network/policy/compliance/ack", h.AckFinding)
+	admin.DELETE("/network/policy/compliance/ack", h.UnackFinding)
 	admin.POST("/network/policy/zones", h.CreateZone)
 	admin.PUT("/network/policy/zones/:key", h.UpdateZone)
 	admin.DELETE("/network/policy/zones/:key", h.DeleteZone)
@@ -124,4 +129,27 @@ func TestNetPolicyWritesAreAdminOnly(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("viewer write = %d", w.Code)
 	}
+}
+
+func TestNetPolicyComplianceAck(t *testing.T) {
+	r := newNetPolicyRouter(t, "admin")
+	do := func(method, path string, body any, want int) []byte {
+		t.Helper()
+		w := doJSON(t, r, method, path, body)
+		if w.Code != want {
+			t.Fatalf("%s %s = %d, want %d, body = %s", method, path, w.Code, want, w.Body.String())
+		}
+		return w.Body.Bytes()
+	}
+	// No zone has a member yet: nothing to compare against.
+	rep := decodeMap(t, do(http.MethodGet, "/network/policy/compliance", nil, http.StatusOK))
+	if rep["configured"] != false || rep["open"] != float64(0) {
+		t.Fatalf("report = %v", rep)
+	}
+	ack := map[string]any{"code": "host_without_zone", "subject": "h1", "reason": "invité"}
+	do(http.MethodPost, "/network/policy/compliance/ack", map[string]any{"code": "host_without_zone", "subject": "h1"}, http.StatusBadRequest)
+	do(http.MethodPost, "/network/policy/compliance/ack", "not-an-object", http.StatusBadRequest)
+	do(http.MethodPost, "/network/policy/compliance/ack", ack, http.StatusNoContent)
+	do(http.MethodDelete, "/network/policy/compliance/ack?code=host_without_zone&subject=h1", nil, http.StatusNoContent)
+	do(http.MethodDelete, "/network/policy/compliance/ack?code=host_without_zone&subject=h1", nil, http.StatusNotFound)
 }
