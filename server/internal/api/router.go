@@ -36,6 +36,7 @@ import (
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
+	netpolicysvc "github.com/serversupervisor/server/internal/services/netpolicy"
 	networksvc "github.com/serversupervisor/server/internal/services/network"
 	notifssvc "github.com/serversupervisor/server/internal/services/notifications"
 	npmsvc "github.com/serversupervisor/server/internal/services/npm"
@@ -160,6 +161,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
 	uptimeH := handlers.NewUptimeHandler(uptimesvc.NewService(db))
 	sslH := handlers.NewSSLHandler(sslsvc.NewService(db))
+	netPolicyH := handlers.NewNetPolicyHandler(netpolicysvc.NewService(db))
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
@@ -211,6 +213,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerHostGroupRoutes(v1, hostGroupsH)
 	registerUptimeRoutes(v1, uptimeH)
 	registerSSLRoutes(v1, sslH)
+	registerNetPolicyRoutes(v1, netPolicyH)
 	registerStatusPageRoutes(v1, statusPageH)
 	registerBackupRoutes(v1, backupH)
 	registerNPMRoutes(v1, npmH)
@@ -699,6 +702,24 @@ func registerStatusPageRoutes(g *gin.RouterGroup, h *handlers.StatusPageHandler)
 
 func registerDashboardRoutes(g *gin.RouterGroup, h *handlers.DashboardHandler) {
 	g.GET("/dashboard/attention", h.Attention)
+}
+
+func registerNetPolicyRoutes(g *gin.RouterGroup, h *handlers.NetPolicyHandler) {
+	g.GET("/network/policy", h.Overview)
+	g.GET("/network/policy/seed", h.SeedProposals)
+
+	admin := g.Group("")
+	admin.Use(AdminOnlyMiddleware())
+	admin.POST("/network/policy/seed/import", h.ImportSeed)
+	admin.POST("/network/policy/zones", h.CreateZone)
+	admin.PUT("/network/policy/zones/:key", h.UpdateZone)
+	admin.DELETE("/network/policy/zones/:key", h.DeleteZone)
+	admin.POST("/network/policy/zones/:key/members", h.AddMember)
+	admin.DELETE("/network/policy/zones/:key/members/:member_id", h.RemoveMember)
+	admin.POST("/network/policy/flows", h.CreateFlow)
+	admin.PUT("/network/policy/flows/:id", h.UpdateFlow)
+	admin.POST("/network/policy/flows/:id/approve", h.ApproveFlow)
+	admin.DELETE("/network/policy/flows/:id", h.DeleteFlow)
 }
 
 func registerSSLRoutes(g *gin.RouterGroup, h *handlers.SSLHandler) {
