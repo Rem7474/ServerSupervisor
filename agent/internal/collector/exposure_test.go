@@ -3,7 +3,13 @@
 package collector
 
 import (
+	"context"
+	"net"
+	"os"
+	"path/filepath"
+
 	"fmt"
+	"github.com/serversupervisor/agent/internal/config"
 	"strings"
 	"testing"
 )
@@ -167,4 +173,109 @@ func TestParseSSHDConfig(t *testing.T) {
 	if s.PasswordAuth || s.X11Forwarding || s.PermitRootLogin != "no" || s.AllowTCPForwarding != "local" {
 		t.Errorf("hardened: %+v", s)
 	}
+}
+
+func writeFakeSSHD(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "sshd"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestCollectSSHD_ParsesPolicyAndClearsError(t *testing.T) {
+	setSSHDError("stale")
+	writeFakeSSHD(t, `printf 'passwordauthentication yes\npermitrootlogin yes\nx11forwarding no\nallowtcpforwarding local\n'`)
+	got := collectSSHD(context.Background())
+	if got == nil || !got.PasswordAuth || got.PermitRootLogin != "yes" || got.X11Forwarding || got.AllowTCPForwarding != "local" {
+		t.Fatalf("sshd policy = %+v", got)
+	}
+	if e := sshdLastError(); e != "" {
+		t.Fatalf("error should be cleared on success, got %q", e)
+	}
+}
+
+func TestCollectSSHD_FailureIsNotASafePolicy(t *testing.T) {
+	writeFakeSSHD(t, `echo "no hostkeys available" >&2; exit 1`)
+	if got := collectSSHD(context.Background()); got != nil {
+		t.Fatalf("failed sshd -T must report nothing, got %+v", got)
+	}
+	if e := sshdLastError(); !strings.Contains(e, "no hostkeys") {
+		t.Fatalf("stderr not kept for diagnostics: %q", e)
+	}
+}
+
+func TestCollectSSHD_FailureWithoutStderrUsesErr(t *testing.T) {
+	writeFakeSSHD(t, `exit 3`)
+	if collectSSHD(context.Background()) != nil || !strings.Contains(sshdLastError(), "exit status 3") {
+		t.Fatalf("expected exit error recorded, got %q", sshdLastError())
+	}
+}
+
+func TestCheckConfig_WarnsWhenSSHDFails(t *testing.T) {
+	setSSHDError("boom")
+	t.Cleanup(func() { setSSHDError("") })
+	issues := CheckConfig(&config.Config{CollectExposure: true})
+	found := false
+	for _, i := range issues {
+		if i.Collector == "exposure" && i.Severity == DiagnosticWarning && strings.Contains(i.Message, "boom") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no exposure warning in %+v", issues)
+	}
+	for _, i := range CheckConfig(&config.Config{CollectExposure: false}) {
+		if i.Collector == "exposure" {
+			t.Fatalf("disabled collector must not warn: %+v", i)
+		}
+	}
+}
+
+func TestCollectDockerDaemonExposure_FromDaemonJSON(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "daemon.json")
+	if err := os.WriteFile(p, []byte(`{"hosts":["unix:///var/run/docker.sock","tcp://0.0.0.0:2375"],"tlsverify":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := dockerDaemonJSONPath
+	dockerDaemonJSONPath = p
+	t.Cleanup(func() { dockerDaemonJSONPath = old })
+	got := collectDockerDaemonExposure(context.Background())
+	if got == nil || len(got.TCPHosts) != 1 || got.TCPHosts[0] != "tcp://0.0.0.0:2375" || got.TLSVerify {
+		t.Fatalf("daemon exposure = %+v", got)
+	}
+}
+
+func TestDedupStrings(t *testing.T) {
+	got := dedupStrings([]string{"a", "b", "a", "c", "b"})
+	if strings.Join(got, ",") != "a,b,c" {
+		t.Fatalf("dedup = %v", got)
+	}
+	if got := dedupStrings(nil); got == nil || len(got) != 0 {
+		t.Fatalf("nil input must yield empty non-nil slice, got %#v", got)
+	}
+}
+
+func TestCollectExposure_LiveListener(t *testing.T) {
+	ln, err := net.Listen("tcp", "0.0.0.0:0")
+	if err != nil {
+		t.Skipf("cannot listen: %v", err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	rep, err := CollectExposure(context.Background())
+	if err != nil || rep == nil || rep.CollectedAt.IsZero() {
+		t.Fatalf("report = %+v, err = %v", rep, err)
+	}
+	for _, l := range rep.Listeners {
+		if l.Proto == "tcp" && l.Port == port {
+			if l.Scope != ScopeAny {
+				t.Fatalf("0.0.0.0 listener scope = %q, want any", l.Scope)
+			}
+			return
+		}
+	}
+	t.Fatalf("our listener on %d not found among %d listeners", port, len(rep.Listeners))
 }
