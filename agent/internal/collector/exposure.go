@@ -1,0 +1,377 @@
+//go:build linux
+
+// exposure.go collects this host's network attack surface: every listening
+// TCP/UDP socket (with the owning process), how the Docker daemon is exposed
+// and the effective sshd policy. Passive only — /proc reads, one file read and
+// one bounded `sshd -T`. Socket/PID attribution reuses network_flows.go's
+// /proc helpers (hexToIP, buildInodeToPID, processCommName).
+package collector
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net"
+	"os"
+	"os/exec"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// ExposureReport mirrors server/internal/models.ExposureReport (kept in sync
+// via the protocol golden fixture, not shared code).
+type ExposureReport struct {
+	Listeners    []Listener            `json:"listeners"`
+	Truncated    bool                  `json:"truncated,omitempty"`
+	DockerDaemon *DockerDaemonExposure `json:"docker_daemon,omitempty"`
+	SSHD         *SSHDExposure         `json:"sshd,omitempty"`
+	CollectedAt  time.Time             `json:"collected_at"`
+}
+
+// Listener is one listening socket. Scope is loopback | any | specific.
+type Listener struct {
+	Proto   string `json:"proto"` // tcp | udp
+	BindIP  string `json:"bind_ip"`
+	Port    int    `json:"port"`
+	PID     int    `json:"pid,omitempty"`
+	Process string `json:"process,omitempty"`
+	Scope   string `json:"scope"`
+}
+
+// DockerDaemonExposure describes how dockerd listens beyond its unix socket.
+type DockerDaemonExposure struct {
+	TCPHosts  []string `json:"tcp_hosts"`
+	TLSVerify bool     `json:"tls_verify"`
+}
+
+// SSHDExposure is the effective sshd policy (`sshd -T`).
+type SSHDExposure struct {
+	PasswordAuth       bool   `json:"password_auth"`
+	PermitRootLogin    string `json:"permit_root_login"` // yes | no | prohibit-password | forced-commands-only
+	X11Forwarding      bool   `json:"x11_forwarding"`
+	AllowTCPForwarding string `json:"allow_tcp_forwarding"` // yes | no | local | remote
+}
+
+const (
+	// MaxExposureListeners bounds the report size; extra listeners set Truncated.
+	MaxExposureListeners = 512
+	exposureTimeout      = 8 * time.Second
+	sshdTimeout          = 5 * time.Second
+
+	ScopeLoopback = "loopback"
+	ScopeAny      = "any"
+	ScopeSpecific = "specific"
+)
+
+var (
+	dockerDaemonJSONPath = "/etc/docker/daemon.json"
+
+	sshdErrMu   sync.Mutex
+	lastSSHDErr string
+)
+
+// sshdLastError returns the last `sshd -T` failure ("" when it works or sshd
+// is absent); read by CheckConfig.
+func sshdLastError() string {
+	sshdErrMu.Lock()
+	defer sshdErrMu.Unlock()
+	return lastSSHDErr
+}
+
+func setSSHDError(s string) {
+	sshdErrMu.Lock()
+	lastSSHDErr = s
+	sshdErrMu.Unlock()
+}
+
+// CollectExposure never fails the report cycle: each part degrades alone.
+func CollectExposure(ctx context.Context) (*ExposureReport, error) {
+	ctx, cancel := context.WithTimeout(ctx, exposureTimeout)
+	defer cancel()
+
+	rep := &ExposureReport{CollectedAt: time.Now()}
+
+	var raw []rawListener
+	for _, t := range []struct {
+		path, proto string
+	}{
+		{"/proc/net/tcp", "tcp"}, {"/proc/net/tcp6", "tcp"},
+		{"/proc/net/udp", "udp"}, {"/proc/net/udp6", "udp"},
+	} {
+		if data, err := os.ReadFile(t.path); err == nil {
+			raw = append(raw, parseListenTable(string(data), t.proto)...)
+		}
+	}
+	inodePID := buildInodeToPID(ctx)
+	rep.Listeners, rep.Truncated = finalizeListeners(raw, inodePID, processCommName)
+
+	rep.DockerDaemon = collectDockerDaemonExposure(ctx)
+	rep.SSHD = collectSSHD(ctx)
+	return rep, nil
+}
+
+type rawListener struct {
+	Listener
+	inode uint64
+}
+
+// parseListenTable extracts LISTEN sockets from a /proc/net/{tcp,udp}[6] dump.
+// TCP: state 0A. UDP has no LISTEN: an unconnected bound socket is state 07
+// with a zero remote port.
+func parseListenTable(content, proto string) []rawListener {
+	var out []rawListener
+	for i, line := range strings.Split(content, "\n") {
+		if i == 0 || strings.TrimSpace(line) == "" {
+			continue
+		}
+		f := strings.Fields(line)
+		if len(f) < 10 {
+			continue
+		}
+		localIP, localPort, ok := parseHexAddr(f[1])
+		if !ok {
+			continue
+		}
+		_, remotePort, ok := parseHexAddr(f[2])
+		if !ok {
+			continue
+		}
+		switch proto {
+		case "tcp":
+			if f[3] != "0A" {
+				continue
+			}
+		case "udp":
+			if f[3] != "07" || remotePort != 0 {
+				continue
+			}
+		}
+		inode, _ := strconv.ParseUint(f[9], 10, 64)
+		out = append(out, rawListener{
+			Listener: Listener{Proto: proto, BindIP: localIP, Port: localPort, Scope: listenScope(localIP)},
+			inode:    inode,
+		})
+	}
+	return out
+}
+
+// listenScope classifies a bind address. IPv4-mapped IPv6 is handled by net.IP.
+func listenScope(bindIP string) string {
+	ip := net.ParseIP(bindIP)
+	switch {
+	case ip == nil:
+		return ScopeSpecific
+	case ip.IsUnspecified():
+		return ScopeAny
+	case ip.IsLoopback():
+		return ScopeLoopback
+	default:
+		return ScopeSpecific
+	}
+}
+
+// finalizeListeners attributes processes, orders (widest exposure first so a
+// truncation drops loopback sockets, never "any" ones) and bounds the list.
+func finalizeListeners(raw []rawListener, inodePID map[uint64]int, comm func(int) string) ([]Listener, bool) {
+	out := make([]Listener, 0, len(raw))
+	seen := map[string]struct{}{}
+	for _, r := range raw {
+		key := r.Proto + "|" + r.BindIP + "|" + strconv.Itoa(r.Port)
+		if _, dup := seen[key]; dup {
+			continue // SO_REUSEPORT workers: one row per bind
+		}
+		seen[key] = struct{}{}
+		l := r.Listener
+		if pid, ok := inodePID[r.inode]; ok {
+			l.PID = pid
+			l.Process = comm(pid)
+		}
+		out = append(out, l)
+	}
+	rank := map[string]int{ScopeAny: 0, ScopeSpecific: 1, ScopeLoopback: 2}
+	sort.Slice(out, func(i, j int) bool {
+		if rank[out[i].Scope] != rank[out[j].Scope] {
+			return rank[out[i].Scope] < rank[out[j].Scope]
+		}
+		if out[i].Port != out[j].Port {
+			return out[i].Port < out[j].Port
+		}
+		if out[i].Proto != out[j].Proto {
+			return out[i].Proto < out[j].Proto
+		}
+		return out[i].BindIP < out[j].BindIP
+	})
+	if len(out) > MaxExposureListeners {
+		return out[:MaxExposureListeners], true
+	}
+	return out, false
+}
+
+// collectDockerDaemonExposure merges daemon.json and the running dockerd
+// command line. Returns nil when no daemon is detected at all.
+func collectDockerDaemonExposure(ctx context.Context) *DockerDaemonExposure {
+	var hosts []string
+	tlsVerify := false
+	found := false
+
+	if data, err := os.ReadFile(dockerDaemonJSONPath); err == nil {
+		found = true
+		h, tv := parseDaemonJSON(data)
+		hosts = append(hosts, h...)
+		tlsVerify = tlsVerify || tv
+	}
+	if args := findDockerdArgs(ctx); args != nil {
+		found = true
+		h, tv := parseDockerdArgs(args)
+		hosts = append(hosts, h...)
+		tlsVerify = tlsVerify || tv
+	}
+	if !found {
+		return nil
+	}
+	return &DockerDaemonExposure{TCPHosts: dedupStrings(hosts), TLSVerify: tlsVerify}
+}
+
+func parseDaemonJSON(data []byte) (tcpHosts []string, tlsVerify bool) {
+	var c struct {
+		Hosts     []string `json:"hosts"`
+		TLSVerify bool     `json:"tlsverify"`
+	}
+	if json.Unmarshal(data, &c) != nil {
+		return nil, false
+	}
+	for _, h := range c.Hosts {
+		if strings.HasPrefix(h, "tcp://") {
+			tcpHosts = append(tcpHosts, h)
+		}
+	}
+	return tcpHosts, c.TLSVerify
+}
+
+// parseDockerdArgs reads -H/--host tcp://… and --tlsverify[=bool].
+func parseDockerdArgs(args []string) (tcpHosts []string, tlsVerify bool) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		var val string
+		switch {
+		case a == "-H" || a == "--host":
+			if i+1 < len(args) {
+				val = args[i+1]
+				i++
+			}
+		case strings.HasPrefix(a, "-H="):
+			val = strings.TrimPrefix(a, "-H=")
+		case strings.HasPrefix(a, "--host="):
+			val = strings.TrimPrefix(a, "--host=")
+		case a == "--tlsverify":
+			tlsVerify = true
+		case strings.HasPrefix(a, "--tlsverify="):
+			tlsVerify = strings.TrimPrefix(a, "--tlsverify=") == "true"
+		}
+		if strings.HasPrefix(val, "tcp://") {
+			tcpHosts = append(tcpHosts, val)
+		}
+	}
+	return tcpHosts, tlsVerify
+}
+
+// findDockerdArgs returns the argv of the dockerd process, or nil.
+func findDockerdArgs(ctx context.Context) []string {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil
+	}
+	for i, e := range entries {
+		if i%50 == 0 && ctx.Err() != nil {
+			return nil
+		}
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil || processCommName(pid) != "dockerd" {
+			continue
+		}
+		data, err := os.ReadFile("/proc/" + e.Name() + "/cmdline")
+		if err != nil {
+			return nil
+		}
+		return strings.Split(strings.TrimRight(string(data), "\x00"), "\x00")
+	}
+	return nil
+}
+
+func dedupStrings(in []string) []string {
+	out := []string{}
+	seen := map[string]struct{}{}
+	for _, s := range in {
+		if _, ok := seen[s]; !ok {
+			seen[s] = struct{}{}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// findSSHD locates the sshd binary ("" when absent). /usr/sbin is often not in
+// a service's PATH.
+func findSSHD() string {
+	if p, err := exec.LookPath("sshd"); err == nil {
+		return p
+	}
+	for _, p := range []string{"/usr/sbin/sshd", "/sbin/sshd", "/usr/local/sbin/sshd"} {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+// collectSSHD returns nil when sshd is absent or `sshd -T` fails (the failure
+// is surfaced by CheckConfig, never as a fake "safe" policy).
+func collectSSHD(ctx context.Context) *SSHDExposure {
+	bin := findSSHD()
+	if bin == "" {
+		setSSHDError("")
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, sshdTimeout)
+	defer cancel()
+	var stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, bin, "-T")
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		setSSHDError(msg)
+		return nil
+	}
+	setSSHDError("")
+	return parseSSHDConfig(string(out))
+}
+
+// parseSSHDConfig parses `sshd -T` output (lowercase "keyword value" lines).
+func parseSSHDConfig(out string) *SSHDExposure {
+	s := &SSHDExposure{}
+	for _, line := range strings.Split(out, "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		switch k {
+		case "passwordauthentication":
+			s.PasswordAuth = v == "yes"
+		case "permitrootlogin":
+			s.PermitRootLogin = v
+		case "x11forwarding":
+			s.X11Forwarding = v == "yes"
+		case "allowtcpforwarding":
+			s.AllowTCPForwarding = v
+		}
+	}
+	return s
+}

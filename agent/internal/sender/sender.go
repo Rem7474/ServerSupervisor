@@ -34,6 +34,7 @@ type Capabilities struct {
 	Journal      bool `json:"journal"`
 	Restic       bool `json:"restic"`
 	NetworkFlows bool `json:"network_flows"`
+	Exposure     bool `json:"exposure"`
 	// NetworkDiscovery is always true on agents that ship the discovery
 	// module (ARP table read); NetworkScan mirrors allow_network_scan (port
 	// scan and SNMP probes).
@@ -79,6 +80,7 @@ type Report struct {
 	ResticProfiles  []string                      `json:"restic_profiles,omitempty"` // Profile names from resticprofile.yaml
 	ResticGroups    []string                      `json:"restic_groups,omitempty"`   // Group names from resticprofile.yaml's "groups" section
 	NetworkFlows    *collector.NetworkFlowsReport `json:"network_flows,omitempty"`   // Per-cycle "top talkers" (conntrack-derived), see collector.CollectNetworkFlows
+	Exposure        *collector.ExposureReport     `json:"exposure,omitempty"`        // Listening sockets, Docker daemon + sshd posture, see collector.CollectExposure
 	Timestamp       time.Time                     `json:"timestamp"`
 }
 

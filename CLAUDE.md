@@ -69,6 +69,7 @@ Three independent Go/Vue modules: **server** (Go API), **agent** (Go collector),
   - `handler_<module>.go` — one file per module.
 - [internal/sender/sender.go](agent/internal/sender/sender.go) — `Report` / `PendingCommand` / `CommandResult` structs + HTTP client (`X-API-Key` header, two timeouts: 30s reports / 30min commands).
 - [internal/collector/](agent/internal/collector/) — one file per domain (system, docker, apt, disk, web_logs, systemd, journal, processes, crowdsec, restic, network_flows + its L7 variant, compose_update, container_ips, diagnostics).
+- [internal/collector/exposure.go](agent/internal/collector/exposure.go) — `collect_exposure` (default `true`): `Report.Exposure` carries the host's passive attack surface — listening TCP/UDP sockets (`/proc/net/{tcp,udp}[6]`, owner via the same inode→PID helpers as `network_flows.go`; `scope` = `loopback`/`any`/`specific`, ≤ 512 entries ordered widest-scope-first so truncation never drops an `any` listener, `truncated` flag), `docker_daemon` (`tcp://` hosts + `tlsverify` from `daemon.json` and the `dockerd` command line) and `sshd` (`sshd -T`, 5 s bound; omitted when sshd is absent or fails — a failure is raised by `CheckConfig`, never reported as a safe policy). The agent reports facts only; findings are derived server-side. Published Docker ports are not re-collected: the Docker report already carries them.
 - [internal/config/tasks.go](agent/internal/config/tasks.go) — loads `tasks.yaml` (custom task definitions: id/command/timeout/env).
 
 ### Frontend (`frontend/src/`)

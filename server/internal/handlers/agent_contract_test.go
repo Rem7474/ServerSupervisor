@@ -49,6 +49,11 @@ func TestAgentReportContract(t *testing.T) {
 	if len(report.DiskHealth) == 0 || report.DiskHealth[0].PowerCycles == 0 || report.DiskHealth[0].ReallocSectors == 0 {
 		t.Error("disk_health SMART fields (power_cycles / realloc_sectors) did not decode")
 	}
+	if report.Exposure == nil || len(report.Exposure.Listeners) == 0 || report.Exposure.Listeners[0].Scope == "" ||
+		report.Exposure.DockerDaemon == nil || len(report.Exposure.DockerDaemon.TCPHosts) == 0 ||
+		report.Exposure.SSHD == nil || report.Exposure.SSHD.PermitRootLogin == "" {
+		t.Error("exposure (listeners / docker_daemon.tcp_hosts / sshd) did not decode")
+	}
 	if report.WebLogs == nil || report.WebLogs.Threats == nil {
 		t.Fatal("web_logs.threats did not decode")
 	}
