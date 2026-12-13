@@ -1153,6 +1153,12 @@ export interface HostListener {
   pid?: number /* int */;
   process?: string;
   scope: string;
+  /**
+   * FirstSeen/LastSeen are server-side (never sent by the agent): when this
+   * socket was first observed / last confirmed open.
+   */
+  first_seen?: string;
+  last_seen?: string;
 }
 /**
  * DockerDaemonExposure describes how dockerd listens beyond its unix socket.
@@ -1169,6 +1175,77 @@ export interface SSHDExposure {
   permit_root_login: string;
   x11_forwarding: boolean;
   allow_tcp_forwarding: string;
+}
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityCritical = "critical";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityHigh = "high";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityMedium = "medium";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityLow = "low";
+/**
+ * ExposureFinding is one derived posture issue on a host (see
+ * internal/services/exposure for the rule catalog). Subject disambiguates
+ * several findings of the same rule on one host (e.g. "tcp/5432").
+ */
+export interface ExposureFinding {
+  id: number /* int64 */;
+  host_id: string;
+  host_name?: string;
+  rule_key: string;
+  subject: string;
+  severity: string;
+  evidence: any;
+  first_seen: string;
+  last_seen: string;
+  resolved_at?: string;
+  acknowledged_by?: string;
+  acknowledged_at?: string;
+  ack_reason?: string;
+}
+/**
+ * ExposureFindingFilter narrows ListExposureFindings. HostIDs nil = every host.
+ */
+export interface ExposureFindingFilter {
+  HostIDs: string[];
+  HostID: string;
+  Severity: string; // exact severity, "" = any
+  Status: string; // open (default) | resolved | all
+}
+/**
+ * ExposureAckRequest is the body of the acknowledge endpoint; Reason is mandatory.
+ */
+export interface ExposureAckRequest {
+  reason: string;
+}
+/**
+ * ExposureSummary counts open, unacknowledged findings by severity.
+ */
+export interface ExposureSummary {
+  critical: number /* int */;
+  high: number /* int */;
+  medium: number /* int */;
+  low: number /* int */;
+}
+/**
+ * HostExposureSurface is the per-host posture read by the host "Exposition"
+ * tab: current listeners plus the non-listener state of the last report.
+ */
+export interface HostExposureSurface {
+  listeners: HostListener[];
+  truncated: boolean;
+  docker_daemon?: DockerDaemonExposure;
+  sshd?: SSHDExposure;
+  collected_at?: string;
 }
 
 //////////

@@ -27,6 +27,7 @@
 
 **Hôtes**
 - [Host-Discovery](Host-Discovery.md)
+- [Exposure](Exposure.md)
 
 **Interface**
 - [Internationalization](Internationalization.md)
