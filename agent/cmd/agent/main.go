@@ -203,7 +203,7 @@ func main() {
 		}
 	}
 	go agentws.Run(ctx, cfg, pollNow)
-	logship.Start(ctx, cfg, s)
+	logship.Start(ctx, cfg, s, collector.SharedDockerClient)
 
 	rep.Send(ctx, s, commandQueue)
 

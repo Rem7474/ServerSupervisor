@@ -2,16 +2,21 @@ package logship
 
 import (
 	"context"
+	docker "github.com/fsouza/go-dockerclient"
 	"log/slog"
 	"runtime/debug"
 
 	"github.com/serversupervisor/agent/internal/config"
 )
 
+// DockerClient builds the shared Docker client; injected so logship does not
+// own client construction (the collector package already does).
+type DockerClient func() (*docker.Client, error)
+
 // Start launches the enabled log sources plus the batching and upload loops.
 // It returns immediately; everything stops with ctx. A failure to set up the
 // spool disables log shipping and is logged — it never affects metrics.
-func Start(ctx context.Context, cfg *config.Config, poster Poster) {
+func Start(ctx context.Context, cfg *config.Config, poster Poster, dockerClient DockerClient) {
 	if !cfg.CollectJournalStream && !cfg.CollectDockerLogs {
 		return
 	}
@@ -29,6 +34,11 @@ func Start(ctx context.Context, cfg *config.Config, poster Poster) {
 		resume := spool.ResumeCursor(SourceJournald)
 		spawn("log-journald", func() { j.Run(ctx, resume, in) })
 		slog.Info("journald log shipping enabled", "min_priority", cfg.JournalMinPriority)
+	}
+	if cfg.CollectDockerLogs && dockerClient != nil {
+		src := NewDocker(NewDockerAPI(dockerClient), DockerOptions{Exclude: cfg.DockerLogsExclude})
+		spawn("log-docker", func() { src.Run(ctx, spool.ResumeCursor, in) })
+		slog.Info("docker log shipping enabled")
 	}
 }
 
