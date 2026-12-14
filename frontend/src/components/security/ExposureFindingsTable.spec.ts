@@ -66,4 +66,15 @@ describe('ExposureFindingsTable', () => {
   it('falls back to the raw key for an unknown rule', () => {
     expect(mountTable({ findings: [finding({ rule_key: 'future_rule' })] }).text()).toContain('future_rule')
   })
+
+  it('shows what the Proxmox firewall does to the listener, only when known', () => {
+    const denied = mountTable({ findings: [finding({ evidence: { proto: 'tcp', port: 5432, pve_firewall: 'denied' } })] })
+    expect(denied.find('[data-test="pve-firewall"]').text()).toContain('Filtré')
+    const allowed = mountTable({ findings: [finding({ evidence: { proto: 'tcp', port: 22, pve_firewall: 'allowed' } })] })
+    expect(allowed.find('[data-test="pve-firewall"]').text()).toContain('Autorisé')
+    for (const v of ['unknown', 'unfiltered']) {
+      const w = mountTable({ findings: [finding({ evidence: { pve_firewall: v } })] })
+      expect(w.find('[data-test="pve-firewall"]').exists()).toBe(false)
+    }
+  })
 })

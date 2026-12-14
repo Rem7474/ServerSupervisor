@@ -153,6 +153,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	runbookH := handlers.NewRunbooksHandler(runbooksvc.NewService(db, dispatcher))
 	backupH := handlers.NewBackupHandler(backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc), db)
 	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
+	exposureH.Service().SetFirewallResolver(exposuresvc.NewPVEFirewallResolver(db))
 	agentH.SetExposureIngestor(exposureH.Service())
 	agentH.AddCompletionListener(gitWebhookH)
 	agentH.AddCompletionListener(releaseTrackerH)

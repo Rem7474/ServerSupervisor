@@ -36,9 +36,14 @@ type Repository interface {
 
 // Service holds the exposure use-cases.
 type Service struct {
-	repo Repository
-	bus  *events.Bus
+	repo     Repository
+	bus      *events.Bus
+	firewall FirewallResolver // optional; nil = Proxmox firewall not consulted
 }
+
+// SetFirewallResolver wires the optional Proxmox-firewall lookup used to qualify
+// listener findings (same post-construction pattern as the agent pusher).
+func (s *Service) SetFirewallResolver(r FirewallResolver) { s.firewall = r }
 
 func NewService(repo Repository, bus *events.Bus) *Service {
 	return &Service{repo: repo, bus: bus}
@@ -76,6 +81,10 @@ func (s *Service) Ingest(ctx context.Context, hostID string, report *models.Expo
 		Report: report, Published: published,
 		Previous: previous, HadState: state != nil, OpenNewListener: openNew,
 	})
+
+	if s.firewall != nil {
+		applyFirewall(s.firewall.ForHost(ctx, hostID), findings)
+	}
 
 	if err := s.repo.ReplaceHostListeners(ctx, hostID, report.Listeners); err != nil {
 		return fmt.Errorf("store listeners: %w", err)

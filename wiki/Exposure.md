@@ -57,6 +57,15 @@ supprimé quand le constat se résout puis revient.
 | `GET /exposure/findings` | constats de tous les hôtes autorisés pour l'utilisateur |
 | `GET /exposure/summary` | nombre de constats ouverts non acquittés par sévérité |
 
+## Pare-feu Proxmox
+
+Quand l'hôte est lié à un invité Proxmox par un lien **confirmé** et que le pare-feu de cet invité
+est lisible (voir Politique réseau), chaque constat porté par un socket (`tcp/5432`…) est confronté
+à ce pare-feu pour une source Internet quelconque. Le constat indique le verdict (`pve_firewall` :
+`allowed`, `denied`, `unknown`, `unfiltered`). Un socket **refusé** par le pare-feu reste signalé — la
+règle peut disparaître — mais avec une sévérité réduite d'un cran. Sans lien confirmé, sans lecture
+possible du pare-feu ou sans verdict sûr, rien n'est dit : un doute n'abaisse jamais une sévérité.
+
 ## Interface
 
 - **Sécurité › Exposition réseau** (`/exposure`) : compteurs par sévérité (un clic filtre), liste

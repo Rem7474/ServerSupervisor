@@ -64,5 +64,9 @@
     "ssh_password_auth": "SSH : authentification par mot de passe activée",
     "ssh_root_password": "SSH : connexion root par mot de passe autorisée",
     "new_listener": "Nouveau socket en écoute"
+  },
+  "pveFirewall": {
+    "denied": "Filtré par le pare-feu Proxmox (sévérité réduite)",
+    "allowed": "Autorisé par le pare-feu Proxmox"
   }
 }
