@@ -35,3 +35,15 @@ export interface LogIngestStatus {
   storage?: { dataBytes: number; freeDiskBytes: number }
   healthy: boolean
 }
+
+export type { LogDetectionRule } from './generated'
+
+/** Body of the create / update calls on `/v1/log-detection-rules`. */
+export interface LogDetectionRuleInput {
+  key: string
+  name: string
+  description: string
+  query: string
+  window_seconds: number
+  enabled: boolean
+}

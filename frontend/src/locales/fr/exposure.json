@@ -68,5 +68,6 @@
   "pveFirewall": {
     "denied": "Filtré par le pare-feu Proxmox (sévérité réduite)",
     "allowed": "Autorisé par le pare-feu Proxmox"
-  }
+  },
+  "viewLogs": "Voir les logs"
 }

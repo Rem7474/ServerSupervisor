@@ -77,4 +77,21 @@ describe('ExposureFindingsTable', () => {
       expect(w.find('[data-test="pve-firewall"]').exists()).toBe(false)
     }
   })
+
+  it('links a new_listener finding to the host logs around its first appearance', () => {
+    const RouterLinkProbe = { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' }
+    const w = mount(ExposureFindingsTable, {
+      props: { findings: [finding({ rule_key: 'new_listener', first_seen: '2026-01-01T12:00:00Z' })] },
+      global: { stubs: { RouterLink: RouterLinkProbe } },
+    })
+    const to = JSON.parse(w.get('[data-test="finding-logs"]').attributes('data-to') ?? '{}')
+    expect(to.path).toBe('/logs')
+    expect(to.query.host_id).toBe('h1')
+    expect(to.query.start).toBe('2026-01-01T11:50:00.000Z')
+    expect(to.query.end).toBe('2026-01-01T12:10:00.000Z')
+  })
+
+  it('offers no logs link on other findings', () => {
+    expect(mountTable({ findings: [finding()] }).find('[data-test="finding-logs"]').exists()).toBe(false)
+  })
 })

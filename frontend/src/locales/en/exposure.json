@@ -68,5 +68,6 @@
   "pveFirewall": {
     "denied": "Filtered by the Proxmox firewall (severity lowered)",
     "allowed": "Allowed by the Proxmox firewall"
-  }
+  },
+  "viewLogs": "View logs"
 }

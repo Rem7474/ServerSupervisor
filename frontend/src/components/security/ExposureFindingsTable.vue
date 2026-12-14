@@ -72,6 +72,14 @@
                 >{{ t('exposure.resolved') }}</span>
               </td>
               <td class="text-end text-nowrap">
+                <router-link
+                  v-if="f.rule_key === 'new_listener'"
+                  :to="logsRoute(f)"
+                  class="btn btn-sm btn-ghost-secondary"
+                  data-test="finding-logs"
+                >
+                  {{ t('exposure.viewLogs') }}
+                </router-link>
                 <template v-if="canAck && !f.resolved_at">
                   <button
                     v-if="f.acknowledged_at"
@@ -144,6 +152,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import type { ExposureFinding } from '../../types/generated'
+import { aroundInstant, logsLink } from '../../utils/logs'
 import { evidenceSummary, severityBadgeClass } from '../../utils/exposure'
 
 defineProps<{
@@ -161,6 +170,11 @@ const emit = defineEmits<{
 const { t, te } = useI18n()
 const ackingId = ref<number | null>(null)
 const reason = ref('')
+
+/** Logs of the host around the moment the port first showed up. */
+function logsRoute(f: ExposureFinding) {
+  return logsLink({ hostId: f.host_id, ...aroundInstant(f.first_seen) })
+}
 
 function startAck(id: number): void {
   ackingId.value = id
