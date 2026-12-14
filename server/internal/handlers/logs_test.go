@@ -47,6 +47,9 @@ func logsRouter(store *stubLogStore, maxBatch, rate int, role string) *gin.Engin
 	})
 	r.POST("/api/agent/logs", h.ReceiveLogs)
 	r.GET("/api/v1/hosts/:id/logs", h.HostLogs)
+	r.GET("/api/v1/logs/search", h.SearchLogs)
+	r.GET("/api/v1/logs/hits", h.LogHits)
+	r.GET("/api/v1/logs/status", h.Status)
 	return r
 }
 
@@ -127,5 +130,55 @@ func TestHostLogsRawQueryIsAdminOnly(t *testing.T) {
 	}
 	if got := get("admin"); got != http.StatusOK {
 		t.Fatalf("admin raw = %d, want 200", got)
+	}
+}
+
+func getLogs(r *gin.Engine, target string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, target, nil))
+	return w
+}
+
+func TestHostLogsRejectsMalformedParameters(t *testing.T) {
+	r := logsRouter(&stubLogStore{}, 1<<20, 10, "admin")
+	for _, q := range []string{"priority=high", "start=yesterday", "end=2026-13-45", "limit=many"} {
+		if w := getLogs(r, "/api/v1/hosts/h1/logs?"+q); w.Code != http.StatusBadRequest {
+			t.Errorf("%s -> %d, want 400", q, w.Code)
+		}
+	}
+}
+
+func TestSearchAndHitsReturnEmptyArraysNotNull(t *testing.T) {
+	r := logsRouter(&stubLogStore{}, 1<<20, 10, "admin")
+	for _, target := range []string{"/api/v1/hosts/h1/logs", "/api/v1/logs/search", "/api/v1/logs/hits?step=60"} {
+		w := getLogs(r, target)
+		if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != "[]" {
+			t.Errorf("%s -> %d %q, want 200 []", target, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestLogHitsRejectsInvalidStep(t *testing.T) {
+	r := logsRouter(&stubLogStore{}, 1<<20, 10, "admin")
+	for _, step := range []string{"0", "-5", "abc"} {
+		if w := getLogs(r, "/api/v1/logs/hits?step="+step); w.Code != http.StatusBadRequest {
+			t.Errorf("step=%s -> %d, want 400", step, w.Code)
+		}
+	}
+}
+
+func TestSearchSurfacesStoreOutage(t *testing.T) {
+	r := logsRouter(&stubLogStore{err: logstore.ErrUnavailable}, 1<<20, 10, "admin")
+	for _, target := range []string{"/api/v1/hosts/h1/logs", "/api/v1/logs/search", "/api/v1/logs/hits"} {
+		if w := getLogs(r, target); w.Code != http.StatusBadGateway {
+			t.Errorf("%s -> %d, want 502", target, w.Code)
+		}
+	}
+}
+
+func TestLogsStatusReportsStoreHealth(t *testing.T) {
+	w := getLogs(logsRouter(&stubLogStore{}, 1<<20, 10, "admin"), "/api/v1/logs/status")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "healthy") {
+		t.Fatalf("status = %d %s", w.Code, w.Body.String())
 	}
 }

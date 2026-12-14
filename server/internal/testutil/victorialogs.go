@@ -46,5 +46,5 @@ func NewVictoriaLogs(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return "http://" + host + ":" + port.Port()
+	return "http://" + host + ":" + port.Port() // NOSONAR: loopback test container, no TLS
 }
