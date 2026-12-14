@@ -58,6 +58,21 @@ type Config struct {
 	// computed server-side; the agent never decides what is "risky".
 	CollectExposure bool `yaml:"collect_exposure"`
 
+	// Centralized logs. CollectJournalStream follows the systemd journal and
+	// ships it to the server (opt-in: it forwards system logs off the host).
+	// JournalMinPriority keeps lines with PRIORITY <= N (0 emerg … 7 debug);
+	// JournalUnitsExclude drops units by exact name or glob. CollectDockerLogs
+	// ships the json-file logs of running containers. LogsSpoolDir/
+	// JournalBufferMaxMB bound the on-disk buffer used while the server is
+	// unreachable (oldest batches are dropped first).
+	CollectJournalStream bool     `yaml:"collect_journal_stream"`
+	JournalMinPriority   int      `yaml:"journal_min_priority"`
+	JournalUnitsExclude  []string `yaml:"journal_units_exclude"`
+	JournalBufferMaxMB   int      `yaml:"journal_buffer_max_mb"`
+	CollectDockerLogs    bool     `yaml:"collect_docker_logs"`
+	DockerLogsExclude    []string `yaml:"docker_logs_exclude"`
+	LogsSpoolDir         string   `yaml:"logs_spool_dir"`
+
 	// Restic backup supervision. Only paths and feature flags live here —
 	// credentials (repository password, storage backend keys) stay in the
 	// resticconf file on disk (ResticConfPath) and are never read into this
@@ -255,6 +270,12 @@ func Load(path string) (*Config, error) {
 	if env := os.Getenv("SUPERVISOR_COLLECT_EXPOSURE"); env != "" {
 		cfg.CollectExposure = env == "true" || env == "1"
 	}
+	if env := os.Getenv("SUPERVISOR_COLLECT_JOURNAL_STREAM"); env != "" {
+		cfg.CollectJournalStream = env == "true" || env == "1"
+	}
+	if env := os.Getenv("SUPERVISOR_COLLECT_DOCKER_LOGS"); env != "" {
+		cfg.CollectDockerLogs = env == "true" || env == "1"
+	}
 	if env := os.Getenv("SUPERVISOR_COLLECT_RESTIC"); env != "" {
 		cfg.CollectRestic = env == "true" || env == "1"
 	}
@@ -326,6 +347,10 @@ func defaultConfig() *Config {
 		NetworkFlowsTopN:               50,
 		NetworkFlowsL7Capture:          false,
 		CollectExposure:                true,
+		JournalMinPriority:             6,
+		JournalBufferMaxMB:             64,
+		CollectDockerLogs:              true,
+		LogsSpoolDir:                   "/var/lib/serversupervisor/logs-spool",
 		CollectRestic:                  false,
 		ResticEnableProgress:           true,
 		ResticProgressFPS:              0.1,
@@ -438,6 +463,22 @@ network_flows_l7_capture: false
 # exposure and the effective sshd policy. Passive reads only; the server
 # derives the findings.
 collect_exposure: true
+
+# Centralized logs, shipped to the server (needs LOGS_ENABLED on the server).
+# collect_journal_stream follows the systemd journal (opt-in: it sends system
+# logs off the host). journal_min_priority keeps lines at or above that
+# severity (0 emerg … 6 info, 7 debug); journal_units_exclude drops noisy units
+# (exact name or glob). collect_docker_logs ships the json-file logs of running
+# containers; containers using another log driver are skipped.
+# While the server is unreachable lines wait in logs_spool_dir, capped at
+# journal_buffer_max_mb (oldest batches are dropped first).
+collect_journal_stream: false
+journal_min_priority: 6
+journal_units_exclude: []
+journal_buffer_max_mb: 64
+collect_docker_logs: true
+docker_logs_exclude: []
+logs_spool_dir: "/var/lib/serversupervisor/logs-spool"
 
 # Restic backup supervision. Only paths/flags — never put restic/Swift/SMTP
 # credentials here; they stay in resticconf on disk (restic_conf_path).
