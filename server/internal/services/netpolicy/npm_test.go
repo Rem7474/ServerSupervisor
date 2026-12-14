@@ -3,6 +3,7 @@ package netpolicy
 import (
 	"context"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ type fakeNPM struct {
 	conns []models.NPMConnection
 	hosts map[string][]models.NPMProxyHost
 	local []models.Host
+	topo  *models.NetworkTopologyConfig
 }
 
 func (f *fakeNPM) ListNPMConnections(context.Context) ([]models.NPMConnection, error) {
@@ -23,6 +25,9 @@ func (f *fakeNPM) ListNPMProxyHosts(_ context.Context, id string) ([]models.NPMP
 	return f.hosts[id], nil
 }
 func (f *fakeNPM) GetAllHosts(context.Context) ([]models.Host, error) { return f.local, nil }
+func (f *fakeNPM) GetNetworkTopologyConfig(context.Context) (*models.NetworkTopologyConfig, error) {
+	return f.topo, nil
+}
 
 func ph(id, domain, fwd string, port int, enabled bool) models.NPMProxyHost {
 	return models.NPMProxyHost{ID: id, ConnectionID: "c1", DomainNames: []string{domain}, ForwardHost: fwd, ForwardPort: port, NPMEnabled: enabled}
@@ -239,6 +244,59 @@ func TestSyncNPMUnknownNPMAddressIsReported(t *testing.T) {
 	res, _ = svc.SyncNPM(context.Background(), admin)
 	if len(res.Unresolved) != 0 || flowByOwner(repo, "npm:a").SrcRef != "10.0.0.20" {
 		t.Fatalf("res=%+v", res)
+	}
+}
+
+func TestSyncNPMFallsBackToTopologyProxyAddress(t *testing.T) {
+	svc, repo, src, _ := npmSetup(t)
+	src.conns[0].APIURL = "http://npm.local:81" // a name: no address of its own
+	src.hosts["c1"] = []models.NPMProxyHost{ph("a", "a.example.org", "10.0.0.10", 80, true)}
+	src.topo = &models.NetworkTopologyConfig{RootIP: "10.0.1.50"}
+	res, _ := svc.SyncNPM(context.Background(), admin)
+	if len(res.Unresolved) != 0 || flowByOwner(repo, "npm:a").SrcRef != "10.0.1.50" {
+		t.Fatalf("typed proxy IP not used: %+v", res)
+	}
+	// A linked topology host wins over the typed address.
+	src.topo = &models.NetworkTopologyConfig{RootIP: "10.0.1.50", RootHostID: "h1"}
+	_, _ = svc.SyncNPM(context.Background(), admin)
+	if got := flowByOwner(repo, "npm:a").SrcRef; got != "10.0.0.20" {
+		t.Fatalf("SrcRef = %s, want the linked host's address", got)
+	}
+	// The connection's own address still takes precedence.
+	src.conns[0].APIURL = "http://10.0.1.100:81"
+	_, _ = svc.SyncNPM(context.Background(), admin)
+	if got := flowByOwner(repo, "npm:a").SrcRef; got != "10.0.1.100" {
+		t.Fatalf("SrcRef = %s, want the API URL address", got)
+	}
+}
+
+func TestSyncNPMUnresolvedNamesTheMissingAddress(t *testing.T) {
+	svc, _, src, _ := npmSetup(t)
+	src.hosts["c1"] = []models.NPMProxyHost{
+		ph("a", "a.example.org", "no-such-host", 80, true),
+		ph("b", "b.example.org", "10.0.0.10", 0, true),
+	}
+	res, _ := svc.SyncNPM(context.Background(), admin)
+	got := strings.Join(res.Unresolved, "|")
+	for _, want := range []string{"a.example.org (backend « no-such-host » introuvable)", "b.example.org (port 0 invalide)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+	src.conns[0].APIURL = "http://npm.local:81"
+	res, _ = svc.SyncNPM(context.Background(), admin)
+	if !strings.Contains(strings.Join(res.Unresolved, "|"), "a.example.org (adresse de NPM inconnue)") {
+		t.Fatalf("unresolved = %v", res.Unresolved)
+	}
+}
+
+func TestDNSResolverResolvesLiteralAndRejectsUnknown(t *testing.T) {
+	r := DNSResolver()
+	if a, ok := r(context.Background(), "127.0.0.1"); !ok || a.String() != "127.0.0.1" {
+		t.Fatalf("literal: %v %v", a, ok)
+	}
+	if _, ok := r(context.Background(), "no-such-host.invalid"); ok {
+		t.Fatal("an unresolvable name must not yield an address")
 	}
 }
 

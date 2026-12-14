@@ -29,7 +29,7 @@
   "syncNpm": "Synchroniser NPM",
   "newFlow": "Nouveau flux",
   "npmStatus": "Dernière synchro NPM : {at} — {created} créés, {pending} en attente, {removed} retirés",
-  "npmUnresolved": "adresse inconnue pour {domains}",
+  "npmUnresolved": "non résolus : {domains}",
   "source": "Source",
   "destination": "Destination",
   "proto": "Protocole",

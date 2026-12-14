@@ -179,7 +179,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
-	netPolicySvc.EnableNPM(db, nil, 0)
+	netPolicySvc.EnableNPM(db, netpolicysvc.DNSResolver(), 0)
 	netPolicySvc.EnableCompliance(db)
 	npmH.SetAfterPoll(func(ctx context.Context) {
 		if err := netPolicySvc.AutoSyncNPM(ctx); err != nil {
