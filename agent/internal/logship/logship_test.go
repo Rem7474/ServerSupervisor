@@ -19,7 +19,7 @@ func TestMaskRedactsSecretsButKeepsSecurityLines(t *testing.T) {
 		"Authorization: Bearer abc.def.ghi":                          "Authorization: Bearer ***",
 		"connecting with password=hunter2 to db":                     "connecting with password=*** to db",
 		`{"api_key": "sk-123456"}`:                                   `{"api_key": "***"}`,
-		"pull https://bob:s3cret@registry.example.com/x":             "pull https://bob:***@registry.example.com/x",
+		"pull https://bob:s3cret@registry.example.com/x":             "pull https://bob:***@registry.example.com/x", // trufflehog:ignore
 		"key ssk_abcd1234_SECRETSECRET used":                         "key ssk_*** used",
 		"aws AKIAABCDEFGHIJKLMNOP":                                   "aws AKIA***",
 		"token ghp_abcdefghijklmnopqrstuvwxyz0123456789":             "token gh*_***",
