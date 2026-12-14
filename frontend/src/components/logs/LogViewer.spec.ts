@@ -1,0 +1,79 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+import fr from '../../locales/fr/logs.json'
+
+const api = vi.hoisted(() => ({
+  getHostLogs: vi.fn(),
+  searchLogs: vi.fn(),
+  getLogHits: vi.fn(),
+  getHosts: vi.fn(),
+}))
+vi.mock('../../api', () => ({ default: api }))
+
+import LogViewer from './LogViewer.vue'
+
+const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr: { logs: fr } } })
+const lines = [
+  { time: '2026-12-14T12:00:01Z', message: 'Failed password for root', fields: { host_id: 'h1', hostname: 'srv1', unit: 'ssh.service', priority: '4' } },
+  { time: '2026-12-14T12:00:00Z', message: 'started', fields: { host_id: 'h1', hostname: 'srv1', unit: 'cron.service', priority: '6' } },
+]
+
+function mountViewer(props: Record<string, unknown> = {}) {
+  return mount(LogViewer, { props, global: { plugins: [i18n], stubs: { EmptyState: { props: ['title', 'description'], template: '<div :data-title="title">{{ title }}</div>' } } } })
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  api.getHosts.mockResolvedValue({ data: [] })
+  api.getHostLogs.mockResolvedValue({ data: lines })
+  api.searchLogs.mockResolvedValue({ data: lines })
+  api.getLogHits.mockResolvedValue({ data: [{ time: lines[0].time, count: 2 }, { time: lines[1].time, count: 1 }] })
+})
+
+describe('LogViewer', () => {
+  it('renders lines with a level badge and hides the host column on a host page', async () => {
+    const w = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    const rows = w.findAll('[data-test="log-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Failed password for root')
+    expect(rows[0].find('.badge').classes().join(' ')).toContain('warning')
+    expect(w.find('[data-test="host-filter"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('srv1')
+    expect(api.getHostLogs).toHaveBeenCalledWith('h1', expect.objectContaining({ limit: 500 }))
+  })
+
+  it('shows the host column and filter on the cross-host page and reloads on a level change', async () => {
+    const w = mountViewer()
+    await flushPromises()
+    expect(w.text()).toContain('srv1')
+    await w.get('[data-test="priority-filter"]').setValue('3')
+    await flushPromises()
+    expect(api.searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 3 }))
+  })
+
+  it('draws one bar per histogram bucket', async () => {
+    const w = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    expect(w.get('[data-test="hits"]').findAll('div')).toHaveLength(2)
+  })
+
+  it('explains how to enable logs when the server answers 404', async () => {
+    api.searchLogs.mockRejectedValue({ response: { status: 404 } })
+    const w = mountViewer()
+    await flushPromises()
+    expect(w.find('[data-test="logs-disabled"]').exists()).toBe(true)
+    expect(w.find('[data-test="log-row"]').exists()).toBe(false)
+  })
+
+  it('shows an empty state when nothing matches', async () => {
+    api.searchLogs.mockResolvedValue({ data: [] })
+    api.getLogHits.mockResolvedValue({ data: [] })
+    const w = mountViewer()
+    await flushPromises()
+    expect(w.find('[data-test="no-logs"]').exists()).toBe(true)
+  })
+})

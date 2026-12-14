@@ -8,7 +8,7 @@ beforeEach(() => {
   setLocale('fr')
 })
 
-const mountOpts = { global: { stubs: { 'router-link': { template: '<a><slot /></a>' } } } }
+const mountOpts = { global: { stubs: { 'router-link': { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' } } } }
 
 function incident(overrides: Partial<NotificationItem> = {}): NotificationItem {
   return {
@@ -79,6 +79,17 @@ describe('AlertIncidentList', () => {
     const many = Array.from({ length: 55 }, (_, i) => incident({ id: String(i), rule_name: `rule-${i}` }))
     const wrapper = mount(AlertIncidentList, { props: { incidents: many }, ...mountOpts })
     expect(wrapper.text()).toContain('Page 1 / 2')
+  })
+
+  it('links a real host incident to its logs ±10 min and skips synthetic sources', () => {
+    const real = mount(AlertIncidentList, { props: { incidents: [incident({ triggered_at: '2026-01-01T12:00:00Z' })] }, ...mountOpts })
+    const link = real.find('[data-test="incident-logs-link"]')
+    expect(JSON.parse(link.attributes('data-to') as string)).toEqual({
+      path: '/logs',
+      query: { host_id: 'h1', start: '2026-01-01T11:50:00.000Z', end: '2026-01-01T12:10:00.000Z' },
+    })
+    const synthetic = mount(AlertIncidentList, { props: { incidents: [incident({ host_id: 'proxmox:guest:101' })] }, ...mountOpts })
+    expect(synthetic.find('[data-test="incident-logs-link"]').exists()).toBe(false)
   })
 
   it('shows the correlated-incident icon title', () => {

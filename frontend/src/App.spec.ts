@@ -202,6 +202,14 @@ describe('App.vue — /audit tab-aware nav item highlighting', () => {
       expect(labels.some((l) => l.includes('Commandes'))).toBe(false)
     }
   })
+
+  it('highlights only the most specific nav item for a nested route (/network/policy vs /network)', async () => {
+    const policy = await activeItemsAt('/network/policy')
+    expect(policy).toHaveLength(1)
+    const network = await activeItemsAt('/network')
+    expect(network).toHaveLength(1)
+    expect(network[0]).not.toBe(policy[0])
+  })
 })
 
 describe('App.vue — user menu outside-click handling', () => {

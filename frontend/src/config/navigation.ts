@@ -3,7 +3,7 @@ import {
   IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
   IconServer, IconBrandDocker, IconRefresh, IconActivity,
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
-  IconShieldLock, IconShieldCheck, IconRadar, IconChartLine,
+  IconShieldLock, IconShieldCheck, IconRadar, IconChartLine, IconFileText,
   IconStack2, IconServer2, IconTopologyStar3, IconBox,
   IconAdjustments, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
@@ -67,6 +67,7 @@ const navigationSections: NavSectionDef[] = [
       { key: 'docker', to: '/docker', icon: IconBrandDocker },
       { key: 'updates', to: '/apt', icon: IconRefresh },
       { key: 'monitoring', to: '/monitoring', icon: IconActivity },
+      { key: 'logs', to: '/logs', icon: IconFileText },
     ],
   },
   {

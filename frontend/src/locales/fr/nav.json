@@ -16,7 +16,8 @@
       "items": {
         "docker": "Docker",
         "updates": "Mises à jour",
-        "monitoring": "Monitoring"
+        "monitoring": "Monitoring",
+        "logs": "Logs"
       }
     },
     "automation": {

@@ -14,7 +14,7 @@ interface Options {
 
 export function useHostTabs(o: Options) {
   const { t } = useI18n()
-  // 6 clean top-level tabs; grouped tabs (services, maintenance, network,
+  // 7 top-level tabs; grouped tabs (services, maintenance, network,
   // automation) render internal `nav-pills` sub-views with per-pill lazy
   // mounting in HostDetailView.vue. `network` and `automation` remain eager at
   // the shell level so HostExposureTab / HostTasksTab / HostCustomTasksTab
@@ -61,6 +61,7 @@ export function useHostTabs(o: Options) {
           ? [{ value: o.exposureDomainCount.value, badgeClass: 'badge bg-secondary-lt text-secondary ms-1' }]
           : [],
       },
+      { key: 'logs', label: t('logs.tabLabel'), lazy: true },
       {
         key: 'automation',
         label: t('host.automationTabLabel'),

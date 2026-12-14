@@ -314,7 +314,7 @@ describe('HostDetailView — overview KPIs and alerts', () => {
 })
 
 describe('HostDetailView — tabs', () => {
-  it('renders 6 clean top-level tabs and shows harmonized badges', () => {
+  it('renders 7 top-level tabs (incl. Logs) and shows harmonized badges', () => {
     const api = baseUseHostDetail()
     api.hostActiveIncidents = ref([{ id: 'i1' }] as never)
     api.containers = ref([{ state: 'running' }] as never)
@@ -324,7 +324,8 @@ describe('HostDetailView — tabs', () => {
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
     const navTabs = wrapper.findAll('.nav-tabs .nav-link')
-    expect(navTabs).toHaveLength(6)
+    expect(navTabs).toHaveLength(7)
+    expect(navTabs.map((t) => t.text())).toContain('Logs')
     const navText = wrapper.find('.nav-tabs').text()
     expect(navText).toContain('1')
     expect(navText).toContain('5')
