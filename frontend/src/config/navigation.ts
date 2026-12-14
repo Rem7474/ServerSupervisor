@@ -92,6 +92,7 @@ const navigationSections: NavSectionDef[] = [
     items: [
       { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
       { key: 'network', to: '/network', icon: IconTopologyStar3 },
+      { key: 'netpolicy', to: '/network/policy', icon: IconShieldLock },
       { key: 'npm', to: '/npm', icon: IconBox },
     ],
   },

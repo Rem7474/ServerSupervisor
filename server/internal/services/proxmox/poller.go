@@ -116,6 +116,9 @@ func mergeTasksByUPID(base, extra []proxmoxclient.PVETask) []proxmoxclient.PVETa
 type Poller struct {
 	db  *database.DB
 	cfg *config.Config
+
+	fwMu   sync.Mutex
+	fwLast map[string]time.Time // connection id -> last firewall read attempt
 }
 
 func NewPoller(db *database.DB, cfg *config.Config) *Poller {
@@ -160,6 +163,8 @@ func (s *Poller) PollOne(ctx context.Context, conn database.ProxmoxConnectionFul
 
 	cutoff := time.Now().Add(-3 * interval)
 	deg := &degraded{}
+	var fwNodes []string
+	var fwGuests []fwGuest
 
 	for _, n := range nodes {
 		pveVersion := n.PVEVersion
@@ -185,6 +190,7 @@ func (s *Poller) PollOne(ctx context.Context, conn database.ProxmoxConnectionFul
 		if n.Status != "online" {
 			continue
 		}
+		fwNodes = append(fwNodes, n.Node)
 
 		vms, err := client.GetNodeQemu(n.Node)
 		if err != nil {
@@ -198,6 +204,7 @@ func (s *Poller) PollOne(ctx context.Context, conn database.ProxmoxConnectionFul
 					slog.ErrorContext(ctx, fmt.Sprintf("proxmox poller [%s/%s]: upsert vm %d: %v", conn.Name, n.Node, vm.VMID, err))
 					continue
 				}
+				fwGuests = append(fwGuests, fwGuest{node: n.Node, kind: proxmoxclient.FirewallQEMU, vmid: vm.VMID})
 				if guestID, err := s.db.GetProxmoxGuestIDByVMID(ctx, conn.ID, n.Node, vm.VMID); err == nil && guestID != "" {
 					_ = s.db.AutoSuggestProxmoxLink(ctx, guestID, vm.Name)
 					if vm.Status == "running" {
@@ -221,6 +228,7 @@ func (s *Poller) PollOne(ctx context.Context, conn database.ProxmoxConnectionFul
 					slog.ErrorContext(ctx, fmt.Sprintf("proxmox poller [%s/%s]: upsert lxc %d: %v", conn.Name, n.Node, lxc.VMID, err))
 					continue
 				}
+				fwGuests = append(fwGuests, fwGuest{node: n.Node, kind: proxmoxclient.FirewallLXC, vmid: lxc.VMID})
 				if guestID, err := s.db.GetProxmoxGuestIDByVMID(ctx, conn.ID, n.Node, lxc.VMID); err == nil && guestID != "" {
 					_ = s.db.AutoSuggestProxmoxLink(ctx, guestID, lxc.Name)
 					if lxc.Status == "running" {
@@ -378,6 +386,13 @@ func (s *Poller) PollOne(ctx context.Context, conn database.ProxmoxConnectionFul
 	_ = s.db.DeleteStaleProxmoxNodes(ctx, conn.ID, cutoff)
 	_ = s.db.DeleteStaleProxmoxTasks(ctx, conn.ID, cutoff)
 	_ = s.db.DeleteStaleProxmoxDisks(ctx, conn.ID, cutoff)
+
+	// Firewall read errors are recorded per scope (access_status), not folded
+	// into the connection's degraded summary: a token without firewall rights
+	// is a configuration gap to display, not an outage.
+	if s.firewallDue(conn.ID, time.Now()) {
+		s.pollFirewall(ctx, client, conn, fwNodes, fwGuests)
+	}
 
 	// A cycle that reached PVE but could not make every call is neither a
 	// success nor an outage: last_success_at stays at the last fully clean poll

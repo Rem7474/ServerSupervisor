@@ -39,7 +39,8 @@
       "items": {
         "proxmox": "Proxmox",
         "network": "Réseau",
-        "npm": "NPM"
+        "npm": "NPM",
+        "netpolicy": "Politique réseau"
       }
     },
     "settings": {

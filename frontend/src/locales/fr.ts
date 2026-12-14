@@ -18,6 +18,7 @@ import errors from './fr/errors.json'
 import host from './fr/host.json'
 import monitoring from './fr/monitoring.json'
 import nav from './fr/nav.json'
+import netpolicy from './fr/netpolicy.json'
 import network from './fr/network.json'
 import npm from './fr/npm.json'
 import proxmox from './fr/proxmox.json'
@@ -42,6 +43,7 @@ export default {
   host,
   monitoring,
   nav,
+  netpolicy,
   network,
   npm,
   proxmox,
