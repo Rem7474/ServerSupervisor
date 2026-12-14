@@ -349,6 +349,16 @@
                   >-</span>
                 </td>
                 <td class="text-nowrap">
+                  <router-link
+                    v-if="incidentLogsRoute(row.item)"
+                    :to="incidentLogsRoute(row.item)!"
+                    class="btn btn-icon btn-sm btn-ghost-secondary"
+                    :title="t('logs.viewLogsAround')"
+                    :aria-label="t('logs.viewLogsAround')"
+                    data-test="incident-logs-link"
+                  >
+                    <IconFileText :size="14" />
+                  </router-link>
                   <button
                     v-if="isAdmin && !isCompleted(row.item) && !isTrackerType(row.item) && !isAcknowledged(row.item) && row.item.id"
                     type="button"
@@ -414,13 +424,14 @@
 <script setup lang="ts">
 import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconBell, IconCheck, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
+import { IconBell, IconCheck, IconFileText, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
 import BadgePill from '../common/BadgePill.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PaginationNav from '../PaginationNav.vue'
 import { getExecutionStateClass } from '../../utils/statusClasses'
+import { aroundInstant, logsLink } from '../../utils/logs'
 import {
   notificationStateLabel,
   notificationStateTone,
@@ -573,6 +584,12 @@ const incidentCountLabel = computed(() => {
 watch([filterType, filterStatus, searchQuery], () => {
   currentPage.value = 1
 })
+
+/** Logs of the incident's host ±10 min around when it fired; real hosts only. */
+function incidentLogsRoute(incident: { host_id?: string; triggered_at?: string }) {
+  if (!incident.host_id || incident.host_id.includes(':') || !incident.triggered_at) return null
+  return logsLink({ hostId: incident.host_id, ...aroundInstant(incident.triggered_at) })
+}
 
 function toggleSort(key: 'triggered_at' | 'resolved_at'): void {
   if (sortKey.value === key) {
