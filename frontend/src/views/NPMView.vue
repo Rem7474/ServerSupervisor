@@ -51,6 +51,14 @@
       </div>
     </div>
 
+    <DataToolbar
+      v-if="hosts.length"
+      searchable
+      :search="search"
+      :search-placeholder="t('npm.searchPlaceholder')"
+      @update:search="search = $event"
+    />
+
     <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title mb-0">
@@ -84,6 +92,13 @@
           :cta-label="t('npm.settingsIntegrationsLink')"
           cta-to="/settings?tab=integrations"
         />
+      </div>
+
+      <div
+        v-else-if="sortedHosts.length === 0"
+        class="card-body text-muted"
+      >
+        {{ t('npm.noSearchResult') }}
       </div>
 
       <div
@@ -296,6 +311,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLock, IconAlertTriangle } from '@tabler/icons-vue'
+import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -308,6 +324,7 @@ const { t } = useI18n()
 const {
   hosts,
   sortedHosts,
+  search,
   sortKey,
   sortDir,
   loading,
