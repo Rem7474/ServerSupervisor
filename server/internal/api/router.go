@@ -37,6 +37,7 @@ import (
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 	logssvc "github.com/serversupervisor/server/internal/services/logs"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
 	netpolicysvc "github.com/serversupervisor/server/internal/services/netpolicy"
@@ -139,6 +140,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		FetchProxmoxLogs: func(ctx context.Context, rule models.AlertRule) ([]string, time.Time) {
 			return alerts.FetchProxmoxAuthFailureLogs(ctx, db, rule)
 		},
+		LogDetectionRules: logDetectionRulesFor(cfg, db),
 	}), db)
 	settingsH := handlers.NewSettingsHandler(settingssvc.NewService(db, cfg, func() string {
 		return handlers.ResolveLatestAgentVersion(cfg)
@@ -214,6 +216,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerExposureRoutes(v1, exposureH, db)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH, db)
+		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
 	}
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
 	registerDockerRoutes(v1, dockerH, systemH, networkH, agentH)
@@ -386,6 +389,15 @@ func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *databas
 	admin := g.Group("/logs")
 	admin.Use(AdminOnlyMiddleware())
 	admin.GET("/status", h.Status)
+}
+
+func registerLogDetectionRoutes(g *gin.RouterGroup, h *handlers.LogDetectionHandler) {
+	admin := g.Group("/log-detection-rules")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("", h.List)
+	admin.POST("", h.Create)
+	admin.PUT("/:key", h.Update)
+	admin.DELETE("/:key", h.Delete)
 }
 
 func registerWebLogsRoutes(g *gin.RouterGroup, h *handlers.WebLogsHandler) {
@@ -888,4 +900,25 @@ func registerStaticFiles(r *gin.Engine) {
 		c.Header("Expires", "0")
 		c.File(spaIndexPath)
 	})
+}
+
+// logDetectionRulesFor lists enabled detection rules for the alert-rule
+// catalog, or nil when centralized logs are off (no counts would ever exist).
+func logDetectionRulesFor(cfg *config.Config, db *database.DB) func(ctx context.Context) []models.LogDetectionRule {
+	if !cfg.LogsEnabled {
+		return nil
+	}
+	return func(ctx context.Context) []models.LogDetectionRule {
+		all, err := db.ListLogDetectionRules(ctx)
+		if err != nil {
+			return nil
+		}
+		enabled := all[:0]
+		for _, r := range all {
+			if r.Enabled {
+				enabled = append(enabled, r)
+			}
+		}
+		return enabled
+	}
 }

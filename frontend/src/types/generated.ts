@@ -444,6 +444,21 @@ export const AlertTargetGroup = "group";
  * Agent rule target types — see AlertRule.TargetType.
  */
 export const AlertTargetTag = "tag";
+/**
+ * LogDetectionRule is a LogsQL filter counted per host over a trailing
+ * window. Alert rules consume it through the metric "log_detection:<Key>".
+ */
+export interface LogDetectionRule {
+  key: string;
+  name: string;
+  description: string;
+  query: string;
+  window_seconds: number /* int */;
+  enabled: boolean;
+  builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
 
 //////////
 // source: apikey.go

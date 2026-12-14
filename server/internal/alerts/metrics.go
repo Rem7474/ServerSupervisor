@@ -7,6 +7,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 )
 
 // GetMetricValue retrieves the current value of a metric for a host according to a rule.
@@ -17,6 +18,26 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 
 	now := time.Now()
 	duration := time.Duration(rule.DurationSeconds) * time.Second
+
+	if key, ok := logdetect.MetricKey(rule.Metric); ok {
+		// Matches of a log detection rule on this host over the rule's window;
+		// unknown until the rule has been evaluated once.
+		n, evaluated, err := db.LogDetectionCount(ctx, key, host.ID)
+		if err != nil || !evaluated {
+			return 0, false
+		}
+		return float64(n), true
+	}
+
+	if rule.Metric == logdetect.SilenceMetric {
+		// Seconds since the host last had a log stored; unknown for a host
+		// that has never shipped logs.
+		secs, known, err := db.HostLogSilenceSeconds(ctx, host.ID)
+		if err != nil || !known {
+			return 0, false
+		}
+		return secs, true
+	}
 
 	switch rule.Metric {
 	case "status_offline":
