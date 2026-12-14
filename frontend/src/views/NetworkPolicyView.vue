@@ -398,8 +398,34 @@
                 :key="f.id"
                 :data-test="`flow-${f.id}`"
               >
-                <td>{{ endpointLabel(f.src_kind, f.src_ref) }}</td>
-                <td>{{ endpointLabel(f.dst_kind, f.dst_ref) }}</td>
+                <td>
+                  <template v-if="f.src_kind === 'ip' && ipOwner(f.src_ref)">
+                    {{ f.src_ref }} ·
+                    <router-link
+                      :to="ipOwner(f.src_ref)!.to"
+                      :title="ipOwnerTitle(ipOwner(f.src_ref)!.source)"
+                    >
+                      {{ ipOwner(f.src_ref)!.name }}
+                    </router-link>
+                  </template>
+                  <template v-else>
+                    {{ endpointLabel(f.src_kind, f.src_ref) }}
+                  </template>
+                </td>
+                <td>
+                  <template v-if="f.dst_kind === 'ip' && ipOwner(f.dst_ref)">
+                    {{ f.dst_ref }} ·
+                    <router-link
+                      :to="ipOwner(f.dst_ref)!.to"
+                      :title="ipOwnerTitle(ipOwner(f.dst_ref)!.source)"
+                    >
+                      {{ ipOwner(f.dst_ref)!.name }}
+                    </router-link>
+                  </template>
+                  <template v-else>
+                    {{ endpointLabel(f.dst_kind, f.dst_ref) }}
+                  </template>
+                </td>
                 <td class="text-nowrap">
                   {{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span>
                 </td>
@@ -592,8 +618,10 @@ const isAdmin = auth.isAdmin
 const {
   zones, flows, compliance, lastNPMSync, loading, fetched, error, busy, pendingFlows, hosts,
   load, addMember, removeMember, createFlow, approveFlow, deleteFlow, ackFinding, unackFinding, syncNPM,
-  endpointLabel,
+  endpointLabel, ipOwner,
 } = useNetworkPolicy()
+
+const ipOwnerTitle = (source: 'host' | 'proxmox'): string => t(source === 'host' ? 'netpolicy.ownerHost' : 'netpolicy.ownerProxmox')
 
 const tabs: PolicyTab[] = ['zones', 'flows', 'compliance']
 const tab = ref<PolicyTab>('zones')

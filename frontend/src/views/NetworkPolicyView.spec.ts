@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   getNetworkPolicy: vi.fn(),
   getNetworkPolicyCompliance: vi.fn(),
   getNetworkPolicyNPM: vi.fn(),
+  getIPInventory: vi.fn(),
   getHosts: vi.fn(),
   addNetworkZoneMember: vi.fn(),
   removeNetworkZoneMember: vi.fn(),
@@ -50,6 +51,7 @@ function seed(opts: { flows?: unknown[]; findings?: unknown[]; configured?: bool
     data: { at: '', findings, open: findings.filter((f) => !(f as { ack?: unknown }).ack).length, configured: opts.configured ?? true },
   })
   api.getNetworkPolicyNPM.mockResolvedValue({ data: { last_sync: opts.npm ?? null } })
+  api.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [], npm_hosts: [] } })
 }
 
 describe('NetworkPolicyView', () => {
@@ -84,6 +86,36 @@ describe('NetworkPolicyView', () => {
     await flushPromises()
     expect(api.addNetworkZoneMember).toHaveBeenCalledWith('admin', 'cidr', '10.0.9.0/24')
     expect(api.getNetworkPolicy).toHaveBeenCalledTimes(2)
+  })
+
+  it('names an address flow endpoint after its agent host or Proxmox guest', async () => {
+    api.getHosts.mockResolvedValue({ data: [{ id: 'h1', name: 'wiki', ip_address: '192.168.1.100' }] })
+    seed({ flows: [flow('f1', { src_kind: 'ip', src_ref: '192.168.1.100', dst_kind: 'ip', dst_ref: '192.168.1.212', origin: 'npm' }),
+      flow('f2', { src_kind: 'ip', src_ref: '192.168.1.100', dst_kind: 'ip', dst_ref: '192.168.1.250' })] })
+    api.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [{ guest_id: 'g1', name: 'coder-ct', ip_addresses: ['192.168.1.212'] }], npm_hosts: [] } })
+    const w = mount(NetworkPolicyView, mountOpts)
+    await flushPromises()
+    await w.find('[data-test="tab-flows"]').trigger('click')
+    expect(w.find('[data-test="flow-f1"]').text()).toContain('192.168.1.100 · wiki')
+    expect(w.find('[data-test="flow-f1"]').text()).toContain('192.168.1.212 · coder-ct')
+    // Each name links to its own page and says where it comes from.
+    const links = w.find('[data-test="flow-f1"]').findAll('a')
+    expect(links.map((l) => l.attributes('href'))).toEqual(['/hosts/h1', '/proxmox/guests/g1'])
+    expect(links.map((l) => l.attributes('title'))).toEqual(['Hôte ServerSupervisor', 'Invité Proxmox'])
+    expect(w.find('[data-test="flow-f2"]').findAll('a')).toHaveLength(1) // only its source is known
+    // An address nobody owns stays bare.
+    expect(w.find('[data-test="flow-f2"]').text()).toContain('192.168.1.250')
+    expect(w.find('[data-test="flow-f2"]').text()).not.toContain('192.168.1.250 ·')
+  })
+
+  it('keeps bare addresses when the IP inventory cannot be read', async () => {
+    seed({ flows: [flow('f1', { dst_kind: 'ip', dst_ref: '192.168.1.212' })] })
+    api.getIPInventory.mockRejectedValue(new Error('down'))
+    const w = mount(NetworkPolicyView, mountOpts)
+    await flushPromises()
+    await w.find('[data-test="tab-flows"]').trigger('click')
+    expect(w.find('[data-test="flow-f1"]').text()).toContain('192.168.1.212')
+    expect(w.find('[data-test="flow-f1"]').text()).not.toContain('·')
   })
 
   it('hides every write control from a non-admin', async () => {

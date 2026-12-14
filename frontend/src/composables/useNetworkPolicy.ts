@@ -12,6 +12,12 @@ import type {
   NPMSyncResult,
 } from '../types/netpolicy'
 
+export interface IPOwner {
+  name: string
+  to: string
+  source: 'host' | 'proxmox'
+}
+
 export type PolicyTab = 'zones' | 'flows' | 'compliance'
 
 export function useNetworkPolicy() {
@@ -25,6 +31,9 @@ export function useNetworkPolicy() {
   const fetched = ref(false)
   const error = ref('')
   const busy = ref(false)
+  // Proxmox guests by address: the inventory is a bonus for labelling, so a
+  // failure leaves bare addresses rather than breaking the page.
+  const guestByIP = ref(new Map<string, { id: string; name: string }>())
 
   const pendingFlows = computed(() => flows.value.filter((f) => f.status === 'pending'))
   const zoneByKey = computed(() => new Map(zones.value.map((z) => [z.key, z])))
@@ -39,6 +48,7 @@ export function useNetworkPolicy() {
         apiClient.getNetworkPolicyNPM(),
         hostsStore.fetchHosts(),
       ])
+      await loadGuestNames()
       zones.value = policy.data.zones ?? []
       flows.value = policy.data.flows ?? []
       compliance.value = comp.data
@@ -48,6 +58,19 @@ export function useNetworkPolicy() {
       error.value = getApiErrorMessage(e)
     } finally {
       loading.value = false
+    }
+  }
+
+  async function loadGuestNames(): Promise<void> {
+    try {
+      const inv = await apiClient.getIPInventory()
+      const m = new Map<string, { id: string; name: string }>()
+      for (const g of inv.data?.proxmox_guests ?? []) {
+        for (const ip of g.ip_addresses ?? []) m.set(ip, { id: g.guest_id, name: g.name })
+      }
+      guestByIP.value = m
+    } catch {
+      guestByIP.value = new Map()
     }
   }
 
@@ -81,9 +104,22 @@ export function useNetworkPolicy() {
   const syncNPM = () => mutate(() => apiClient.syncNetworkPolicyNPM())
 
   // Human label of a flow endpoint: a zone's label, a host's name, else the raw reference.
+  // Who owns an address: an agent host first, else a Proxmox guest.
+  function ipOwner(ip: string): IPOwner | null {
+    const host = hostsStore.hosts.find((h) => h.ip_address === ip)
+    if (host) return { name: host.name, to: `/hosts/${host.id}`, source: 'host' }
+    const guest = guestByIP.value.get(ip)
+    if (guest) return { name: guest.name, to: `/proxmox/guests/${guest.id}`, source: 'proxmox' }
+    return null
+  }
+
   function endpointLabel(kind: EndpointKind, ref: string): string {
     if (kind === 'zone') return zoneByKey.value.get(ref)?.label ?? ref
     if (kind === 'host') return hostsStore.hosts.find((h) => h.id === ref)?.name ?? ref
+    if (kind === 'ip') {
+      const owner = ipOwner(ref)
+      return owner ? `${ref} · ${owner.name}` : ref
+    }
     return ref
   }
 
@@ -91,6 +127,6 @@ export function useNetworkPolicy() {
     zones, flows, compliance, lastNPMSync, loading, fetched, error, busy,
     pendingFlows, hosts: computed(() => hostsStore.hosts),
     load, addMember, removeMember, createFlow, approveFlow, deleteFlow, ackFinding, unackFinding, syncNPM,
-    endpointLabel,
+    endpointLabel, ipOwner,
   }
 }

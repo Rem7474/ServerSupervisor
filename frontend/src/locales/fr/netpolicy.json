@@ -26,6 +26,8 @@
   "create": "Créer",
   "cancel": "Annuler",
   "flowsTitle": "Flux autorisés",
+  "ownerHost": "Hôte ServerSupervisor",
+  "ownerProxmox": "Invité Proxmox",
   "syncNpm": "Synchroniser NPM",
   "newFlow": "Nouveau flux",
   "npmStatus": "Dernière synchro NPM : {at} — {created} créés, {pending} en attente, {removed} retirés",
