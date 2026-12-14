@@ -1,0 +1,46 @@
+package logship
+
+import (
+	"context"
+	"log/slog"
+	"runtime/debug"
+
+	"github.com/serversupervisor/agent/internal/config"
+)
+
+// Start launches the enabled log sources plus the batching and upload loops.
+// It returns immediately; everything stops with ctx. A failure to set up the
+// spool disables log shipping and is logged — it never affects metrics.
+func Start(ctx context.Context, cfg *config.Config, poster Poster) {
+	if !cfg.CollectJournalStream && !cfg.CollectDockerLogs {
+		return
+	}
+	spool, err := OpenSpool(cfg.LogsSpoolDir, int64(max(cfg.JournalBufferMaxMB, 1))<<20)
+	if err != nil {
+		slog.Warn("log shipping disabled: cannot open spool", "dir", cfg.LogsSpoolDir, "err", err)
+		return
+	}
+	in := make(chan Line, 1024)
+	sh := &Shipper{Spool: spool, Poster: poster}
+	spawn("log-batch", func() { sh.Batch(ctx, in) })
+	spawn("log-upload", func() { sh.Upload(ctx) })
+	if cfg.CollectJournalStream {
+		j := NewJournald(JournalOptions{MinPriority: cfg.JournalMinPriority, ExcludeUnits: cfg.JournalUnitsExclude})
+		resume := spool.ResumeCursor(SourceJournald)
+		spawn("log-journald", func() { j.Run(ctx, resume, in) })
+		slog.Info("journald log shipping enabled", "min_priority", cfg.JournalMinPriority)
+	}
+}
+
+// spawn runs fn in a goroutine that survives a panic in a log source: a
+// logging bug must never take the agent (and its metrics) down.
+func spawn(name string, fn func()) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("log shipping goroutine panicked", "name", name, "panic", r, "stack", string(debug.Stack()))
+			}
+		}()
+		fn()
+	}()
+}

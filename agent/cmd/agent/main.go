@@ -18,6 +18,7 @@ import (
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/dispatcher"
 	"github.com/serversupervisor/agent/internal/logging"
+	"github.com/serversupervisor/agent/internal/logship"
 	"github.com/serversupervisor/agent/internal/reporter"
 	"github.com/serversupervisor/agent/internal/sender"
 )
@@ -202,6 +203,7 @@ func main() {
 		}
 	}
 	go agentws.Run(ctx, cfg, pollNow)
+	logship.Start(ctx, cfg, s)
 
 	rep.Send(ctx, s, commandQueue)
 

@@ -9,10 +9,12 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
+	"github.com/serversupervisor/agent/internal/logship"
 )
 
 type Sender struct {
@@ -170,6 +172,32 @@ func (s *Sender) SendReport(ctx context.Context, report *Report) (*ReportRespons
 	}
 
 	return &response, nil
+}
+
+// PostLogs uploads one gzip NDJSON batch to /api/agent/logs. The returned
+// status is the server's answer (204 = stored); err is non-nil only when no
+// HTTP answer was obtained.
+func (s *Sender) PostLogs(ctx context.Context, gz []byte) (logship.PostResult, error) {
+	req, err := http.NewRequestWithContext(ctx, "POST", s.cfg.ServerURL+"/api/agent/logs", bytes.NewReader(gz))
+	if err != nil {
+		return logship.PostResult{}, err
+	}
+	req.Header.Set("Content-Type", "application/x-ndjson")
+	req.Header.Set("Content-Encoding", "gzip")
+	req.Header.Set("X-API-Key", s.cfg.APIKey)
+	resp, err := s.reportClient.Do(req)
+	if err != nil {
+		return logship.PostResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	res := logship.PostResult{Status: resp.StatusCode}
+	if v := resp.Header.Get("Retry-After"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 3600 {
+			res.RetryAfter = time.Duration(n) * time.Second
+		}
+	}
+	return res, nil
 }
 
 // SendReportWithRetry wraps SendReport with exponential backoff (3 attempts).

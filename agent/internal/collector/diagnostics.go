@@ -71,6 +71,10 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 		}
 	}
 
+	if cfg.CollectJournalStream {
+		issues = append(issues, checkJournalStream(cfg)...)
+	}
+
 	if cfg.CollectSMART {
 		if ok, detail := CheckSMARTAvailability(); !ok {
 			issues = append(issues, DiagnosticIssue{Collector: "smart", Severity: DiagnosticWarning, Message: detail})
