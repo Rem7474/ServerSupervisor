@@ -373,10 +373,22 @@ function handlePageShow(event: PageTransitionEvent): void {
 
 const sidebarNav = computed(() => visibleSidebarNav(auth, t))
 
+function isPathPrefix(base: string, path: string): boolean {
+  return path === base || path.startsWith(base + '/')
+}
+
 function isItemActive(to: string): boolean {
   if (to === '/') return route.path === '/'
   const qIndex = to.indexOf('?')
-  if (qIndex === -1) return route.path.startsWith(to)
+  if (qIndex === -1) {
+    if (!isPathPrefix(to, route.path)) return false
+    // A more specific sibling (e.g. /network/policy under /network) owns the page.
+    const all = [...sidebarNav.value.primary, ...sidebarNav.value.groups.flatMap((g) => g.items)]
+    return !all.some((other) => {
+      const otherPath = other.to.split('?')[0]
+      return otherPath.length > to.length && isPathPrefix(otherPath, route.path)
+    })
+  }
 
   const targetPath = to.slice(0, qIndex)
   if (route.path !== targetPath) return false
