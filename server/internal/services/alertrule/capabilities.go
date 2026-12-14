@@ -7,12 +7,33 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 )
 
 // ===== static metric catalogs =====
 
 // AgentCapabilities returns the agent (per-host) metric catalog.
-func (s *Service) AgentCapabilities() []models.AlertMetricCapability {
+func (s *Service) AgentCapabilities(ctx context.Context) []models.AlertMetricCapability {
+	return append(agentMetrics(), s.logDetectionMetrics(ctx)...)
+}
+
+// logDetectionMetrics offers one "matches in window" metric per enabled log
+// detection rule.
+func (s *Service) logDetectionMetrics(ctx context.Context) []models.AlertMetricCapability {
+	if s.engine.LogDetectionRules == nil {
+		return nil
+	}
+	var out []models.AlertMetricCapability
+	for _, r := range s.engine.LogDetectionRules(ctx) {
+		out = append(out, models.AlertMetricCapability{
+			Metric: logdetect.MetricPrefix + r.Key, Label: "Logs — " + r.Name, Unit: "", Icon: "\U0001f4dc",
+			BadgeClass: "bg-purple-lt text-purple", SupportsThreshold: true, SupportsHostFilter: true,
+		})
+	}
+	return out
+}
+
+func agentMetrics() []models.AlertMetricCapability {
 	return []models.AlertMetricCapability{
 		{Metric: "cpu", Label: "CPU", Unit: "%", Icon: "⚡", BadgeClass: "bg-red-lt text-red", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: true},
 		{Metric: "cpu_temperature", Label: "Temp. CPU", Unit: "°C", Icon: "\U0001f321", BadgeClass: "bg-orange-lt text-orange", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: true},
@@ -124,7 +145,7 @@ func (s *Service) HostMetrics(ctx context.Context, hostID string) (models.AlertH
 	return models.AlertHostCapabilities{
 		HostID:   host.ID,
 		HostName: host.Name,
-		Metrics:  filterMetricsByCollectors(s.AgentCapabilities(), host.Collectors),
+		Metrics:  filterMetricsByCollectors(s.AgentCapabilities(ctx), host.Collectors),
 	}, nil
 }
 
@@ -145,7 +166,7 @@ func filterMetricsByCollectors(all []models.AlertMetricCapability, collectors ma
 	}
 	var filtered []models.AlertMetricCapability
 	for _, metric := range all {
-		if alwaysAvailable[metric.Metric] {
+		if _, isLog := logdetect.MetricKey(metric.Metric); isLog || alwaysAvailable[metric.Metric] {
 			filtered = append(filtered, metric)
 			continue
 		}

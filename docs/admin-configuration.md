@@ -83,6 +83,10 @@ Docker déjà définie, pas l'inverse.
 | `METRICS_ENABLED` | `METRICS_ENABLED` | Serveur | bool | `false` | Non | Oui | Expose `GET /metrics` au format Prometheus (ENV-only, exige `METRICS_TOKEN`) |
 | `METRICS_TOKEN` | `METRICS_TOKEN` | Serveur | string | `""` | Oui | Oui | Jeton Bearer exigé pour scraper `/metrics` (ENV-only ; sans jeton l'endpoint reste désactivé) |
 | `TZ` | `TZ` | Serveur | string | `UTC` | Non | Oui | Fuseau horaire pour crons et affichage |
+| `LOGS_ENABLED` | `LOGS_ENABLED` | Logging | bool | `false` | Non | Oui | Active la réception et la consultation des logs centralisés (ENV-only ; exige VictoriaLogs) |
+| `VICTORIALOGS_URL` | `VICTORIALOGS_URL` | Logging | string | `http://victorialogs:9428` | Non | Oui | Adresse interne de VictoriaLogs (ENV-only) |
+| `LOGS_MAX_BATCH_BYTES` | `LOGS_MAX_BATCH_BYTES` | Logging | int | `5242880` | Non | Oui | Taille décompressée maximale d'un envoi de logs ; au-delà, 413 (ENV-only) |
+| `LOGS_HOST_RATE` | `LOGS_HOST_RATE` | Logging | int | `500` | Non | Oui | Lignes par seconde acceptées par hôte ; au-delà, 429 (ENV-only) |
 | `LOG_LEVEL` | `LOG_LEVEL` | Logging | select | `info` | Non | Non | Niveau des logs (debug, info, warn, error) |
 | `LOG_FORMAT` | `LOG_FORMAT` | Logging | select | `json` | Non | Oui | Format des logs (json, text) |
 | `TRUSTED_PROXIES` | `TRUSTED_PROXIES` | Réseau | csv | `""` | Non | Non | CIDRs des reverse proxies autorisés |
@@ -184,7 +188,7 @@ Tous les endpoints sont sécurisés et strictement réservés au rôle `admin` :
         "has_conflict": false
       }
     ],
-    "total_params": 77,
+    "total_params": 81,
     "env_count": 12,
     "ui_count": 4,
     "default_count": 38,

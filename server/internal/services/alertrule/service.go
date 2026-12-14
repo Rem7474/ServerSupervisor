@@ -14,6 +14,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 )
 
 // Repository is the data-access port. *database.DB satisfies it structurally.
@@ -461,7 +462,7 @@ func validateAlertRuleMetricOperator(metric, operator string) error {
 	if !validAlertOperators[operator] {
 		return apperr.Validation("invalid operator").I18n(apperr.CodeInvalidOperator, nil)
 	}
-	if !validAlertMetrics[metric] {
+	if _, isLog := logdetect.MetricKey(metric); !validAlertMetrics[metric] && !isLog {
 		return apperr.Validation("invalid metric").I18n(apperr.CodeInvalidMetric, nil)
 	}
 	return nil

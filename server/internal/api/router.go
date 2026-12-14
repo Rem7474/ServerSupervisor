@@ -16,6 +16,7 @@ import (
 	"github.com/serversupervisor/server/internal/dispatch"
 	"github.com/serversupervisor/server/internal/events"
 	"github.com/serversupervisor/server/internal/handlers"
+	"github.com/serversupervisor/server/internal/logstore"
 	"github.com/serversupervisor/server/internal/metrics"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/networkview"
@@ -36,6 +37,8 @@ import (
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
+	"github.com/serversupervisor/server/internal/services/logdetect"
+	logssvc "github.com/serversupervisor/server/internal/services/logs"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
 	netpolicysvc "github.com/serversupervisor/server/internal/services/netpolicy"
 	networksvc "github.com/serversupervisor/server/internal/services/network"
@@ -137,6 +140,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		FetchProxmoxLogs: func(ctx context.Context, rule models.AlertRule) ([]string, time.Time) {
 			return alerts.FetchProxmoxAuthFailureLogs(ctx, db, rule)
 		},
+		LogDetectionRules: logDetectionRulesFor(cfg, db),
 	}), db)
 	settingsH := handlers.NewSettingsHandler(settingssvc.NewService(db, cfg, func() string {
 		return handlers.ResolveLatestAgentVersion(cfg)
@@ -155,6 +159,10 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
 	exposureH.Service().SetFirewallResolver(exposuresvc.NewPVEFirewallResolver(db))
 	agentH.SetExposureIngestor(exposureH.Service())
+	var logsH *handlers.LogsHandler
+	if cfg.LogsEnabled {
+		logsH = handlers.NewLogsHandler(logssvc.NewService(logstore.New(cfg.VictoriaLogsURL), cfg.LogsMaxBatchBytes, cfg.LogsHostRate), db)
+	}
 	agentH.AddCompletionListener(gitWebhookH)
 	agentH.AddCompletionListener(releaseTrackerH)
 	agentH.AddCompletionListener(runbookH)
@@ -196,7 +204,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerPublicStatusPageRoutes(r, statusPageH, statusPageRateLimiter)
 	registerMetricsRoute(r, cfg, db, wsH, notifHub)
 	registerWSRoutes(r, wsH, cfg)
-	registerAgentRoutes(r, db, cfg, agentH, wsH, agentRateLimiter)
+	registerAgentRoutes(r, db, cfg, agentH, logsH, wsH, agentRateLimiter)
 	registerOpenAPIRoute(r)
 
 	v1 := r.Group("/api/v1")
@@ -206,6 +214,10 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
 	registerExposureRoutes(v1, exposureH, db)
+	if logsH != nil {
+		registerLogsRoutes(v1, logsH, db)
+		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
+	}
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
 	registerDockerRoutes(v1, dockerH, systemH, networkH, agentH)
 	registerAPTRoutes(v1, aptH)
@@ -303,7 +315,7 @@ func registerWSRoutes(r *gin.Engine, h *ws.WSHandler, cfg *config.Config) {
 	g.GET("/notifications", h.NotificationStream)
 }
 
-func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *handlers.AgentHandler, wsH *ws.WSHandler, rl *IPRateLimiter) {
+func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *handlers.AgentHandler, logsH *handlers.LogsHandler, wsH *ws.WSHandler, rl *IPRateLimiter) {
 	g := r.Group("/api/agent")
 	g.Use(RateLimiterMiddleware(rl))
 	g.Use(APIKeyMiddleware(db, cfg))
@@ -313,6 +325,9 @@ func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *
 	g.POST("/apt-status", h.ReceiveAptStatus)
 	g.POST("/restic-status", h.ReceiveResticStatus)
 	g.POST("/audit", h.LogAuditAction)
+	if logsH != nil {
+		g.POST("/logs", logsH.ReceiveLogs)
+	}
 	// Optional low-latency command push channel — see ws.WSHandler.AgentChannel.
 	g.GET("/ws", wsH.AgentChannel)
 }
@@ -361,6 +376,28 @@ func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db 
 	g.GET("/exposure/summary", h.GetSummary)
 	g.POST("/exposure/findings/:id/ack", h.Acknowledge)
 	g.DELETE("/exposure/findings/:id/ack", h.Unacknowledge)
+}
+
+func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *database.DB) {
+	hostViewer := g.Group("/hosts/:id/logs")
+	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
+	hostViewer.GET("", h.HostLogs)
+
+	g.GET("/logs/search", h.SearchLogs)
+	g.GET("/logs/hits", h.LogHits)
+
+	admin := g.Group("/logs")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/status", h.Status)
+}
+
+func registerLogDetectionRoutes(g *gin.RouterGroup, h *handlers.LogDetectionHandler) {
+	admin := g.Group("/log-detection-rules")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("", h.List)
+	admin.POST("", h.Create)
+	admin.PUT("/:key", h.Update)
+	admin.DELETE("/:key", h.Delete)
 }
 
 func registerWebLogsRoutes(g *gin.RouterGroup, h *handlers.WebLogsHandler) {
@@ -863,4 +900,25 @@ func registerStaticFiles(r *gin.Engine) {
 		c.Header("Expires", "0")
 		c.File(spaIndexPath)
 	})
+}
+
+// logDetectionRulesFor lists enabled detection rules for the alert-rule
+// catalog, or nil when centralized logs are off (no counts would ever exist).
+func logDetectionRulesFor(cfg *config.Config, db *database.DB) func(ctx context.Context) []models.LogDetectionRule {
+	if !cfg.LogsEnabled {
+		return nil
+	}
+	return func(ctx context.Context) []models.LogDetectionRule {
+		all, err := db.ListLogDetectionRules(ctx)
+		if err != nil {
+			return nil
+		}
+		enabled := all[:0]
+		for _, r := range all {
+			if r.Enabled {
+				enabled = append(enabled, r)
+			}
+		}
+		return enabled
+	}
 }

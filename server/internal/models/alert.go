@@ -736,3 +736,17 @@ func (ar *AlertRule) Validate() error {
 
 	return nil
 }
+
+// LogDetectionRule is a LogsQL filter counted per host over a trailing
+// window. Alert rules consume it through the metric "log_detection:<Key>".
+type LogDetectionRule struct {
+	Key           string    `json:"key"`
+	Name          string    `json:"name"`
+	Description   string    `json:"description"`
+	Query         string    `json:"query"`
+	WindowSeconds int       `json:"window_seconds"`
+	Enabled       bool      `json:"enabled"`
+	Builtin       bool      `json:"builtin"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}

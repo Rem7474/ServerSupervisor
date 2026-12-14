@@ -9,7 +9,7 @@ import (
 
 // GetAgentAlertRuleCapabilities returns the agent (per-host) metric catalog.
 func (h *AlertRulesHandler) GetAgentAlertRuleCapabilities(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"metrics": h.svc.AgentCapabilities()})
+	c.JSON(http.StatusOK, gin.H{"metrics": h.svc.AgentCapabilities(c.Request.Context())})
 }
 
 // GetSyntheticAlertRuleCapabilities returns the synthetic-monitoring metric catalog.
