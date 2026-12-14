@@ -16,6 +16,9 @@ type EngineFuncs struct {
 	MatchRule          func(rule models.AlertRule, host models.Host, value float64) bool
 	BuildDockerTargets func(ctx context.Context, rule models.AlertRule) []models.Host
 	FetchProxmoxLogs   func(ctx context.Context, rule models.AlertRule) ([]string, time.Time)
+	// LogDetectionRules lists the enabled log detection rules offered as alert
+	// metrics; nil when centralized logs are disabled.
+	LogDetectionRules func(ctx context.Context) []models.LogDetectionRule
 }
 
 // TestRunInput is the payload for the preview endpoints (also reused for the
