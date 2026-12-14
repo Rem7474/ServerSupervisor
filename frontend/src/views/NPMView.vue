@@ -42,7 +42,7 @@
         <router-link
           v-for="c in expiringCerts"
           :key="c.id"
-          :to="`/monitoring/host/${c.id}`"
+          :to="`/monitoring/ssl/${c.ssl_certificate_id}`"
           class="badge text-decoration-none"
           :class="sslBadge(c.ssl_days_remaining)"
         >
@@ -230,7 +230,7 @@
                     </label>
                     <router-link
                       v-if="h.uptime_probe_id && h.uptime_status"
-                      :to="`/monitoring/host/${h.id}`"
+                      :to="`/monitoring/ssl/${h.ssl_certificate_id}`"
                       class="badge small text-decoration-none"
                       :class="uptimeBadge(h.uptime_status)"
                       :title="t('npm.viewUptimeProbeTooltip')"
@@ -259,7 +259,7 @@
                     </label>
                     <router-link
                       v-if="h.ssl_certificate_id && h.ssl_days_remaining !== null && h.ssl_days_remaining !== undefined"
-                      :to="`/monitoring/host/${h.id}`"
+                      :to="`/monitoring/ssl/${h.ssl_certificate_id}`"
                       class="badge small text-decoration-none"
                       :class="sslBadge(h.ssl_days_remaining)"
                       :title="t('npm.viewSslCertificateTooltip')"
@@ -325,11 +325,12 @@ const {
 } = useNPM()
 
 // Surfaces certificates about to expire in a banner instead of requiring a
-// full table scan — sorted most-urgent first.
+// full table scan — sorted most-urgent first. Hosts disabled in NPM are
+// skipped: their certificate is not served, so its expiry is not actionable.
 const expiringCerts = computed(() =>
   hosts.value
     .filter((h): h is typeof h & { ssl_days_remaining: number } =>
-      !!h.ssl_certificate_id && h.ssl_days_remaining != null && h.ssl_days_remaining <= 30)
+      h.npm_enabled && !!h.ssl_certificate_id && h.ssl_days_remaining != null && h.ssl_days_remaining <= 30)
     .sort((a, b) => a.ssl_days_remaining - b.ssl_days_remaining)
 )
 
