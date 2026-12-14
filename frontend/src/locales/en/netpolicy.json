@@ -29,7 +29,7 @@
   "syncNpm": "Sync NPM",
   "newFlow": "New flow",
   "npmStatus": "Last NPM sync: {at} — {created} created, {pending} pending, {removed} removed",
-  "npmUnresolved": "unknown address for {domains}",
+  "npmUnresolved": "unresolved: {domains}",
   "source": "Source",
   "destination": "Destination",
   "proto": "Protocol",

@@ -3,6 +3,7 @@ package netpolicy
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
 	"sort"
@@ -43,6 +44,7 @@ type NPMRepository interface {
 	ListNPMConnections(ctx context.Context) ([]models.NPMConnection, error)
 	ListNPMProxyHosts(ctx context.Context, connectionID string) ([]models.NPMProxyHost, error)
 	GetAllHosts(ctx context.Context) ([]models.Host, error)
+	GetNetworkTopologyConfig(ctx context.Context) (*models.NetworkTopologyConfig, error)
 }
 
 // NameResolver resolves a name to an address as a last resort. Nil disables
@@ -56,7 +58,7 @@ type NPMSyncResult struct {
 	Updated    int       `json:"updated"`
 	Removed    int       `json:"removed"`
 	Pending    int       `json:"pending"`
-	Unresolved []string  `json:"unresolved"` // domains whose backend or NPM address is unknown
+	Unresolved []string  `json:"unresolved"` // domains left out, each with the missing address
 }
 
 // npmState keeps the last result for the API.
@@ -142,8 +144,15 @@ func deriveNPMFlows(hosts []models.NPMProxyHost, npmAddr map[string]netip.Addr, 
 		domains := strings.Join(h.DomainNames, ", ")
 		src, srcOK := npmAddr[h.ConnectionID]
 		dst, dstOK := resolveBackend(h.ForwardHost)
-		if !srcOK || !dstOK || h.ForwardPort < 1 || h.ForwardPort > 65535 {
-			unresolved = append(unresolved, domains)
+		switch {
+		case !srcOK:
+			unresolved = append(unresolved, domains+" (adresse de NPM inconnue)")
+			continue
+		case !dstOK:
+			unresolved = append(unresolved, fmt.Sprintf("%s (backend « %s » introuvable)", domains, h.ForwardHost))
+			continue
+		case h.ForwardPort < 1 || h.ForwardPort > 65535:
+			unresolved = append(unresolved, fmt.Sprintf("%s (port %d invalide)", domains, h.ForwardPort))
 			continue
 		}
 		f := database.NetworkFlowRule{
@@ -218,12 +227,18 @@ func (s *Service) SyncNPM(ctx context.Context, a Actor) (*NPMSyncResult, error) 
 	for _, h := range hosts {
 		hostByID[h.ID] = h
 	}
+	// The reverse proxy declared in the topology settings is where NPM runs:
+	// the address of last resort for a connection that names neither a linked
+	// host nor an address literal.
+	topoAddr, topoOK := s.topologyProxyAddress(ctx, hostByID)
 	for _, c := range conns {
 		if !c.Enabled {
 			continue
 		}
 		if a, ok := npmAddress(c, hostByID); ok {
 			npmAddr[c.ID] = a
+		} else if topoOK {
+			npmAddr[c.ID] = topoAddr
 		}
 		ph, err := s.npm.ListNPMProxyHosts(ctx, c.ID)
 		if err != nil {
@@ -328,6 +343,24 @@ func (s *Service) SyncNPM(ctx context.Context, a Actor) (*NPMSyncResult, error) 
 	return res, nil
 }
 
+// topologyProxyAddress is the address of the reverse proxy configured for the
+// network topology: its linked host's address, else the address typed there.
+func (s *Service) topologyProxyAddress(ctx context.Context, hosts map[string]models.Host) (netip.Addr, bool) {
+	cfg, err := s.npm.GetNetworkTopologyConfig(ctx)
+	if err != nil || cfg == nil {
+		return netip.Addr{}, false
+	}
+	if h, ok := hosts[cfg.RootHostID]; ok {
+		if a, err := netip.ParseAddr(h.IPAddress); err == nil {
+			return a, true
+		}
+	}
+	if a, err := netip.ParseAddr(strings.TrimSpace(cfg.RootIP)); err == nil {
+		return a, true
+	}
+	return netip.Addr{}, false
+}
+
 // npmAddress is the address NPM connects from: its linked host's address, or
 // the API URL when that is an address literal.
 func npmAddress(c models.NPMConnection, hosts map[string]models.Host) (netip.Addr, bool) {
@@ -364,4 +397,24 @@ func (s *Service) AutoSyncNPM(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// DNSResolver resolves a backend name through the system resolver, IPv4 first.
+// It is the last resort for a proxy host that points at a name no known host,
+// guest or container carries.
+func DNSResolver() NameResolver {
+	return func(ctx context.Context, name string) (netip.Addr, bool) {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", name)
+		if err != nil {
+			return netip.Addr{}, false
+		}
+		for _, a := range addrs {
+			if a = a.Unmap(); a.Is4() {
+				return a, true
+			}
+		}
+		return netip.Addr{}, false
+	}
 }
