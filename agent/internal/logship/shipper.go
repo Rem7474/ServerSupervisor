@@ -1,0 +1,145 @@
+package logship
+
+import (
+	"context"
+	"log/slog"
+	"time"
+)
+
+// PostResult is what the server answered to one upload.
+type PostResult struct {
+	Status     int
+	RetryAfter time.Duration
+}
+
+// Poster uploads one gzip NDJSON batch. A non-nil error means no HTTP answer.
+type Poster interface {
+	PostLogs(ctx context.Context, gz []byte) (PostResult, error)
+}
+
+// Shipper batches lines into the spool and uploads spooled segments in order.
+type Shipper struct {
+	Spool      *Spool
+	Poster     Poster
+	FlushEvery time.Duration // default 5 s
+	FlushBytes int           // default 1 MiB
+	// DisabledPause is how long to stay quiet after a 404 (logs disabled on the
+	// server). Default 10 min.
+	DisabledPause time.Duration
+}
+
+// Batch consumes lines until ctx ends, writing a segment every FlushEvery or
+// FlushBytes, and flushes what is pending on shutdown.
+func (s *Shipper) Batch(ctx context.Context, in <-chan Line) {
+	every, maxBytes := s.FlushEvery, s.FlushBytes
+	if every <= 0 {
+		every = 5 * time.Second
+	}
+	if maxBytes <= 0 {
+		maxBytes = 1 << 20
+	}
+	var (
+		lines   [][]byte
+		size    int
+		cursors = map[string]string{}
+	)
+	flush := func() {
+		if len(lines) == 0 {
+			return
+		}
+		if _, err := s.Spool.Append(lines, cursors); err != nil {
+			slog.Warn("log spool write failed", "err", err)
+		}
+		lines, size, cursors = nil, 0, map[string]string{}
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case l, ok := <-in:
+			if !ok {
+				flush()
+				return
+			}
+			lines = append(lines, l.JSON)
+			size += len(l.JSON)
+			if l.Cursor != "" {
+				cursors[l.Source] = l.Cursor
+			}
+			if size >= maxBytes {
+				flush()
+			}
+		case <-t.C:
+			flush()
+		case <-ctx.Done():
+			flush()
+			return
+		}
+	}
+}
+
+// Upload sends spooled segments oldest-first. Only a 204 acknowledges a segment
+// (and moves its cursors); anything else leaves it for the next attempt.
+func (s *Shipper) Upload(ctx context.Context) {
+	pause := s.DisabledPause
+	if pause <= 0 {
+		pause = 10 * time.Minute
+	}
+	backoff := time.Second
+	wait := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	for ctx.Err() == nil {
+		seg, err := s.Spool.Oldest()
+		if err != nil {
+			slog.Warn("log spool read failed", "err", err)
+		}
+		if seg == nil {
+			if !wait(time.Second) {
+				return
+			}
+			continue
+		}
+		res, err := s.Poster.PostLogs(ctx, seg.Data)
+		switch {
+		case err != nil:
+			slog.Warn("log upload failed", "err", err)
+		case res.Status == 204:
+			if err := s.Spool.Ack(seg); err != nil {
+				slog.Warn("log spool ack failed", "err", err)
+			}
+			backoff = time.Second
+			continue
+		case res.Status == 413 || res.Status == 400:
+			// Never going to be accepted as is: drop it so the pipe moves on.
+			slog.Warn("server rejected a log batch, dropping it", "status", res.Status)
+			_ = s.Spool.Discard(seg)
+			continue
+		case res.Status == 404:
+			slog.Warn("centralized logs are not enabled on the server, pausing uploads", "pause", pause)
+			if !wait(pause) {
+				return
+			}
+			continue
+		default:
+			slog.Warn("log upload deferred", "status", res.Status)
+			if res.RetryAfter > 0 {
+				if !wait(res.RetryAfter) {
+					return
+				}
+				continue
+			}
+		}
+		if !wait(backoff) {
+			return
+		}
+		if backoff < time.Minute {
+			backoff *= 2
+		}
+	}
+}
