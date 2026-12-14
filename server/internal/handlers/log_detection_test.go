@@ -14,7 +14,7 @@ import (
 )
 
 type detectionRepo struct {
-	rules   map[string]models.LogDetectionRule
+	rules map[string]models.LogDetectionRule
 }
 
 func (r *detectionRepo) ListLogDetectionRules(context.Context) ([]models.LogDetectionRule, error) {
