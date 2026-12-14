@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/lib/pq"
+
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -124,4 +126,28 @@ func (db *DB) LogDetectionCount(ctx context.Context, key, hostID string) (count 
 		return 0, true, nil
 	}
 	return count, err == nil, err
+}
+
+// TouchHostLogActivity records that these hosts had logs stored right now.
+// Ids that are not registered hosts are ignored.
+func (db *DB) TouchHostLogActivity(ctx context.Context, hostIDs []string) error {
+	if len(hostIDs) == 0 {
+		return nil
+	}
+	_, err := db.conn.ExecContext(ctx, `
+		INSERT INTO host_log_activity (host_id, last_seen)
+		SELECT id, NOW() FROM hosts WHERE id = ANY($1)
+		ON CONFLICT (host_id) DO UPDATE SET last_seen = EXCLUDED.last_seen`, pq.Array(hostIDs))
+	return err
+}
+
+// HostLogSilenceSeconds returns how long ago the host last had a log line
+// stored. ok=false when it never has (a host that never shipped logs is not
+// "silent", it is not shipping).
+func (db *DB) HostLogSilenceSeconds(ctx context.Context, hostID string) (seconds float64, ok bool, err error) {
+	err = db.conn.QueryRowContext(ctx, `SELECT EXTRACT(EPOCH FROM (NOW() - last_seen)) FROM host_log_activity WHERE host_id=$1`, hostID).Scan(&seconds)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return seconds, err == nil, err
 }

@@ -29,6 +29,16 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 		return float64(n), true
 	}
 
+	if rule.Metric == logdetect.SilenceMetric {
+		// Seconds since the host last had a log stored; unknown for a host
+		// that has never shipped logs.
+		secs, known, err := db.HostLogSilenceSeconds(ctx, host.ID)
+		if err != nil || !known {
+			return 0, false
+		}
+		return secs, true
+	}
+
 	switch rule.Metric {
 	case "status_offline":
 		if rule.DurationSeconds > 0 && now.Sub(host.LastSeen) < duration {

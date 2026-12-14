@@ -76,3 +76,27 @@ func TestReplaceLogDetectionCounts(t *testing.T) {
 		t.Fatal("a rule never evaluated must stay unknown")
 	}
 }
+
+func TestHostLogActivity(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+	if err := db.RegisterHost(ctx, &models.Host{ID: "a", Name: "a", Hostname: "a", Status: "online"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := db.HostLogSilenceSeconds(ctx, "a"); err != nil || ok {
+		t.Fatalf("a host that never shipped logs must be unknown, got ok=%v err=%v", ok, err)
+	}
+	if err := db.TouchHostLogActivity(ctx, []string{"a", "not-a-host"}); err != nil {
+		t.Fatalf("unregistered ids must be ignored: %v", err)
+	}
+	if err := db.TouchHostLogActivity(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE host_log_activity SET last_seen = NOW() - INTERVAL '10 minutes' WHERE host_id='a'`); err != nil {
+		t.Fatal(err)
+	}
+	secs, ok, err := db.HostLogSilenceSeconds(ctx, "a")
+	if err != nil || !ok || secs < 590 || secs > 700 {
+		t.Fatalf("silence = %v ok=%v err=%v, want about 600", secs, ok, err)
+	}
+}

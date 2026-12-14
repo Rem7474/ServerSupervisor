@@ -23,7 +23,10 @@ func (s *Service) logDetectionMetrics(ctx context.Context) []models.AlertMetricC
 	if s.engine.LogDetectionRules == nil {
 		return nil
 	}
-	var out []models.AlertMetricCapability
+	out := []models.AlertMetricCapability{{
+		Metric: logdetect.SilenceMetric, Label: "Logs — hôte silencieux", Unit: "s", Icon: "\U0001f910",
+		BadgeClass: "bg-purple-lt text-purple", SupportsThreshold: true, SupportsHostFilter: true,
+	}}
 	for _, r := range s.engine.LogDetectionRules(ctx) {
 		out = append(out, models.AlertMetricCapability{
 			Metric: logdetect.MetricPrefix + r.Key, Label: "Logs — " + r.Name, Unit: "", Icon: "\U0001f4dc",
@@ -166,7 +169,7 @@ func filterMetricsByCollectors(all []models.AlertMetricCapability, collectors ma
 	}
 	var filtered []models.AlertMetricCapability
 	for _, metric := range all {
-		if _, isLog := logdetect.MetricKey(metric.Metric); isLog || alwaysAvailable[metric.Metric] {
+		if _, isLog := logdetect.MetricKey(metric.Metric); isLog || metric.Metric == logdetect.SilenceMetric || alwaysAvailable[metric.Metric] {
 			filtered = append(filtered, metric)
 			continue
 		}

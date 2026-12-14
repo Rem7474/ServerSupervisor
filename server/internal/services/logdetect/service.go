@@ -19,6 +19,13 @@ import (
 // MetricPrefix is the alert metric namespace served by this package.
 const MetricPrefix = "log_detection:"
 
+// SilenceMetric is the alert metric giving, per host, the seconds since its
+// last stored log line.
+const SilenceMetric = "log_silence_seconds"
+
+// activityWindow is how far back a stored line proves a host is shipping.
+const activityWindow = 2 * time.Minute
+
 var keyPattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 
 // Repository is the data-access port. *database.DB satisfies it structurally.
@@ -29,6 +36,7 @@ type Repository interface {
 	UpdateLogDetectionRule(ctx context.Context, r models.LogDetectionRule) (bool, error)
 	DeleteLogDetectionRule(ctx context.Context, key string) (bool, error)
 	ReplaceLogDetectionCounts(ctx context.Context, key string, counts map[string]int64) error
+	TouchHostLogActivity(ctx context.Context, hostIDs []string) error
 }
 
 // Service holds the detection use-cases.
@@ -107,6 +115,7 @@ func (s *Service) Delete(ctx context.Context, key string) error {
 // EvaluateAll refreshes the per-host counts of every enabled rule. A rule whose
 // query fails keeps its previous counts, and the others are still evaluated.
 func (s *Service) EvaluateAll(ctx context.Context) {
+	s.refreshActivity(ctx)
 	rules, err := s.repo.ListLogDetectionRules(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "log detection: list rules", slog.Any("err", err))
@@ -126,5 +135,24 @@ func (s *Service) EvaluateAll(ctx context.Context) {
 		if err := s.repo.ReplaceLogDetectionCounts(ctx, r.Key, counts); err != nil {
 			slog.ErrorContext(ctx, "log detection: store counts", slog.String("rule", r.Key), slog.Any("err", err))
 		}
+	}
+}
+
+// refreshActivity stamps every host that has a line stored in the last couple
+// of minutes, which is what the silence metric measures from.
+func (s *Service) refreshActivity(ctx context.Context) {
+	qctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	counts, err := s.store.CountBy(qctx, "*", "host_id", activityWindow)
+	if err != nil {
+		slog.WarnContext(ctx, "log detection: activity scan failed", slog.Any("err", err))
+		return
+	}
+	hosts := make([]string, 0, len(counts))
+	for h := range counts {
+		hosts = append(hosts, h)
+	}
+	if err := s.repo.TouchHostLogActivity(ctx, hosts); err != nil {
+		slog.ErrorContext(ctx, "log detection: store activity", slog.Any("err", err))
 	}
 }

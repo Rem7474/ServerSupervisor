@@ -30,6 +30,13 @@ func TestAgentCapabilitiesOfferEnabledLogDetectionRules(t *testing.T) {
 			t.Errorf("%s offered but invalid: %v", m.Metric, err)
 		}
 	}
+	silence := false
+	for _, m := range svc.AgentCapabilities(ctx) {
+		silence = silence || m.Metric == "log_silence_seconds"
+	}
+	if !silence {
+		t.Fatal("the silent-host metric must be offered when logs are enabled")
+	}
 	if found == nil || !found.SupportsThreshold || !found.SupportsHostFilter {
 		t.Fatalf("detection metric missing or mis-flagged: %+v", found)
 	}

@@ -39,3 +39,22 @@ func TestGetMetricValue_LogDetection(t *testing.T) {
 		t.Fatal("an unknown detection rule must read as unknown")
 	}
 }
+
+func TestGetMetricValue_LogSilence(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+	host := models.Host{ID: "h1", Name: "h1", Hostname: "h1", Status: "online"}
+	if err := db.RegisterHost(ctx, &host); err != nil {
+		t.Fatal(err)
+	}
+	rule := models.AlertRule{SourceType: models.AlertSourceAgent, Metric: "log_silence_seconds", Operator: ">", Enabled: true}
+	if _, ok := alerts.GetMetricValue(ctx, db, host, rule); ok {
+		t.Fatal("a host that never shipped logs must not read as silent")
+	}
+	if err := db.TouchHostLogActivity(ctx, []string{"h1"}); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := alerts.GetMetricValue(ctx, db, host, rule); !ok || v < 0 || v > 30 {
+		t.Fatalf("fresh activity = %v ok=%v, want a few seconds", v, ok)
+	}
+}
