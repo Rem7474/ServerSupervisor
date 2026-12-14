@@ -373,6 +373,22 @@
     "THREAT_THRESHOLD_CRITICAL": {
       "label": "Threat threshold: Critical",
       "description": "Total score above which an IP address is classified as a critical threat."
+    },
+    "LOGS_ENABLED": {
+      "label": "Centralised logs",
+      "description": "Enables log intake from agents (POST /api/agent/logs) and log search. Requires a reachable VictoriaLogs service. ENV-only."
+    },
+    "VICTORIALOGS_URL": {
+      "label": "VictoriaLogs URL",
+      "description": "Internal VictoriaLogs address, never exposed to browsers or agents. ENV-only."
+    },
+    "LOGS_MAX_BATCH_BYTES": {
+      "label": "Maximum log batch size",
+      "description": "Decompressed bytes accepted per agent upload; the server answers 413 beyond it. ENV-only."
+    },
+    "LOGS_HOST_RATE": {
+      "label": "Per-host log rate",
+      "description": "Lines per second accepted continuously per host; the server answers 429 beyond it and the agent retries. ENV-only."
     }
   }
 }

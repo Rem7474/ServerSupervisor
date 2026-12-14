@@ -147,5 +147,10 @@
   "ALERT_TARGET_TYPE_INVALID": "invalid target type {type} (allowed: host, all, group, tag)",
   "ALERT_SYNTHETIC_METRIC_REQUIRED": "the metric {metric} is not a synthetic monitoring metric",
   "EXPOSURE_FINDING_NOT_FOUND": "exposure finding not found or already resolved",
-  "EXPOSURE_ACK_REASON_MISSING": "a reason is required to acknowledge a finding"
+  "EXPOSURE_ACK_REASON_MISSING": "a reason is required to acknowledge a finding",
+  "LOGS_UNAVAILABLE": "the log store is unavailable",
+  "LOG_DETECTION_NOT_FOUND": "log detection rule not found",
+  "LOG_DETECTION_KEY_TAKEN": "a detection rule with this key already exists",
+  "LOG_DETECTION_INVALID": "invalid detection rule (key: lowercase letters, digits, _ ; name and query required; window 60–86400 s)",
+  "LOG_DETECTION_BUILTIN": "a built-in rule cannot be deleted, only disabled"
 }

@@ -285,6 +285,10 @@
             </div>
           </template>
 
+          <template #logs>
+            <LogViewer :host-id="hostId" />
+          </template>
+
           <template #automation>
             <ul class="nav nav-pills mb-3">
               <li class="nav-item">
@@ -462,6 +466,7 @@ import HostSecurityTab from '../components/host/HostSecurityTab.vue'
 import HostPermissionModal from '../components/host/HostPermissionModal.vue'
 import HostEditForm from '../components/host/HostEditForm.vue'
 import HostExposureTab from '../components/host/HostExposureTab.vue'
+import LogViewer from '../components/logs/LogViewer.vue'
 import HostSystemTab from '../components/host/HostSystemTab.vue'
 import HostTasksTab from '../components/host/HostTasksTab.vue'
 import HostCustomTasksTab from '../components/host/HostCustomTasksTab.vue'
