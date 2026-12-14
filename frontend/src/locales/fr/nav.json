@@ -30,6 +30,7 @@
     "security": {
       "label": "Sécurité",
       "items": {
+        "exposure": "Exposition réseau",
         "webThreats": "Menaces web",
         "webStats": "Stats web"
       }

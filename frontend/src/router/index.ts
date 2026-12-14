@@ -58,6 +58,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/exposure',
+    name: 'Exposure',
+    component: () => import('../views/ExposureView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/apt',
     name: 'APT',
     component: () => import('../views/AptView.vue'),

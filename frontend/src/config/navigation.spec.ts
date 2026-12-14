@@ -58,13 +58,15 @@ describe('visibleSidebarNav', () => {
     expect(new Set(sidebarRoutes)).toEqual(new Set(sectionRoutes))
   })
 
-  it('hides Security & Admin for operators and viewers while keeping Commands operator-only', () => {
+  it('limits Security & Admin to Exposure for operators and viewers while keeping Commands operator-only', () => {
     const operatorNav = visibleSidebarNav(authFor('operator'), passthroughT)
-    expect(operatorNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure'])
+    expect(operatorNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure', 'securityAdmin'])
+    expect(operatorNav.groups.find((g) => g.key === 'securityAdmin')?.items.map((i) => i.to)).toEqual(['/exposure'])
     expect(operatorNav.groups.find((g) => g.key === 'hosts')?.items.map((i) => i.to)).toContain('/audit?tab=commands')
 
     const viewerNav = visibleSidebarNav(authFor('viewer'), passthroughT)
-    expect(viewerNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure'])
+    expect(viewerNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure', 'securityAdmin'])
+    expect(viewerNav.groups.find((g) => g.key === 'securityAdmin')?.items.map((i) => i.to)).toEqual(['/exposure'])
     expect(viewerNav.groups.find((g) => g.key === 'hosts')?.items.map((i) => i.to)).not.toContain('/audit?tab=commands')
   })
 })

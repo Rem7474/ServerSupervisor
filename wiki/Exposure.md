@@ -57,6 +57,16 @@ supprimé quand le constat se résout puis revient.
 | `GET /exposure/findings` | constats de tous les hôtes autorisés pour l'utilisateur |
 | `GET /exposure/summary` | nombre de constats ouverts non acquittés par sévérité |
 
+## Interface
+
+- **Sécurité › Exposition réseau** (`/exposure`) : compteurs par sévérité (un clic filtre), liste
+  des constats de tous les hôtes accessibles, acquittement avec raison obligatoire (Operator+ sur
+  l'hôte) et ré-armement.
+- **Fiche hôte › Réseau › Exposition** : trois sections — *Constats* de l'hôte, *Surface*
+  (sockets en écoute, daemon Docker, politique SSH) et *Domaines publics* (corrélation NPM).
+- **Tableau de bord** : une carte résume les constats ouverts par sévérité ; elle disparaît
+  quand il n'y en a aucun.
+
 ## Alertes
 
 Deux métriques d'alerte agent, utilisables dans une règle, un modèle de règle, un groupe ou un
