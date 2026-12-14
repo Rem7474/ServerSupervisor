@@ -140,6 +140,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		FetchProxmoxLogs: func(ctx context.Context, rule models.AlertRule) ([]string, time.Time) {
 			return alerts.FetchProxmoxAuthFailureLogs(ctx, db, rule)
 		},
+		LogDetectionRules: logDetectionRulesFor(cfg, db),
 	}), db)
 	settingsH := handlers.NewSettingsHandler(settingssvc.NewService(db, cfg, func() string {
 		return handlers.ResolveLatestAgentVersion(cfg)
@@ -899,4 +900,25 @@ func registerStaticFiles(r *gin.Engine) {
 		c.Header("Expires", "0")
 		c.File(spaIndexPath)
 	})
+}
+
+// logDetectionRulesFor lists enabled detection rules for the alert-rule
+// catalog, or nil when centralized logs are off (no counts would ever exist).
+func logDetectionRulesFor(cfg *config.Config, db *database.DB) func(ctx context.Context) []models.LogDetectionRule {
+	if !cfg.LogsEnabled {
+		return nil
+	}
+	return func(ctx context.Context) []models.LogDetectionRule {
+		all, err := db.ListLogDetectionRules(ctx)
+		if err != nil {
+			return nil
+		}
+		enabled := all[:0]
+		for _, r := range all {
+			if r.Enabled {
+				enabled = append(enabled, r)
+			}
+		}
+		return enabled
+	}
 }
