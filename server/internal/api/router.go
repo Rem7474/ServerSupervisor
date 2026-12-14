@@ -37,6 +37,7 @@ import (
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 	logssvc "github.com/serversupervisor/server/internal/services/logs"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
 	netpolicysvc "github.com/serversupervisor/server/internal/services/netpolicy"
@@ -214,6 +215,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerExposureRoutes(v1, exposureH, db)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH, db)
+		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
 	}
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
 	registerDockerRoutes(v1, dockerH, systemH, networkH, agentH)
@@ -386,6 +388,15 @@ func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *databas
 	admin := g.Group("/logs")
 	admin.Use(AdminOnlyMiddleware())
 	admin.GET("/status", h.Status)
+}
+
+func registerLogDetectionRoutes(g *gin.RouterGroup, h *handlers.LogDetectionHandler) {
+	admin := g.Group("/log-detection-rules")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("", h.List)
+	admin.POST("", h.Create)
+	admin.PUT("/:key", h.Update)
+	admin.DELETE("/:key", h.Delete)
 }
 
 func registerWebLogsRoutes(g *gin.RouterGroup, h *handlers.WebLogsHandler) {
