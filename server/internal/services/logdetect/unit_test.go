@@ -14,6 +14,7 @@ type fakeRepo struct {
 	rules    []models.LogDetectionRule
 	stored   map[string]map[string]int64
 	storeErr error
+	touched  []string
 }
 
 func (f *fakeRepo) ListLogDetectionRules(context.Context) ([]models.LogDetectionRule, error) {
@@ -34,6 +35,10 @@ func (f *fakeRepo) UpdateLogDetectionRule(context.Context, models.LogDetectionRu
 	return true, nil
 }
 func (f *fakeRepo) DeleteLogDetectionRule(context.Context, string) (bool, error) { return true, nil }
+func (f *fakeRepo) TouchHostLogActivity(_ context.Context, ids []string) error {
+	f.touched = ids
+	return nil
+}
 func (f *fakeRepo) ReplaceLogDetectionCounts(_ context.Context, key string, c map[string]int64) error {
 	if f.storeErr != nil {
 		return f.storeErr
@@ -58,6 +63,9 @@ func (s *fakeStore) CountBy(_ context.Context, query, field string, w time.Durat
 	if query == s.failFor {
 		return nil, logstore.ErrUnavailable
 	}
+	if query == "*" {
+		return map[string]int64{"h1": 4, "h2": 1}, nil
+	}
 	if field != "host_id" {
 		return nil, errors.New("rules must be counted per host")
 	}
@@ -73,6 +81,10 @@ func TestEvaluateAllSkipsDisabledAndSurvivesAFailingRule(t *testing.T) {
 	store := &fakeStore{failFor: "q-bad"}
 	NewService(repo, store).EvaluateAll(context.Background())
 
+	if len(repo.touched) != 2 {
+		t.Errorf("hosts with recent lines = %v, want both stamped as active", repo.touched)
+	}
+	store.asked = store.asked[1:] // the first query is the activity scan
 	if len(store.asked) != 2 {
 		t.Fatalf("asked %v: the disabled rule must not be queried", store.asked)
 	}
@@ -91,7 +103,7 @@ func TestEvaluateAllKeepsGoingWhenStoringFails(t *testing.T) {
 	}
 	store := &fakeStore{}
 	NewService(repo, store).EvaluateAll(context.Background())
-	if len(store.asked) != 2 {
+	if len(store.asked) != 3 { // activity scan + two rules
 		t.Fatalf("asked %v, want both rules evaluated despite the storage error", store.asked)
 	}
 }

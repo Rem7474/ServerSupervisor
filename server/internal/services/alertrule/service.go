@@ -462,7 +462,7 @@ func validateAlertRuleMetricOperator(metric, operator string) error {
 	if !validAlertOperators[operator] {
 		return apperr.Validation("invalid operator").I18n(apperr.CodeInvalidOperator, nil)
 	}
-	if _, isLog := logdetect.MetricKey(metric); !validAlertMetrics[metric] && !isLog {
+	if _, isLog := logdetect.MetricKey(metric); !validAlertMetrics[metric] && !isLog && metric != logdetect.SilenceMetric {
 		return apperr.Validation("invalid metric").I18n(apperr.CodeInvalidMetric, nil)
 	}
 	return nil

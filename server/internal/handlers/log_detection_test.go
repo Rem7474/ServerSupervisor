@@ -116,3 +116,5 @@ func TestLogDetectionHandlerRejectsInvalidInput(t *testing.T) {
 		t.Errorf("update with a bad body -> %d, want 400", w.Code)
 	}
 }
+
+func (r *detectionRepo) TouchHostLogActivity(context.Context, []string) error { return nil }
