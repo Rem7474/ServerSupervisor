@@ -92,12 +92,17 @@ describe('NetworkPolicyView', () => {
     api.getHosts.mockResolvedValue({ data: [{ id: 'h1', name: 'wiki', ip_address: '192.168.1.100' }] })
     seed({ flows: [flow('f1', { src_kind: 'ip', src_ref: '192.168.1.100', dst_kind: 'ip', dst_ref: '192.168.1.212', origin: 'npm' }),
       flow('f2', { src_kind: 'ip', src_ref: '192.168.1.100', dst_kind: 'ip', dst_ref: '192.168.1.250' })] })
-    api.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [{ name: 'coder-ct', ip_addresses: ['192.168.1.212'] }], npm_hosts: [] } })
+    api.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [{ guest_id: 'g1', name: 'coder-ct', ip_addresses: ['192.168.1.212'] }], npm_hosts: [] } })
     const w = mount(NetworkPolicyView, mountOpts)
     await flushPromises()
     await w.find('[data-test="tab-flows"]').trigger('click')
     expect(w.find('[data-test="flow-f1"]').text()).toContain('192.168.1.100 · wiki')
     expect(w.find('[data-test="flow-f1"]').text()).toContain('192.168.1.212 · coder-ct')
+    // Each name links to its own page and says where it comes from.
+    const links = w.find('[data-test="flow-f1"]').findAll('a')
+    expect(links.map((l) => l.attributes('href'))).toEqual(['/hosts/h1', '/proxmox/guests/g1'])
+    expect(links.map((l) => l.attributes('title'))).toEqual(['Hôte ServerSupervisor', 'Invité Proxmox'])
+    expect(w.find('[data-test="flow-f2"]').findAll('a')).toHaveLength(1) // only its source is known
     // An address nobody owns stays bare.
     expect(w.find('[data-test="flow-f2"]').text()).toContain('192.168.1.250')
     expect(w.find('[data-test="flow-f2"]').text()).not.toContain('192.168.1.250 ·')

@@ -26,6 +26,8 @@
   "create": "Create",
   "cancel": "Cancel",
   "flowsTitle": "Allowed flows",
+  "ownerHost": "ServerSupervisor host",
+  "ownerProxmox": "Proxmox guest",
   "syncNpm": "Sync NPM",
   "newFlow": "New flow",
   "npmStatus": "Last NPM sync: {at} — {created} created, {pending} pending, {removed} removed",
