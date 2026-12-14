@@ -26,6 +26,7 @@ import { statusPageApi } from './statusPage'
 import { apiKeysApi } from './apiKeys'
 import { hostGroupsApi } from './hostGroups'
 import { discoveryApi } from './discovery'
+import { exposureApi } from './exposure'
 import { netPolicyApi } from './netpolicy'
 
 // Re-export shared helpers/types so `import api, { getApiErrorMessage } from '../api'`
@@ -61,5 +62,6 @@ export default {
   ...apiKeysApi,
   ...hostGroupsApi,
   ...discoveryApi,
+  ...exposureApi,
   ...netPolicyApi,
 }

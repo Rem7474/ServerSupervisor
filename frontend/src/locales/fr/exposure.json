@@ -1,0 +1,68 @@
+{
+  "title": "Exposition réseau",
+  "subtitle": "Surface d'attaque passive des hôtes : sockets en écoute, daemon Docker, politique SSH.",
+  "dashboardTitle": "Exposition réseau",
+  "viewAll": "Tout voir",
+  "findingsTitle": "Constats d'exposition",
+  "loadError": "Impossible de charger les constats d'exposition",
+  "noFindings": "Aucun constat d'exposition.",
+  "noSurface": "Aucune donnée d'exposition remontée par l'agent pour cet hôte.",
+  "notDetected": "Non détecté",
+  "socketOnly": "Socket unix uniquement",
+  "tcpWithTls": "TCP + TLS",
+  "tcpNoTls": "TCP sans TLS",
+  "dockerDaemon": "Daemon Docker",
+  "sshd": "Serveur SSH",
+  "sshPasswordAuth": "Authentification par mot de passe",
+  "listeners": "Sockets en écoute",
+  "onlyPublic": "Exposés uniquement",
+  "noListeners": "Aucun socket à afficher",
+  "truncated": "Liste tronquée : seuls les sockets les plus exposés sont affichés.",
+  "yes": "oui",
+  "no": "non",
+  "colSeverity": "Sévérité",
+  "colHost": "Hôte",
+  "colFinding": "Constat",
+  "colSince": "Depuis",
+  "colStatus": "Statut",
+  "colPort": "Port",
+  "colBind": "Adresse",
+  "colScope": "Portée",
+  "colProcess": "Processus",
+  "colFirstSeen": "Vu pour la première fois",
+  "acknowledge": "Acquitter",
+  "unacknowledge": "Réarmer",
+  "confirmAck": "Confirmer",
+  "acknowledged": "Acquitté",
+  "resolved": "Résolu",
+  "reasonPlaceholder": "Raison de l'acquittement (obligatoire)",
+  "severity": {
+    "critical": "Critique",
+    "high": "Élevée",
+    "medium": "Moyenne",
+    "low": "Faible"
+  },
+  "status": {
+    "open": "Ouverts",
+    "resolved": "Résolus",
+    "all": "Tous"
+  },
+  "scope": {
+    "any": "Toutes interfaces",
+    "specific": "Interface précise",
+    "loopback": "Local uniquement"
+  },
+  "sections": {
+    "findings": "Constats",
+    "surface": "Surface",
+    "domains": "Domaines publics"
+  },
+  "rules": {
+    "docker_api_plain_tcp": "API Docker exposée en TCP sans TLS",
+    "sensitive_port_exposed": "Port sensible exposé",
+    "admin_ui_exposed": "Interface d'administration exposée",
+    "ssh_password_auth": "SSH : authentification par mot de passe activée",
+    "ssh_root_password": "SSH : connexion root par mot de passe autorisée",
+    "new_listener": "Nouveau socket en écoute"
+  }
+}

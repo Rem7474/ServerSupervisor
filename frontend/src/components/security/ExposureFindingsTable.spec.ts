@@ -1,0 +1,69 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { setLocale } from '../../i18n'
+import ExposureFindingsTable from './ExposureFindingsTable.vue'
+import type { ExposureFinding } from '../../types/generated'
+
+const finding = (over: Partial<ExposureFinding> = {}): ExposureFinding => ({
+  id: 7, host_id: 'h1', host_name: 'srv', rule_key: 'sensitive_port_exposed', subject: 'tcp/5432',
+  severity: 'high', evidence: { proto: 'tcp', port: 5432, bind_ip: '0.0.0.0' },
+  first_seen: '2026-01-01T00:00:00Z', last_seen: '2026-01-02T00:00:00Z', ...over,
+})
+
+const mountTable = (props: { findings: ExposureFinding[]; showHost?: boolean; canAck?: boolean; busy?: boolean }) =>
+  mount(ExposureFindingsTable, { props, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+
+beforeEach(() => setLocale('fr'))
+
+describe('ExposureFindingsTable', () => {
+  it('shows the empty state without findings', () => {
+    const w = mountTable({ findings: [] })
+    expect(w.find('[data-test="no-findings"]').exists()).toBe(true)
+  })
+
+  it('renders the rule title, evidence and the host column only when asked', () => {
+    const w = mountTable({ findings: [finding()], showHost: true })
+    expect(w.text()).toContain('Port sensible exposé')
+    expect(w.text()).toContain('tcp/5432')
+    expect(w.text()).toContain('srv')
+    expect(mountTable({ findings: [finding()] }).text()).not.toContain('srv')
+  })
+
+  it('does not offer acknowledgement when the user cannot manage', () => {
+    const w = mountTable({ findings: [finding()], canAck: false })
+    expect(w.find('[data-test="ack-open"]').exists()).toBe(false)
+  })
+
+  it('requires a non-blank reason before emitting ack', async () => {
+    const w = mountTable({ findings: [finding()], canAck: true })
+    await w.find('[data-test="ack-open"]').trigger('click')
+    const confirm = w.find('[data-test="ack-confirm"]')
+    expect(confirm.attributes('disabled')).toBeDefined()
+    await w.find('[data-test="ack-reason"]').setValue('  bastion interne ')
+    expect(w.find('[data-test="ack-confirm"]').attributes('disabled')).toBeUndefined()
+    await w.find(`[data-test="ack-form-7"] form`).trigger('submit')
+    expect(w.emitted('ack')?.[0]).toEqual([7, 'bastion interne'])
+    expect(w.find('[data-test="ack-form-7"]').exists()).toBe(false)
+  })
+
+  it('shows who acknowledged and offers re-arming, not acknowledging', async () => {
+    const w = mountTable({
+      findings: [finding({ acknowledged_at: '2026-01-03T00:00:00Z', acknowledged_by: 'alice', ack_reason: 'ok' })],
+      canAck: true,
+    })
+    expect(w.find('[data-test="ack-info"]').text()).toContain('alice')
+    expect(w.find('[data-test="ack-open"]').exists()).toBe(false)
+    await w.find('[data-test="unack"]').trigger('click')
+    expect(w.emitted('unack')?.[0]).toEqual([7])
+  })
+
+  it('offers no action on a resolved finding', () => {
+    const w = mountTable({ findings: [finding({ resolved_at: '2026-01-04T00:00:00Z' })], canAck: true })
+    expect(w.find('[data-test="ack-open"]').exists()).toBe(false)
+    expect(w.text()).toContain('Résolu')
+  })
+
+  it('falls back to the raw key for an unknown rule', () => {
+    expect(mountTable({ findings: [finding({ rule_key: 'future_rule' })] }).text()).toContain('future_rule')
+  })
+})

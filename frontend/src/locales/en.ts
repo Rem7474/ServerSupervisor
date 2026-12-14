@@ -14,6 +14,7 @@ import common from './en/common.json'
 import dashboard from './en/dashboard.json'
 import discovery from './en/discovery.json'
 import docker from './en/docker.json'
+import exposure from './en/exposure.json'
 import errors from './en/errors.json'
 import host from './en/host.json'
 import monitoring from './en/monitoring.json'
@@ -40,6 +41,7 @@ export default {
   discovery,
   docker,
   errors,
+  exposure,
   host,
   monitoring,
   nav,

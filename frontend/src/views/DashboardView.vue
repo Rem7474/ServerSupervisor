@@ -501,6 +501,8 @@
       </div>
     </div>
 
+    <DashboardExposure />
+
     <!-- ─── Versions Docker (collapsible) ───────────────────────────────────── -->
     <DashboardDockerVersions :versions="(versionComparisons as any)" />
 
@@ -553,6 +555,7 @@ import WsStatusBar from '../components/WsStatusBar.vue'
 import ProxmoxClusterCard from '../components/proxmox/ProxmoxClusterCard.vue'
 import DashboardKPIs from '../components/dashboard/DashboardKPIs.vue'
 import DashboardDockerVersions from '../components/dashboard/DashboardDockerVersions.vue'
+import DashboardExposure from '../components/dashboard/DashboardExposure.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
