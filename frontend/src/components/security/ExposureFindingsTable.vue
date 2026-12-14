@@ -46,6 +46,16 @@
                   {{ evidenceSummary(f) || f.subject }}
                 </div>
                 <div
+                  v-if="firewallVerdict(f)"
+                  class="small mt-1"
+                  data-test="pve-firewall"
+                >
+                  <span
+                    class="badge"
+                    :class="firewallVerdict(f) === 'denied' ? 'bg-success-lt text-success' : 'bg-warning-lt text-warning'"
+                  >{{ t(`exposure.pveFirewall.${firewallVerdict(f)}`) }}</span>
+                </div>
+                <div
                   v-if="f.acknowledged_at"
                   class="small mt-1"
                   data-test="ack-info"
@@ -162,6 +172,12 @@ function submitAck(id: number): void {
   if (!r) return
   emit('ack', id, r)
   ackingId.value = null
+}
+
+/** What the guest's Proxmox firewall does to the listener, when it is known. */
+function firewallVerdict(f: ExposureFinding): 'denied' | 'allowed' | '' {
+  const v = (f.evidence as Record<string, unknown> | null)?.pve_firewall
+  return v === 'denied' || v === 'allowed' ? v : ''
 }
 
 function ruleTitle(key: string): string {

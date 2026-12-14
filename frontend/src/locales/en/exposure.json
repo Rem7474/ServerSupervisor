@@ -64,5 +64,9 @@
     "ssh_password_auth": "SSH: password authentication enabled",
     "ssh_root_password": "SSH: root login with password allowed",
     "new_listener": "New listening socket"
+  },
+  "pveFirewall": {
+    "denied": "Filtered by the Proxmox firewall (severity lowered)",
+    "allowed": "Allowed by the Proxmox firewall"
   }
 }
