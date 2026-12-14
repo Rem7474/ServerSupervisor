@@ -18,6 +18,13 @@
           </div>
         </div>
         <div class="d-flex gap-2 flex-wrap timeline-header-actions">
+          <router-link
+            :to="logsLink({ q: ip })"
+            class="btn btn-sm"
+            data-test="ip-logs-link"
+          >
+            {{ t('logs.viewLogs') }}
+          </router-link>
           <template v-if="!readOnly">
             <template v-if="!blocked">
               <select
@@ -291,6 +298,7 @@ import { useI18n } from 'vue-i18n'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { useIpTimeline } from '../../composables/useIpTimeline'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { logsLink } from '../../utils/logs'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import type { WebLogIPTimelineRow } from '../../types/security'
 import EmptyState from '../EmptyState.vue'
