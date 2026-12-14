@@ -74,4 +74,33 @@ describe('useLogDetection', () => {
     expect(mocked.deleteLogDetectionRule).toHaveBeenCalledWith('ssh_root_login')
     expect(mocked.getLogDetectionRules).toHaveBeenCalled()
   })
+
+  it('surfaces a non-404 load failure as an error, not as disabled', async () => {
+    mocked.getLogsStatus.mockRejectedValue({ response: { status: 500, data: { error: 'boom' } } })
+    const d = useLogDetection('fallback')
+    await d.load()
+    expect(d.disabled.value).toBe(false)
+    expect(d.error.value).not.toBe('')
+  })
+
+  it('reports a failed toggle or removal without reloading', async () => {
+    mocked.updateLogDetectionRule.mockRejectedValue({ response: { data: { error: 'nope' } } })
+    mocked.deleteLogDetectionRule.mockRejectedValue({ response: { data: { error: 'nope' } } })
+    const d = useLogDetection('fallback')
+    await d.toggle(rule)
+    expect(d.error.value).not.toBe('')
+    d.error.value = ''
+    await d.remove(rule)
+    expect(d.error.value).not.toBe('')
+    expect(mocked.getLogDetectionRules).not.toHaveBeenCalled()
+  })
+
+  it('cancel closes the form and clears the error', () => {
+    const d = useLogDetection()
+    d.openCreate()
+    d.error.value = 'x'
+    d.cancel()
+    expect(d.showForm.value).toBe(false)
+    expect(d.error.value).toBe('')
+  })
 })
