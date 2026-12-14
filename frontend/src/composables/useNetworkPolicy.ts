@@ -25,6 +25,9 @@ export function useNetworkPolicy() {
   const fetched = ref(false)
   const error = ref('')
   const busy = ref(false)
+  // Proxmox guests by address: the inventory is a bonus for labelling, so a
+  // failure leaves bare addresses rather than breaking the page.
+  const guestNameByIP = ref(new Map<string, string>())
 
   const pendingFlows = computed(() => flows.value.filter((f) => f.status === 'pending'))
   const zoneByKey = computed(() => new Map(zones.value.map((z) => [z.key, z])))
@@ -39,6 +42,7 @@ export function useNetworkPolicy() {
         apiClient.getNetworkPolicyNPM(),
         hostsStore.fetchHosts(),
       ])
+      await loadGuestNames()
       zones.value = policy.data.zones ?? []
       flows.value = policy.data.flows ?? []
       compliance.value = comp.data
@@ -48,6 +52,19 @@ export function useNetworkPolicy() {
       error.value = getApiErrorMessage(e)
     } finally {
       loading.value = false
+    }
+  }
+
+  async function loadGuestNames(): Promise<void> {
+    try {
+      const inv = await apiClient.getIPInventory()
+      const m = new Map<string, string>()
+      for (const g of inv.data?.proxmox_guests ?? []) {
+        for (const ip of g.ip_addresses ?? []) m.set(ip, g.name)
+      }
+      guestNameByIP.value = m
+    } catch {
+      guestNameByIP.value = new Map()
     }
   }
 
@@ -84,6 +101,10 @@ export function useNetworkPolicy() {
   function endpointLabel(kind: EndpointKind, ref: string): string {
     if (kind === 'zone') return zoneByKey.value.get(ref)?.label ?? ref
     if (kind === 'host') return hostsStore.hosts.find((h) => h.id === ref)?.name ?? ref
+    if (kind === 'ip') {
+      const name = hostsStore.hosts.find((h) => h.ip_address === ref)?.name ?? guestNameByIP.value.get(ref)
+      return name ? `${ref} · ${name}` : ref
+    }
     return ref
   }
 
