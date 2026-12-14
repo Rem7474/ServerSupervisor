@@ -106,6 +106,10 @@ var AllParams = []ConfigParamDef{
 	boolParam("DEMO_MODE", "demo_mode", "server", "false", "Mode démonstration", "Désactive tout appel réseau sortant (probes, git, proxmox). Modifiable uniquement via ENV.", true, false),
 	boolParam("METRICS_ENABLED", "metrics_enabled", "server", "false", "Endpoint Prometheus /metrics", "Expose GET /metrics (auto-observabilité du serveur, format Prometheus). Exige METRICS_TOKEN. Modifiable uniquement via ENV.", true, false),
 	readOnlyParam("METRICS_TOKEN", "metrics_token", "server", "", "Jeton d'accès /metrics", "Jeton Bearer exigé pour scraper /metrics. Sans jeton, l'endpoint reste désactivé. Modifiable uniquement via ENV.", true, true),
+	boolParam("LOGS_ENABLED", "logs_enabled", "logging", "false", "Logs centralisés", "Active la réception des logs des agents (POST /api/agent/logs) et leur consultation. Exige un service VictoriaLogs joignable. Modifiable uniquement via ENV.", true, false),
+	defParam("VICTORIALOGS_URL", "victorialogs_url", "logging", TypeString, "http://victorialogs:9428", "URL de VictoriaLogs", "Adresse interne de VictoriaLogs, jamais exposée aux navigateurs ni aux agents. Modifiable uniquement via ENV.", false, false, true, validateURL),
+	defParam("LOGS_MAX_BATCH_BYTES", "logs_max_batch_bytes", "logging", TypeInt, "5242880", "Taille maximale d'un lot de logs", "Octets décompressés acceptés par envoi d'agent ; au-delà le serveur répond 413. Modifiable uniquement via ENV.", false, false, true, nil),
+	defParam("LOGS_HOST_RATE", "logs_host_rate", "logging", TypeInt, "500", "Débit de logs par hôte", "Lignes par seconde acceptées en continu par hôte ; au-delà le serveur répond 429 et l'agent réessaie. Modifiable uniquement via ENV.", false, false, true, nil),
 	strParam("TZ", "tz", "server", "UTC", "Fuseau horaire (Timezone)", "Fuseau horaire utilisé pour les plannings cron et l'affichage des dates.", false, true),
 
 	// ==================== Logging ====================

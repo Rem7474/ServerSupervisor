@@ -168,6 +168,7 @@ const (
 	// Network exposure (internal/services/exposure)
 	CodeExposureFindingNotFound  = "EXPOSURE_FINDING_NOT_FOUND"
 	CodeExposureAckReasonMissing = "EXPOSURE_ACK_REASON_MISSING"
+	CodeLogsUnavailable          = "LOGS_UNAVAILABLE"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -416,6 +417,7 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeAPIKeyLimitReached:            {"en": "you already have {max} active API keys: revoke one first", "fr": "vous avez déjà {max} clés API actives : révoquez-en une d'abord"},
 	CodeAPIKeyNotFound:                {"en": "API key not found", "fr": "clé API introuvable"},
 	CodeExposureFindingNotFound:       {"en": "exposure finding not found or already resolved", "fr": "constat d'exposition introuvable ou déjà résolu"},
+	CodeLogsUnavailable:               {"en": "the log store is unavailable", "fr": "le stockage des logs est indisponible"},
 	CodeExposureAckReasonMissing:      {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }

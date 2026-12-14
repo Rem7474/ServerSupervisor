@@ -81,6 +81,10 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 	"GET /api/v1/hosts/:id/exposure/findings":                  true,
 	"GET /api/v1/exposure/findings":                            true,
 	"GET /api/v1/exposure/summary":                             true,
+	"GET /api/v1/hosts/:id/logs":                               true,
+	"GET /api/v1/logs/search":                                  true,
+	"GET /api/v1/logs/hits":                                    true,
+	"GET /api/v1/logs/status":                                  true,
 	"POST /api/v1/exposure/findings/:id/ack":                   true,
 	"DELETE /api/v1/exposure/findings/:id/ack":                 true,
 	"GET /api/v1/hosts/:id/maintenance-windows":                true,
@@ -194,6 +198,7 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 func TestAPIKeyRouteClassification(t *testing.T) {
 	db, cfg := testutil.NewPostgresDBWithConfig(t)
 	disp := dispatch.New(db)
+	cfg.LogsEnabled = true
 	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 

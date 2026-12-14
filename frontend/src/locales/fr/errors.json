@@ -147,5 +147,6 @@
   "ALERT_TARGET_TYPE_INVALID": "type de cible {type} invalide (valeurs autorisées : host, all, group, tag)",
   "ALERT_SYNTHETIC_METRIC_REQUIRED": "la métrique {metric} n'est pas une métrique de supervision synthétique",
   "EXPOSURE_FINDING_NOT_FOUND": "constat d'exposition introuvable ou déjà résolu",
-  "EXPOSURE_ACK_REASON_MISSING": "un motif est obligatoire pour acquitter un constat"
+  "EXPOSURE_ACK_REASON_MISSING": "un motif est obligatoire pour acquitter un constat",
+  "LOGS_UNAVAILABLE": "le stockage des logs est indisponible"
 }
