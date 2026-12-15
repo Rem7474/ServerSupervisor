@@ -187,5 +187,9 @@
   "humanSeriesLabel": "Humain",
   "botSeriesLabel": "Bot/scan",
   "period7dLabel": "7j",
-  "period30dLabel": "30j"
+  "period30dLabel": "30j",
+  "todoTitle": "À traiter",
+  "todoSubtitle": "IP à risque élevé non bloquées",
+  "todoNone": "Rien à traiter : aucune IP à risque élevé n'est active sans blocage.",
+  "todoReason": "{hits} requêtes · {paths} chemins · {hosts} domaines"
 }

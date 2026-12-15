@@ -152,6 +152,11 @@
         </div>
       </div>
 
+      <ThreatsTodoCard
+        :ips="topIPs"
+        @open-timeline="openTimeline"
+      />
+
       <div class="row row-cards">
         <div class="col-lg-7">
           <div class="card h-100">
@@ -617,6 +622,7 @@ import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
 import IPTimelineModal from './IPTimelineModal.vue'
 import DomainDetailsModal from './DomainDetailsModal.vue'
 import CountryMapRow from './CountryMapRow.vue'
+import ThreatsTodoCard from './ThreatsTodoCard.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
