@@ -67,6 +67,15 @@
           @select="openScope"
         />
       </template>
+      <template #history>
+        <PveFirewallHistoryPanel :connections="connections" />
+      </template>
+      <template #evaluate>
+        <PveFirewallEvaluatePanel
+          :connections="connections"
+          :guests="guests"
+        />
+      </template>
     </EntityTabShell>
   </div>
 </template>
@@ -77,13 +86,15 @@ import { useI18n } from 'vue-i18n'
 import EntityTabShell from '../components/EntityTabShell.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PveFirewallFindingsPanel from '../components/security/firewall/PveFirewallFindingsPanel.vue'
+import PveFirewallHistoryPanel from '../components/security/firewall/PveFirewallHistoryPanel.vue'
+import PveFirewallEvaluatePanel from '../components/security/firewall/PveFirewallEvaluatePanel.vue'
 import PveFirewallRulesPanel from '../components/security/firewall/PveFirewallRulesPanel.vue'
 import { usePveFirewall } from '../composables/usePveFirewall'
 import { usePveFirewallScope } from '../composables/usePveFirewallScope'
 import type { PveFirewallScopeKind, PveFirewallSeverity } from '../types/pveFirewall'
 
 const { t } = useI18n()
-const { connections, loading, error, connectionFilter, severityFilter, findings, counts, scopes, unreadableScopes, load } =
+const { connections, guests, loading, error, connectionFilter, severityFilter, findings, counts, scopes, unreadableScopes, load } =
   usePveFirewall(t('firewall.loadError'))
 const { detail, loading: detailLoading, error: detailError, load: loadScope } = usePveFirewallScope(t('firewall.scopeLoadError'))
 
@@ -92,6 +103,8 @@ const selectedKey = ref('')
 const tabs = computed(() => [
   { key: 'findings', label: t('firewall.tabs.findings'), badges: [{ value: findings.value.length }] },
   { key: 'rules', label: t('firewall.tabs.rules'), lazy: true },
+  { key: 'history', label: t('firewall.tabs.history'), lazy: true },
+  { key: 'evaluate', label: t('firewall.tabs.evaluate'), lazy: true },
 ])
 
 function toggleSeverity(sev: PveFirewallSeverity): void {
