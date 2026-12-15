@@ -17,6 +17,9 @@ func TestWebLogHourlyRollup(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
+	if n, err := db.RefreshWebLogHourly(ctx, now); err != nil || n != 0 {
+		t.Fatalf("refresh on empty table = %d, %v; want 0, nil", n, err)
+	}
 	old := now.Add(-10 * time.Hour).Truncate(time.Hour).Add(20 * time.Minute)
 	recent := now.Add(-30 * time.Minute)
 	seed := func(at time.Time, reqs ...models.WebRequest) {
@@ -83,6 +86,28 @@ func TestWebLogHourlyRollup(t *testing.T) {
 	}
 	if got := sumTotal(series); got != 0 {
 		t.Fatalf("other host total = %d, want 0", got)
+	}
+
+	// Source filter and an explicit upper bound are honoured on the rollup path.
+	series, err = db.GetWebLogsTimeseries(ctx, since, now.Add(-4*time.Hour), hostID, "npm", "hour")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sumTotal(series); got != 3 {
+		t.Fatalf("npm source up to -4h total = %d, want 3", got)
+	}
+	series, err = db.GetWebLogsTimeseries(ctx, since, time.Time{}, hostID, "other-source", "hour")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sumTotal(series); got != 0 {
+		t.Fatalf("unknown source total = %d, want 0", got)
+	}
+
+	// After a gap the job fills every missing bucket, not only the last hours.
+	later := now.Add(48 * time.Hour)
+	if _, err := db.RefreshWebLogHourly(ctx, later); err != nil {
+		t.Fatal(err)
 	}
 
 	if _, err := db.CleanOldWebLogHourly(ctx, now.Add(500*24*time.Hour)); err != nil {
