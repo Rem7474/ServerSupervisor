@@ -42,17 +42,13 @@ describe('router navigation guards', () => {
     expect(router.currentRoute.value.path).toBe('/settings')
   })
 
-  it('guards legacy /admin/configuration redirect against non-admins', async () => {
+  it('has no redirect for retired paths: they fall through to the dashboard', async () => {
     const auth = useAuthStore()
-    auth.setAuth({ role: 'operator', username: 'carol' }, 'carol')
-
-    await router.push('/admin/configuration')
-    expect(router.currentRoute.value.path).toBe('/')
-
     auth.setAuth({ role: 'admin', username: 'alice' }, 'alice')
-    await router.push('/admin/configuration')
-    expect(router.currentRoute.value.path).toBe('/settings')
-    expect(router.currentRoute.value.query.tab).toBe('advanced')
+    for (const old of ['/admin/configuration', '/exposure', '/threats', '/network/policy', '/uptime', '/ssl', '/commands', '/notifications']) {
+      await router.push(old)
+      expect(router.currentRoute.value.path).toBe('/')
+    }
   })
 
   it('allows operator and admin on /audit while redirecting viewer to /', async () => {

@@ -13,6 +13,12 @@ interface RouteMeta {
   standalone?: boolean
 }
 
+// Traffic and Threats are two modes of the same shell, told apart by the path.
+const trafficThreatsRoute = {
+  component: () => import('../views/TrafficThreatsShell.vue'),
+  meta: { requiresAuth: true, requiresAdmin: true },
+}
+
 const routes: RouteRecordRaw[] = [
   {
     path: '/login',
@@ -52,7 +58,7 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/network/policy',
+    path: '/security/policy',
     name: 'NetworkPolicy',
     component: () => import('../views/NetworkPolicyView.vue'),
     meta: { requiresAuth: true },
@@ -64,7 +70,7 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/exposure',
+    path: '/security/exposure',
     name: 'Exposure',
     component: () => import('../views/ExposureView.vue'),
     meta: { requiresAuth: true },
@@ -82,10 +88,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/alerts/incidents',
-    redirect: '/alerts?tab=incidents',
-  },
-  {
     path: '/hosts/new',
     name: 'AddHost',
     component: () => import('../views/AddHostView.vue'),
@@ -101,22 +103,8 @@ const routes: RouteRecordRaw[] = [
     // in-template (auth.role === 'admin'), same as before this change.
     meta: { requiresAuth: true, requiresPermission: 'view:audit:commands' },
   },
-  {
-    path: '/traffic',
-    name: 'Traffic',
-    component: () => import('../views/TrafficThreatsShell.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
-  },
-  {
-    path: '/threats',
-    name: 'Threats',
-    component: () => import('../views/TrafficThreatsShell.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
-  },
-  {
-    path: '/account/security',
-    redirect: { path: '/account', query: { tab: 'logins' } },
-  },
+  { path: '/traffic', name: 'Traffic', ...trafficThreatsRoute },
+  { path: '/security/threats', name: 'Threats', ...trafficThreatsRoute },
   {
     path: '/users',
     name: 'Users',
@@ -130,19 +118,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresAdmin: true },
   },
   {
-    // The Docker/system env var catalog used to be its own page; it's now
-    // the "Configuration avancée" tab on /settings (see
-    // SettingsAdvancedConfigCard.vue) so a given setting is never editable
-    // from two separate screens. Both old paths redirect rather than 404
-    // for anyone with an existing bookmark or deep link.
-    path: '/admin/configuration',
-    redirect: { path: '/settings', query: { tab: 'advanced' } },
-  },
-  {
-    path: '/admin/config',
-    redirect: { path: '/settings', query: { tab: 'advanced' } },
-  },
-  {
     path: '/account',
     name: 'Account',
     component: () => import('../views/AccountView.vue'),
@@ -153,10 +128,6 @@ const routes: RouteRecordRaw[] = [
     name: 'GlobalScheduledTasks',
     component: () => import('../views/GlobalScheduledTasksView.vue'),
     meta: { requiresAuth: true },
-  },
-  {
-    path: '/hosts/:id/scheduled-tasks',
-    redirect: (to) => `/hosts/${to.params.id}`,
   },
   {
     path: '/git-webhooks',
@@ -218,17 +189,6 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/NPMView.vue'),
     meta: { requiresAuth: true },
   },
-  // Legacy redirects — keep old deep-links working
-  { path: '/uptime', redirect: '/monitoring' },
-  { path: '/uptime/probes/:id', redirect: (to) => `/monitoring/probes/${to.params.id}` },
-  { path: '/ssl', redirect: '/monitoring' },
-  // /commands was a standalone page; it merged into Audit's Commandes tab
-  // (same remote_commands data, now with search/sort/host links it lacked).
-  { path: '/commands', redirect: '/audit' },
-  // /notifications was a standalone page duplicating the same
-  // GET /v1/notifications feed as Alerts' Incidents tab; merged there
-  // (host-grouping, search/filter/sort, real pagination it lacked).
-  { path: '/notifications', redirect: '/alerts?tab=incidents' },
   {
     path: '/proxmox/nodes/:id',
     name: 'ProxmoxNode',

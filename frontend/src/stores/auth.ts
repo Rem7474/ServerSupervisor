@@ -112,9 +112,6 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('username')
     localStorage.removeItem('user')
     localStorage.removeItem('mustChangePassword')
-    // Best-effort cleanup of legacy keys from the localStorage-based scheme.
-    localStorage.removeItem('token')
-    localStorage.removeItem('refreshToken')
   }
 
   return {

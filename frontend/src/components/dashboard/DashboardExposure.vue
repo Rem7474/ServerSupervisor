@@ -9,7 +9,7 @@
         {{ t('exposure.dashboardTitle') }}
       </h3>
       <div class="card-options">
-        <router-link to="/exposure">
+        <router-link to="/security/exposure">
           {{ t('exposure.viewAll') }}
         </router-link>
       </div>
@@ -18,7 +18,7 @@
       <router-link
         v-for="sev in EXPOSURE_SEVERITIES.filter((s) => summary[s] > 0)"
         :key="sev"
-        to="/exposure"
+        to="/security/exposure"
         class="text-decoration-none"
         :data-test="`dash-${sev}`"
       >

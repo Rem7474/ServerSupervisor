@@ -33,8 +33,8 @@ describe('TrafficThreatsShell', () => {
     expect(wrapper.find('.threats-stub').exists()).toBe(false)
   })
 
-  it('shows the translated threats-mode title/description and renders the threats panel on /threats', () => {
-    currentPath = '/threats'
+  it('shows the translated threats-mode title/description and renders the threats panel on /security/threats', () => {
+    currentPath = '/security/threats'
     const wrapper = mount(TrafficThreatsShell, { global: { stubs } })
 
     expect(wrapper.text()).toContain('Menaces web')
