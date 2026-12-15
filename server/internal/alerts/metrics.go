@@ -159,6 +159,8 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 		return resolveProxmoxDiskFailedCount(ctx, db, rule), true
 	case "proxmox_disk_min_wearout_percent":
 		return resolveProxmoxDiskMinWearoutPercent(ctx, db, rule), true
+	case "pve_firewall_findings_open", "pve_firewall_max_severity":
+		return resolvePVEFirewallMetric(ctx, db, rule)
 	case "docker_container_state":
 		// host.ID is "docker:container:<db-uuid>".
 		// Returns 0 (running/ok), 1.0 (warn state), 2.0 (crit state).

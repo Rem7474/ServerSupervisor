@@ -131,6 +131,18 @@ export const ALERT_METRICS: Record<string, AlertMetricStaticMeta> = {
     badgeClass: 'bg-cyan-lt text-cyan',
     category: 'proxmox',
   },
+  pve_firewall_findings_open: {
+    unit: '',
+    icon: '🛡',
+    badgeClass: 'bg-cyan-lt text-cyan',
+    category: 'proxmox',
+  },
+  pve_firewall_max_severity: {
+    unit: '',
+    icon: '🛡',
+    badgeClass: 'bg-cyan-lt text-cyan',
+    category: 'proxmox',
+  },
   proxmox_disk_failed_count: {
     unit: '',
     icon: '💥',
@@ -190,6 +202,8 @@ export const ALERT_METRIC_ORDER = [
   'proxmox_node_pending_updates',
   'proxmox_recent_failed_tasks_24h',
   'proxmox_auth_failures_recent',
+  'pve_firewall_findings_open',
+  'pve_firewall_max_severity',
   'proxmox_disk_failed_count',
   'proxmox_disk_min_wearout_percent',
   'docker_container_state',

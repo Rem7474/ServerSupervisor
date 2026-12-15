@@ -56,9 +56,13 @@ func buildAlertMessage(rule models.AlertRule, host models.Host, value float64) s
 			metricLabel = "Disques physiques en échec"
 		case "proxmox_disk_min_wearout_percent":
 			metricLabel = "Usure disque min"
+		case "pve_firewall_findings_open":
+			metricLabel = "Constats pare-feu Proxmox"
+		case "pve_firewall_max_severity":
+			metricLabel = "Gravité max pare-feu Proxmox"
 		}
 		switch rule.Metric {
-		case "proxmox_node_pending_updates", "proxmox_recent_failed_tasks_24h", "proxmox_auth_failures_recent", "proxmox_disk_failed_count":
+		case "proxmox_node_pending_updates", "proxmox_recent_failed_tasks_24h", "proxmox_auth_failures_recent", "proxmox_disk_failed_count", "pve_firewall_findings_open", "pve_firewall_max_severity":
 			return fmt.Sprintf("Alerte %s %s %.0f sur %s", metricLabel, rule.Operator, value, host.Name)
 		case "proxmox_node_cpu_temperature":
 			return fmt.Sprintf("Alerte %s %s %.1f°C sur %s", metricLabel, rule.Operator, value, host.Name)
