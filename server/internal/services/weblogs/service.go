@@ -47,10 +47,11 @@ type Service struct {
 	repo       Repository
 	dispatcher Dispatcher
 	cfg        *config.Config
+	summaries  *summaryCache
 }
 
 func NewService(repo Repository, dispatcher Dispatcher, cfg *config.Config) *Service {
-	return &Service{repo: repo, dispatcher: dispatcher, cfg: cfg}
+	return &Service{repo: repo, dispatcher: dispatcher, cfg: cfg, summaries: newSummaryCache()}
 }
 
 // weightsFromConfig copies the admin-tunable threat-scoring coefficients out
@@ -183,7 +184,17 @@ type SummaryResult struct {
 // windows. The threats-only consumer (BotView) reads only summary.threats, so
 // this keeps that page responsive on large windows where the full summary would
 // otherwise time out.
+//
+// Results are cached for summaryTTL and shared between concurrent callers; the
+// returned value must not be modified.
 func (s *Service) Summary(ctx context.Context, since, until time.Time, hostID, source, scope string) (*SummaryResult, error) {
+	key := summaryKey{since: quantize(since), until: quantize(until), host: hostID, src: source, scp: scope}
+	return s.summaries.get(ctx, key, func(ctx context.Context) (*SummaryResult, error) {
+		return s.computeSummary(ctx, since, until, hostID, source, scope)
+	})
+}
+
+func (s *Service) computeSummary(ctx context.Context, since, until time.Time, hostID, source, scope string) (*SummaryResult, error) {
 	if scope == "threats" {
 		threats, err := s.repo.GetWebLogsThreats(ctx, since, until, hostID, source)
 		if err != nil {

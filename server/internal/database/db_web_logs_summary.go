@@ -72,10 +72,8 @@ func (c *errCollector) first() error {
 // no host filter (the default "all hosts" view), that sequential chain of
 // ~15 queries was the direct cause of the dashboard's 30s request timeout;
 // running them in parallel bounds the wall-clock cost by the single slowest
-// query instead of their sum. Each still returns a real error on failure
-// (via errCollector) except the best-effort "blocked" stats, which
-// preserves the pre-existing "absent key on error" behavior other code
-// depends on (see promoteBlockedIntoThreats in the weblogs service).
+// query instead of their sum. Each returns a real error on failure (via
+// errCollector). The blocked-request counts share the counts query's scan.
 func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hostID string, source string) (map[string]any, error) {
 	where, args := buildWebLogsWhere(since, until, hostID, source)
 
@@ -84,12 +82,11 @@ func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hos
 
 	var totalRequests, totalBytes, status2xx, status3xx, errors4xx, errors5xx int64
 	var blockedRequests, blockedIPs int64
-	var blockedOK bool
 	var topDomains, topEndpoints, topHosts []map[string]any
 	threatsLocal := map[string]any{}
 	crowdSecLocal := map[string]any{}
 
-	wg.Add(7)
+	wg.Add(6)
 
 	go func() {
 		defer wg.Done()
@@ -99,26 +96,12 @@ func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hos
 			COALESCE(SUM(CASE WHEN status BETWEEN 200 AND 299 THEN 1 ELSE 0 END),0),
 			COALESCE(SUM(CASE WHEN status BETWEEN 300 AND 399 THEN 1 ELSE 0 END),0),
 			COALESCE(SUM(CASE WHEN status BETWEEN 400 AND 499 THEN 1 ELSE 0 END),0),
-			COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END),0)
+			COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END),0),
+			COALESCE(COUNT(*) FILTER (WHERE blocked = TRUE),0),
+			COALESCE(COUNT(DISTINCT ip) FILTER (WHERE blocked = TRUE),0)
 			FROM web_log_requests WHERE %s`, where),
 			args...,
-		).Scan(&totalRequests, &totalBytes, &status2xx, &status3xx, &errors4xx, &errors5xx))
-	}()
-
-	go func() {
-		defer wg.Done()
-		defer safego.Recover(ctx, "weblogs.summary.blocked")
-		// Best-effort, matching the pre-existing behavior: a failure here just
-		// leaves the blocked_* keys absent instead of failing the whole summary.
-		if err := db.conn.QueryRowContext(ctx,
-			fmt.Sprintf(`SELECT
-			COALESCE(COUNT(*),0),
-			COALESCE(COUNT(DISTINCT ip),0)
-			FROM web_log_requests WHERE %s AND blocked = TRUE`, where),
-			args...,
-		).Scan(&blockedRequests, &blockedIPs); err == nil {
-			blockedOK = true
-		}
+		).Scan(&totalRequests, &totalBytes, &status2xx, &status3xx, &errors4xx, &errors5xx, &blockedRequests, &blockedIPs))
 	}()
 
 	go func() {
@@ -189,14 +172,11 @@ func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hos
 		"4xx": errors4xx,
 		"5xx": errors5xx,
 	}
-	if blockedOK {
-		traffic["blocked_requests"] = blockedRequests
-		traffic["blocked_ips"] = blockedIPs
-		if totalRequests > 0 {
-			traffic["blocked_ratio"] = float64(blockedRequests) / float64(totalRequests)
-		} else {
-			traffic["blocked_ratio"] = float64(0)
-		}
+	traffic["blocked_requests"] = blockedRequests
+	traffic["blocked_ips"] = blockedIPs
+	traffic["blocked_ratio"] = float64(0)
+	if totalRequests > 0 {
+		traffic["blocked_ratio"] = float64(blockedRequests) / float64(totalRequests)
 	}
 	traffic["top_domains"] = topDomains
 	traffic["top_endpoints"] = topEndpoints
@@ -771,26 +751,17 @@ func (db *DB) GetWebLogsKPIWindow(ctx context.Context, since time.Time, until ti
 		where += fmt.Sprintf(" AND source = $%d", len(args))
 	}
 
-	var totalRequests int64
-	var totalBytes int64
-	var errors5xx int64
+	// One scan for all four tiles: a second pass just for the suspicious-IP
+	// count doubled the cost of every KPI window.
+	var totalRequests, totalBytes, errors5xx, suspiciousIPs int64
 	if err := db.conn.QueryRowContext(ctx,
 		fmt.Sprintf(`SELECT COALESCE(COUNT(*),0), COALESCE(SUM(bytes),0),
-		COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END),0)
+		COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END),0),
+		COALESCE(COUNT(DISTINCT ip) FILTER (WHERE suspicious = TRUE),0)
 		FROM web_log_requests
 		WHERE %s`, where),
 		args...,
-	).Scan(&totalRequests, &totalBytes, &errors5xx); err != nil {
-		return nil, err
-	}
-
-	var suspiciousIPs int64
-	if err := db.conn.QueryRowContext(ctx,
-		fmt.Sprintf(`SELECT COALESCE(COUNT(DISTINCT ip),0)
-		FROM web_log_requests
-		WHERE %s AND suspicious = TRUE`, where),
-		args...,
-	).Scan(&suspiciousIPs); err != nil {
+	).Scan(&totalRequests, &totalBytes, &errors5xx, &suspiciousIPs); err != nil {
 		return nil, err
 	}
 
