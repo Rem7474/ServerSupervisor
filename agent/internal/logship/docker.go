@@ -91,6 +91,7 @@ func (d *Docker) Run(ctx context.Context, resume func(source string) string, out
 		wg.Wait()
 	}()
 	lastErr := ""
+	skipped := map[string]bool{} // containers already reported as not shippable
 	tick := time.NewTicker(d.opt.PollInterval)
 	defer tick.Stop()
 	for {
@@ -100,11 +101,20 @@ func (d *Docker) Run(ctx context.Context, resume func(source string) string, out
 				slog.Warn("docker log source: listing containers failed", "err", err)
 			}
 			lastErr = err.Error()
+			setDockerError(lastErr)
 		} else {
 			lastErr = ""
+			setDockerError("")
 			live := map[string]bool{}
 			for _, c := range containers {
-				if c.Name == "" || d.excluded(c.Name) || !shippableDriver(c.LogDriver) {
+				if c.Name == "" || d.excluded(c.Name) {
+					continue
+				}
+				if !shippableDriver(c.LogDriver) {
+					if !skipped[c.Name] { // once per container, not every poll
+						skipped[c.Name] = true
+						slog.Info("docker log source: container skipped, its log driver keeps no readable copy", "container", c.Name, "log_driver", c.LogDriver)
+					}
 					continue
 				}
 				live[c.Name] = true
@@ -120,6 +130,11 @@ func (d *Docker) Run(ctx context.Context, resume func(source string) string, out
 					d.tail(tctx, c, since, out)
 				})
 			}
+			for name := range skipped {
+				if !stillRunning(containers, name) {
+					delete(skipped, name)
+				}
+			}
 			for name, cancel := range tailers {
 				if !live[name] {
 					cancel()
@@ -133,6 +148,15 @@ func (d *Docker) Run(ctx context.Context, resume func(source string) string, out
 		case <-tick.C:
 		}
 	}
+}
+
+func stillRunning(containers []ContainerInfo, name string) bool {
+	for _, c := range containers {
+		if c.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // startPoint decides where a container's tailer begins: after its durable

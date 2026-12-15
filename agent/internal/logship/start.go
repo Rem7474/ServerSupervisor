@@ -5,6 +5,7 @@ import (
 	docker "github.com/fsouza/go-dockerclient"
 	"log/slog"
 	"runtime/debug"
+	"sync/atomic"
 
 	"github.com/serversupervisor/agent/internal/config"
 )
@@ -17,7 +18,10 @@ type DockerClient func() (*docker.Client, error)
 // It returns immediately; everything stops with ctx. A failure to set up the
 // spool disables log shipping and is logged — it never affects metrics.
 func Start(ctx context.Context, cfg *config.Config, poster Poster, dockerClient DockerClient) {
-	if !cfg.CollectJournalStream && !cfg.CollectDockerLogs {
+	// Container logs are read through the Docker API: collect_docker: false
+	// (Docker supervision opted out) turns the Docker source off with it.
+	dockerLogs := cfg.CollectDockerLogs && cfg.CollectDocker && dockerClient != nil
+	if !cfg.CollectJournalStream && !dockerLogs {
 		return
 	}
 	spool, err := OpenSpool(cfg.LogsSpoolDir, int64(max(cfg.JournalBufferMaxMB, 1))<<20)
@@ -35,11 +39,22 @@ func Start(ctx context.Context, cfg *config.Config, poster Poster, dockerClient 
 		spawn("log-journald", func() { j.Run(ctx, resume, in) })
 		slog.Info("journald log shipping enabled", "min_priority", cfg.JournalMinPriority)
 	}
-	if cfg.CollectDockerLogs && dockerClient != nil {
+	if dockerLogs {
 		src := NewDocker(NewDockerAPI(dockerClient), DockerOptions{Exclude: cfg.DockerLogsExclude})
 		spawn("log-docker", func() { src.Run(ctx, spool.ResumeCursor, in) })
 		slog.Info("docker log shipping enabled")
 	}
+}
+
+var dockerErr atomic.Value // string: last failure of the Docker source, "" when healthy
+
+func setDockerError(msg string) { dockerErr.Store(msg) }
+
+// DockerError returns the last error of the Docker log source (listing
+// containers through the Docker API), or "" when it works or has not run yet.
+func DockerError() string {
+	s, _ := dockerErr.Load().(string)
+	return s
 }
 
 // spawn runs fn in a goroutine that survives a panic in a log source: a

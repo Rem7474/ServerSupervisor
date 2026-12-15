@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/serversupervisor/agent/internal/config"
+	"github.com/serversupervisor/agent/internal/logship"
 )
 
 // DiagnosticSeverity distinguishes a collector that will produce zero data
@@ -59,6 +60,18 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 					Message: "socket Docker introuvable (/var/run/docker.sock) et DOCKER_HOST non défini — collect_docker est activé mais le client échouera à se connecter",
 				})
 			}
+		}
+	}
+
+	// Docker log shipping (on by default). A host without Docker is covered by
+	// the collect_docker check above and flags nothing more here; this only
+	// reports a daemon that is present but refuses the log source's API calls.
+	if cfg.CollectDocker && cfg.CollectDockerLogs {
+		if msg := logship.DockerError(); msg != "" && dockerEndpointPresent() {
+			issues = append(issues, DiagnosticIssue{
+				Collector: "docker_logs", Severity: DiagnosticWarning,
+				Message: "collect_docker_logs est activé mais le démon Docker ne répond pas à la lecture des logs (permissions sur le socket, démon arrêté ?) : " + msg,
+			})
 		}
 	}
 
@@ -128,6 +141,17 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 	}
 
 	return issues
+}
+
+// dockerEndpointPresent reports whether a Docker endpoint is configured or its
+// default socket exists, i.e. whether a connection failure is a problem rather
+// than the absence of Docker on the host.
+func dockerEndpointPresent() bool {
+	if os.Getenv("DOCKER_HOST") != "" {
+		return true
+	}
+	_, err := os.Stat("/var/run/docker.sock")
+	return err == nil
 }
 
 func checkWebLogsConfig(cfg *config.Config) []DiagnosticIssue {

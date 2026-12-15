@@ -310,8 +310,29 @@ func TestUploadDropsRejectedAndPausesOn404(t *testing.T) {
 	p404 := &fakePoster{results: []PostResult{{Status: 404}}}
 	runUpload(t, &Shipper{Spool: sp, Poster: p404, DisabledPause: time.Hour}, func() bool { return p404.n() >= 1 })
 	time.Sleep(100 * time.Millisecond)
-	if p404.n() != 1 || sp.Len() != 1 {
-		t.Fatalf("404 must pause without hammering or dropping: calls=%d len=%d", p404.n(), sp.Len())
+	if p404.n() != 1 || sp.Len() != 0 {
+		t.Fatalf("404 must pause without hammering and empty the spool: calls=%d len=%d", p404.n(), sp.Len())
+	}
+}
+
+// With logs disabled on the server, new lines must not be written to disk at
+// all during the pause (the spool would otherwise fill to its cap on every host).
+func TestBatchDropsLinesWhileServerHasLogsDisabled(t *testing.T) {
+	sp, _ := OpenSpool(t.TempDir(), 1<<20)
+	_, _ = sp.Append([][]byte{[]byte(`{"_msg":"x"}`)}, nil)
+	sh := &Shipper{Spool: sp, Poster: &fakePoster{results: []PostResult{{Status: 404}}}, DisabledPause: time.Hour, FlushEvery: 10 * time.Millisecond}
+	runUpload(t, sh, func() bool { return sh.disabled() })
+
+	in := make(chan Line, 4)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { sh.Batch(ctx, in); close(done) }()
+	in <- Line{JSON: []byte(`{"_msg":"y"}`), Source: "docker:a", Cursor: "c1"}
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	<-done
+	if sp.Len() != 0 {
+		t.Fatalf("lines were spooled while the server has logs disabled: len=%d", sp.Len())
 	}
 }
 

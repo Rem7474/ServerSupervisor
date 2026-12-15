@@ -469,7 +469,9 @@ collect_exposure: true
 # logs off the host). journal_min_priority keeps lines at or above that
 # severity (0 emerg … 6 info, 7 debug); journal_units_exclude drops noisy units
 # (exact name or glob). collect_docker_logs ships the json-file logs of running
-# containers; containers using another log driver are skipped.
+# containers (requires collect_docker: true); containers using another log
+# driver are skipped. docker_logs_exclude lists container names to skip (exact
+# name or glob).
 # While the server is unreachable lines wait in logs_spool_dir, capped at
 # journal_buffer_max_mb (oldest batches are dropped first).
 collect_journal_stream: false

@@ -29,6 +29,30 @@ func TestLoadLogShippingDefaultsAreOffForJournald(t *testing.T) {
 	}
 }
 
+// Docker log shipping is on for a config file that does not mention it (older
+// agent.yaml, install.sh output); only an explicit false or the environment
+// turns it off.
+func TestLoadDockerLogsOnByDefaultUnlessDisabled(t *testing.T) {
+	load := func(body string) *Config {
+		t.Helper()
+		cfg, err := Load(writeConfig(t, "server_url: http://s\napi_key: k\n"+body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	if !load("").CollectDockerLogs {
+		t.Error("missing key must keep the default (true)")
+	}
+	if load("collect_docker_logs: false\n").CollectDockerLogs {
+		t.Error("explicit false must be honoured")
+	}
+	t.Setenv("SUPERVISOR_COLLECT_DOCKER_LOGS", "false")
+	if load("").CollectDockerLogs {
+		t.Error("environment override must disable it")
+	}
+}
+
 func TestLoadLogShippingFromYAMLAndEnvOverride(t *testing.T) {
 	p := writeConfig(t, `server_url: http://s
 api_key: k

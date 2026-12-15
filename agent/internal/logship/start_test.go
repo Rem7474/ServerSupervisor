@@ -57,7 +57,7 @@ func TestStartWiresTheDockerSourceThroughTheInjectedClient(t *testing.T) {
 		}
 		return nil, errors.New("no docker here")
 	}
-	Start(ctx, &config.Config{CollectDockerLogs: true, JournalBufferMaxMB: 1, LogsSpoolDir: filepath.Join(t.TempDir(), "spool")}, noPoster{}, client)
+	Start(ctx, &config.Config{CollectDocker: true, CollectDockerLogs: true, JournalBufferMaxMB: 1, LogsSpoolDir: filepath.Join(t.TempDir(), "spool")}, noPoster{}, client)
 	select {
 	case <-called:
 	case <-time.After(5 * time.Second):
@@ -65,10 +65,21 @@ func TestStartWiresTheDockerSourceThroughTheInjectedClient(t *testing.T) {
 	}
 }
 
-func TestStartIgnoresDockerLogsWithoutAClient(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "spool")
-	Start(context.Background(), &config.Config{CollectDockerLogs: true, JournalBufferMaxMB: 1, LogsSpoolDir: dir}, noPoster{}, nil)
-	if _, err := os.Stat(dir); err != nil {
-		t.Fatalf("spool still expected: %v", err)
+func TestStartLeavesDockerLogsOffWithoutAClientOrWithDockerMonitoringOff(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cfg    config.Config
+		client DockerClient
+	}{
+		"no client":          {config.Config{CollectDocker: true, CollectDockerLogs: true}, nil},
+		"collect_docker off": {config.Config{CollectDocker: false, CollectDockerLogs: true}, func() (*docker.Client, error) { return nil, errors.New("must not be called") }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "spool")
+			tc.cfg.JournalBufferMaxMB, tc.cfg.LogsSpoolDir = 1, dir
+			Start(context.Background(), &tc.cfg, noPoster{}, tc.client)
+			if _, err := os.Stat(dir); !os.IsNotExist(err) {
+				t.Fatalf("no source is active, the disk must stay untouched (stat err = %v)", err)
+			}
+		})
 	}
 }
