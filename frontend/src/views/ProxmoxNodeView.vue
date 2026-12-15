@@ -453,6 +453,14 @@
                 />
               </template>
 
+              <template #firewall>
+                <PveFirewallScopeCard
+                  :connection-id="node.connection_id"
+                  kind="node"
+                  :scope-ref="node.node_name"
+                />
+              </template>
+
               <template #storage>
                 <ProxmoxNodeStorageTab :storages="node.storages || []" />
               </template>
@@ -561,6 +569,7 @@
 </template>
 
 <script setup lang="ts">
+import PveFirewallScopeCard from '../components/security/firewall/PveFirewallScopeCard.vue'
 import { ref, computed, defineAsyncComponent, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -707,6 +716,7 @@ const proxmoxTabs = computed<EntityTab[]>(() => [
   // HostDetailView's "Permissions" tab — same word previously used on both,
   // unrelated content (PVE syslog auth-failure search here vs. per-host RBAC there).
   { key: 'security', label: t('proxmox.securityLogsTabLabel'), badges: [{ value: securityEventsCount.value, badgeClass: azureBadge }], lazy: true },
+  { key: 'firewall', label: t('firewall.tabs.firewall'), lazy: true },
 ])
 
 // VMs/LXC and Services fetch their own supporting data lazily — on a real

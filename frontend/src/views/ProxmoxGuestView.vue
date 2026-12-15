@@ -301,6 +301,12 @@
             :guest-id="guest.id"
             class="mb-4"
           />
+          <PveFirewallScopeCard
+            :connection-id="guest.connection_id"
+            :kind="guest.guest_type === 'lxc' ? 'lxc' : 'qemu'"
+            :scope-ref="`${guest.node_name}/${guest.vmid}`"
+            class="mb-4"
+          />
 
           <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap">
@@ -375,6 +381,7 @@ import { IconAlertTriangle, IconDeviceDesktop, IconPlayerPlay, IconPlayerStop, I
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import PveFirewallScopeCard from '../components/security/firewall/PveFirewallScopeCard.vue'
 import GuestExposureCard from '../components/proxmox/GuestExposureCard.vue'
 import GuestLinkCell from '../components/proxmox/GuestLinkCell.vue'
 import { useAuthStore } from '../stores/auth'
