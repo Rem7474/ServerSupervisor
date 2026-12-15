@@ -17,7 +17,7 @@
   "colMessage": "Message",
   "loadError": "Impossible de charger les logs",
   "disabledTitle": "Les logs centralisés ne sont pas activés",
-  "disabledHint": "Un administrateur doit définir LOGS_ENABLED=true côté serveur et démarrer le profil « logs » ; chaque agent doit activer collect_journal_stream ou collect_docker_logs.",
+  "disabledHint": "Un administrateur doit définir LOGS_ENABLED=true côté serveur et démarrer le profil « logs » ; les agents envoient les logs Docker par défaut ; le journal système demande collect_journal_stream: true.",
   "tabLabel": "Logs",
   "viewLogs": "Voir les logs",
   "viewLogsAround": "Logs ±10 min",
