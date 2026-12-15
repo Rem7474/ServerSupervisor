@@ -65,6 +65,8 @@
       :detail="detail"
       :loading="detailLoading"
       :error="detailError"
+      :edit-target="editTarget"
+      @changed="$emit('changed')"
     />
   </div>
 </template>
@@ -73,7 +75,7 @@
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../../EmptyState.vue'
 import PveFirewallScopeDetail from './PveFirewallScopeDetail.vue'
-import type { PveFirewallScopeDetail as ScopeDetail, PveFirewallScopeKind, PveFirewallScopeStatus } from '../../../types/pveFirewall'
+import type { PveFirewallScopeDetail as ScopeDetail, PveFirewallScopeKind, PveFirewallScopeStatus, PveFirewallTarget } from '../../../types/pveFirewall'
 
 type ScopeRow = PveFirewallScopeStatus & { connectionId: string; connectionName: string; scopeLabel: string }
 
@@ -83,8 +85,9 @@ defineProps<{
   detail: ScopeDetail | null
   detailLoading: boolean
   detailError: string
+  editTarget?: PveFirewallTarget | null
 }>()
-defineEmits<{ select: [connectionId: string, kind: PveFirewallScopeKind, ref: string] }>()
+defineEmits<{ select: [connectionId: string, kind: PveFirewallScopeKind, ref: string]; changed: [] }>()
 
 const { t } = useI18n()
 const key = (s: ScopeRow): string => `${s.connectionId}:${s.kind}:${s.ref}`

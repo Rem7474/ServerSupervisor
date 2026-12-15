@@ -55,6 +55,7 @@ export interface PveFirewallRule {
   iface?: string
   log?: string
   comment?: string
+  'icmp-type'?: string
 }
 
 export interface PveFirewallSnapshot {
@@ -74,4 +75,32 @@ export interface PveFirewallEvaluation {
   guest: string
   query: { src: string; proto: string; dport: number }
   verdict: { result: PveFirewallResult; rule?: string; default?: boolean; reason?: string }
+}
+
+/** Where a rule write applies: same keys as the scope endpoint. */
+export interface PveFirewallTarget {
+  connection_id: string
+  kind: PveFirewallScopeKind
+  ref: string
+}
+
+/** Editable description of a rule, as the write endpoints take it. */
+export interface PveFirewallRuleInput {
+  type: 'in' | 'out'
+  action: 'ACCEPT' | 'DROP' | 'REJECT'
+  enable: boolean
+  source: string
+  dest: string
+  proto: string
+  sport: string
+  dport: string
+  macro: string
+  iface: string
+  log: string
+  comment: string
+  icmp_type: string
+  /** Create: insert at this position (absent appends). */
+  pos?: number
+  /** Update: move the rule to this position. */
+  move_to?: number
 }

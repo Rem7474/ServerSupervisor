@@ -19,6 +19,8 @@ import type {
   PveFirewallChange,
   PveFirewallConnection,
   PveFirewallEvaluation,
+  PveFirewallRuleInput,
+  PveFirewallTarget,
   PveFirewallScopeDetail,
 } from '../types/pveFirewall'
 
@@ -57,6 +59,12 @@ export const proxmoxApi = {
     api.get<PveFirewallScopeDetail>('/v1/proxmox/firewall/scope', { params: { connection_id: connectionId, kind, ref }, signal }),
   getPveFirewallChanges: (connectionId: string, limit = 100, signal?: AbortSignal) =>
     api.get<PveFirewallChange[]>('/v1/proxmox/firewall/changes', { params: { connection_id: connectionId, limit }, signal }),
+  createPveFirewallRule: (target: PveFirewallTarget, rule: PveFirewallRuleInput) =>
+    api.post('/v1/proxmox/firewall/rules', { ...target, ...rule }),
+  updatePveFirewallRule: (target: PveFirewallTarget, pos: number, rule: PveFirewallRuleInput) =>
+    api.put(`/v1/proxmox/firewall/rules/${pos}`, { ...target, ...rule }),
+  deletePveFirewallRule: (target: PveFirewallTarget, pos: number) =>
+    api.delete(`/v1/proxmox/firewall/rules/${pos}`, { data: target }),
   evaluatePveFirewall: (params: { connection_id: string; guest: string; src: string; proto: string; dport?: number }, signal?: AbortSignal) =>
     api.get<PveFirewallEvaluation>('/v1/proxmox/firewall/evaluate', { params, signal }),
   getProxmoxGuests: (params?: JsonObject, signal?: AbortSignal) => api.get<ProxmoxGuest[]>('/v1/proxmox/guests', { params: params ?? {}, signal }),

@@ -11,16 +11,22 @@
           <th>{{ t('firewall.colProto') }}</th>
           <th>{{ t('firewall.colPort') }}</th>
           <th>{{ t('firewall.colComment') }}</th>
+          <th
+            v-if="editable"
+            class="text-end"
+          >
+            {{ t('firewall.colActions') }}
+          </th>
         </tr>
       </thead>
       <tbody>
         <tr v-if="!rules.length">
-          <td colspan="8">
+          <td :colspan="editable ? 9 : 8">
             <EmptyState :title="t('firewall.noRules')" />
           </td>
         </tr>
         <tr
-          v-for="r in rules"
+          v-for="(r, i) in rules"
           :key="r.pos"
           :class="{ 'text-muted': !r.enable }"
           data-test="rule-row"
@@ -48,6 +54,53 @@
           <td class="text-muted small">
             {{ r.comment }}
           </td>
+          <td
+            v-if="editable"
+            class="text-end text-nowrap"
+          >
+            <button
+              type="button"
+              class="btn btn-icon btn-sm btn-ghost-secondary"
+              :title="t('firewall.ruleMoveUp')"
+              :aria-label="t('firewall.ruleMoveUp')"
+              :disabled="i === 0"
+              data-test="rule-up"
+              @click="$emit('move', r, -1)"
+            >
+              <IconArrowUp :size="14" />
+            </button>
+            <button
+              type="button"
+              class="btn btn-icon btn-sm btn-ghost-secondary"
+              :title="t('firewall.ruleMoveDown')"
+              :aria-label="t('firewall.ruleMoveDown')"
+              :disabled="i === rules.length - 1"
+              data-test="rule-down"
+              @click="$emit('move', r, 1)"
+            >
+              <IconArrowDown :size="14" />
+            </button>
+            <button
+              type="button"
+              class="btn btn-icon btn-sm btn-ghost-secondary"
+              :title="t('firewall.ruleEdit')"
+              :aria-label="t('firewall.ruleEdit')"
+              data-test="rule-edit"
+              @click="$emit('edit', r)"
+            >
+              <IconPencil :size="14" />
+            </button>
+            <button
+              type="button"
+              class="btn btn-icon btn-sm btn-ghost-danger"
+              :title="t('firewall.ruleDelete')"
+              :aria-label="t('firewall.ruleDelete')"
+              data-test="rule-delete"
+              @click="$emit('remove', r)"
+            >
+              <IconTrash :size="14" />
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -56,10 +109,12 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { IconArrowDown, IconArrowUp, IconPencil, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../../EmptyState.vue'
 import type { PveFirewallRule } from '../../../types/pveFirewall'
 
-defineProps<{ rules: PveFirewallRule[] }>()
+defineProps<{ rules: PveFirewallRule[]; editable?: boolean }>()
+defineEmits<{ edit: [rule: PveFirewallRule]; remove: [rule: PveFirewallRule]; move: [rule: PveFirewallRule, delta: number] }>()
 const { t } = useI18n()
 
 function actionClass(action: string): string {
