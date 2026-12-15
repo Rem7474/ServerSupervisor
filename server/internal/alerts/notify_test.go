@@ -131,3 +131,25 @@ func TestFiredEvent_ChatMessage(t *testing.T) {
 		t.Errorf("warn color = %#x", got)
 	}
 }
+
+func TestBuildAlertMessage_PVEFirewall(t *testing.T) {
+	host := models.Host{ID: "proxmox:global", Name: "Cluster Proxmox"}
+	cases := map[string]string{
+		"pve_firewall_findings_open": "Constats pare-feu Proxmox > 3 sur Cluster Proxmox",
+		"pve_firewall_max_severity":  "Gravité max pare-feu Proxmox > 3 sur Cluster Proxmox",
+	}
+	for metric, want := range cases {
+		rule := models.AlertRule{SourceType: models.AlertSourceProxmox, Metric: metric, Operator: ">"}
+		if got := buildAlertMessage(rule, host, 3); !strings.Contains(got, want) {
+			t.Errorf("%s: %q does not contain %q", metric, got, want)
+		}
+	}
+}
+
+func TestPVEFirewallSeverityRank(t *testing.T) {
+	for sev, want := range map[string]int{"high": 3, "medium": 2, "low": 1, "": 0, "bogus": 0} {
+		if got := pveFirewallSeverityRank(sev); got != want {
+			t.Errorf("rank(%q) = %d, want %d", sev, got, want)
+		}
+	}
+}

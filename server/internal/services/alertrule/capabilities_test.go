@@ -50,3 +50,25 @@ func TestAgentCapabilitiesOfferEnabledLogDetectionRules(t *testing.T) {
 		t.Fatal("detection metric dropped from the per-host catalog")
 	}
 }
+
+func TestProxmoxCapabilitiesOfferFirewallMetrics(t *testing.T) {
+	resp, err := newSvc(&fakeRepo{}).ProxmoxCapabilities(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, m := range resp.ProxmoxMetrics {
+		seen[m.Metric] = true
+		if err := validateAlertRuleMetricOperator(m.Metric, ">"); err != nil {
+			t.Errorf("%s offered but invalid: %v", m.Metric, err)
+		}
+		if m.SupportsHostFilter {
+			t.Errorf("%s is not host-scoped", m.Metric)
+		}
+	}
+	for _, want := range []string{"pve_firewall_findings_open", "pve_firewall_max_severity"} {
+		if !seen[want] {
+			t.Errorf("%s missing from the Proxmox catalog", want)
+		}
+	}
+}
