@@ -785,6 +785,56 @@ func (db *DB) GetWebLogsTimeseries(ctx context.Context, since, until time.Time, 
 		bucket = "hour"
 	}
 
+	if bucket == "hour" {
+		if out, ok, err := db.timeseriesHourlySplit(ctx, since, until, hostID, source, time.Now()); err != nil {
+			return nil, err
+		} else if ok {
+			return out, nil
+		}
+	}
+	return db.timeseriesRaw(ctx, since, until, hostID, source, bucket)
+}
+
+// timeseriesHourlySplit answers an hourly series from the rollup for the whole
+// hours that are settled, and from the raw table for the partial hours at the
+// edges and for the recent hours the rollup job may still rewrite. ok is false
+// when the rollup cannot serve any part of the window.
+func (db *DB) timeseriesHourlySplit(ctx context.Context, since, until time.Time, hostID, source string, now time.Time) ([]map[string]any, bool, error) {
+	start, has, err := db.rollupStart(ctx)
+	if err != nil || !has {
+		return nil, false, err
+	}
+	a := since.Truncate(time.Hour)
+	if a.Before(since) {
+		a = a.Add(time.Hour)
+	}
+	if a.Before(start) {
+		a = start
+	}
+	b := now.Add(-rollupFreshness).Truncate(time.Hour)
+	if !until.IsZero() && until.Truncate(time.Hour).Before(b) {
+		b = until.Truncate(time.Hour)
+	}
+	if !a.Before(b) {
+		return nil, false, nil
+	}
+	head, err := db.timeseriesRaw(ctx, since, a, hostID, source, "hour")
+	if err != nil {
+		return nil, false, err
+	}
+	mid, err := db.hourlyTimeseriesFromRollup(ctx, a, b, hostID, source)
+	if err != nil {
+		return nil, false, err
+	}
+	tail, err := db.timeseriesRaw(ctx, b, until, hostID, source, "hour")
+	if err != nil {
+		return nil, false, err
+	}
+	out := append(head, mid...)
+	return append(out, tail...), true, nil
+}
+
+func (db *DB) timeseriesRaw(ctx context.Context, since, until time.Time, hostID string, source string, bucket string) ([]map[string]any, error) {
 	where, args := buildWebLogsWhere(since, until, hostID, source)
 
 	query := fmt.Sprintf(`SELECT date_trunc($%d, captured_at) AS bucket_ts,
