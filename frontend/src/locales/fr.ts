@@ -16,6 +16,7 @@ import discovery from './fr/discovery.json'
 import docker from './fr/docker.json'
 import exposure from './fr/exposure.json'
 import firewall from './fr/firewall.json'
+import posture from './fr/posture.json'
 import logs from './fr/logs.json'
 import errors from './fr/errors.json'
 import host from './fr/host.json'
@@ -45,6 +46,7 @@ export default {
   errors,
   exposure,
   firewall,
+  posture,
   logs,
   host,
   monitoring,

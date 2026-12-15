@@ -378,7 +378,8 @@ function isPathPrefix(base: string, path: string): boolean {
 }
 
 function isItemActive(to: string): boolean {
-  if (to === '/') return route.path === '/'
+  // Landing pages that parent other entries' paths match exactly, or they would stay lit on every child page.
+  if (to === '/' || to === '/security') return route.path === to
   const qIndex = to.indexOf('?')
   if (qIndex === -1) return isPathPrefix(to, route.path)
 
