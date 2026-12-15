@@ -5,6 +5,9 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/serversupervisor/server/internal/apperr"
+	proxmoxsvc "github.com/serversupervisor/server/internal/services/proxmox"
 )
 
 // GetFirewallOverview returns the stored firewall scopes and the findings
@@ -53,4 +56,70 @@ func (h *ProxmoxHandler) GetFirewallScope(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+// firewallRuleRequest is the body of a rule write: the scope plus the rule.
+type firewallRuleRequest struct {
+	proxmoxsvc.FirewallTarget
+	proxmoxsvc.FirewallRuleInput
+}
+
+func bindFirewallRule(c *gin.Context) (firewallRuleRequest, bool) {
+	var req firewallRuleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, apperr.Validation("invalid request body"))
+		return req, false
+	}
+	return req, true
+}
+
+// CreateFirewallRule adds a rule to a firewall scope. Admin only; the write is
+// audited and the scope is re-read from PVE afterwards.
+func (h *ProxmoxHandler) CreateFirewallRule(c *gin.Context) {
+	req, ok := bindFirewallRule(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.FirewallRuleCreate(c.Request.Context(), req.FirewallTarget, req.FirewallRuleInput, proxmoxActor(c)); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+// UpdateFirewallRule rewrites the rule at :pos, optionally moving it.
+func (h *ProxmoxHandler) UpdateFirewallRule(c *gin.Context) {
+	pos, perr := strconv.Atoi(c.Param("pos"))
+	if perr != nil {
+		respondError(c, apperr.Validation("invalid rule position"))
+		return
+	}
+	req, ok := bindFirewallRule(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.FirewallRuleUpdate(c.Request.Context(), req.FirewallTarget, pos, req.FirewallRuleInput, proxmoxActor(c)); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+// DeleteFirewallRule removes the rule at :pos. The scope and digest come in the
+// body since a DELETE has no other place for a structured target.
+func (h *ProxmoxHandler) DeleteFirewallRule(c *gin.Context) {
+	pos, perr := strconv.Atoi(c.Param("pos"))
+	if perr != nil {
+		respondError(c, apperr.Validation("invalid rule position"))
+		return
+	}
+	req, ok := bindFirewallRule(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.FirewallRuleDelete(c.Request.Context(), req.FirewallTarget, pos, req.Digest, proxmoxActor(c)); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }

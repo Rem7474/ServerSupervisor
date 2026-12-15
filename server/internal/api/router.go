@@ -692,6 +692,11 @@ func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {
 	// off a running VM/CT directly, so it's gated at the app layer too, not
 	// just by the PVE token's own Sys.Modify scope.
 	proxmoxAdmin.POST("/proxmox/guests/:id/action", h.GuestAction)
+	// Firewall rule writes — admin only and audited: a bad rule can cut
+	// access to a guest or to Proxmox itself.
+	proxmoxAdmin.POST("/proxmox/firewall/rules", h.CreateFirewallRule)
+	proxmoxAdmin.PUT("/proxmox/firewall/rules/:pos", h.UpdateFirewallRule)
+	proxmoxAdmin.DELETE("/proxmox/firewall/rules/:pos", h.DeleteFirewallRule)
 	// Every other Proxmox mutation (link management, node service actions,
 	// apt refresh, guest migration) is admin-only for the same reason; reads
 	// below stay open to any authenticated user. All of them write an
