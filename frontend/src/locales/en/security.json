@@ -187,5 +187,9 @@
   "humanSeriesLabel": "Human",
   "botSeriesLabel": "Bot/scan",
   "period7dLabel": "7d",
-  "period30dLabel": "30d"
+  "period30dLabel": "30d",
+  "todoTitle": "To handle",
+  "todoSubtitle": "High-risk IPs that are not blocked",
+  "todoNone": "Nothing to handle: no high-risk IP is active without a block.",
+  "todoReason": "{hits} requests · {paths} paths · {hosts} domains"
 }
