@@ -11,8 +11,12 @@
       @submit.prevent="submit"
     >
       <div class="col-md-4">
-        <label class="form-label required">{{ t('firewall.filters.connection') }}</label>
+        <label
+          class="form-label required"
+          for="eval-connection-id"
+        >{{ t('firewall.filters.connection') }}</label>
         <select
+          id="eval-connection-id"
           v-model="connectionId"
           class="form-select"
           data-test="eval-connection"
@@ -27,8 +31,12 @@
         </select>
       </div>
       <div class="col-md-8">
-        <label class="form-label required">{{ t('firewall.evalGuest') }}</label>
+        <label
+          class="form-label required"
+          for="eval-guest-id"
+        >{{ t('firewall.evalGuest') }}</label>
         <select
+          id="eval-guest-id"
           v-model="guest"
           class="form-select"
           data-test="eval-guest"
@@ -43,8 +51,12 @@
         </select>
       </div>
       <div class="col-md-5">
-        <label class="form-label required">{{ t('firewall.evalSource') }}</label>
+        <label
+          class="form-label required"
+          for="eval-src-id"
+        >{{ t('firewall.evalSource') }}</label>
         <input
+          id="eval-src-id"
           v-model.trim="src"
           class="form-control"
           placeholder="203.0.113.10"
@@ -55,8 +67,12 @@
         </div>
       </div>
       <div class="col-md-3">
-        <label class="form-label required">{{ t('firewall.colProto') }}</label>
+        <label
+          class="form-label required"
+          for="eval-proto-id"
+        >{{ t('firewall.colProto') }}</label>
         <select
+          id="eval-proto-id"
           v-model="proto"
           class="form-select"
           data-test="eval-proto"
@@ -70,8 +86,12 @@
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label required">{{ t('firewall.colPort') }}</label>
+        <label
+          class="form-label required"
+          for="eval-port-id"
+        >{{ t('firewall.colPort') }}</label>
         <input
+          id="eval-port-id"
           v-model.number="dport"
           type="number"
           min="1"
