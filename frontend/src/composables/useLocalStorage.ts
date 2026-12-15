@@ -13,8 +13,7 @@ export function useLocalStorage<T = unknown>(key: string, defaultValue: T): Ref<
     try {
       initial = JSON.parse(stored) as T
     } catch {
-      // Legacy value stored without JSON.stringify — use as-is and re-persist in correct format
-      initial = stored as unknown as T
+      // Unparseable value: fall back to the default.
     }
   }
 

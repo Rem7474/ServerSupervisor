@@ -32,7 +32,7 @@
           {{ t('security.overviewModeButton') }}
         </router-link>
         <router-link
-          to="/threats"
+          to="/security/threats"
           class="btn"
           :class="mode === 'threats' ? 'btn-primary' : ''"
         >
@@ -55,5 +55,5 @@ import ThreatsPanel from '../components/security/ThreatsPanel.vue'
 
 const route = useRoute()
 const { t } = useI18n()
-const mode = computed(() => (route.path === '/threats' ? 'threats' : 'overview'))
+const mode = computed(() => (route.path === '/security/threats' ? 'threats' : 'overview'))
 </script>

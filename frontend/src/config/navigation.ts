@@ -57,49 +57,55 @@ const navigationSections: NavSectionDef[] = [
     items: [
       { key: 'dashboard', to: '/', icon: IconLayoutDashboard },
       { key: 'alerts', to: '/alerts', icon: IconBell },
-      { key: 'commands', to: '/audit?tab=commands', icon: IconTerminal2, requiresPermission: 'view:audit:commands' },
     ],
   },
   {
-    key: 'hosts',
+    key: 'fleet',
     icon: IconServer,
     items: [
+      { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
       { key: 'docker', to: '/docker', icon: IconBrandDocker },
       { key: 'updates', to: '/apt', icon: IconRefresh },
-      { key: 'monitoring', to: '/monitoring', icon: IconActivity },
-      { key: 'logs', to: '/logs', icon: IconFileText },
     ],
   },
   {
-    key: 'automation',
-    icon: IconRobot,
+    key: 'observe',
+    icon: IconActivity,
     items: [
-      { key: 'scheduledTasks', to: '/scheduled-tasks', icon: IconClock },
-      { key: 'runbooks', to: '/runbooks', icon: IconPlayerPlay, adminOnly: true },
-      { key: 'gitAutomation', to: '/git-webhooks', icon: IconGitBranch, adminOnly: true },
+      { key: 'monitoring', to: '/monitoring', icon: IconActivity },
+      { key: 'logs', to: '/logs', icon: IconFileText },
+      { key: 'webStats', to: '/traffic', icon: IconChartLine, adminOnly: true },
     ],
   },
   {
     key: 'security',
     icon: IconShieldLock,
     items: [
-      { key: 'exposure', to: '/exposure', icon: IconRadar },
-      { key: 'webThreats', to: '/threats', icon: IconShieldCheck, adminOnly: true },
-      { key: 'webStats', to: '/traffic', icon: IconChartLine, adminOnly: true },
+      { key: 'exposure', to: '/security/exposure', icon: IconRadar },
+      { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },
+      { key: 'webThreats', to: '/security/threats', icon: IconShieldCheck, adminOnly: true },
     ],
   },
   {
-    key: 'infrastructure',
+    key: 'network',
     icon: IconStack2,
     items: [
-      { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
-      { key: 'network', to: '/network', icon: IconTopologyStar3 },
-      { key: 'netpolicy', to: '/network/policy', icon: IconShieldLock },
+      { key: 'topology', to: '/network', icon: IconTopologyStar3 },
       { key: 'npm', to: '/npm', icon: IconBox },
     ],
   },
   {
-    key: 'settings',
+    key: 'automation',
+    icon: IconRobot,
+    items: [
+      { key: 'commands', to: '/audit?tab=commands', icon: IconTerminal2, requiresPermission: 'view:audit:commands' },
+      { key: 'scheduledTasks', to: '/scheduled-tasks', icon: IconClock },
+      { key: 'runbooks', to: '/runbooks', icon: IconPlayerPlay, adminOnly: true },
+      { key: 'gitAutomation', to: '/git-webhooks', icon: IconGitBranch, adminOnly: true },
+    ],
+  },
+  {
+    key: 'admin',
     icon: IconAdjustments,
     items: [
       { key: 'settings', to: '/settings', icon: IconSettings, adminOnly: true },
@@ -148,57 +154,16 @@ export function visibleNavSections(
 }
 
 // Sidebar projection built from visibleNavSections so permissions and i18n
-// stay single-sourced with CommandPalette:
-// - Dashboard (/) and Alerts (/alerts) are promoted as direct 1-click primary links.
-// - Remaining routes are grouped into 4 clear intent sections (Hosts, Automation,
-//   Infrastructure, Security & Admin) so every destination is reachable in 1 click.
-const PRIMARY_DESTINATIONS = new Set(['/', '/alerts'])
-
+// stay single-sourced with CommandPalette: the "control" section (Dashboard,
+// Alerts) is promoted as direct 1-click primary links, every other section is
+// a group.
 export function visibleSidebarNav(
   auth: { isAdmin: boolean; hasPermission: (permission: string) => boolean },
   t: (key: string) => string
 ): SidebarNav {
   const sections = visibleNavSections(auth, t)
-  const byKey = new Map(sections.map((section) => [section.key, section]))
-
-  const control = byKey.get('control')
-  const primary = (control?.items ?? []).filter((item) => PRIMARY_DESTINATIONS.has(item.to))
-  const extraControlItems = (control?.items ?? []).filter((item) => !PRIMARY_DESTINATIONS.has(item.to))
-
-  const groups: NavSection[] = []
-
-  const hosts = byKey.get('hosts')
-  const hostItems = [...(hosts?.items ?? []), ...extraControlItems]
-  if (hostItems.length > 0) {
-    groups.push({
-      key: 'hosts',
-      label: hosts?.label ?? t('nav.sections.hosts.label'),
-      icon: hosts?.icon ?? IconServer,
-      items: hostItems,
-    })
+  return {
+    primary: sections.find((section) => section.key === 'control')?.items ?? [],
+    groups: sections.filter((section) => section.key !== 'control'),
   }
-
-  const automation = byKey.get('automation')
-  if (automation) {
-    groups.push(automation)
-  }
-
-  const infrastructure = byKey.get('infrastructure')
-  if (infrastructure) {
-    groups.push(infrastructure)
-  }
-
-  const security = byKey.get('security')
-  const settings = byKey.get('settings')
-  const securityAdminItems = [...(security?.items ?? []), ...(settings?.items ?? [])]
-  if (securityAdminItems.length > 0) {
-    groups.push({
-      key: 'securityAdmin',
-      label: t('nav.sidebar.securityAdmin'),
-      icon: IconShieldLock,
-      items: securityAdminItems,
-    })
-  }
-
-  return { primary, groups }
 }

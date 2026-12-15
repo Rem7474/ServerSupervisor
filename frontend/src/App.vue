@@ -380,15 +380,7 @@ function isPathPrefix(base: string, path: string): boolean {
 function isItemActive(to: string): boolean {
   if (to === '/') return route.path === '/'
   const qIndex = to.indexOf('?')
-  if (qIndex === -1) {
-    if (!isPathPrefix(to, route.path)) return false
-    // A more specific sibling (e.g. /network/policy under /network) owns the page.
-    const all = [...sidebarNav.value.primary, ...sidebarNav.value.groups.flatMap((g) => g.items)]
-    return !all.some((other) => {
-      const otherPath = other.to.split('?')[0]
-      return otherPath.length > to.length && isPathPrefix(otherPath, route.path)
-    })
-  }
+  if (qIndex === -1) return isPathPrefix(to, route.path)
 
   const targetPath = to.slice(0, qIndex)
   if (route.path !== targetPath) return false
