@@ -348,7 +348,8 @@ export function useAlertRuleForm(): AlertRuleFormApi {
         form.value.proxmox_scope.scope_mode = 'guest'
       } else if (isProxmoxDiskMetric(form.value.metric)) {
         form.value.proxmox_scope.scope_mode = 'disk'
-      } else if (form.value.proxmox_scope.scope_mode === 'guest' || form.value.proxmox_scope.scope_mode === 'disk') {
+      } else if (form.value.proxmox_scope.scope_mode === 'guest' || form.value.proxmox_scope.scope_mode === 'disk'
+        || (form.value.proxmox_scope.scope_mode === 'node' && form.value.metric.startsWith('pve_firewall_'))) {
         form.value.proxmox_scope.scope_mode = 'global'
         form.value.proxmox_scope.guest_id = ''
         form.value.proxmox_scope.disk_id = ''
