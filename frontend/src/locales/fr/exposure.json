@@ -1,8 +1,6 @@
 {
   "title": "Exposition réseau",
   "subtitle": "Surface d'attaque passive des hôtes : sockets en écoute, daemon Docker, politique SSH.",
-  "dashboardTitle": "Exposition réseau",
-  "viewAll": "Tout voir",
   "findingsTitle": "Constats d'exposition",
   "loadError": "Impossible de charger les constats d'exposition",
   "noFindings": "Aucun constat d'exposition.",

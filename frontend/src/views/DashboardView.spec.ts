@@ -79,7 +79,7 @@ function mountView() {
         DashboardKPIs: true,
         ProxmoxClusterCard: true,
         DashboardDockerVersions: true,
-        DashboardExposure: true,
+        DashboardPosture: true,
         LoadingSkeleton: true,
         PaginationNav: true,
         BulkActionBar: true,

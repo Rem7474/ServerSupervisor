@@ -1,8 +1,6 @@
 {
   "title": "Network exposure",
   "subtitle": "Passive attack surface of hosts: listening sockets, Docker daemon, SSH policy.",
-  "dashboardTitle": "Network exposure",
-  "viewAll": "View all",
   "findingsTitle": "Exposure findings",
   "loadError": "Failed to load exposure findings",
   "noFindings": "No exposure findings.",
