@@ -112,6 +112,40 @@ func (s *Service) FirewallOverview(ctx context.Context, connID string) ([]Firewa
 	return out, nil
 }
 
+// FirewallScopeDetail is one stored scope with its configuration. Snapshot is
+// nil when the scope could not be read.
+type FirewallScopeDetail struct {
+	FirewallScopeStatus
+	Snapshot *pvefirewall.Snapshot `json:"snapshot,omitempty"`
+}
+
+// FirewallScope returns the stored configuration (options, rules, IP sets,
+// aliases, groups, NICs) of one scope of a connection.
+func (s *Service) FirewallScope(ctx context.Context, connID, kind, ref string) (*FirewallScopeDetail, error) {
+	if c, err := s.repo.GetProxmoxConnectionByID(ctx, connID); err != nil || c == nil {
+		return nil, apperr.NotFound("connection not found")
+	}
+	scopes, rows, err := s.loadFirewallScopes(ctx, connID)
+	if err != nil {
+		return nil, err
+	}
+	for i, sc := range scopes {
+		if sc.Kind != kind || sc.Ref != ref {
+			continue
+		}
+		d := &FirewallScopeDetail{FirewallScopeStatus: FirewallScopeStatus{Kind: sc.Kind, Ref: sc.Ref, AccessStatus: sc.Access,
+			AccessError: rows[i].AccessError, FetchedAt: rows[i].FetchedAt, ChangedAt: rows[i].ChangedAt}}
+		if sc.Access == "ok" {
+			on := sc.Snap.Options != nil && sc.Snap.Options.Enable != nil && *sc.Snap.Options.Enable == 1
+			d.Enabled = &on
+			snap := sc.Snap
+			d.Snapshot = &snap
+		}
+		return d, nil
+	}
+	return nil, apperr.NotFound("firewall scope not found")
+}
+
 // FirewallChanges returns the recent change history of a connection.
 func (s *Service) FirewallChanges(ctx context.Context, connID string, limit int) ([]FirewallChange, error) {
 	if c, err := s.repo.GetProxmoxConnectionByID(ctx, connID); err != nil || c == nil {

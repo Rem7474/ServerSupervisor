@@ -663,6 +663,7 @@ func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {
 	// Summary & read-only data (all authenticated users)
 	g.GET("/proxmox/summary", h.GetSummary)
 	g.GET("/proxmox/firewall", h.GetFirewallOverview)
+	g.GET("/proxmox/firewall/scope", h.GetFirewallScope)
 	g.GET("/proxmox/firewall/changes", h.ListFirewallChanges)
 	g.GET("/proxmox/firewall/evaluate", h.EvaluateFirewall)
 	g.GET("/proxmox/nodes", h.ListNodes)

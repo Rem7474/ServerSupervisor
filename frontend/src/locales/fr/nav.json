@@ -27,6 +27,7 @@
       "label": "Sécurité",
       "items": {
         "exposure": "Exposition réseau",
+        "firewall": "Pare-feu Proxmox",
         "netpolicy": "Politique réseau",
         "webThreats": "Menaces web"
       }
