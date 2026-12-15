@@ -575,6 +575,7 @@
     </template><!-- end v-else real content -->
 
     <IPTimelineModal
+      v-if="showTimeline"
       :show="showTimeline"
       :ip="selectedIP"
       :timeline="timeline"
@@ -588,6 +589,7 @@
     />
 
     <DomainDetailsModal
+      v-if="domainModal.show.value"
       :show="domainModal.show.value"
       :domain="domainModal.domain.value"
       :loading="domainModal.loading.value"
@@ -612,15 +614,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLockOpen } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
 import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
-import IPTimelineModal from './IPTimelineModal.vue'
-import DomainDetailsModal from './DomainDetailsModal.vue'
 import CountryMapRow from './CountryMapRow.vue'
 import ThreatsTodoCard from './ThreatsTodoCard.vue'
 import SortableHeader from '../common/SortableHeader.vue'
@@ -630,6 +630,10 @@ import { useBot } from '../../composables/useBot'
 import { usePagination } from '../../composables/usePagination'
 import { compareValues } from '../../utils/sort'
 import { formatNumber } from '../../utils/formatters'
+
+// Loaded on first open: the drawers are large and rarely needed.
+const IPTimelineModal = defineAsyncComponent(() => import('./IPTimelineModal.vue'))
+const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsModal.vue'))
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- display-layer shim for aggregate web-logs data (no Go model)
 type AnyRecord = Record<string, any>

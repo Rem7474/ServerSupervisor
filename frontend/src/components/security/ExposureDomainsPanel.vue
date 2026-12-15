@@ -239,6 +239,7 @@
     </template>
 
     <DomainDetailsModal
+      v-if="domainModal.show.value"
       :show="domainModal.show.value"
       :domain="domainModal.domain.value"
       :loading="domainModal.loading.value"
@@ -263,9 +264,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DomainDetailsModal from './DomainDetailsModal.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import { useDomainDetails } from '../../composables/useDomainDetails'
@@ -277,6 +277,9 @@ import type { SSLCertificate } from '../../types/ssl'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { formatBytes, formatDateTime, formatNumber } from '../../utils/formatters'
+
+// Loaded on first open: the drawers are large and rarely needed.
+const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsModal.vue'))
 
 const props = defineProps<{
   exposure: HostExposure | null
