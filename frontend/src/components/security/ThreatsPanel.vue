@@ -314,64 +314,13 @@
         </div>
       </div>
 
-      <div class="row row-cards mt-4 align-items-start">
-        <div class="col-xl-8">
-          <div class="card">
-            <div class="card-header">
-              <h3 class="card-title mb-0">
-                {{ t('security.worldThreatMapTitle') }}
-              </h3>
-            </div>
-            <div class="card-body">
-              <TrafficWorldMap :country-distribution="countryDistribution" />
-            </div>
-          </div>
-        </div>
-        <div class="col-xl-4">
-          <div class="card">
-            <div class="card-header d-flex align-items-center justify-content-between">
-              <h3 class="card-title mb-0">
-                {{ t('security.suspiciousIpCountriesTitle') }}
-              </h3>
-              <span class="small text-secondary">{{ t('security.countriesCountLabel', { n: countryDistribution.length }) }}</span>
-            </div>
-            <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
-                  <tr>
-                    <th>{{ t('security.countryColumn') }}</th>
-                    <th>{{ t('security.codeColumn') }}</th>
-                    <th class="text-end">
-                      Hits
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-if="!countryDistribution.length">
-                    <td colspan="3">
-                      <EmptyState :title="t('security.noCountryDataTitle')" />
-                    </td>
-                  </tr>
-                  <tr
-                    v-for="item in countryDistribution"
-                    :key="`country-${item.country}`"
-                  >
-                    <td class="small">
-                      {{ item.country || t('security.unknownCountryLabel') }}
-                    </td>
-                    <td>
-                      <span class="badge bg-azure-lt text-azure">{{ item.country_code || '--' }}</span>
-                    </td>
-                    <td class="text-end">
-                      {{ formatNumber(item.hits || 0) }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+      <CountryMapRow
+        class="mt-4"
+        :country-distribution="countryDistribution"
+        :map-title="t('security.worldThreatMapTitle')"
+        :table-title="t('security.suspiciousIpCountriesTitle')"
+        :limit="1000"
+      />
 
       <div class="row row-cards mt-4">
         <div class="col-lg-6">
@@ -667,7 +616,7 @@ import EmptyState from '../EmptyState.vue'
 import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
 import IPTimelineModal from './IPTimelineModal.vue'
 import DomainDetailsModal from './DomainDetailsModal.vue'
-import TrafficWorldMap from './TrafficWorldMap.vue'
+import CountryMapRow from './CountryMapRow.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
