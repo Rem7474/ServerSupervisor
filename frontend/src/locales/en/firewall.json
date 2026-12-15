@@ -7,7 +7,8 @@
     "findings": "Findings",
     "rules": "Rules",
     "history": "History",
-    "evaluate": "Evaluate"
+    "evaluate": "Evaluate",
+    "firewall": "Firewall"
   },
   "severity": {
     "high": "High",
@@ -109,5 +110,7 @@
     "denied": "Blocked",
     "unknown": "Undetermined",
     "unfiltered": "Unfiltered"
-  }
+  },
+  "openPage": "Open the full firewall page",
+  "notRecorded": "No firewall configuration recorded for this scope."
 }

@@ -198,7 +198,7 @@ export function useProxmoxNode() {
     error.value = ''
     try {
       const requestedTab = String(route.query.tab || '')
-      const validTabs = ['vms', 'lxc', 'storage', 'disks', 'tasks', 'backups', 'updates', 'services', 'security']
+      const validTabs = ['vms', 'lxc', 'storage', 'disks', 'tasks', 'backups', 'updates', 'services', 'security', 'firewall']
       if (validTabs.includes(requestedTab)) {
         tab.value = requestedTab
       }

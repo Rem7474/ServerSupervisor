@@ -7,7 +7,8 @@
     "findings": "Constats",
     "rules": "Règles",
     "history": "Historique",
-    "evaluate": "Évaluer"
+    "evaluate": "Évaluer",
+    "firewall": "Pare-feu"
   },
   "severity": {
     "high": "Élevée",
@@ -109,5 +110,7 @@
     "denied": "Bloqué",
     "unknown": "Indéterminé",
     "unfiltered": "Non filtré"
-  }
+  },
+  "openPage": "Voir tout le pare-feu",
+  "notRecorded": "Aucune configuration de pare-feu enregistrée pour cette portée."
 }
