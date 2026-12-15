@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import EmptyState from '../EmptyState.vue'
+import TrafficWorldMap from './TrafficWorldMap.vue'
+import { formatNumber } from '../../utils/formatters'
+
+interface CountryHit {
+  country?: string
+  country_code?: string
+  hits?: number | string
+}
+
+withDefaults(defineProps<{
+  countryDistribution: CountryHit[]
+  mapTitle: string
+  tableTitle: string
+  limit?: number
+}>(), { limit: 20 })
+
+const { t } = useI18n()
+</script>
+
+<template>
+  <div class="row row-cards align-items-start">
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title mb-0">
+            {{ mapTitle }}
+          </h3>
+        </div>
+        <div class="card-body">
+          <TrafficWorldMap :country-distribution="countryDistribution" />
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+          <h3 class="card-title mb-0">
+            {{ tableTitle }}
+          </h3>
+          <span class="small text-secondary">{{ t('security.countriesCountLabel', { n: formatNumber(countryDistribution.length) }) }}</span>
+        </div>
+        <div class="table-responsive scroll-table">
+          <table class="table table-vcenter card-table">
+            <thead>
+              <tr>
+                <th>{{ t('security.countryColumn') }}</th>
+                <th>{{ t('security.codeColumn') }}</th>
+                <th class="text-end">
+                  {{ t('common.hits') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="!countryDistribution.length">
+                <td colspan="3">
+                  <EmptyState :title="t('security.noCountryDataTitle')" />
+                </td>
+              </tr>
+              <tr
+                v-for="item in countryDistribution.slice(0, limit)"
+                :key="`country-${item.country}`"
+              >
+                <td class="small">
+                  {{ item.country || t('security.unknownCountryLabel') }}
+                </td>
+                <td>
+                  <span class="badge bg-azure-lt text-azure">{{ item.country_code || '--' }}</span>
+                </td>
+                <td class="text-end">
+                  {{ formatNumber(Number(item.hits) || 0) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
