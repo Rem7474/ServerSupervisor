@@ -85,6 +85,8 @@ ciblage par tags comme les autres métriques agent :
   (0 aucun, 1 faible, 2 moyenne, 3 élevée, 4 critique) ; seuil `≥ 3` pour « élevée ou pire » ;
 - `exposure_new_listener` — nombre de nouveaux ports ouverts non acquittés.
 
+Les logs de l'hôte (journald, conteneurs) se consultent depuis la page Logs ; voir [Logs](Logs.md).
+
 ## Mise à jour
 
 La migration `104_host_exposure.sql` s'applique au démarrage. Les agents doivent être mis à
