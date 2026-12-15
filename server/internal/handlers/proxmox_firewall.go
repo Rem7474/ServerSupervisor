@@ -43,3 +43,14 @@ func (h *ProxmoxHandler) EvaluateFirewall(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
+
+// GetFirewallScope returns the stored configuration of one scope: ?connection_id,
+// ?kind (cluster, node, lxc, qemu) and ?ref ("node" or "node/vmid"; empty for the cluster).
+func (h *ProxmoxHandler) GetFirewallScope(c *gin.Context) {
+	out, err := h.svc.FirewallScope(c.Request.Context(), c.Query("connection_id"), c.Query("kind"), c.Query("ref"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}

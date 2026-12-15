@@ -141,3 +141,26 @@ func TestFirewallEvaluate(t *testing.T) {
 		t.Fatalf("got %+v", ev.Verdict)
 	}
 }
+
+func TestFirewallScopeReturnsConfigurationOnlyWhenReadable(t *testing.T) {
+	guest := pvefirewall.Snapshot{Options: fwOn(), NICs: map[string]bool{"net0": true},
+		Rules: []proxmoxclient.PVEFirewallRule{{Type: "in", Action: "ACCEPT", Enable: 1, Proto: "tcp", Dport: "22"}}}
+	failed := database.PVEFirewallSnapshot{ConnectionID: "c1", ScopeKind: "node", ScopeRef: "pve", AccessStatus: "forbidden", AccessError: "HTTP 403"}
+	svc, _ := fwSvc(snapRow("lxc", "pve/101", guest), failed)
+	ctx := context.Background()
+
+	d, err := svc.FirewallScope(ctx, "c1", "lxc", "pve/101")
+	if err != nil || d.Snapshot == nil || len(d.Snapshot.Rules) != 1 || d.Enabled == nil || !*d.Enabled {
+		t.Fatalf("readable scope: %+v err=%v", d, err)
+	}
+	d, err = svc.FirewallScope(ctx, "c1", "node", "pve")
+	if err != nil || d.Snapshot != nil || d.Enabled != nil || d.AccessStatus != "forbidden" {
+		t.Fatalf("unreadable scope must carry no configuration: %+v err=%v", d, err)
+	}
+	if _, err := svc.FirewallScope(ctx, "c1", "lxc", "pve/999"); status(err) != 404 {
+		t.Fatalf("unknown scope: want 404, got %v", err)
+	}
+	if _, err := svc.FirewallScope(ctx, "nope", "lxc", "pve/101"); status(err) != 404 {
+		t.Fatalf("unknown connection: want 404, got %v", err)
+	}
+}

@@ -15,6 +15,7 @@ import dashboard from './fr/dashboard.json'
 import discovery from './fr/discovery.json'
 import docker from './fr/docker.json'
 import exposure from './fr/exposure.json'
+import firewall from './fr/firewall.json'
 import logs from './fr/logs.json'
 import errors from './fr/errors.json'
 import host from './fr/host.json'
@@ -43,6 +44,7 @@ export default {
   docker,
   errors,
   exposure,
+  firewall,
   logs,
   host,
   monitoring,

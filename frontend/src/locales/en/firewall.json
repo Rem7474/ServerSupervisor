@@ -1,0 +1,78 @@
+{
+  "title": "Proxmox firewall",
+  "subtitle": "Findings, rules and configuration of the Proxmox VE firewall, read-only.",
+  "loadError": "Could not load the Proxmox firewall",
+  "scopeLoadError": "Could not load this scope's configuration",
+  "tabs": {
+    "findings": "Findings",
+    "rules": "Rules"
+  },
+  "severity": {
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "kind": {
+    "cluster": "Cluster",
+    "node": "Node",
+    "lxc": "LXC container",
+    "qemu": "Virtual machine"
+  },
+  "access": {
+    "ok": "Readable",
+    "forbidden": "Insufficient rights",
+    "error": "Read error"
+  },
+  "codes": {
+    "pve_firewall_disabled": "Firewall disabled on the cluster",
+    "pve_firewall_unreadable": "Firewall unreadable with this token",
+    "guest_firewall_inactive": "Firewall inactive on the guest",
+    "guest_policy_in_accept": "Inbound policy set to ACCEPT",
+    "guest_sensitive_port_open": "Sensitive port open",
+    "pve_rule_unused_ipset": "Unused IP set"
+  },
+  "filters": {
+    "allConnections": "All connections",
+    "connection": "Connection"
+  },
+  "colSeverity": "Severity",
+  "colConnection": "Connection",
+  "colScope": "Scope",
+  "colFinding": "Finding",
+  "colAccess": "Access",
+  "colState": "Firewall",
+  "enabled": "Enabled",
+  "disabled": "Disabled",
+  "unknown": "Unknown",
+  "noFindings": "No Proxmox firewall findings.",
+  "unreadableTitle": "Unreadable scopes",
+  "unreadableHint": "These scopes could not be read: no finding there does not mean the firewall is healthy. The API token needs Sys.Audit (node/cluster) or VM.Audit (guest).",
+  "scopesTitle": "Scopes",
+  "pickScope": "Pick a scope to display its configuration.",
+  "noScopes": "No firewall scope recorded.",
+  "unreadableScope": "This scope's configuration is not readable.",
+  "options": "Options",
+  "optEnable": "Firewall",
+  "policyIn": "Inbound policy",
+  "policyOut": "Outbound policy",
+  "policyForward": "Forward policy",
+  "rules": "Rules",
+  "noRules": "No rules.",
+  "ipsets": "IP sets",
+  "aliases": "Aliases",
+  "groups": "Security groups",
+  "nics": "Interfaces",
+  "nicFirewallOn": "firewall on",
+  "nicFirewallOff": "firewall off",
+  "colPos": "#",
+  "colAction": "Action",
+  "colType": "Direction",
+  "colSource": "Source",
+  "colDest": "Destination",
+  "colProto": "Protocol",
+  "colPort": "Port",
+  "colComment": "Comment",
+  "ruleDisabled": "rule disabled",
+  "entries": "{count} entry | {count} entries",
+  "rulesCount": "{count} rule | {count} rules"
+}
