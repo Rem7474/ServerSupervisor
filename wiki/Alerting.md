@@ -298,6 +298,7 @@ définition des groupes n'est lisible que par les admins.
 
 ## Pour aller plus loin
 
+- [Logs.md](Logs.md) : métriques « Logs — <règle> » et « hôte silencieux », fondées sur les logs centralisés
 - [README — Alertes](https://github.com/Rem7474/ServerSupervisor/blob/main/README.md#alertes) : liste des endpoints
 - [Runbooks-and-Scheduled-Tasks.md](Runbooks-and-Scheduled-Tasks.md) : le
   vocabulaire module/action/cible partagé par `command_trigger`

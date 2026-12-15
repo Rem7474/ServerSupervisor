@@ -17,7 +17,7 @@
   "colMessage": "Message",
   "loadError": "Could not load logs",
   "disabledTitle": "Centralized logs are not enabled",
-  "disabledHint": "An administrator must set LOGS_ENABLED=true on the server and start the \"logs\" profile; each agent must enable collect_journal_stream or collect_docker_logs.",
+  "disabledHint": "An administrator must set LOGS_ENABLED=true on the server and start the \"logs\" profile; agents ship Docker logs by default; the system journal needs collect_journal_stream: true.",
   "tabLabel": "Logs",
   "viewLogs": "View logs",
   "viewLogsAround": "Logs ±10 min",

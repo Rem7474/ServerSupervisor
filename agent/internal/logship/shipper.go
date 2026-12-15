@@ -3,6 +3,7 @@ package logship
 import (
 	"context"
 	"log/slog"
+	"sync/atomic"
 	"time"
 )
 
@@ -10,6 +11,10 @@ import (
 type PostResult struct {
 	Status     int
 	RetryAfter time.Duration
+	// LogsDisabled is true when the server explicitly said centralized logs
+	// are turned off (404 + X-Logs-Disabled). A bare 404 (reverse proxy,
+	// server without the route) does not set it.
+	LogsDisabled bool
 }
 
 // Poster uploads one gzip NDJSON batch. A non-nil error means no HTTP answer.
@@ -26,7 +31,14 @@ type Shipper struct {
 	// DisabledPause is how long to stay quiet after a 404 (logs disabled on the
 	// server). Default 10 min.
 	DisabledPause time.Duration
+
+	// disabledUntil (unix nanoseconds) is set after a 404: until then Batch
+	// drops lines instead of spooling them, so a server with logs disabled
+	// costs no disk writes. The first batch after the pause probes the server.
+	disabledUntil atomic.Int64
 }
+
+func (s *Shipper) disabled() bool { return time.Now().UnixNano() < s.disabledUntil.Load() }
 
 // Batch consumes lines until ctx ends, writing a segment every FlushEvery or
 // FlushBytes, and flushes what is pending on shutdown.
@@ -45,6 +57,10 @@ func (s *Shipper) Batch(ctx context.Context, in <-chan Line) {
 	)
 	flush := func() {
 		if len(lines) == 0 {
+			return
+		}
+		if s.disabled() {
+			lines, size, cursors = nil, 0, map[string]string{}
 			return
 		}
 		if _, err := s.Spool.Append(lines, cursors); err != nil {
@@ -120,8 +136,27 @@ func (s *Shipper) Upload(ctx context.Context) {
 			slog.Warn("server rejected a log batch, dropping it", "status", res.Status)
 			_ = s.Spool.Discard(seg)
 			continue
+		case res.Status == 404 && !res.LogsDisabled:
+			// Not an explicit "logs disabled": a proxy or an older server.
+			// Keep the spool (bounded by its size cap) and retry later.
+			slog.Warn("log endpoint not found on the server, keeping the spool and pausing uploads", "pause", pause)
+			if !wait(pause) {
+				return
+			}
+			continue
 		case res.Status == 404:
-			slog.Warn("centralized logs are not enabled on the server, pausing uploads", "pause", pause)
+			slog.Warn("centralized logs are not enabled on the server, pausing collection", "pause", pause)
+			// Nothing is kept for a server that does not want logs: the
+			// spool is emptied and Batch drops new lines until the probe.
+			s.disabledUntil.Store(time.Now().Add(pause).UnixNano())
+			_ = s.Spool.Discard(seg)
+			for {
+				next, _ := s.Spool.Oldest()
+				if next == nil {
+					break
+				}
+				_ = s.Spool.Discard(next)
+			}
 			if !wait(pause) {
 				return
 			}

@@ -47,3 +47,28 @@ func TestPostLogsIgnoresAbsurdRetryAfterAndReportsTransportErrors(t *testing.T) 
 		t.Fatal("a refused connection must surface as an error, not a status")
 	}
 }
+
+func TestPostLogsFlagsOnlyAnExplicitLogsDisabled404(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		header string
+		want   bool
+	}{
+		{"explicit signal", "1", true},
+		{"bare 404 from a proxy or an older server", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.header != "" {
+					w.Header().Set("X-Logs-Disabled", tc.header)
+				}
+				w.WriteHeader(http.StatusNotFound)
+			}))
+			defer srv.Close()
+			res, err := New(&config.Config{ServerURL: srv.URL}).PostLogs(context.Background(), nil)
+			if err != nil || res.Status != http.StatusNotFound || res.LogsDisabled != tc.want {
+				t.Fatalf("res=%+v err=%v, want LogsDisabled=%v", res, err, tc.want)
+			}
+		})
+	}
+}

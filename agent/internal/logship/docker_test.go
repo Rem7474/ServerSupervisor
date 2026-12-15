@@ -181,3 +181,43 @@ func TestLineWriterSplitsAndFlushesPartialLine(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+type failingDocker struct {
+	fakeDocker
+	mu2 sync.Mutex
+	err error
+}
+
+func (f *failingDocker) Running(ctx context.Context) ([]ContainerInfo, error) {
+	f.mu2.Lock()
+	err := f.err
+	f.mu2.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return f.fakeDocker.Running(ctx)
+}
+
+// DockerError feeds the CheckConfig diagnostic: it must expose a failing
+// Docker API and clear itself once the daemon answers again.
+func TestDockerErrorTracksTheDaemonAvailability(t *testing.T) {
+	f := &failingDocker{fakeDocker: fakeDocker{script: nil, since: map[string][]time.Time{}}, err: io.ErrUnexpectedEOF}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go NewDocker(f, DockerOptions{PollInterval: 20 * time.Millisecond}).Run(ctx, func(string) string { return "" }, make(chan Line, 4))
+	waitFor := func(want func(string) bool) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !want(DockerError()) {
+			if time.Now().After(deadline) {
+				t.Fatalf("DockerError never reached the expected state (now %q)", DockerError())
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	waitFor(func(s string) bool { return s != "" })
+	f.mu2.Lock()
+	f.err = nil
+	f.mu2.Unlock()
+	waitFor(func(s string) bool { return s == "" })
+}

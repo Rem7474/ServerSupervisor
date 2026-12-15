@@ -327,6 +327,8 @@ func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *
 	g.POST("/audit", h.LogAuditAction)
 	if logsH != nil {
 		g.POST("/logs", logsH.ReceiveLogs)
+	} else {
+		g.POST("/logs", handlers.LogsDisabled)
 	}
 	// Optional low-latency command push channel — see ws.WSHandler.AgentChannel.
 	g.GET("/ws", wsH.AgentChannel)

@@ -30,6 +30,18 @@ func NewLogsHandler(svc *logssvc.Service, db *database.DB) *LogsHandler {
 // Service exposes the service for background consumers (detection, silence rule).
 func (h *LogsHandler) Service() *logssvc.Service { return h.svc }
 
+// LogsDisabledHeader marks a 404 that means "centralized logs are turned off
+// on this server" (LOGS_ENABLED=false), as opposed to a 404 from a proxy or a
+// server version without the route. Only this signal lets an agent discard its
+// spool; a bare 404 keeps the buffered lines.
+const LogsDisabledHeader = "X-Logs-Disabled"
+
+// LogsDisabled answers agent log uploads while LOGS_ENABLED is false.
+func LogsDisabled(c *gin.Context) {
+	c.Header(LogsDisabledHeader, "1")
+	c.Status(http.StatusNotFound)
+}
+
 // ReceiveLogs accepts a (optionally gzip) NDJSON batch from an agent.
 // 204 = stored, 400 = nothing valid, 413 = too large, 429 = host over its
 // rate (Retry-After), 503 = store down. The agent advances its cursor on 204 only.

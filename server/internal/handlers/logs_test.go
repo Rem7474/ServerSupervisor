@@ -182,3 +182,16 @@ func TestLogsStatusReportsStoreHealth(t *testing.T) {
 		t.Fatalf("status = %d %s", w.Code, w.Body.String())
 	}
 }
+
+// The agent discards its spool only on this exact signal, so it must be what a
+// LOGS_ENABLED=false server answers.
+func TestLogsDisabledAnswersExplicit404(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/api/agent/logs", LogsDisabled)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/agent/logs", nil))
+	if w.Code != http.StatusNotFound || w.Header().Get(LogsDisabledHeader) != "1" {
+		t.Fatalf("code=%d header=%q", w.Code, w.Header().Get(LogsDisabledHeader))
+	}
+}
