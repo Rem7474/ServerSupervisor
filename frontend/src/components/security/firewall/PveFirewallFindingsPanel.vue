@@ -99,6 +99,14 @@
       </div>
       <div class="table-responsive">
         <table class="table table-vcenter card-table table-sm">
+          <thead>
+            <tr>
+              <th>{{ t('firewall.colScope') }}</th>
+              <th>{{ t('firewall.colConnection') }}</th>
+              <th>{{ t('firewall.colAccess') }}</th>
+              <th>{{ t('firewall.colComment') }}</th>
+            </tr>
+          </thead>
           <tbody>
             <tr
               v-for="s in unreadable"
