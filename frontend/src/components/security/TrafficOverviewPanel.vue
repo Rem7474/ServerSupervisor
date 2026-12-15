@@ -429,6 +429,7 @@
       </div>
 
       <DomainDetailsModal
+        v-if="domainModal.show.value"
         :show="domainModal.show.value"
         :domain="domainModal.domain.value"
         :loading="domainModal.loading.value"
@@ -451,6 +452,7 @@
       />
 
       <IPTimelineModal
+        v-if="showIPModal"
         :show="showIPModal"
         :ip="selectedIP"
         :timeline="ipTimeline"
@@ -463,6 +465,7 @@
 </template>
 
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
@@ -473,9 +476,11 @@ import CountryMapRow from './CountryMapRow.vue'
 import TrafficRequestsChart from './TrafficRequestsChart.vue'
 import TrafficStatusChart from './TrafficStatusChart.vue'
 import { useTraffic } from '../../composables/useTraffic'
-import DomainDetailsModal from './DomainDetailsModal.vue'
-import IPTimelineModal from './IPTimelineModal.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
+
+// Loaded on first open: the drawers are large and rarely needed.
+const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsModal.vue'))
+const IPTimelineModal = defineAsyncComponent(() => import('./IPTimelineModal.vue'))
 
 const { t } = useI18n()
 
