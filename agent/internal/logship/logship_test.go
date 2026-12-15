@@ -307,11 +307,26 @@ func TestUploadDropsRejectedAndPausesOn404(t *testing.T) {
 	runUpload(t, &Shipper{Spool: sp, Poster: p}, func() bool { return sp.Len() == 0 })
 
 	_, _ = sp.Append([][]byte{[]byte(`{"_msg":"y"}`)}, nil)
-	p404 := &fakePoster{results: []PostResult{{Status: 404}}}
+	p404 := &fakePoster{results: []PostResult{{Status: 404, LogsDisabled: true}}}
 	runUpload(t, &Shipper{Spool: sp, Poster: p404, DisabledPause: time.Hour}, func() bool { return p404.n() >= 1 })
 	time.Sleep(100 * time.Millisecond)
 	if p404.n() != 1 || sp.Len() != 0 {
-		t.Fatalf("404 must pause without hammering and empty the spool: calls=%d len=%d", p404.n(), sp.Len())
+		t.Fatalf("an explicit logs-disabled 404 must pause without hammering and empty the spool: calls=%d len=%d", p404.n(), sp.Len())
+	}
+}
+
+// A 404 without the logs-disabled signal (reverse proxy misroute, server
+// version without the route) must not destroy buffered lines: they may be the
+// only copy of security logs written during an outage.
+func TestUploadKeepsSpoolOnBare404(t *testing.T) {
+	sp, _ := OpenSpool(t.TempDir(), 1<<20)
+	_, _ = sp.Append([][]byte{[]byte(`{"_msg":"x"}`)}, nil)
+	p := &fakePoster{results: []PostResult{{Status: 404}}}
+	sh := &Shipper{Spool: sp, Poster: p, DisabledPause: time.Hour}
+	runUpload(t, sh, func() bool { return p.n() >= 1 })
+	time.Sleep(100 * time.Millisecond)
+	if p.n() != 1 || sp.Len() != 1 || sh.disabled() {
+		t.Fatalf("bare 404 must pause uploads but keep the spool and keep collecting: calls=%d len=%d disabled=%v", p.n(), sp.Len(), sh.disabled())
 	}
 }
 
@@ -320,7 +335,7 @@ func TestUploadDropsRejectedAndPausesOn404(t *testing.T) {
 func TestBatchDropsLinesWhileServerHasLogsDisabled(t *testing.T) {
 	sp, _ := OpenSpool(t.TempDir(), 1<<20)
 	_, _ = sp.Append([][]byte{[]byte(`{"_msg":"x"}`)}, nil)
-	sh := &Shipper{Spool: sp, Poster: &fakePoster{results: []PostResult{{Status: 404}}}, DisabledPause: time.Hour, FlushEvery: 10 * time.Millisecond}
+	sh := &Shipper{Spool: sp, Poster: &fakePoster{results: []PostResult{{Status: 404, LogsDisabled: true}}}, DisabledPause: time.Hour, FlushEvery: 10 * time.Millisecond}
 	runUpload(t, sh, func() bool { return sh.disabled() })
 
 	in := make(chan Line, 4)

@@ -191,7 +191,10 @@ func (s *Sender) PostLogs(ctx context.Context, gz []byte) (logship.PostResult, e
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-	res := logship.PostResult{Status: resp.StatusCode}
+	res := logship.PostResult{
+		Status:       resp.StatusCode,
+		LogsDisabled: resp.StatusCode == http.StatusNotFound && resp.Header.Get("X-Logs-Disabled") == "1",
+	}
 	if v := resp.Header.Get("Retry-After"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 3600 {
 			res.RetryAfter = time.Duration(n) * time.Second

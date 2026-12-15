@@ -126,7 +126,8 @@ de les perdre.
 | erreur réseau, 5xx | le lot reste sur disque ; nouvel essai avec attente croissante (1 s à 1 min) |
 | 429 | le lot reste ; attente du `Retry-After` |
 | 400, 413 | lot abandonné (il ne sera jamais accepté), la collecte continue |
-| 404 (`LOGS_ENABLED=false`) | le tampon est vidé et les lignes sont abandonnées sans écriture disque pendant 10 minutes ; un lot d'essai est ensuite renvoyé |
+| 404 avec l'en-tête `X-Logs-Disabled: 1` (`LOGS_ENABLED=false`) | le tampon est vidé et les lignes sont abandonnées sans écriture disque pendant 10 minutes ; un lot d'essai est ensuite renvoyé |
+| 404 sans cet en-tête (reverse proxy mal routé, serveur sans la route) | le tampon est conservé et la collecte continue ; les envois reprennent après 10 minutes |
 
 Tant que le serveur est injoignable, le tampon est limité à `journal_buffer_max_mb` : au-delà,
 les lots les plus anciens sont supprimés en premier.
@@ -177,9 +178,13 @@ fiche hôte (re-vérifiés à chaque rapport) :
 Autres cas, sans diagnostic :
 
 - **Aucun log n'arrive et l'agent écrit « centralized logs are not enabled on the server »** :
-  `LOGS_ENABLED=false` (réponse 404). Ce n'est pas signalé comme anomalie, car c'est l'état par
+  `LOGS_ENABLED=false` (réponse 404 avec `X-Logs-Disabled: 1`). Ce n'est pas signalé comme anomalie, car c'est l'état par
   défaut du serveur. Activez les logs côté serveur (voir plus haut) ; l'agent reprend au plus
   tard 10 minutes après, ou au redémarrage.
+- **L'agent écrit « log endpoint not found on the server, keeping the spool »** : le serveur
+  répond 404 sans l'en-tête `X-Logs-Disabled`. Le plus souvent, un reverse proxy ne transmet pas
+  `/api/agent/logs`, ou le serveur est d'une version sans logs centralisés. Les lignes restent
+  dans le tampon, dans la limite de `journal_buffer_max_mb`.
 - **Un conteneur n'apparaît pas** : vérifier son pilote de logs (`docker inspect -f
   '{{.HostConfig.LogConfig.Type}}' <nom>`), `docker_logs_exclude`, et le journal de l'agent
   (`journalctl -u serversupervisor-agent`).
