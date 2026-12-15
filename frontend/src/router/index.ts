@@ -76,6 +76,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/security/firewall',
+    name: 'SecurityFirewall',
+    component: () => import('../views/SecurityFirewallView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/apt',
     name: 'APT',
     component: () => import('../views/AptView.vue'),
