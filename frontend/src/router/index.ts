@@ -13,6 +13,12 @@ interface RouteMeta {
   standalone?: boolean
 }
 
+// Traffic and Threats are two modes of the same shell, told apart by the path.
+const trafficThreatsRoute = {
+  component: () => import('../views/TrafficThreatsShell.vue'),
+  meta: { requiresAuth: true, requiresAdmin: true },
+}
+
 const routes: RouteRecordRaw[] = [
   {
     path: '/login',
@@ -97,18 +103,8 @@ const routes: RouteRecordRaw[] = [
     // in-template (auth.role === 'admin'), same as before this change.
     meta: { requiresAuth: true, requiresPermission: 'view:audit:commands' },
   },
-  {
-    path: '/traffic',
-    name: 'Traffic',
-    component: () => import('../views/TrafficThreatsShell.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
-  },
-  {
-    path: '/security/threats',
-    name: 'Threats',
-    component: () => import('../views/TrafficThreatsShell.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
-  },
+  { path: '/traffic', name: 'Traffic', ...trafficThreatsRoute },
+  { path: '/security/threats', name: 'Threats', ...trafficThreatsRoute },
   {
     path: '/users',
     name: 'Users',
