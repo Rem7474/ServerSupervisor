@@ -5,7 +5,9 @@
   "scopeLoadError": "Impossible de charger la configuration de cette portée",
   "tabs": {
     "findings": "Constats",
-    "rules": "Règles"
+    "rules": "Règles",
+    "history": "Historique",
+    "evaluate": "Évaluer"
   },
   "severity": {
     "high": "Élevée",
@@ -74,5 +76,38 @@
   "colComment": "Commentaire",
   "ruleDisabled": "règle désactivée",
   "entries": "{count} entrée | {count} entrées",
-  "rulesCount": "{count} règle | {count} règles"
+  "rulesCount": "{count} règle | {count} règles",
+  "historyTitle": "Historique des modifications",
+  "historyLoadError": "Impossible de charger l'historique",
+  "noChanges": "Aucune modification enregistrée.",
+  "changeKinds": {
+    "option_changed": "Option modifiée",
+    "rule_added": "Règle ajoutée",
+    "rule_removed": "Règle supprimée",
+    "rules_reordered": "Règles réordonnées",
+    "ipset_added": "IP set ajouté",
+    "ipset_removed": "IP set supprimé",
+    "ipset_entries_changed": "Entrées d'IP set modifiées",
+    "alias_added": "Alias ajouté",
+    "alias_removed": "Alias supprimé",
+    "alias_changed": "Alias modifié",
+    "group_added": "Groupe ajouté",
+    "group_removed": "Groupe supprimé",
+    "group_rules_changed": "Règles de groupe modifiées",
+    "nic_firewall_changed": "Pare-feu d'interface modifié"
+  },
+  "evaluateTitle": "Évaluer un flux",
+  "evalGuest": "Invité cible",
+  "evalSource": "Adresse source",
+  "evalSourceHint": "IP depuis laquelle le flux arrive (Internet, LAN, …).",
+  "evalSubmit": "Évaluer",
+  "evalError": "Évaluation impossible",
+  "evalRule": "Règle appliquée :",
+  "evalDefault": "Politique par défaut :",
+  "result": {
+    "allowed": "Autorisé",
+    "denied": "Bloqué",
+    "unknown": "Indéterminé",
+    "unfiltered": "Non filtré"
+  }
 }

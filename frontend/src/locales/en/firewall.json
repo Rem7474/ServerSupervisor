@@ -5,7 +5,9 @@
   "scopeLoadError": "Could not load this scope's configuration",
   "tabs": {
     "findings": "Findings",
-    "rules": "Rules"
+    "rules": "Rules",
+    "history": "History",
+    "evaluate": "Evaluate"
   },
   "severity": {
     "high": "High",
@@ -74,5 +76,38 @@
   "colComment": "Comment",
   "ruleDisabled": "rule disabled",
   "entries": "{count} entry | {count} entries",
-  "rulesCount": "{count} rule | {count} rules"
+  "rulesCount": "{count} rule | {count} rules",
+  "historyTitle": "Change history",
+  "historyLoadError": "Could not load the history",
+  "noChanges": "No recorded change.",
+  "changeKinds": {
+    "option_changed": "Option changed",
+    "rule_added": "Rule added",
+    "rule_removed": "Rule removed",
+    "rules_reordered": "Rules reordered",
+    "ipset_added": "IP set added",
+    "ipset_removed": "IP set removed",
+    "ipset_entries_changed": "IP set entries changed",
+    "alias_added": "Alias added",
+    "alias_removed": "Alias removed",
+    "alias_changed": "Alias changed",
+    "group_added": "Group added",
+    "group_removed": "Group removed",
+    "group_rules_changed": "Group rules changed",
+    "nic_firewall_changed": "Interface firewall changed"
+  },
+  "evaluateTitle": "Evaluate a flow",
+  "evalGuest": "Target guest",
+  "evalSource": "Source address",
+  "evalSourceHint": "IP the flow comes from (Internet, LAN, …).",
+  "evalSubmit": "Evaluate",
+  "evalError": "Evaluation failed",
+  "evalRule": "Matched rule:",
+  "evalDefault": "Default policy:",
+  "result": {
+    "allowed": "Allowed",
+    "denied": "Blocked",
+    "unknown": "Undetermined",
+    "unfiltered": "Unfiltered"
+  }
 }

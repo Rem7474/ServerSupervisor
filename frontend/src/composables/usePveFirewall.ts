@@ -107,7 +107,7 @@ export function usePveFirewall(fallbackError = 'Error') {
   }
 
   return {
-    connections, loading, error, connectionFilter, severityFilter,
+    connections, guests, loading, error, connectionFilter, severityFilter,
     findings, counts, scopes, unreadableScopes, load,
   }
 }
