@@ -3,7 +3,7 @@ import {
   IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
   IconServer, IconBrandDocker, IconRefresh, IconActivity,
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
-  IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
+  IconShield, IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
   IconStack2, IconServer2, IconTopologyStar3, IconBox,
   IconAdjustments, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
@@ -81,6 +81,7 @@ const navigationSections: NavSectionDef[] = [
     key: 'security',
     icon: IconShieldLock,
     items: [
+      { key: 'posture', to: '/security', icon: IconShield },
       { key: 'exposure', to: '/security/exposure', icon: IconRadar },
       { key: 'firewall', to: '/security/firewall', icon: IconFlame },
       { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },

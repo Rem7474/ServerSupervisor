@@ -26,6 +26,7 @@
     "security": {
       "label": "Sécurité",
       "items": {
+        "posture": "Posture",
         "exposure": "Exposition réseau",
         "firewall": "Pare-feu Proxmox",
         "netpolicy": "Politique réseau",

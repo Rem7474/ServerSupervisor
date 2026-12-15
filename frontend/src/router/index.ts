@@ -70,6 +70,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/security',
+    name: 'SecurityPosture',
+    component: () => import('../views/SecurityPostureView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/security/exposure',
     name: 'Exposure',
     component: () => import('../views/ExposureView.vue'),
