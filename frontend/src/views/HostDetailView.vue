@@ -101,12 +101,21 @@
           </template>
 
           <template #services>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.servicesTabLabel')"
+            >
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: servicesSubTab === 'docker' }"
+                  :aria-selected="servicesSubTab === 'docker'"
                   @click="selectSubTab('services', 'docker')"
                 >
                   Docker
@@ -119,11 +128,14 @@
               <li
                 v-if="canRunApt"
                 class="nav-item"
+                role="presentation"
               >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: servicesSubTab === 'systeme' }"
+                  :aria-selected="servicesSubTab === 'systeme'"
                   @click="selectSubTab('services', 'systeme')"
                 >
                   {{ t('host.systemTabLabel') }}
@@ -132,11 +144,14 @@
               <li
                 v-if="canRunApt"
                 class="nav-item"
+                role="presentation"
               >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: servicesSubTab === 'processus' }"
+                  :aria-selected="servicesSubTab === 'processus'"
                   @click="selectSubTab('services', 'processus')"
                 >
                   {{ t('host.processesTabLabel') }}
@@ -178,12 +193,21 @@
           </template>
 
           <template #maintenance>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.maintenanceTabLabel')"
+            >
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: maintenanceSubTab === 'apt' }"
+                  :aria-selected="maintenanceSubTab === 'apt'"
                   @click="selectSubTab('maintenance', 'apt')"
                 >
                   APT
@@ -197,11 +221,16 @@
                   >{{ aptPendingPackages }}</span>
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: maintenanceSubTab === 'backup' }"
+                  :aria-selected="maintenanceSubTab === 'backup'"
                   @click="selectSubTab('maintenance', 'backup')"
                 >
                   {{ t('host.backupTabLabel') }}
@@ -238,22 +267,36 @@
           </template>
 
           <template #network>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.networkExposureTabLabel')"
+            >
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: networkSubTab === 'reseau-flux' }"
+                  :aria-selected="networkSubTab === 'reseau-flux'"
                   @click="selectSubTab('network', 'reseau-flux')"
                 >
                   {{ t('host.networkFlowsPillLabel') }}
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: networkSubTab === 'exposition' }"
+                  :aria-selected="networkSubTab === 'exposition'"
                   @click="selectSubTab('network', 'exposition')"
                 >
                   {{ t('host.exposureLabel') }}
@@ -290,12 +333,21 @@
           </template>
 
           <template #automation>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.automationTabLabel')"
+            >
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'planifiees' }"
+                  :aria-selected="automationSubTab === 'planifiees'"
                   @click="selectSubTab('automation', 'planifiees')"
                 >
                   {{ t('host.scheduledTasksTabLabel') }}
@@ -305,11 +357,16 @@
                   >{{ tasksCount }}</span>
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'taches-personnalisees' }"
+                  :aria-selected="automationSubTab === 'taches-personnalisees'"
                   @click="selectSubTab('automation', 'taches-personnalisees')"
                 >
                   {{ t('host.customTasksPillLabel') }}
@@ -319,11 +376,16 @@
                   >{{ customTasksCount }}</span>
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'timeline' }"
+                  :aria-selected="automationSubTab === 'timeline'"
                   @click="selectSubTab('automation', 'timeline')"
                 >
                   Timeline
@@ -332,11 +394,14 @@
               <li
                 v-if="auth.isAdmin"
                 class="nav-item"
+                role="presentation"
               >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'securite' }"
+                  :aria-selected="automationSubTab === 'securite'"
                   @click="selectSubTab('automation', 'securite')"
                 >
                   {{ t('host.permissionsTabLabel') }}

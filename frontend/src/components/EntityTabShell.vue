@@ -145,7 +145,10 @@ function onTabKeydown(event: KeyboardEvent, currentIndex: number): void {
 // outside the shell — e.g. a view restoring the active tab from a ?tab=
 // query-string param on load — still marks that tab visited.
 const visited = ref(new Set<string>())
-watch(() => props.modelValue, (key) => visited.value.add(key), { immediate: true })
+watch(() => props.modelValue, (key) => {
+  visited.value.add(key)
+  tabButtonRefs.get(key)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+}, { immediate: true })
 </script>
 
 <style scoped>

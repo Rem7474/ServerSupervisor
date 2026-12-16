@@ -1,15 +1,22 @@
 <template>
   <div>
-    <ul class="nav nav-tabs mb-3">
+    <ul
+      class="nav nav-segmented nav-sm mb-3"
+      role="tablist"
+      :aria-label="t('host.exposureLabel')"
+    >
       <li
         v-for="k in SECTIONS"
         :key="k"
         class="nav-item"
+        role="presentation"
       >
         <button
           type="button"
+          role="tab"
           class="nav-link"
           :class="{ active: section === k }"
+          :aria-selected="section === k"
           :data-test="`section-${k}`"
           @click="section = k"
         >
