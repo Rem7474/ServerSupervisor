@@ -53,10 +53,36 @@
         </template>
       </dl>
 
-      <h4 class="mb-2">
-        {{ t('firewall.rules') }}
-      </h4>
-      <PveFirewallRulesTable :rules="snapshot.rules ?? []" />
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h4 class="mb-0">
+          {{ t('firewall.rules') }}
+        </h4>
+        <button
+          v-if="editTarget"
+          type="button"
+          class="btn btn-sm btn-primary"
+          data-test="rule-add"
+          @click="openCreate"
+        >
+          <IconPlus :size="14" />
+          {{ t('firewall.ruleAdd') }}
+        </button>
+      </div>
+      <div
+        v-if="actionError"
+        class="alert alert-danger"
+        role="alert"
+        data-test="rule-action-error"
+      >
+        {{ actionError }}
+      </div>
+      <PveFirewallRulesTable
+        :rules="snapshot.rules ?? []"
+        :editable="!!editTarget"
+        @edit="openEdit"
+        @remove="removeRule"
+        @move="moveRule"
+      />
 
       <template v-if="snapshot.ipsets?.length">
         <h4 class="mt-4 mb-2">
@@ -126,19 +152,44 @@
         </ul>
       </template>
     </div>
+    <PveFirewallRuleModal
+      v-if="editTarget"
+      :visible="modalOpen"
+      :kind="editTarget.kind"
+      :pos="editPos"
+      :initial="editInitial"
+      :saving="saving"
+      :error="writeError"
+      @close="modalOpen = false"
+      @save="saveRule"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { IconPlus } from '@tabler/icons-vue'
 import EmptyState from '../../EmptyState.vue'
 import LoadingSkeleton from '../../LoadingSkeleton.vue'
 import PveFirewallRulesTable from './PveFirewallRulesTable.vue'
-import type { PveFirewallScopeDetail } from '../../../types/pveFirewall'
+import PveFirewallRuleModal from './PveFirewallRuleModal.vue'
+import { ruleToInput, usePveFirewallRuleEdit } from '../../../composables/usePveFirewallRuleEdit'
+import { useConfirmDialog } from '../../../composables/useConfirmDialog'
+import type { PveFirewallRule, PveFirewallRuleInput, PveFirewallScopeDetail, PveFirewallTarget } from '../../../types/pveFirewall'
 
-const props = defineProps<{ detail: PveFirewallScopeDetail | null; loading: boolean; error: string }>()
+const props = defineProps<{
+  detail: PveFirewallScopeDetail | null
+  loading: boolean
+  error: string
+  /** Set for an administrator: the rules of this scope become editable. */
+  editTarget?: PveFirewallTarget | null
+}>()
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
+const confirmDialog = useConfirmDialog()
+const edit = usePveFirewallRuleEdit(t('firewall.saveError'))
+const { saving, error: writeError } = edit
 
 const snapshot = computed(() => props.detail?.snapshot ?? null)
 const nics = computed(() => Object.entries(snapshot.value?.nics ?? {}))
@@ -147,4 +198,59 @@ const policies = [
   { key: 'policy_out', label: 'firewall.policyOut' },
   { key: 'policy_forward', label: 'firewall.policyForward' },
 ] as const
+
+const blankRule: PveFirewallRuleInput = {
+  type: 'in', action: 'ACCEPT', enable: true, source: '', dest: '', proto: '', sport: '', dport: '',
+  macro: '', iface: '', log: '', comment: '', icmp_type: '',
+}
+const modalOpen = ref(false)
+const editPos = ref<number | null>(null)
+const editInitial = ref<PveFirewallRuleInput>({ ...blankRule })
+const actionError = ref('')
+
+function openCreate(): void {
+  writeError.value = ''
+  editPos.value = null
+  editInitial.value = { ...blankRule }
+  modalOpen.value = true
+}
+
+function openEdit(rule: PveFirewallRule): void {
+  writeError.value = ''
+  editPos.value = rule.pos
+  editInitial.value = ruleToInput(rule)
+  modalOpen.value = true
+}
+
+async function saveRule(rule: PveFirewallRuleInput): Promise<void> {
+  if (!props.editTarget) return
+  const ok = editPos.value === null
+    ? await edit.create(props.editTarget, rule)
+    : await edit.update(props.editTarget, editPos.value, rule)
+  if (ok) {
+    modalOpen.value = false
+    emit('changed')
+  }
+}
+
+async function removeRule(rule: PveFirewallRule): Promise<void> {
+  if (!props.editTarget) return
+  const confirmed = await confirmDialog.confirm({
+    title: t('firewall.deleteConfirmTitle'),
+    message: t('firewall.deleteConfirmMessage', { pos: rule.pos, action: rule.action }),
+    variant: 'danger',
+    destructive: true,
+  })
+  if (!confirmed) return
+  actionError.value = ''
+  if (await edit.remove(props.editTarget, rule.pos)) emit('changed')
+  else actionError.value = writeError.value
+}
+
+async function moveRule(rule: PveFirewallRule, delta: number): Promise<void> {
+  if (!props.editTarget) return
+  actionError.value = ''
+  if (await edit.move(props.editTarget, rule, delta)) emit('changed')
+  else actionError.value = writeError.value
+}
 </script>
