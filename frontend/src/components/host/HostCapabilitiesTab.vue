@@ -1,0 +1,265 @@
+<template>
+  <div>
+    <!-- Agent version & capability summary -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+          <div>
+            <h3 class="card-title mb-1">
+              {{ t('host.capabilitiesSummaryTitle') }}
+            </h3>
+            <p class="text-secondary small mb-2">
+              {{ t('host.capabilitiesSummarySubtitle') }}
+            </p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="badge bg-success-lt text-success">
+                {{ t('host.capabilitiesEnabledCount', { count: enabledCount }, enabledCount) }}
+              </span>
+              <span class="badge bg-secondary-lt text-secondary">
+                {{ t('host.capabilitiesDisabledCount', { count: disabledCount }, disabledCount) }}
+              </span>
+              <span
+                v-if="unavailableCount > 0"
+                class="badge bg-azure-lt text-azure"
+              >
+                {{ t('host.capabilitiesUnavailableCount', { count: unavailableCount }, unavailableCount) }}
+              </span>
+              <span
+                v-if="issuesCount > 0"
+                class="badge bg-warning-lt text-warning"
+              >
+                {{ t('host.capabilitiesIssuesCount', { count: issuesCount }, issuesCount) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="d-flex flex-column align-items-sm-end gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="text-secondary small">{{ t('host.capabilitiesAgentVersion') }} :</span>
+              <code>{{ agentVersion || '—' }}</code>
+              <span
+                v-if="agentVersion && isUpToDate"
+                class="badge bg-success-lt text-success"
+              >
+                {{ t('host.capabilitiesUpToDate') }}
+              </span>
+              <span
+                v-else-if="agentVersion && latestAgentVersion && !isUpToDate"
+                class="badge bg-warning-lt text-warning"
+              >
+                {{ t('host.capabilitiesUpdateAvailable', { version: latestAgentVersion }) }}
+              </span>
+            </div>
+            <button
+              v-if="canUpdateAgent"
+              type="button"
+              class="btn btn-sm btn-primary"
+              :disabled="agentUpdateLoading"
+              data-test="capabilities-update-agent"
+              @click="$emit('update-agent')"
+            >
+              <span
+                v-if="agentUpdateLoading"
+                class="spinner-border spinner-border-sm me-1"
+              />
+              {{ t('host.capabilitiesUpdateAgentButton') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Categorized capability matrix -->
+    <div
+      v-for="group in groupedCapabilities"
+      :key="group.category"
+      class="card mb-3"
+    >
+      <div class="card-header">
+        <h3 class="card-title mb-0">
+          {{ t(group.titleKey) }}
+        </h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <tbody>
+            <tr
+              v-for="item in group.items"
+              :key="item.key"
+              :data-test="`capability-${item.key}`"
+            >
+              <td style="width: 34%;">
+                <div class="fw-medium">
+                  {{ t(item.labelKey) }}
+                </div>
+                <div class="text-secondary small">
+                  {{ t(item.descriptionKey) }}
+                </div>
+              </td>
+              <td
+                class="text-nowrap"
+                style="width: 18%;"
+              >
+                <span
+                  class="badge"
+                  :class="statusBadgeClass(item.status)"
+                  :data-test="`capability-status-${item.key}`"
+                >
+                  {{ t(statusLabelKey(item.status)) }}
+                </span>
+              </td>
+              <td>
+                <template v-if="item.diagnostics.length">
+                  <div
+                    v-for="(diag, idx) in item.diagnostics"
+                    :key="idx"
+                    class="small"
+                    :class="diag.severity === 'error' ? 'text-danger' : 'text-warning'"
+                  >
+                    {{ diag.message }}
+                  </div>
+                </template>
+                <template v-else-if="item.status === 'unavailable'">
+                  <div class="small text-secondary">
+                    <span
+                      v-if="item.minVersion"
+                      class="fw-medium me-1"
+                    >{{ t('host.capabilitiesRequiresVersion', { version: item.minVersion }) }}.</span>
+                    {{ t('host.capabilitiesUpdateRequiredHint') }}
+                  </div>
+                </template>
+                <template v-else-if="item.status === 'disabled' && item.configKey">
+                  <div class="small text-secondary">
+                    {{ t('host.capabilitiesConfigHint') }}
+                    <code>{{ item.configKey }}: true</code>
+                  </div>
+                </template>
+                <template v-else-if="item.configKey">
+                  <code class="small">{{ item.configKey }}: true</code>
+                </template>
+                <template v-else>
+                  <span class="text-secondary small">{{ t('host.capabilitiesBuiltinLabel') }}</span>
+                </template>
+              </td>
+              <td class="text-end text-nowrap">
+                <button
+                  v-if="item.tabTarget && isActiveStatus(item.status)"
+                  type="button"
+                  class="btn btn-sm"
+                  :data-test="`capability-open-${item.key}`"
+                  @click="$emit('go-tab', item.tabTarget)"
+                >
+                  {{ t('host.capabilitiesOpenTab') }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { DiagnosticIssue } from '../../types/host'
+import {
+  evaluateHostCapabilities,
+  type CapabilityCategory,
+  type CapabilityStatus,
+  type HostCapabilityItem,
+} from '../../utils/hostCapabilities'
+
+const props = withDefaults(defineProps<{
+  collectors?: Record<string, boolean> | null
+  diagnostics?: DiagnosticIssue[] | null
+  agentVersion?: string
+  latestAgentVersion?: string
+  isUpToDate?: boolean
+  canUpdateAgent?: boolean
+  agentUpdateLoading?: boolean
+}>(), {
+  collectors: undefined,
+  diagnostics: undefined,
+  agentVersion: '',
+  latestAgentVersion: '',
+  isUpToDate: false,
+  canUpdateAgent: false,
+  agentUpdateLoading: false,
+})
+
+defineEmits<{
+  'go-tab': [tab: string]
+  'update-agent': []
+}>()
+
+const { t } = useI18n()
+
+const CATEGORY_ORDER: { category: CapabilityCategory; titleKey: string }[] = [
+  { category: 'system', titleKey: 'host.capabilitiesCategorySystem' },
+  { category: 'services', titleKey: 'host.capabilitiesCategoryServices' },
+  { category: 'maintenance', titleKey: 'host.capabilitiesCategoryMaintenance' },
+  { category: 'network', titleKey: 'host.capabilitiesCategoryNetwork' },
+  { category: 'discovery', titleKey: 'host.capabilitiesCategoryDiscovery' },
+]
+
+const items = computed<HostCapabilityItem[]>(() =>
+  evaluateHostCapabilities({
+    collectors: props.collectors,
+    diagnostics: props.diagnostics,
+    agentVersion: props.agentVersion,
+    isUpToDate: props.isUpToDate,
+  }),
+)
+
+const groupedCapabilities = computed(() =>
+  CATEGORY_ORDER.map((group) => ({
+    ...group,
+    items: items.value.filter((i) => i.category === group.category),
+  })).filter((g) => g.items.length > 0),
+)
+
+const enabledCount = computed(() =>
+  items.value.filter((i) => i.status === 'enabled' || i.status === 'warning' || i.status === 'error').length,
+)
+const disabledCount = computed(() => items.value.filter((i) => i.status === 'disabled').length)
+const unavailableCount = computed(() => items.value.filter((i) => i.status === 'unavailable').length)
+const issuesCount = computed(() =>
+  items.value.filter((i) => i.status === 'warning' || i.status === 'error').length,
+)
+
+function isActiveStatus(status: CapabilityStatus): boolean {
+  return status === 'enabled' || status === 'warning' || status === 'error'
+}
+
+function statusBadgeClass(status: CapabilityStatus): string {
+  switch (status) {
+    case 'enabled':
+      return 'bg-success-lt text-success'
+    case 'warning':
+      return 'bg-warning-lt text-warning'
+    case 'error':
+      return 'bg-danger-lt text-danger'
+    case 'unavailable':
+      return 'bg-azure-lt text-azure'
+    default:
+      return 'bg-secondary-lt text-secondary'
+  }
+}
+
+function statusLabelKey(status: CapabilityStatus): string {
+  switch (status) {
+    case 'enabled':
+      return 'host.capabilitiesStatusEnabled'
+    case 'warning':
+      return 'host.capabilitiesStatusWarning'
+    case 'error':
+      return 'host.capabilitiesStatusError'
+    case 'unavailable':
+      return 'host.capabilitiesStatusUnavailable'
+    default:
+      return 'host.capabilitiesStatusDisabled'
+  }
+}
+</script>
