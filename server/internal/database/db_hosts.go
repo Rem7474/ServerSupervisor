@@ -157,7 +157,7 @@ func (db *DB) UpdateHostCustomTasks(ctx context.Context, hostID, tasksJSON strin
 func (db *DB) GetHostCustomTasks(ctx context.Context, hostID string) (string, error) {
 	var tasks string
 	err := db.conn.QueryRowContext(ctx,
-		`SELECT custom_tasks::text FROM hosts WHERE id = $1`, hostID).Scan(&tasks)
+		`SELECT COALESCE(custom_tasks::text, '[]') FROM hosts WHERE id = $1`, hostID).Scan(&tasks)
 	return tasks, err
 }
 
