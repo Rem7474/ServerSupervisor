@@ -82,6 +82,25 @@
       </div>
       <div class="table-responsive">
         <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th scope="col">
+                {{ t('host.capabilitiesColCapability') }}
+              </th>
+              <th scope="col">
+                {{ t('host.capabilitiesColStatus') }}
+              </th>
+              <th scope="col">
+                {{ t('host.capabilitiesColDetails') }}
+              </th>
+              <th
+                scope="col"
+                class="text-end"
+              >
+                <span class="visually-hidden">{{ t('host.capabilitiesColActions') }}</span>
+              </th>
+            </tr>
+          </thead>
           <tbody>
             <tr
               v-for="item in group.items"

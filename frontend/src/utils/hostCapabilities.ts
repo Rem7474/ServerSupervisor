@@ -23,109 +23,56 @@ export interface HostCapabilityItem extends CapabilityDefinition {
   diagnostics: DiagnosticIssue[]
 }
 
+function defineCapability(
+  key: string,
+  category: CapabilityCategory,
+  i18nStem: string,
+  configKey: string,
+  extra?: Pick<CapabilityDefinition, 'minVersion' | 'tabTarget' | 'diagnosticKeys'>,
+): CapabilityDefinition {
+  return {
+    key,
+    category,
+    labelKey: `host.cap${i18nStem}Label`,
+    descriptionKey: `host.cap${i18nStem}Desc`,
+    configKey,
+    ...extra,
+  }
+}
+
 export const HOST_CAPABILITIES: readonly CapabilityDefinition[] = [
-  {
-    key: 'cpu_temp',
-    category: 'system',
-    labelKey: 'host.capCpuTempLabel',
-    descriptionKey: 'host.capCpuTempDesc',
-    configKey: 'collect_cpu_temperature',
+  defineCapability('cpu_temp', 'system', 'CpuTemp', 'collect_cpu_temperature', {
     tabTarget: 'metrics',
     diagnosticKeys: ['cpu_temperature', 'cpu_temp'],
-  },
-  {
-    key: 'smart',
-    category: 'system',
-    labelKey: 'host.capSmartLabel',
-    descriptionKey: 'host.capSmartDesc',
-    configKey: 'collect_smart',
-    tabTarget: 'metrics',
-  },
-  {
-    key: 'docker',
-    category: 'services',
-    labelKey: 'host.capDockerLabel',
-    descriptionKey: 'host.capDockerDesc',
-    configKey: 'collect_docker',
+  }),
+  defineCapability('smart', 'system', 'Smart', 'collect_smart', { tabTarget: 'metrics' }),
+  defineCapability('docker', 'services', 'Docker', 'collect_docker', {
     tabTarget: 'docker',
     diagnosticKeys: ['docker', 'docker_logs'],
-  },
-  {
-    key: 'systemd',
-    category: 'services',
-    labelKey: 'host.capSystemdLabel',
-    descriptionKey: 'host.capSystemdDesc',
-    configKey: '',
-    tabTarget: 'systeme',
-  },
-  {
-    key: 'journal',
-    category: 'services',
-    labelKey: 'host.capJournalLabel',
-    descriptionKey: 'host.capJournalDesc',
-    configKey: 'collect_journal_stream',
+  }),
+  defineCapability('systemd', 'services', 'Systemd', '', { tabTarget: 'systeme' }),
+  defineCapability('journal', 'services', 'Journal', 'collect_journal_stream', {
     tabTarget: 'logs',
     diagnosticKeys: ['journal', 'journal_stream'],
-  },
-  {
-    key: 'apt',
-    category: 'maintenance',
-    labelKey: 'host.capAptLabel',
-    descriptionKey: 'host.capAptDesc',
-    configKey: 'collect_apt',
-    tabTarget: 'apt',
-  },
-  {
-    key: 'restic',
-    category: 'maintenance',
-    labelKey: 'host.capResticLabel',
-    descriptionKey: 'host.capResticDesc',
-    configKey: 'collect_restic',
+  }),
+  defineCapability('apt', 'maintenance', 'Apt', 'collect_apt', { tabTarget: 'apt' }),
+  defineCapability('restic', 'maintenance', 'Restic', 'collect_restic', {
     minVersion: '10.0.0',
     tabTarget: 'backup',
-  },
-  {
-    key: 'network_flows',
-    category: 'network',
-    labelKey: 'host.capNetworkFlowsLabel',
-    descriptionKey: 'host.capNetworkFlowsDesc',
-    configKey: 'collect_network_flows',
+  }),
+  defineCapability('network_flows', 'network', 'NetworkFlows', 'collect_network_flows', {
     minVersion: '10.4.0',
     tabTarget: 'reseau-flux',
-  },
-  {
-    key: 'exposure',
-    category: 'network',
-    labelKey: 'host.capExposureLabel',
-    descriptionKey: 'host.capExposureDesc',
-    configKey: 'collect_exposure',
+  }),
+  defineCapability('exposure', 'network', 'Exposure', 'collect_exposure', {
     minVersion: '12.3.0',
     tabTarget: 'exposition',
-  },
-  {
-    key: 'web_logs',
-    category: 'network',
-    labelKey: 'host.capWebLogsLabel',
-    descriptionKey: 'host.capWebLogsDesc',
-    configKey: 'collect_web_logs',
+  }),
+  defineCapability('web_logs', 'network', 'WebLogs', 'collect_web_logs', {
     diagnosticKeys: ['web_logs', 'crowdsec'],
-  },
-  {
-    key: 'network_discovery',
-    category: 'discovery',
-    labelKey: 'host.capNetworkDiscoveryLabel',
-    descriptionKey: 'host.capNetworkDiscoveryDesc',
-    configKey: '',
-    minVersion: '12.2.0',
-  },
-  {
-    key: 'network_scan',
-    category: 'discovery',
-    labelKey: 'host.capNetworkScanLabel',
-    descriptionKey: 'host.capNetworkScanDesc',
-    configKey: 'allow_network_scan',
-    minVersion: '12.2.0',
-  },
+  }),
+  defineCapability('network_discovery', 'discovery', 'NetworkDiscovery', '', { minVersion: '12.2.0' }),
+  defineCapability('network_scan', 'discovery', 'NetworkScan', 'allow_network_scan', { minVersion: '12.2.0' }),
 ] as const
 
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)/
