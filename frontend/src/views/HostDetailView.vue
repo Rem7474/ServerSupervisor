@@ -614,7 +614,7 @@ const {
   openUULog,
 } = useHostDetail()
 
-type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'automation'
+type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'automation'
 type ServicesSubTab = 'docker' | 'systeme' | 'processus'
 type MaintenanceSubTab = 'apt' | 'backup'
 type NetworkSubTab = 'reseau-flux' | 'exposition'
@@ -633,6 +633,7 @@ const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   network: { top: 'network' },
   'reseau-flux': { top: 'network', sub: 'reseau-flux' },
   exposition: { top: 'network', sub: 'exposition' },
+  logs: { top: 'logs' },
   automation: { top: 'automation' },
   planifiees: { top: 'automation', sub: 'planifiees' },
   'taches-personnalisees': { top: 'automation', sub: 'taches-personnalisees' },

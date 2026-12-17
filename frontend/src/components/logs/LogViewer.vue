@@ -153,7 +153,8 @@
         <LoadingSkeleton
           v-if="loading && !entries.length"
           class="card-body"
-          :rows="6"
+          variant="table"
+          :lines="6"
         />
         <EmptyState
           v-else-if="!entries.length"
