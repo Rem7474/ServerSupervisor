@@ -707,6 +707,7 @@ export function useHostDetail() {
     openCommand,
     sendAptCmd,
     sendAgentUpdate,
+    latestAgentVersion,
     isAgentUpToDate,
     canUpdateAgent,
     deleteHost,
