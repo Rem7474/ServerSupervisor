@@ -133,6 +133,7 @@ const stubs = {
   HostBackupTab: true,
   NetworkFlowsTable: true,
   HostExposureTab: true,
+  LogViewer: true,
   HostSystemTab: true,
   HostProcessesPanel: true,
   HostCustomTasksTab: true,
@@ -534,5 +535,25 @@ describe('HostDetailView — permissions tab', () => {
     expect(wrapper.text()).toContain('Ajouter une permission')
     await wrapper.find('.modal-footer .btn-primary').trigger('click')
     expect(api.savePermission).toHaveBeenCalled()
+  })
+})
+
+describe('HostDetailView — logs tab', () => {
+  it('activates the logs tab and mounts LogViewer when clicked', async () => {
+    const api = baseUseHostDetail()
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+
+    expect(wrapper.find('log-viewer-stub').exists()).toBe(false)
+
+    const logsTab = wrapper.findAll('button[role="tab"]').find((b) => b.text().trim() === 'Logs')!
+    await logsTab.trigger('click')
+    await nextTick()
+
+    expect(api.activeTab.value).toBe('logs')
+    expect(logsTab.attributes('aria-selected')).toBe('true')
+    const viewer = wrapper.find('log-viewer-stub')
+    expect(viewer.exists()).toBe(true)
+    expect(viewer.attributes('hostid')).toBe('h1')
   })
 })

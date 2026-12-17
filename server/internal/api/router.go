@@ -83,10 +83,18 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	//
 	// WebSocket upgrades are skipped by the library itself: shouldCompress
 	// returns false as soon as the request carries `Connection: Upgrade`, so
-	// /api/v1/ws/* and /api/agent/ws keep their raw frames. MinLength avoids
-	// spending CPU on tiny payloads where the gzip header costs more than it
-	// saves, and images are excluded by the library's own defaults.
-	r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithMinLength(1024)))
+	// /api/v1/ws/* and /api/agent/ws keep their raw frames. Images are excluded
+	// by the library's own defaults.
+	//
+	// Do NOT pass gzip.WithMinLength(>0): gin-contrib/gzip v1.2.10 sets
+	// `Content-Encoding: gzip` before c.Next() and, when a handler sets
+	// `Content-Length` < minLength (which Gin's c.Data and http.ServeContent do
+	// on small payloads such as GET /hosts/:id/custom-tasks returning "[]"),
+	// gzipWriter.Write writes the raw uncompressed bytes straight to the
+	// underlying ResponseWriter without deleting `Content-Encoding: gzip` first
+	// — flushing a mismatched header+body that browsers reject with
+	// ERR_CONTENT_DECODING_FAILED.
+	r.Use(gzip.Gzip(gzip.DefaultCompression))
 
 	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
 	r.Use(RateLimiterMiddleware(ipRateLimiter))
