@@ -47,4 +47,17 @@ describe('SystemdTable', () => {
     await wrapper.find('[aria-label="Redémarrer le service"]').trigger('click')
     expect(wrapper.emitted('action')?.[0]).toEqual(['nginx.service', 'restart'])
   })
+
+  it('sorts services across all sortable columns', async () => {
+    const wrapper = mount(SystemdTable, { props: { services } })
+    const headers = wrapper.findAll('thead th button')
+    expect(headers).toHaveLength(4)
+    for (const btn of headers) {
+      await btn.trigger('click')
+    }
+    await headers[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('cron.service')
+    await headers[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('nginx.service')
+  })
 })

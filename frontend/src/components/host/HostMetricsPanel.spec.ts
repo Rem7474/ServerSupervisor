@@ -123,7 +123,14 @@ describe('HostMetricsPanel', () => {
     await flushPromises()
     fetchMetricsHistory.mockClear()
 
-    const sevenDayButton = wrapper.findAll('button').find((b) => b.text() === '7d')
+    // Time range controls sit in the shared section header above the chart cards
+    // so CPU and Memory card headers stay aligned at the exact same height.
+    expect(wrapper.findAll('.card-header .btn-group').length).toBe(0)
+    const chartCards = wrapper.findAll('.col-lg-6 > .card')
+    expect(chartCards.length).toBe(2)
+    expect(chartCards.every((c) => c.classes().includes('h-100'))).toBe(true)
+
+    const sevenDayButton = wrapper.findAll('button').find((b) => b.text() === '7j')
     await sevenDayButton?.trigger('click')
     await flushPromises()
 

@@ -164,6 +164,15 @@ const (
 	CodeAPIKeyExpiryInvalid  = "API_KEY_EXPIRY_INVALID"
 	CodeAPIKeyLimitReached   = "API_KEY_LIMIT_REACHED"
 	CodeAPIKeyNotFound       = "API_KEY_NOT_FOUND"
+
+	// Network exposure (internal/services/exposure)
+	CodeExposureFindingNotFound  = "EXPOSURE_FINDING_NOT_FOUND"
+	CodeExposureAckReasonMissing = "EXPOSURE_ACK_REASON_MISSING"
+	CodeLogsUnavailable          = "LOGS_UNAVAILABLE"
+	CodeLogDetectionNotFound     = "LOG_DETECTION_NOT_FOUND"
+	CodeLogDetectionKeyTaken     = "LOG_DETECTION_KEY_TAKEN"
+	CodeLogDetectionInvalid      = "LOG_DETECTION_INVALID"
+	CodeLogDetectionBuiltin      = "LOG_DETECTION_BUILTIN"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -411,6 +420,13 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeAPIKeyExpiryInvalid:           {"en": "the validity must be between 0 (never expires) and {max} days", "fr": "la validité doit être comprise entre 0 (sans expiration) et {max} jours"},
 	CodeAPIKeyLimitReached:            {"en": "you already have {max} active API keys: revoke one first", "fr": "vous avez déjà {max} clés API actives : révoquez-en une d'abord"},
 	CodeAPIKeyNotFound:                {"en": "API key not found", "fr": "clé API introuvable"},
+	CodeExposureFindingNotFound:       {"en": "exposure finding not found or already resolved", "fr": "constat d'exposition introuvable ou déjà résolu"},
+	CodeLogsUnavailable:               {"en": "the log store is unavailable", "fr": "le stockage des logs est indisponible"},
+	CodeLogDetectionNotFound:          {"en": "log detection rule not found", "fr": "règle de détection introuvable"},
+	CodeLogDetectionKeyTaken:          {"en": "a detection rule with this key already exists", "fr": "une règle de détection porte déjà cette clé"},
+	CodeLogDetectionInvalid:           {"en": "invalid detection rule (key: lowercase letters, digits, _ ; name and query required; window 60\u201386400 s)", "fr": "règle de détection invalide (clé : minuscules, chiffres, _ ; nom et requête requis ; fenêtre 60–86400 s)"},
+	CodeLogDetectionBuiltin:           {"en": "a built-in rule cannot be deleted, only disabled", "fr": "une règle intégrée ne peut pas être supprimée, seulement désactivée"},
+	CodeExposureAckReasonMissing:      {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 

@@ -143,7 +143,7 @@ describe('App.vue — connectivity/HTTP error banners', () => {
 })
 
 describe('App.vue — vertical sidebar structure & active state', () => {
-  it('renders Tabler dark vertical sidebar with promoted Dashboard/Alerts links, 4 intent groups, and a mobile toggle', async () => {
+  it('renders Tabler dark vertical sidebar with promoted Dashboard/Alerts links, 6 intent groups, and a mobile toggle', async () => {
     const { wrapper, router } = mountApp()
     await router.push('/alerts')
     await flushPromises()
@@ -161,9 +161,9 @@ describe('App.vue — vertical sidebar structure & active state', () => {
     expect(navLinks[1].classes()).toContain('active')
     expect(navLinks[1].attributes('aria-current')).toBe('page')
 
-    // Section headers for the 4 intent groups
+    // Section headers for the intent groups
     const sectionTitles = sidebar.findAll('li.nav-section-title').map((el) => el.text())
-    expect(sectionTitles).toEqual(['Hôtes', 'Automatisation', 'Infrastructure', 'Sécurité & Admin'])
+    expect(sectionTitles).toEqual(['Parc', 'Observer', 'Sécurité', 'Réseau', 'Automatisation', 'Administration'])
 
     // Mobile burger toggles #sidebar-menu visibility
     const toggler = sidebar.find('button.navbar-toggler')
@@ -201,6 +201,14 @@ describe('App.vue — /audit tab-aware nav item highlighting', () => {
       expect(labels.some((l) => l.includes('Audit'))).toBe(true)
       expect(labels.some((l) => l.includes('Commandes'))).toBe(false)
     }
+  })
+
+  it('highlights exactly one item for each security page', async () => {
+    const policy = await activeItemsAt('/security/policy')
+    const exposure = await activeItemsAt('/security/exposure')
+    expect(policy).toHaveLength(1)
+    expect(exposure).toHaveLength(1)
+    expect(policy[0]).not.toBe(exposure[0])
   })
 })
 

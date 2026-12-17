@@ -42,6 +42,9 @@ services:
       # offsets every schedule from what a non-UTC user typed into the cron
       # builder.
       TZ: ${TZ:-UTC}
+      # Centralized logs (opt-in): set LOGS_ENABLED=true and COMPOSE_PROFILES=logs.
+      LOGS_ENABLED: ${LOGS_ENABLED:-false}
+      VICTORIALOGS_URL: ${VICTORIALOGS_URL:-http://victorialogs:9428}
 
       # Proxies
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
@@ -119,6 +122,27 @@ services:
       postgres:
         condition: service_healthy
 
+  # Centralized log storage (opt-in: COMPOSE_PROFILES=logs + LOGS_ENABLED=true).
+  # Never published on the host: only the server reaches it, through the
+  # compose network, and the server enforces per-host access on every read.
+  # Retention is by age and by disk budget; whichever is hit first wins.
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.40.0
+    profiles: ["logs"]
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/vlogs
+      - -retentionPeriod=${LOGS_RETENTION:-90d}
+      - -retention.maxDiskSpaceUsageBytes=${LOGS_MAX_DISK:-20GiB}
+    volumes:
+      - victorialogs_data:/vlogs
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:9428/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   postgres_data:
   postgres_backups:
+  victorialogs_data:

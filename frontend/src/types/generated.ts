@@ -444,6 +444,21 @@ export const AlertTargetGroup = "group";
  * Agent rule target types — see AlertRule.TargetType.
  */
 export const AlertTargetTag = "tag";
+/**
+ * LogDetectionRule is a LogsQL filter counted per host over a trailing
+ * window. Alert rules consume it through the metric "log_detection:<Key>".
+ */
+export interface LogDetectionRule {
+  key: string;
+  name: string;
+  description: string;
+  query: string;
+  window_seconds: number /* int */;
+  enabled: boolean;
+  builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
 
 //////////
 // source: apikey.go
@@ -1124,6 +1139,128 @@ export interface UnattendedUpgradesDB {
 export interface UnattendedUpgradesConfigureRequest {
   enabled: boolean;
   config: UUConfig;
+}
+
+//////////
+// source: exposure.go
+
+/**
+ * ExposureReport mirrors agent/internal/collector.ExposureReport: the host's
+ * passive network-attack-surface snapshot (listening sockets, Docker daemon
+ * TCP exposure, effective sshd policy). The agent only reports facts; findings
+ * are derived server-side (internal/services/exposure). Distinct from
+ * HostExposure (host_exposure.go), which correlates NPM domains to a host.
+ */
+export interface ExposureReport {
+  listeners: HostListener[];
+  truncated?: boolean;
+  docker_daemon?: DockerDaemonExposure;
+  sshd?: SSHDExposure;
+  collected_at: string;
+}
+/**
+ * HostListener is one listening socket. Scope is loopback | any | specific.
+ */
+export interface HostListener {
+  proto: string; // tcp | udp
+  bind_ip: string;
+  port: number /* int */;
+  pid?: number /* int */;
+  process?: string;
+  scope: string;
+  /**
+   * FirstSeen/LastSeen are server-side (never sent by the agent): when this
+   * socket was first observed / last confirmed open.
+   */
+  first_seen?: string;
+  last_seen?: string;
+}
+/**
+ * DockerDaemonExposure describes how dockerd listens beyond its unix socket.
+ */
+export interface DockerDaemonExposure {
+  tcp_hosts: string[];
+  tls_verify: boolean;
+}
+/**
+ * SSHDExposure is the effective sshd policy reported by `sshd -T`.
+ */
+export interface SSHDExposure {
+  password_auth: boolean;
+  permit_root_login: string;
+  x11_forwarding: boolean;
+  allow_tcp_forwarding: string;
+}
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityCritical = "critical";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityHigh = "high";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityMedium = "medium";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityLow = "low";
+/**
+ * ExposureFinding is one derived posture issue on a host (see
+ * internal/services/exposure for the rule catalog). Subject disambiguates
+ * several findings of the same rule on one host (e.g. "tcp/5432").
+ */
+export interface ExposureFinding {
+  id: number /* int64 */;
+  host_id: string;
+  host_name?: string;
+  rule_key: string;
+  subject: string;
+  severity: string;
+  evidence: any;
+  first_seen: string;
+  last_seen: string;
+  resolved_at?: string;
+  acknowledged_by?: string;
+  acknowledged_at?: string;
+  ack_reason?: string;
+}
+/**
+ * ExposureFindingFilter narrows ListExposureFindings. HostIDs nil = every host.
+ */
+export interface ExposureFindingFilter {
+  HostIDs: string[];
+  HostID: string;
+  Severity: string; // exact severity, "" = any
+  Status: string; // open (default) | resolved | all
+}
+/**
+ * ExposureAckRequest is the body of the acknowledge endpoint; Reason is mandatory.
+ */
+export interface ExposureAckRequest {
+  reason: string;
+}
+/**
+ * ExposureSummary counts open, unacknowledged findings by severity.
+ */
+export interface ExposureSummary {
+  critical: number /* int */;
+  high: number /* int */;
+  medium: number /* int */;
+  low: number /* int */;
+}
+/**
+ * HostExposureSurface is the per-host posture read by the host "Exposition"
+ * tab: current listeners plus the non-listener state of the last report.
+ */
+export interface HostExposureSurface {
+  listeners: HostListener[];
+  truncated: boolean;
+  docker_daemon?: DockerDaemonExposure;
+  sshd?: SSHDExposure;
+  collected_at?: string;
 }
 
 //////////
@@ -2094,6 +2231,10 @@ export interface AgentCapabilities {
    */
   network_flows: boolean;
   /**
+   * Exposure: the agent collects listening sockets / Docker daemon / sshd posture.
+   */
+  exposure: boolean;
+  /**
    * NetworkDiscovery: the agent ships the discovery module (ARP read).
    * NetworkScan: the agent's allow_network_scan opt-in for active probes
    * (port scan, SNMP).
@@ -2159,6 +2300,7 @@ export interface AgentReport {
   restic_profiles?: string[];
   restic_groups?: string[];
   network_flows?: NetworkFlowsReport;
+  exposure?: ExposureReport;
   timestamp: string;
 }
 

@@ -373,6 +373,22 @@
     "THREAT_THRESHOLD_CRITICAL": {
       "label": "Seuil de menace : Critique",
       "description": "Score total à partir duquel une adresse IP est classée comme menace critique."
+    },
+    "LOGS_ENABLED": {
+      "label": "Logs centralisés",
+      "description": "Active la réception des logs des agents (POST /api/agent/logs) et leur consultation. Exige un service VictoriaLogs joignable. Modifiable uniquement via ENV."
+    },
+    "VICTORIALOGS_URL": {
+      "label": "URL de VictoriaLogs",
+      "description": "Adresse interne de VictoriaLogs, jamais exposée aux navigateurs ni aux agents. Modifiable uniquement via ENV."
+    },
+    "LOGS_MAX_BATCH_BYTES": {
+      "label": "Taille maximale d'un lot de logs",
+      "description": "Octets décompressés acceptés par envoi d'agent ; au-delà le serveur répond 413. Modifiable uniquement via ENV."
+    },
+    "LOGS_HOST_RATE": {
+      "label": "Débit de logs par hôte",
+      "description": "Lignes par seconde acceptées en continu par hôte ; au-delà le serveur répond 429 et l'agent réessaie. Modifiable uniquement via ENV."
     }
   }
 }

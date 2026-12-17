@@ -115,7 +115,7 @@
           <div class="modal-footer">
             <button
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               @click="$emit('close')"
             >
               {{ result ? t('alerts.closeButton') : t('alerts.cancelButton') }}

@@ -77,6 +77,7 @@ function baseUseHostDetail() {
     openCommand: vi.fn(),
     sendAptCmd: vi.fn(),
     sendAgentUpdate: vi.fn(),
+    latestAgentVersion: ref('1.2.3'),
     isAgentUpToDate: vi.fn(() => true),
     canUpdateAgent: computed(() => true),
     deleteHost: vi.fn(),
@@ -133,11 +134,13 @@ const stubs = {
   HostBackupTab: true,
   NetworkFlowsTable: true,
   HostExposureTab: true,
+  LogViewer: true,
   HostSystemTab: true,
   HostProcessesPanel: true,
   HostCustomTasksTab: true,
   HostTasksTab: true,
   HostTimelineTab: true,
+  HostCapabilitiesTab: true,
   HostEditForm: true,
   CommandLogPanel: true,
 }
@@ -314,7 +317,7 @@ describe('HostDetailView — overview KPIs and alerts', () => {
 })
 
 describe('HostDetailView — tabs', () => {
-  it('renders 6 clean top-level tabs and shows harmonized badges', () => {
+  it('renders 8 top-level tabs (incl. Logs and Capacités) and shows harmonized badges', () => {
     const api = baseUseHostDetail()
     api.hostActiveIncidents = ref([{ id: 'i1' }] as never)
     api.containers = ref([{ state: 'running' }] as never)
@@ -324,11 +327,44 @@ describe('HostDetailView — tabs', () => {
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
     const navTabs = wrapper.findAll('.nav-tabs .nav-link')
-    expect(navTabs).toHaveLength(6)
+    expect(navTabs).toHaveLength(8)
+    expect(navTabs.map((t) => t.text())).toContain('Logs')
+    expect(navTabs.map((t) => t.text())).toContain('Capacités')
     const navText = wrapper.find('.nav-tabs').text()
     expect(navText).toContain('1')
     expect(navText).toContain('5')
     expect(navText).toContain('11')
+  })
+
+  it('hides tabs and sub-tabs whose agent collectors are disabled while keeping Capacités visible', () => {
+    const api = baseUseHostDetail()
+    api.host = ref({
+      id: 'h1',
+      name: 'web-01',
+      hostname: 'web-01',
+      os: 'Alpine',
+      ip_address: '10.0.0.5',
+      status: 'online',
+      agent_version: '12.3.0',
+      last_seen: new Date().toISOString(),
+      collectors: {
+        docker: false,
+        apt: false,
+        restic: false,
+        network_flows: false,
+        exposure: false,
+        systemd: true,
+        journal: true,
+      },
+    })
+    api.canRunApt = ref(false)
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+    const labels = wrapper.findAll('.nav-tabs .nav-link').map((t) => t.text().trim())
+    expect(labels).not.toContain('Services & Conteneurs')
+    expect(labels).not.toContain('Maintenance')
+    expect(labels).not.toContain('Réseau & Exposition')
+    expect(labels).toContain('Capacités')
   })
 
   it('shows the Système/Processus sub-pills only when canRunApt is true', () => {
@@ -533,5 +569,25 @@ describe('HostDetailView — permissions tab', () => {
     expect(wrapper.text()).toContain('Ajouter une permission')
     await wrapper.find('.modal-footer .btn-primary').trigger('click')
     expect(api.savePermission).toHaveBeenCalled()
+  })
+})
+
+describe('HostDetailView — logs tab', () => {
+  it('activates the logs tab and mounts LogViewer when clicked', async () => {
+    const api = baseUseHostDetail()
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+
+    expect(wrapper.find('log-viewer-stub').exists()).toBe(false)
+
+    const logsTab = wrapper.findAll('button[role="tab"]').find((b) => b.text().trim() === 'Logs')!
+    await logsTab.trigger('click')
+    await nextTick()
+
+    expect(api.activeTab.value).toBe('logs')
+    expect(logsTab.attributes('aria-selected')).toBe('true')
+    const viewer = wrapper.find('log-viewer-stub')
+    expect(viewer.exists()).toBe(true)
+    expect(viewer.attributes('hostid')).toBe('h1')
   })
 })

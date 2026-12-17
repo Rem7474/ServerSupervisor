@@ -5,7 +5,7 @@ import api from '../api'
 import { getApiErrorMessage } from '../api/client'
 import { useProxmoxGuestActions, type GuestPowerAction } from './useProxmoxGuestActions'
 import type { ProxmoxBackupJob, ProxmoxBackupRun, ProxmoxNode, ProxmoxGuest, ProxmoxTask } from '../types/proxmox'
-import { getApexChartPalette } from '../utils/apexChartTheme'
+import { getApexChartPalette, resolveApexChartColor } from '../utils/apexChartTheme'
 import type { RRDChartSeries } from '../components/proxmox/RRDChartCard.vue'
 
 interface RRDPoint { x: number; y: number }
@@ -198,7 +198,7 @@ export function useProxmoxNode() {
     error.value = ''
     try {
       const requestedTab = String(route.query.tab || '')
-      const validTabs = ['vms', 'lxc', 'storage', 'disks', 'tasks', 'backups', 'updates', 'services', 'security']
+      const validTabs = ['vms', 'lxc', 'storage', 'disks', 'tasks', 'backups', 'updates', 'services', 'security', 'firewall']
       if (validTabs.includes(requestedTab)) {
         tab.value = requestedTab
       }
@@ -247,7 +247,7 @@ export function useProxmoxNode() {
 
       const data: RRDPoint[] = points.map((p: TempPoint) => ({ x: new Date(p.timestamp).getTime(), y: Number(p.cpu_temperature) }))
       nodeCpuTempCurrent.value = data[data.length - 1]?.y || 0
-      nodeTempChart.value = [{ name: t('proxmox.temperatureSeriesLabel'), data, color: cssVar('--tblr-red') }]
+      nodeTempChart.value = [{ name: t('proxmox.temperatureSeriesLabel'), data, color: resolveApexChartColor('--tblr-red', '#d63939') }]
     } catch (e: unknown) {
       nodeTempError.value = getApiErrorMessage(e, t('proxmox.loadCpuTempError'))
     } finally {
@@ -275,7 +275,7 @@ export function useProxmoxNode() {
 
       const data: RRDPoint[] = points.map((p: TempPoint) => ({ x: new Date(p.timestamp).getTime(), y: Number(p.fan_rpm) }))
       nodeFanRPMCurrent.value = data[data.length - 1]?.y || 0
-      nodeFanChart.value = [{ name: 'RPM', data, color: cssVar('--tblr-azure') }]
+      nodeFanChart.value = [{ name: 'RPM', data, color: resolveApexChartColor('--tblr-azure', '#4299e1') }]
     } catch (e: unknown) {
       nodeFanError.value = getApiErrorMessage(e, t('proxmox.loadFanRpmError'))
     } finally {
@@ -342,10 +342,6 @@ export function useProxmoxNode() {
     }
   }
 
-  function cssVar(name: string): string {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  }
-
   function buildRRDCharts(points: NodeRRDPoint[]): void {
     const palette = getApexChartPalette()
 
@@ -363,7 +359,7 @@ export function useProxmoxNode() {
     const iowaitData: RRDPoint[] = points
       .filter((p) => p.iowait != null)
       .map((p) => ({ x: p.time * 1000, y: (p.iowait as number) * 100 }))
-    rrdIowaitChart.value = iowaitData.length ? [{ name: 'IO Wait', data: iowaitData, color: cssVar('--tblr-yellow') }] : null
+    rrdIowaitChart.value = iowaitData.length ? [{ name: 'IO Wait', data: iowaitData, color: palette.disk }] : null
 
     const rxData: RRDPoint[] = points
       .filter((p) => p.netin != null)
@@ -372,8 +368,8 @@ export function useProxmoxNode() {
       .filter((p) => p.netout != null)
       .map((p) => ({ x: p.time * 1000, y: p.netout as number }))
     rrdNetChart.value = (rxData.length || txData.length) ? [
-      { name: t('proxmox.netInLabel'), data: rxData, color: cssVar('--tblr-indigo') },
-      { name: t('proxmox.netOutLabel'), data: txData, color: cssVar('--tblr-pink') },
+      { name: t('proxmox.netInLabel'), data: rxData, color: resolveApexChartColor('--tblr-indigo', '#4263eb') },
+      { name: t('proxmox.netOutLabel'), data: txData, color: resolveApexChartColor('--tblr-pink', '#d6336c') },
     ] : null
   }
 

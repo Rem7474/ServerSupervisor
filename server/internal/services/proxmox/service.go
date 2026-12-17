@@ -63,6 +63,9 @@ type Repository interface {
 	ListProxmoxBackupJobs(ctx context.Context, connectionID string) ([]models.ProxmoxBackupJob, error)
 	ListProxmoxBackupRuns(ctx context.Context, connectionID string) ([]models.ProxmoxBackupRun, error)
 
+	ListPVEFirewallSnapshots(ctx context.Context, connID string) ([]database.PVEFirewallSnapshot, error)
+	ListPVEFirewallChanges(ctx context.Context, connID string, limit int) ([]database.PVEFirewallChange, error)
+
 	GetExposureByIPs(ctx context.Context, ips []string, since time.Time) (map[string]*models.HostExposure, error)
 
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)

@@ -82,6 +82,7 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		resticProfiles   []string
 		resticGroups     []string
 		networkFlows     *collector.NetworkFlowsReport
+		exposure         *collector.ExposureReport
 	)
 
 	var wg sync.WaitGroup
@@ -249,6 +250,19 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		}()
 	}
 
+	if r.cfg.CollectExposure {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			exp, err := collector.CollectExposure(ctx)
+			if err != nil {
+				slog.Warn("exposure collection skipped", "err", err)
+				return
+			}
+			exposure = exp
+		}()
+	}
+
 	if r.cfg.CollectRestic {
 		wg.Add(1)
 		go func() {
@@ -305,6 +319,7 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		Journal:      true,
 		Restic:       r.cfg.CollectRestic,
 		NetworkFlows: r.cfg.CollectNetworkFlows,
+		Exposure:     r.cfg.CollectExposure,
 
 		NetworkDiscovery: true,
 		NetworkScan:      r.cfg.AllowNetworkScan,
@@ -331,6 +346,7 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		ResticProfiles:     resticProfiles,
 		ResticGroups:       resticGroups,
 		NetworkFlows:       networkFlows,
+		Exposure:           exposure,
 		Timestamp:          time.Now(),
 	}
 	trimWebLogsForReportSize(report, r.cfg.MaxReportBodyBytes)

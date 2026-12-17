@@ -20,7 +20,12 @@ const NPMPollInterval = 30 * time.Second
 type NPMHandler struct {
 	svc       *npmsvc.Service
 	pollerCtx context.Context
+	afterPoll func(ctx context.Context)
 }
+
+// SetAfterPoll registers work to run after each background refresh (the
+// network policy derives its NPM flows there).
+func (h *NPMHandler) SetAfterPoll(fn func(ctx context.Context)) { h.afterPoll = fn }
 
 func NewNPMHandler(svc *npmsvc.Service) *NPMHandler {
 	return &NPMHandler{svc: svc, pollerCtx: context.Background()}
@@ -35,6 +40,9 @@ func (h *NPMHandler) SetBackgroundContext(ctx context.Context) {
 // PollOnce calls RefreshAllEnabled once; scheduling is owned by poller.Every.
 func (h *NPMHandler) PollOnce(ctx context.Context) {
 	h.svc.RefreshAllEnabled(ctx)
+	if h.afterPoll != nil {
+		h.afterPoll(ctx)
+	}
 }
 
 // ─── Connection CRUD ─────────────────────────────────────────────────────────

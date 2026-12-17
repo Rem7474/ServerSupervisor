@@ -397,6 +397,8 @@
     "proxmox_node_pending_updates": "Paquets APT en attente",
     "proxmox_recent_failed_tasks_24h": "Tâches Proxmox échouées (24h)",
     "proxmox_auth_failures_recent": "Échecs auth Proxmox (logs)",
+    "pve_firewall_findings_open": "Pare-feu Proxmox — constats ouverts",
+    "pve_firewall_max_severity": "Pare-feu Proxmox — gravité max (0-3)",
     "proxmox_disk_failed_count": "Disques physiques en échec",
     "proxmox_disk_min_wearout_percent": "Usure disque min",
     "docker_container_state": "État d'un container",

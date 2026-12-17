@@ -67,7 +67,7 @@ describe('NetworkTopologyConfig (characterization)', () => {
     const wrapper = mountConfig()
     const initialRows = wrapper.findAll('tbody tr').length
 
-    await wrapper.find('button.btn-outline-secondary').trigger('click')
+    await wrapper.find('button.btn:not(.btn-primary):not(.btn-ghost-danger)').trigger('click')
     expect(wrapper.findAll('tbody tr').length).toBeGreaterThan(initialRows)
 
     const dialog = useConfirmDialog()

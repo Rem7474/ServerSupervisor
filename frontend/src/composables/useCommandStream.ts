@@ -7,8 +7,6 @@ import type {
   CommandStatusUpdateMsg,
 } from '../types/ws'
 
-type TokenSource = string | { value: string } | (() => string)
-
 interface CommandStreamOptions {
   onInit?: (payload: CommandStreamInitMsg) => void
   onChunk?: (payload: CommandStreamChunkMsg) => void
@@ -32,25 +30,12 @@ interface UseCommandStreamApi {
   closeStream: () => void
 }
 
-function resolveToken(tokenSource: TokenSource | undefined): string {
-  if (!tokenSource) return ''
-  if (typeof tokenSource === 'function') return tokenSource() || ''
-  if (typeof tokenSource === 'object' && 'value' in tokenSource)
-    return (tokenSource as { value: string }).value || ''
-  return tokenSource || ''
-}
-
 function isTerminalStatus(status: string): boolean {
   return status === 'completed' || status === 'failed'
 }
 
-/**
- * `token` is kept as an optional argument for source-level backwards compat
- * with call sites that still hand a token getter. WebSocket authentication is
- * now carried by the ss_access cookie attached to the upgrade request, so the
- * token value itself is no longer consulted.
- */
-export function useCommandStream({ token }: { token?: TokenSource } = {}): UseCommandStreamApi {
+/** WebSocket authentication is carried by the ss_access cookie on the upgrade request. */
+export function useCommandStream(): UseCommandStreamApi {
   let activeStream: WebSocket | null = null
   // Set right before any deliberate close (closeStream() itself, or a
   // terminal-status auto-close) so ws.onclose can tell that apart from an
@@ -117,9 +102,6 @@ export function useCommandStream({ token }: { token?: TokenSource } = {}): UseCo
       retryCount = 0
       // The session cookie attached by the browser to the WebSocket upgrade
       // authenticates the connection; no in-band auth message is needed.
-      // resolveToken stays callable for backwards compatibility with older
-      // call sites that still pass a token getter — its value is unused now.
-      void resolveToken(token)
     }
 
     ws.onmessage = (event: MessageEvent): void => {

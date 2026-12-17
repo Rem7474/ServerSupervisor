@@ -79,7 +79,10 @@
 
   <!-- Operational KPIs -->
   <div class="row row-cards mb-3">
-    <div class="col-6 col-lg-3">
+    <div
+      v-if="showApt"
+      class="col-6 col-lg-3"
+    >
       <div class="card card-sm h-100">
         <div class="card-body">
           <div class="subheader">
@@ -102,7 +105,10 @@
         </div>
       </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div
+      v-if="showDocker"
+      class="col-6 col-lg-3"
+    >
       <div class="card card-sm h-100">
         <div class="card-body">
           <div class="subheader">
@@ -174,7 +180,7 @@
       </h3>
       <router-link
         to="/alerts?tab=incidents"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
       >
         {{ t('host.allAlertsLabel') }}
       </router-link>
@@ -235,9 +241,13 @@ const props = withDefaults(defineProps<{
   alertsLink: { path: string; query: Record<string, string> }
   effectiveMetrics?: HostRecord | null
   diskMetrics?: DiskMetric[] | null
+  showApt?: boolean
+  showDocker?: boolean
 }>(), {
   effectiveMetrics: null,
   diskMetrics: null,
+  showApt: true,
+  showDocker: true,
 })
 
 defineEmits<{

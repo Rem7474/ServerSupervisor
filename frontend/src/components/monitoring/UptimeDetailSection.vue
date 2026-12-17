@@ -106,7 +106,7 @@
                 :key="w.hours"
                 type="button"
                 class="btn"
-                :class="statsWindow === w.hours ? 'btn-primary' : 'btn-outline-secondary'"
+                :class="statsWindow === w.hours ? 'btn-primary' : ''"
                 @click="setStatsWindow(w.hours)"
               >
                 {{ t(w.labelKey) }}
@@ -166,7 +166,7 @@
                 :key="w.hours"
                 type="button"
                 class="btn"
-                :class="statsWindow === w.hours ? 'btn-primary' : 'btn-outline-secondary'"
+                :class="statsWindow === w.hours ? 'btn-primary' : ''"
                 @click="setStatsWindow(w.hours)"
               >
                 {{ t(w.labelKey) }}

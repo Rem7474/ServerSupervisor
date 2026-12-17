@@ -250,7 +250,7 @@
             {{ t('alerts.sourceScopeConnectionLabel') }}
           </option>
           <option
-            v-if="!metricAllowsGuestScope"
+            v-if="!metricAllowsGuestScope && !form.metric.startsWith('pve_firewall_')"
             value="node"
           >
             {{ t('alerts.sourceScopeNodeLabel') }}

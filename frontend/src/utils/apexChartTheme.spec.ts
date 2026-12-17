@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
-import { getApexChartPalette, useReactiveApexChartPalette } from './apexChartTheme'
+import { getApexChartPalette, resolveApexChartColor, useReactiveApexChartPalette } from './apexChartTheme'
 
 function clearCssVars(names: string[], target: HTMLElement = document.documentElement): void {
   for (const n of names) target.style.removeProperty(n)
@@ -45,6 +45,11 @@ describe('getApexChartPalette', () => {
     // in this environment it falls back to FALLBACK_DARK.grid, which is
     // already an rgba() literal.
     expect(palette.grid).toMatch(/^rgba\(/)
+  })
+
+  it('resolveApexChartColor returns a concrete sRGB/hex color instead of raw oklch()', () => {
+    const color = resolveApexChartColor('--tblr-red', '#d63939')
+    expect(color).toMatch(/^(#|rgba?\()/i)
   })
 })
 

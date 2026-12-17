@@ -3,13 +3,41 @@
     v-if="services.length"
     class="table-responsive scroll-table"
   >
-    <table class="table table-vcenter card-table">
+    <table class="table table-vcenter table-striped card-table">
       <thead>
         <tr>
-          <th>Service</th>
-          <th>{{ t('host.stateColumn') }}</th>
-          <th>{{ t('host.modeColumn') }}</th>
-          <th>Description</th>
+          <th>
+            <SortableHeader
+              label="Service"
+              :active="sortKey === 'name'"
+              :direction="sortDir"
+              @toggle="toggleSort('name')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('host.stateColumn')"
+              :active="sortKey === 'active_state'"
+              :direction="sortDir"
+              @toggle="toggleSort('active_state')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('host.modeColumn')"
+              :active="sortKey === 'sub_state'"
+              :direction="sortDir"
+              @toggle="toggleSort('sub_state')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              label="Description"
+              :active="sortKey === 'description'"
+              :direction="sortDir"
+              @toggle="toggleSort('description')"
+            />
+          </th>
           <th v-if="!readonly">
             Actions
           </th>
@@ -17,7 +45,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="svc in services"
+          v-for="svc in sortedServices"
           :key="svc.name"
         >
           <td class="font-monospace small">
@@ -132,6 +160,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconTerminal2 } from '@tabler/icons-vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 
 const { t } = useI18n()
 
@@ -142,7 +172,7 @@ export interface SystemdService {
   description?: string
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   services: SystemdService[]
   // Hides the Actions column entirely — used when rendering a past command's
   // output (CommandLogPanel.vue) rather than the live host-detail panel,
@@ -153,6 +183,17 @@ withDefaults(defineProps<{
   readonly: false,
   actionPending: () => ({}),
 })
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedServices } = useTableSort(
+  () => props.services,
+  null,
+  {
+    name: (s) => s.name,
+    active_state: (s) => s.active_state ?? '',
+    sub_state: (s) => s.sub_state ?? '',
+    description: (s) => s.description ?? '',
+  },
+)
 
 defineEmits<{
   (e: 'action', serviceName: string, action: 'start' | 'stop' | 'restart' | 'status'): void

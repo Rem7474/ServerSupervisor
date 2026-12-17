@@ -37,27 +37,58 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('monitoring.sla.colService') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.sla.colService')"
+                :active="sortKey === 'name'"
+                :direction="sortDir"
+                @toggle="toggleSort('name')"
+              />
+            </th>
             <th class="text-end">
-              {{ t('monitoring.sla.colTarget') }}
+              <SortableHeader
+                :label="t('monitoring.sla.colTarget')"
+                :active="sortKey === 'slo_target'"
+                :direction="sortDir"
+                @toggle="toggleSort('slo_target')"
+              />
             </th>
             <th
               v-for="days in report.window_days"
               :key="days"
               class="text-end"
             >
-              {{ t('monitoring.sla.colWindow', { days }) }}
+              <SortableHeader
+                :label="t('monitoring.sla.colWindow', { days })"
+                :active="sortKey === `window:${days}`"
+                :direction="sortDir"
+                @toggle="toggleSort(`window:${days}`)"
+              />
             </th>
-            <th>{{ t('monitoring.sla.colBudget') }}</th>
-            <th>{{ t('monitoring.sla.colCoverage') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.sla.colBudget')"
+                :active="sortKey === 'budget'"
+                :direction="sortDir"
+                @toggle="toggleSort('budget')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('monitoring.sla.colCoverage')"
+                :active="sortKey === 'data_since'"
+                :direction="sortDir"
+                @toggle="toggleSort('data_since')"
+              />
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="probe in report.probes"
+            v-for="probe in sortedProbes"
             :key="probe.probe_id"
             :data-probe="probe.probe_id"
           >
@@ -142,12 +173,14 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api, { getApiErrorMessage } from '../../api'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
 import type { ProbeSLA, SLAReport, SLAWindow } from '../../types/uptime'
 import { formatPercent, slaStatusClass, slaStatusKey } from '../../utils/sla'
+import { compareValues } from '../../utils/sort'
 import { localeTag } from '../../i18n'
 
 const { t } = useI18n()
@@ -155,6 +188,45 @@ const { t } = useI18n()
 const report = ref<SLAReport | null>(null)
 const loading = ref(false)
 const error = ref('')
+const sortKey = ref<string>('name')
+const sortDir = ref<'asc' | 'desc'>('asc')
+
+function toggleSort(key: string): void {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDir.value = 'asc'
+  }
+}
+
+const sortedProbes = computed<ProbeSLA[]>(() => {
+  const probes = report.value?.probes || []
+  const key = sortKey.value
+  const dir = sortDir.value
+  return [...probes].sort((a, b) => {
+    if (key.startsWith('window:')) {
+      const days = Number(key.slice(7))
+      const aw = a.windows.find((w) => w.days === days)?.uptime_percent ?? null
+      const bw = b.windows.find((w) => w.days === days)?.uptime_percent ?? null
+      return compareValues(aw, bw, dir)
+    }
+    if (key === 'budget') {
+      return compareValues(
+        budgetWindow(a)?.budget_remaining_percent ?? null,
+        budgetWindow(b)?.budget_remaining_percent ?? null,
+        dir
+      )
+    }
+    if (key === 'slo_target') {
+      return compareValues(a.slo_target, b.slo_target, dir)
+    }
+    if (key === 'data_since') {
+      return compareValues(a.data_since || null, b.data_since || null, dir)
+    }
+    return compareValues(a.name, b.name, dir)
+  })
+})
 
 /** The error budget column reads the 30-day window, the usual SLA period. */
 const BUDGET_WINDOW_DAYS = 30

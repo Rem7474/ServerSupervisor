@@ -14,10 +14,15 @@ import common from './en/common.json'
 import dashboard from './en/dashboard.json'
 import discovery from './en/discovery.json'
 import docker from './en/docker.json'
+import exposure from './en/exposure.json'
+import firewall from './en/firewall.json'
+import posture from './en/posture.json'
+import logs from './en/logs.json'
 import errors from './en/errors.json'
 import host from './en/host.json'
 import monitoring from './en/monitoring.json'
 import nav from './en/nav.json'
+import netpolicy from './en/netpolicy.json'
 import network from './en/network.json'
 import npm from './en/npm.json'
 import proxmox from './en/proxmox.json'
@@ -39,9 +44,14 @@ export default {
   discovery,
   docker,
   errors,
+  exposure,
+  firewall,
+  posture,
+  logs,
   host,
   monitoring,
   nav,
+  netpolicy,
   network,
   npm,
   proxmox,

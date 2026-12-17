@@ -103,18 +103,16 @@ describe('stores/auth', () => {
       expect(store.username).toBe('server-name')
     })
 
-    it('logout clears state and every persisted key, including legacy ones', () => {
+    it('logout clears state and every persisted key', () => {
       const store = useAuthStore()
       store.setAuth({ role: 'admin' }, 'alice')
-      localStorage.setItem('token', 'legacy-token')
-      localStorage.setItem('refreshToken', 'legacy-refresh')
 
       store.logout()
 
       expect(store.role).toBe('')
       expect(store.username).toBe('')
       expect(store.isAuthenticated).toBe(false)
-      for (const key of ['role', 'username', 'user', 'mustChangePassword', 'token', 'refreshToken']) {
+      for (const key of ['role', 'username', 'user', 'mustChangePassword']) {
         expect(localStorage.getItem(key)).toBeNull()
       }
     })

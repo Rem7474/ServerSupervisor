@@ -68,11 +68,25 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter table-striped card-table">
           <thead>
             <tr>
-              <th>{{ t('runbooks.nameColumn') }}</th>
-              <th>{{ t('runbooks.stepsColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('runbooks.nameColumn')"
+                  :active="sortKey === 'name'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('name')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('runbooks.stepsColumn')"
+                  :active="sortKey === 'steps'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('steps')"
+                />
+              </th>
               <th class="w-1">
                 {{ t('runbooks.actionsColumn') }}
               </th>
@@ -80,7 +94,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="rb in runbooks"
+              v-for="rb in sortedRunbooks"
               :key="rb.id"
             >
               <td>
@@ -270,7 +284,7 @@
             </div>
             <button
               type="button"
-              class="btn btn-outline-secondary btn-sm"
+              class="btn btn-sm"
               @click="form.steps.push(emptyStep())"
             >
               <IconPlus
@@ -283,7 +297,7 @@
           <div class="modal-footer">
             <button
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               :disabled="saving"
               @click="closeModal"
             >
@@ -453,7 +467,7 @@
           <div class="modal-footer">
             <button
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               @click="closeHistory"
             >
               {{ t('common.close') }}
@@ -475,8 +489,10 @@ import { useI18n } from 'vue-i18n'
 import { IconFileText, IconHistory, IconPencil, IconPlayerPlay, IconPlus, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
+import SortableHeader from '../components/common/SortableHeader.vue'
 import DispatchStepEditor from '../components/DispatchStepEditor.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
+import { compareValues } from '../utils/sort'
 import {
   useRunbooks, actionsForModule, moduleRequiresTarget, emptyStep,
 } from '../composables/useRunbooks'
@@ -498,6 +514,29 @@ const {
 } = useRunbooks()
 
 const { t } = useI18n()
+
+const sortKey = ref<'name' | 'steps'>('name')
+const sortDir = ref<'asc' | 'desc'>('asc')
+
+function toggleSort(key: 'name' | 'steps'): void {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDir.value = 'asc'
+  }
+}
+
+const sortedRunbooks = computed(() => {
+  const key = sortKey.value
+  const dir = sortDir.value
+  return [...runbooks.value].sort((a, b) => {
+    if (key === 'steps') {
+      return compareValues(a.steps.length, b.steps.length, dir)
+    }
+    return compareValues(a.name, b.name, dir)
+  })
+})
 
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)

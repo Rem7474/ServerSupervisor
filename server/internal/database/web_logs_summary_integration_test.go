@@ -78,6 +78,12 @@ func TestGetWebLogsSummary_ParallelFanOutMatchesExpectedAggregates(t *testing.T)
 		if got := traffic["blocked_requests"].(int64); got != 1 {
 			t.Errorf("expected blocked_requests=1, got %d", got)
 		}
+		if got := traffic["blocked_ips"].(int64); got != 1 {
+			t.Errorf("expected blocked_ips=1, got %d", got)
+		}
+		if got := traffic["blocked_ratio"].(float64); got != 1.0/7 {
+			t.Errorf("expected blocked_ratio=1/7, got %v", got)
+		}
 
 		topDomains, ok := traffic["top_domains"].([]map[string]any)
 		if !ok || len(topDomains) != 2 {
@@ -101,6 +107,25 @@ func TestGetWebLogsSummary_ParallelFanOutMatchesExpectedAggregates(t *testing.T)
 		}
 		if got := threats["suspicious_ips"].(int64); got != 1 {
 			t.Errorf("expected suspicious_ips=1, got %d", got)
+		}
+	})
+
+	t.Run("GetWebLogsKPIWindow returns all four tiles from one scan", func(t *testing.T) {
+		kpi, err := db.GetWebLogsKPIWindow(ctx, since, now.Add(time.Hour), "", "")
+		if err != nil {
+			t.Fatalf("GetWebLogsKPIWindow: %v", err)
+		}
+		if got := kpi["total_requests"].(int64); got != 7 {
+			t.Errorf("total_requests = %d, want 7", got)
+		}
+		if got := kpi["total_bytes"].(int64); got != 965 {
+			t.Errorf("total_bytes = %d, want 965", got)
+		}
+		if got := kpi["ratio_5xx"].(float64); got != 1.0/7 {
+			t.Errorf("ratio_5xx = %v, want 1/7", got)
+		}
+		if got := kpi["suspicious_ips"].(int64); got != 1 {
+			t.Errorf("suspicious_ips = %d, want 1 (distinct IPs, not requests)", got)
 		}
 	})
 

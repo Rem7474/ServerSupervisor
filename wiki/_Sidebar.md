@@ -18,6 +18,7 @@
 - [Alerting](Alerting.md)
 - [Monitoring](Monitoring.md)
 - [Prometheus-Metrics](Prometheus-Metrics.md)
+- [Logs](Logs.md)
 - [Notifications](Notifications.md)
 
 **Compte & Sécurité**
@@ -27,6 +28,7 @@
 
 **Hôtes**
 - [Host-Discovery](Host-Discovery.md)
+- [Exposure](Exposure.md)
 
 **Interface**
 - [Internationalization](Internationalization.md)

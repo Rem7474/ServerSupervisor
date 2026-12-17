@@ -4,6 +4,8 @@
   "proxyHostsTitle": "NPM Proxy Hosts",
   "certificatesExpiringLabel": "{count} certificate expiring within 30 days | {count} certificates expiring within 30 days",
   "allProxyHostsTitle": "All proxy hosts",
+  "searchPlaceholder": "Search a domain, target or connection…",
+  "noSearchResult": "No proxy host matches the search.",
   "noProxyHostFoundTitle": "No proxy host found",
   "configureNpmConnectionHint": "Configure an NPM connection — hosts will appear automatically after the first sync.",
   "settingsIntegrationsLink": "Settings → Integrations",

@@ -54,7 +54,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             :disabled="linkSaving"
             @click="$emit('ignore')"
           >
@@ -198,7 +198,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
           @click="showLinkForm = false; selectedCandidate = ''"
         >
           {{ t('host.cancel') }}

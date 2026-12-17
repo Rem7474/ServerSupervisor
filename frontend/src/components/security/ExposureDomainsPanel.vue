@@ -79,33 +79,79 @@
         v-else
         class="table-responsive"
       >
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter table-striped card-table">
           <thead>
             <tr>
-              <th>{{ t('security.domainColumn') }}</th>
-              <th>{{ t('security.npmConnectionColumn') }}</th>
-              <th>{{ t('security.targetColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('security.domainColumn')"
+                  :active="sortKey === 'domain'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('domain')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('security.npmConnectionColumn')"
+                  :active="sortKey === 'connection'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('connection')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('security.targetColumn')"
+                  :active="sortKey === 'port'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('port')"
+                />
+              </th>
               <th>{{ t('security.availabilityColumn') }}</th>
               <th class="text-end">
-                {{ t('security.requestsColumn') }}
+                <SortableHeader
+                  :label="t('security.requestsColumn')"
+                  :active="sortKey === 'requests'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('requests')"
+                />
               </th>
               <th class="text-end">
-                {{ t('security.volumeColumn') }}
+                <SortableHeader
+                  :label="t('security.volumeColumn')"
+                  :active="sortKey === 'volume'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('volume')"
+                />
               </th>
               <th class="text-end">
-                {{ t('security.errors4xx5xxColumn') }}
+                <SortableHeader
+                  :label="t('security.errors4xx5xxColumn')"
+                  :active="sortKey === 'errors'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('errors')"
+                />
               </th>
               <th class="text-end">
-                {{ t('security.suspiciousShortLabel') }}
+                <SortableHeader
+                  :label="t('security.suspiciousShortLabel')"
+                  :active="sortKey === 'suspicious'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('suspicious')"
+                />
               </th>
               <th class="text-end">
-                {{ t('security.blockedShortLabel') }}
+                <SortableHeader
+                  :label="t('security.blockedShortLabel')"
+                  :active="sortKey === 'blocked'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('blocked')"
+                />
               </th>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="row in domainRows"
+              v-for="row in sortedDomainRows"
               :key="`${row.d.proxy_host_id}:${row.d.domain_name}`"
             >
               <td>
@@ -193,6 +239,7 @@
     </template>
 
     <DomainDetailsModal
+      v-if="domainModal.show.value"
       :show="domainModal.show.value"
       :domain="domainModal.domain.value"
       :loading="domainModal.loading.value"
@@ -217,9 +264,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DomainDetailsModal from './DomainDetailsModal.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import { useDomainDetails } from '../../composables/useDomainDetails'
@@ -228,7 +274,12 @@ import { useSslCertificates } from '../../composables/useSslCertificates'
 import type { HostExposure, HostExposedDomain } from '../../types/host'
 import type { UptimeProbe } from '../../types/uptime'
 import type { SSLCertificate } from '../../types/ssl'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { formatBytes, formatDateTime, formatNumber } from '../../utils/formatters'
+
+// Loaded on first open: the drawers are large and rarely needed.
+const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsModal.vue'))
 
 const props = defineProps<{
   exposure: HostExposure | null
@@ -292,5 +343,21 @@ const domainRows = computed<DomainRow[]>(() =>
     probe: probeByProxyHost.value.get(d.proxy_host_id),
     cert: certByProxyHost.value.get(d.proxy_host_id),
   }))
+)
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedDomainRows } = useTableSort(
+  () => domainRows.value,
+  'requests',
+  {
+    domain: (r) => r.d.domain_name,
+    connection: (r) => r.d.connection_name ?? '',
+    port: (r) => r.d.forward_port ?? 0,
+    requests: (r) => r.d.requests ?? 0,
+    volume: (r) => r.d.bytes ?? 0,
+    errors: (r) => (r.d.errors_4xx ?? 0) + (r.d.errors_5xx ?? 0),
+    suspicious: (r) => r.d.suspicious_requests ?? 0,
+    blocked: (r) => r.d.blocked_requests ?? 0,
+  },
+  'desc',
 )
 </script>

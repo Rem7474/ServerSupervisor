@@ -17,9 +17,11 @@ import (
 	"github.com/serversupervisor/server/internal/events"
 	"github.com/serversupervisor/server/internal/handlers"
 	"github.com/serversupervisor/server/internal/logging"
+	"github.com/serversupervisor/server/internal/logstore"
 	"github.com/serversupervisor/server/internal/poller"
 	"github.com/serversupervisor/server/internal/scheduler"
 	backupsvc "github.com/serversupervisor/server/internal/services/backup"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 	pushsvc "github.com/serversupervisor/server/internal/services/push"
 	"github.com/serversupervisor/server/internal/ws"
 )
@@ -143,6 +145,7 @@ func main() {
 	// The remaining job only trims release-tracker tag digests.
 	bg.Add(background.NewMetricsRetentionJob(db, cfg))
 	bg.Add(background.NewWebLogsRetentionJob(db, cfg))
+	bg.Add(background.NewWebLogsRollupJob(db))
 	bg.Add(background.NewNetworkFlowsRetentionJob(db, cfg))
 	if cfg.DemoMode {
 		slog.Info("demo mode: skipping uptime/SSL probe workers (no outbound network calls)")
@@ -154,6 +157,9 @@ func main() {
 	// listener — CheckStalledRuns only needs repo+notify, no HTTP-facing state.
 	backupStallSvc := backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc)
 	bg.Add(background.NewBackupStallJob(backupStallSvc, 360))
+	if cfg.LogsEnabled {
+		bg.Add(background.NewLogDetectionJob(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
+	}
 	bg.Start(rootCtx)
 	defer bg.Stop()
 

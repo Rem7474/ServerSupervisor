@@ -16,6 +16,7 @@ import (
 	"github.com/serversupervisor/server/internal/dispatch"
 	"github.com/serversupervisor/server/internal/events"
 	"github.com/serversupervisor/server/internal/handlers"
+	"github.com/serversupervisor/server/internal/logstore"
 	"github.com/serversupervisor/server/internal/metrics"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/networkview"
@@ -31,11 +32,15 @@ import (
 	dashboardsvc "github.com/serversupervisor/server/internal/services/dashboard"
 	discoverysvc "github.com/serversupervisor/server/internal/services/discovery"
 	dockersvc "github.com/serversupervisor/server/internal/services/docker"
+	exposuresvc "github.com/serversupervisor/server/internal/services/exposure"
 	gitwebhooksvc "github.com/serversupervisor/server/internal/services/gitwebhook"
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
+	"github.com/serversupervisor/server/internal/services/logdetect"
+	logssvc "github.com/serversupervisor/server/internal/services/logs"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
+	netpolicysvc "github.com/serversupervisor/server/internal/services/netpolicy"
 	networksvc "github.com/serversupervisor/server/internal/services/network"
 	notifssvc "github.com/serversupervisor/server/internal/services/notifications"
 	npmsvc "github.com/serversupervisor/server/internal/services/npm"
@@ -78,10 +83,18 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	//
 	// WebSocket upgrades are skipped by the library itself: shouldCompress
 	// returns false as soon as the request carries `Connection: Upgrade`, so
-	// /api/v1/ws/* and /api/agent/ws keep their raw frames. MinLength avoids
-	// spending CPU on tiny payloads where the gzip header costs more than it
-	// saves, and images are excluded by the library's own defaults.
-	r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithMinLength(1024)))
+	// /api/v1/ws/* and /api/agent/ws keep their raw frames. Images are excluded
+	// by the library's own defaults.
+	//
+	// Do NOT pass gzip.WithMinLength(>0): gin-contrib/gzip v1.2.10 sets
+	// `Content-Encoding: gzip` before c.Next() and, when a handler sets
+	// `Content-Length` < minLength (which Gin's c.Data and http.ServeContent do
+	// on small payloads such as GET /hosts/:id/custom-tasks returning "[]"),
+	// gzipWriter.Write writes the raw uncompressed bytes straight to the
+	// underlying ResponseWriter without deleting `Content-Encoding: gzip` first
+	// — flushing a mismatched header+body that browsers reject with
+	// ERR_CONTENT_DECODING_FAILED.
+	r.Use(gzip.Gzip(gzip.DefaultCompression))
 
 	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
 	r.Use(RateLimiterMiddleware(ipRateLimiter))
@@ -135,6 +148,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		FetchProxmoxLogs: func(ctx context.Context, rule models.AlertRule) ([]string, time.Time) {
 			return alerts.FetchProxmoxAuthFailureLogs(ctx, db, rule)
 		},
+		LogDetectionRules: logDetectionRulesFor(cfg, db),
 	}), db)
 	settingsH := handlers.NewSettingsHandler(settingssvc.NewService(db, cfg, func() string {
 		return handlers.ResolveLatestAgentVersion(cfg)
@@ -150,6 +164,13 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	releaseTrackerH := handlers.NewReleaseTrackerHandler(releasetrackersvc.NewService(db, cfg, dispatcher, notifHub, pushSvc))
 	runbookH := handlers.NewRunbooksHandler(runbooksvc.NewService(db, dispatcher))
 	backupH := handlers.NewBackupHandler(backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc), db)
+	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
+	exposureH.Service().SetFirewallResolver(exposuresvc.NewPVEFirewallResolver(db))
+	agentH.SetExposureIngestor(exposureH.Service())
+	var logsH *handlers.LogsHandler
+	if cfg.LogsEnabled {
+		logsH = handlers.NewLogsHandler(logssvc.NewService(logstore.New(cfg.VictoriaLogsURL), cfg.LogsMaxBatchBytes, cfg.LogsHostRate), db)
+	}
 	agentH.AddCompletionListener(gitWebhookH)
 	agentH.AddCompletionListener(releaseTrackerH)
 	agentH.AddCompletionListener(runbookH)
@@ -160,10 +181,19 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
 	uptimeH := handlers.NewUptimeHandler(uptimesvc.NewService(db))
 	sslH := handlers.NewSSLHandler(sslsvc.NewService(db))
+	netPolicySvc := netpolicysvc.NewService(db)
+	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
+	netPolicySvc.EnableNPM(db, netpolicysvc.DNSResolver(), 0)
+	netPolicySvc.EnableCompliance(db)
+	npmH.SetAfterPoll(func(ctx context.Context) {
+		if err := netPolicySvc.AutoSyncNPM(ctx); err != nil {
+			slog.ErrorContext(ctx, "network policy: NPM flow sync failed", "error", err)
+		}
+	})
 	dashboardH := handlers.NewDashboardHandler(dashboardsvc.NewService(db))
 	discoveryAgentSvc := discoverysvc.NewAgentService(db, dispatcher, cfg, wsH.GetStreamHub())
 	agentH.AddCommandInterceptor(discoveryAgentSvc)
@@ -182,7 +212,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerPublicStatusPageRoutes(r, statusPageH, statusPageRateLimiter)
 	registerMetricsRoute(r, cfg, db, wsH, notifHub)
 	registerWSRoutes(r, wsH, cfg)
-	registerAgentRoutes(r, db, cfg, agentH, wsH, agentRateLimiter)
+	registerAgentRoutes(r, db, cfg, agentH, logsH, wsH, agentRateLimiter)
 	registerOpenAPIRoute(r)
 
 	v1 := r.Group("/api/v1")
@@ -191,6 +221,11 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerAuthRoutes(v1, authH)
 	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
+	registerExposureRoutes(v1, exposureH, db)
+	if logsH != nil {
+		registerLogsRoutes(v1, logsH, db)
+		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
+	}
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
 	registerDockerRoutes(v1, dockerH, systemH, networkH, agentH)
 	registerAPTRoutes(v1, aptH)
@@ -211,6 +246,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerHostGroupRoutes(v1, hostGroupsH)
 	registerUptimeRoutes(v1, uptimeH)
 	registerSSLRoutes(v1, sslH)
+	registerNetPolicyRoutes(v1, netPolicyH)
 	registerStatusPageRoutes(v1, statusPageH)
 	registerBackupRoutes(v1, backupH)
 	registerNPMRoutes(v1, npmH)
@@ -287,7 +323,7 @@ func registerWSRoutes(r *gin.Engine, h *ws.WSHandler, cfg *config.Config) {
 	g.GET("/notifications", h.NotificationStream)
 }
 
-func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *handlers.AgentHandler, wsH *ws.WSHandler, rl *IPRateLimiter) {
+func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *handlers.AgentHandler, logsH *handlers.LogsHandler, wsH *ws.WSHandler, rl *IPRateLimiter) {
 	g := r.Group("/api/agent")
 	g.Use(RateLimiterMiddleware(rl))
 	g.Use(APIKeyMiddleware(db, cfg))
@@ -297,6 +333,11 @@ func registerAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *
 	g.POST("/apt-status", h.ReceiveAptStatus)
 	g.POST("/restic-status", h.ReceiveResticStatus)
 	g.POST("/audit", h.LogAuditAction)
+	if logsH != nil {
+		g.POST("/logs", logsH.ReceiveLogs)
+	} else {
+		g.POST("/logs", handlers.LogsDisabled)
+	}
 	// Optional low-latency command push channel — see ws.WSHandler.AgentChannel.
 	g.GET("/ws", wsH.AgentChannel)
 }
@@ -330,6 +371,43 @@ func registerAPIKeyRoutes(g *gin.RouterGroup, h *handlers.APIKeyHandler) {
 	admin := g.Group("")
 	admin.Use(AdminOnlyMiddleware())
 	admin.GET("/api-keys", h.ListAll)
+}
+
+// registerExposureRoutes: the per-host surface/findings are viewer-level like the
+// other host tabs; acknowledging is Operator+ on the finding's host (checked in
+// the handler, since :id there is the finding id, not the host id).
+func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db *database.DB) {
+	hostViewer := g.Group("/hosts/:id/exposure")
+	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
+	hostViewer.GET("/surface", h.GetHostSurface)
+	hostViewer.GET("/findings", h.GetHostFindings)
+
+	g.GET("/exposure/findings", h.ListFindings)
+	g.GET("/exposure/summary", h.GetSummary)
+	g.POST("/exposure/findings/:id/ack", h.Acknowledge)
+	g.DELETE("/exposure/findings/:id/ack", h.Unacknowledge)
+}
+
+func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *database.DB) {
+	hostViewer := g.Group("/hosts/:id/logs")
+	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
+	hostViewer.GET("", h.HostLogs)
+
+	g.GET("/logs/search", h.SearchLogs)
+	g.GET("/logs/hits", h.LogHits)
+
+	admin := g.Group("/logs")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/status", h.Status)
+}
+
+func registerLogDetectionRoutes(g *gin.RouterGroup, h *handlers.LogDetectionHandler) {
+	admin := g.Group("/log-detection-rules")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("", h.List)
+	admin.POST("", h.Create)
+	admin.PUT("/:key", h.Update)
+	admin.DELETE("/:key", h.Delete)
 }
 
 func registerWebLogsRoutes(g *gin.RouterGroup, h *handlers.WebLogsHandler) {
@@ -594,6 +672,10 @@ func registerHostGroupRoutes(g *gin.RouterGroup, h *handlers.HostGroupsHandler) 
 func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {
 	// Summary & read-only data (all authenticated users)
 	g.GET("/proxmox/summary", h.GetSummary)
+	g.GET("/proxmox/firewall", h.GetFirewallOverview)
+	g.GET("/proxmox/firewall/scope", h.GetFirewallScope)
+	g.GET("/proxmox/firewall/changes", h.ListFirewallChanges)
+	g.GET("/proxmox/firewall/evaluate", h.EvaluateFirewall)
 	g.GET("/proxmox/nodes", h.ListNodes)
 	g.GET("/proxmox/nodes/metrics", h.GetNodeMetricsSummary)
 	g.GET("/proxmox/nodes/:id", h.GetNode)
@@ -620,6 +702,11 @@ func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {
 	// off a running VM/CT directly, so it's gated at the app layer too, not
 	// just by the PVE token's own Sys.Modify scope.
 	proxmoxAdmin.POST("/proxmox/guests/:id/action", h.GuestAction)
+	// Firewall rule writes — admin only and audited: a bad rule can cut
+	// access to a guest or to Proxmox itself.
+	proxmoxAdmin.POST("/proxmox/firewall/rules", h.CreateFirewallRule)
+	proxmoxAdmin.PUT("/proxmox/firewall/rules/:pos", h.UpdateFirewallRule)
+	proxmoxAdmin.DELETE("/proxmox/firewall/rules/:pos", h.DeleteFirewallRule)
 	// Every other Proxmox mutation (link management, node service actions,
 	// apt refresh, guest migration) is admin-only for the same reason; reads
 	// below stay open to any authenticated user. All of them write an
@@ -696,6 +783,29 @@ func registerStatusPageRoutes(g *gin.RouterGroup, h *handlers.StatusPageHandler)
 
 func registerDashboardRoutes(g *gin.RouterGroup, h *handlers.DashboardHandler) {
 	g.GET("/dashboard/attention", h.Attention)
+}
+
+func registerNetPolicyRoutes(g *gin.RouterGroup, h *handlers.NetPolicyHandler) {
+	g.GET("/network/policy", h.Overview)
+	g.GET("/network/policy/seed", h.SeedProposals)
+	g.GET("/network/policy/npm", h.NPMStatus)
+	g.GET("/network/policy/compliance", h.Compliance)
+
+	admin := g.Group("")
+	admin.Use(AdminOnlyMiddleware())
+	admin.POST("/network/policy/seed/import", h.ImportSeed)
+	admin.POST("/network/policy/npm/sync", h.SyncNPM)
+	admin.POST("/network/policy/compliance/ack", h.AckFinding)
+	admin.DELETE("/network/policy/compliance/ack", h.UnackFinding)
+	admin.POST("/network/policy/zones", h.CreateZone)
+	admin.PUT("/network/policy/zones/:key", h.UpdateZone)
+	admin.DELETE("/network/policy/zones/:key", h.DeleteZone)
+	admin.POST("/network/policy/zones/:key/members", h.AddMember)
+	admin.DELETE("/network/policy/zones/:key/members/:member_id", h.RemoveMember)
+	admin.POST("/network/policy/flows", h.CreateFlow)
+	admin.PUT("/network/policy/flows/:id", h.UpdateFlow)
+	admin.POST("/network/policy/flows/:id/approve", h.ApproveFlow)
+	admin.DELETE("/network/policy/flows/:id", h.DeleteFlow)
 }
 
 func registerSSLRoutes(g *gin.RouterGroup, h *handlers.SSLHandler) {
@@ -806,4 +916,25 @@ func registerStaticFiles(r *gin.Engine) {
 		c.Header("Expires", "0")
 		c.File(spaIndexPath)
 	})
+}
+
+// logDetectionRulesFor lists enabled detection rules for the alert-rule
+// catalog, or nil when centralized logs are off (no counts would ever exist).
+func logDetectionRulesFor(cfg *config.Config, db *database.DB) func(ctx context.Context) []models.LogDetectionRule {
+	if !cfg.LogsEnabled {
+		return nil
+	}
+	return func(ctx context.Context) []models.LogDetectionRule {
+		all, err := db.ListLogDetectionRules(ctx)
+		if err != nil {
+			return nil
+		}
+		enabled := all[:0]
+		for _, r := range all {
+			if r.Enabled {
+				enabled = append(enabled, r)
+			}
+		}
+		return enabled
+	}
 }

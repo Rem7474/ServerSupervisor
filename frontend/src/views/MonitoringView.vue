@@ -30,7 +30,7 @@
                just pre-select a type the modal's own toggle already covers. -->
           <button
             type="button"
-            class="btn btn-outline-secondary btn-sm"
+            class="btn btn-sm"
             @click="statusPageOpen = true"
           >
             <IconWorld

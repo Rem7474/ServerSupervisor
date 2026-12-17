@@ -68,15 +68,57 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table">
+          <table class="table table-vcenter table-striped card-table">
             <thead>
               <tr>
-                <th>{{ t('account.apiKeyColumnName') }}</th>
-                <th>{{ t('account.apiKeyColumnPrefix') }}</th>
-                <th>{{ t('account.apiKeyColumnScope') }}</th>
-                <th>{{ t('account.apiKeyColumnLastUsed') }}</th>
-                <th>{{ t('account.apiKeyColumnExpires') }}</th>
-                <th>{{ t('account.apiKeyColumnStatus') }}</th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.apiKeyColumnName')"
+                    :active="sortKey === 'name'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('name')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.apiKeyColumnPrefix')"
+                    :active="sortKey === 'prefix'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('prefix')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.apiKeyColumnScope')"
+                    :active="sortKey === 'scope'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('scope')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.apiKeyColumnLastUsed')"
+                    :active="sortKey === 'last_used_at'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('last_used_at')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.apiKeyColumnExpires')"
+                    :active="sortKey === 'expires_at'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('expires_at')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.apiKeyColumnStatus')"
+                    :active="sortKey === 'status'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('status')"
+                  />
+                </th>
                 <th class="text-end">
                   <span class="visually-hidden">{{ t('account.apiKeyColumnActions') }}</span>
                 </th>
@@ -84,7 +126,7 @@
             </thead>
             <tbody>
               <tr
-                v-for="key in keys"
+                v-for="key in sortedKeys"
                 :key="key.id"
                 :class="{ 'text-secondary': apiKeyStatus(key) !== 'active' }"
               >
@@ -268,7 +310,7 @@
               >
               <button
                 type="button"
-                class="btn btn-outline-secondary"
+                class="btn"
                 @click="copySecret"
               >
                 <IconCheck
@@ -296,7 +338,7 @@
             <template v-if="!secret">
               <button
                 type="button"
-                class="btn btn-outline-secondary"
+                class="btn"
                 @click="closeCreate"
               >
                 {{ t('common.cancel') }}
@@ -338,6 +380,8 @@ import { useI18n } from 'vue-i18n'
 import { IconCheck, IconCopy, IconKey, IconPlus, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { API_KEY_EXPIRY_OPTIONS, apiKeyStatus, useApiKeys } from '../../composables/useApiKeys'
 import type { ApiKeyStatus } from '../../composables/useApiKeys'
 import { useDateFormatter } from '../../composables/useDateFormatter'
@@ -368,6 +412,19 @@ const {
   copySecret,
   revoke,
 } = useApiKeys()
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedKeys } = useTableSort(
+  () => keys.value,
+  null,
+  {
+    name: (k) => k.name,
+    prefix: (k) => k.prefix,
+    scope: (k) => k.scope,
+    last_used_at: (k) => k.last_used_at ?? null,
+    expires_at: (k) => k.expires_at ?? null,
+    status: (k) => apiKeyStatus(k),
+  },
+)
 
 const auth = useAuthStore()
 // A write key inherits every action the owner's role allows: for an admin

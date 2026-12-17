@@ -8,7 +8,7 @@
           :key="p.hours"
           type="button"
           class="btn"
-          :class="period === p.hours ? 'btn-primary' : 'btn-outline-secondary'"
+          :class="period === p.hours ? 'btn-primary' : ''"
           @click="emit('set-period', p.hours)"
         >
           {{ p.label }}

@@ -152,6 +152,11 @@
         </div>
       </div>
 
+      <ThreatsTodoCard
+        :ips="topIPs"
+        @open-timeline="openTimeline"
+      />
+
       <div class="row row-cards">
         <div class="col-lg-7">
           <div class="card h-100">
@@ -314,64 +319,13 @@
         </div>
       </div>
 
-      <div class="row row-cards mt-4 align-items-start">
-        <div class="col-xl-8">
-          <div class="card">
-            <div class="card-header">
-              <h3 class="card-title mb-0">
-                {{ t('security.worldThreatMapTitle') }}
-              </h3>
-            </div>
-            <div class="card-body">
-              <TrafficWorldMap :country-distribution="countryDistribution" />
-            </div>
-          </div>
-        </div>
-        <div class="col-xl-4">
-          <div class="card">
-            <div class="card-header d-flex align-items-center justify-content-between">
-              <h3 class="card-title mb-0">
-                {{ t('security.suspiciousIpCountriesTitle') }}
-              </h3>
-              <span class="small text-secondary">{{ t('security.countriesCountLabel', { n: countryDistribution.length }) }}</span>
-            </div>
-            <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
-                  <tr>
-                    <th>{{ t('security.countryColumn') }}</th>
-                    <th>{{ t('security.codeColumn') }}</th>
-                    <th class="text-end">
-                      Hits
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-if="!countryDistribution.length">
-                    <td colspan="3">
-                      <EmptyState :title="t('security.noCountryDataTitle')" />
-                    </td>
-                  </tr>
-                  <tr
-                    v-for="item in countryDistribution"
-                    :key="`country-${item.country}`"
-                  >
-                    <td class="small">
-                      {{ item.country || t('security.unknownCountryLabel') }}
-                    </td>
-                    <td>
-                      <span class="badge bg-azure-lt text-azure">{{ item.country_code || '--' }}</span>
-                    </td>
-                    <td class="text-end">
-                      {{ formatNumber(item.hits || 0) }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+      <CountryMapRow
+        class="mt-4"
+        :country-distribution="countryDistribution"
+        :map-title="t('security.worldThreatMapTitle')"
+        :table-title="t('security.suspiciousIpCountriesTitle')"
+        :limit="1000"
+      />
 
       <div class="row row-cards mt-4">
         <div class="col-lg-6">
@@ -621,6 +575,7 @@
     </template><!-- end v-else real content -->
 
     <IPTimelineModal
+      v-if="showTimeline"
       :show="showTimeline"
       :ip="selectedIP"
       :timeline="timeline"
@@ -634,6 +589,7 @@
     />
 
     <DomainDetailsModal
+      v-if="domainModal.show.value"
       :show="domainModal.show.value"
       :domain="domainModal.domain.value"
       :loading="domainModal.loading.value"
@@ -658,16 +614,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLockOpen } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
 import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
-import IPTimelineModal from './IPTimelineModal.vue'
-import DomainDetailsModal from './DomainDetailsModal.vue'
-import TrafficWorldMap from './TrafficWorldMap.vue'
+import CountryMapRow from './CountryMapRow.vue'
+import ThreatsTodoCard from './ThreatsTodoCard.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
@@ -675,6 +630,10 @@ import { useBot } from '../../composables/useBot'
 import { usePagination } from '../../composables/usePagination'
 import { compareValues } from '../../utils/sort'
 import { formatNumber } from '../../utils/formatters'
+
+// Loaded on first open: the drawers are large and rarely needed.
+const IPTimelineModal = defineAsyncComponent(() => import('./IPTimelineModal.vue'))
+const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsModal.vue'))
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- display-layer shim for aggregate web-logs data (no Go model)
 type AnyRecord = Record<string, any>

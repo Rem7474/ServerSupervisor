@@ -27,17 +27,31 @@
         v-else
         class="table-responsive"
       >
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter table-striped card-table">
           <thead>
             <tr>
-              <th>{{ t('host.nameColumn') }}</th>
-              <th>ID</th>
+              <th>
+                <SortableHeader
+                  :label="t('host.nameColumn')"
+                  :active="sortKey === 'name'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('name')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  label="ID"
+                  :active="sortKey === 'id'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('id')"
+                />
+              </th>
               <th class="text-end" />
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="task in tasks"
+              v-for="task in sortedTasks"
               :key="task.id"
             >
               <td>{{ task.name }}</td>
@@ -101,6 +115,8 @@ import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconTerminal2 } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import apiClient from '../../api'
 import { useToast } from '../../composables/useToast'
 import { usePendingCommand } from '../../composables/usePendingCommand'
@@ -130,6 +146,14 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n()
 const pendingCommand = usePendingCommand()
 const tasks = ref<CustomTaskSummary[]>([])
+const { sortKey, sortDir, toggleSort, sortedItems: sortedTasks } = useTableSort(
+  () => tasks.value,
+  'name',
+  {
+    name: (task) => task.name,
+    id: (task) => task.id,
+  },
+)
 const tasksLoading = ref(false)
 const tasksError = ref('')
 const runningId = ref<string | null>(null)

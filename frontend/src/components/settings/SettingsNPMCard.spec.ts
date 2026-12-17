@@ -70,7 +70,7 @@ describe('SettingsNPMCard', () => {
     const wrapper = mount(SettingsNPMCard, { props: { authIsAdmin: true } })
     await flushPromises()
     await wrapper.find('.btn-primary.btn-sm').trigger('click') // open add form
-    await wrapper.find('.btn-outline-secondary.ms-2').trigger('click') // test with empty form
+    await wrapper.find('.btn.ms-2').trigger('click') // test with empty form
 
     expect(wrapper.text()).toContain("Renseignez l'URL, l'identifiant et le mot de passe pour tester.")
     expect(testConnection).not.toHaveBeenCalled()
@@ -84,7 +84,7 @@ describe('SettingsNPMCard', () => {
     await wrapper.find('input[placeholder="http://192.168.1.10:81"]').setValue('http://npm:81')
     await wrapper.find('input[placeholder="admin@example.com"]').setValue('a@b.com')
     await wrapper.find('input[autocomplete="new-password"]').setValue('secret')
-    await wrapper.find('.btn-outline-secondary.ms-2').trigger('click')
+    await wrapper.find('.btn.ms-2').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Échec de connexion.')
@@ -209,7 +209,7 @@ describe('SettingsNPMCard — test/refresh/delete error paths', () => {
     await wrapper.find('input[placeholder="http://192.168.1.10:81"]').setValue('http://npm:81')
     await wrapper.find('input[placeholder="admin@example.com"]').setValue('a@b.com')
     await wrapper.find('input[autocomplete="new-password"]').setValue('secret')
-    await wrapper.find('.btn-outline-secondary.ms-2').trigger('click')
+    await wrapper.find('.btn.ms-2').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Connexion réussie !')
@@ -223,7 +223,7 @@ describe('SettingsNPMCard — test/refresh/delete error paths', () => {
     await wrapper.find('input[placeholder="http://192.168.1.10:81"]').setValue('http://npm:81')
     await wrapper.find('input[placeholder="admin@example.com"]').setValue('a@b.com')
     await wrapper.find('input[autocomplete="new-password"]').setValue('secret')
-    await wrapper.find('.btn-outline-secondary.ms-2').trigger('click')
+    await wrapper.find('.btn.ms-2').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Erreur réseau.')

@@ -101,6 +101,10 @@ func newDockerClient() (*docker.Client, error) {
 	return dockerSingle, nil
 }
 
+// SharedDockerClient returns the process-wide Docker client (used by the log
+// shipper so it reuses the connection and the retry-on-failure behavior).
+func SharedDockerClient() (*docker.Client, error) { return newDockerClient() }
+
 // CollectDocker gathers Docker container information using the Docker API.
 func CollectDocker() ([]DockerContainer, error) {
 	client, err := newDockerClient()

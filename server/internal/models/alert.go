@@ -458,7 +458,8 @@ func IsProxmoxMetric(metric string) bool {
 		"proxmox_node_pending_updates",
 		"proxmox_recent_failed_tasks_24h",
 		"proxmox_auth_failures_recent",
-		"proxmox_disk_failed_count", "proxmox_disk_min_wearout_percent":
+		"proxmox_disk_failed_count", "proxmox_disk_min_wearout_percent",
+		"pve_firewall_findings_open", "pve_firewall_max_severity":
 		return true
 	default:
 		return false
@@ -495,6 +496,12 @@ func (ps *ProxmoxMetricScope) Validate(metric string) error {
 	ps.StorageID = strings.TrimSpace(ps.StorageID)
 	ps.GuestID = strings.TrimSpace(ps.GuestID)
 	ps.DiskID = strings.TrimSpace(ps.DiskID)
+
+	if metric == "pve_firewall_findings_open" || metric == "pve_firewall_max_severity" {
+		if ps.ScopeMode != "global" && ps.ScopeMode != "connection" {
+			return fmt.Errorf("les metriques du pare-feu Proxmox ne supportent que les scopes global et connexion")
+		}
+	}
 
 	switch ps.ScopeMode {
 	case "connection":
@@ -735,4 +742,18 @@ func (ar *AlertRule) Validate() error {
 	}
 
 	return nil
+}
+
+// LogDetectionRule is a LogsQL filter counted per host over a trailing
+// window. Alert rules consume it through the metric "log_detection:<Key>".
+type LogDetectionRule struct {
+	Key           string    `json:"key"`
+	Name          string    `json:"name"`
+	Description   string    `json:"description"`
+	Query         string    `json:"query"`
+	WindowSeconds int       `json:"window_seconds"`
+	Enabled       bool      `json:"enabled"`
+	Builtin       bool      `json:"builtin"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }

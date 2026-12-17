@@ -15,12 +15,12 @@ function authFor(role: 'admin' | 'operator' | 'viewer') {
 }
 
 describe('visibleNavSections', () => {
-  it('disambiguates control.commands and settings.audit URLs for admins', () => {
+  it('disambiguates automation.commands and settings.audit URLs for admins', () => {
     const sections = visibleNavSections(authFor('admin'), passthroughT)
-    const control = sections.find((s) => s.key === 'control')
-    const settings = sections.find((s) => s.key === 'settings')
+    const automation = sections.find((s) => s.key === 'automation')
+    const settings = sections.find((s) => s.key === 'admin')
 
-    expect(control?.items.map((i) => i.to)).toContain('/audit?tab=commands')
+    expect(automation?.items.map((i) => i.to)).toContain('/audit?tab=commands')
     expect(settings?.items.map((i) => i.to)).toContain('/audit?tab=audit-log')
     expect(settings?.items.map((i) => i.to)).toContain('/settings')
   })
@@ -32,7 +32,7 @@ describe('visibleNavSections', () => {
     expect(allDestinations).toContain('/audit?tab=commands')
     expect(allDestinations).not.toContain('/audit?tab=audit-log')
     expect(allDestinations).not.toContain('/settings')
-    expect(sections.find((s) => s.key === 'settings')).toBeUndefined()
+    expect(sections.find((s) => s.key === 'admin')).toBeUndefined()
   })
 
   it('hides both audit destinations and /settings from viewers', () => {
@@ -46,25 +46,30 @@ describe('visibleNavSections', () => {
 })
 
 describe('visibleSidebarNav', () => {
-  it('promotes Dashboard and Alerts as primary 1-click links and groups the rest into 4 intent sections for admins', () => {
+  it('promotes Dashboard and Alerts as primary links and keeps one group per other section', () => {
     const sidebar = visibleSidebarNav(authFor('admin'), passthroughT)
 
     expect(sidebar.primary.map((i) => i.to)).toEqual(['/', '/alerts'])
-    expect(sidebar.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure', 'securityAdmin'])
+    expect(sidebar.groups.map((g) => g.key)).toEqual(['fleet', 'observe', 'security', 'network', 'automation', 'admin'])
 
-    // Every route in visibleNavSections must be reachable in the sidebar
     const sectionRoutes = visibleNavSections(authFor('admin'), passthroughT).flatMap((s) => s.items.map((i) => i.to))
     const sidebarRoutes = [...sidebar.primary, ...sidebar.groups.flatMap((g) => g.items)].map((i) => i.to)
     expect(new Set(sidebarRoutes)).toEqual(new Set(sectionRoutes))
   })
 
-  it('hides Security & Admin for operators and viewers while keeping Commands operator-only', () => {
+  it('groups every security page together', () => {
+    const security = visibleSidebarNav(authFor('admin'), passthroughT).groups.find((g) => g.key === 'security')
+    expect(security?.items.map((i) => i.to)).toEqual(['/security', '/security/exposure', '/security/firewall', '/security/policy', '/security/threats'])
+  })
+
+  it('limits operators and viewers to the non-admin security pages and keeps Commands operator-only', () => {
     const operatorNav = visibleSidebarNav(authFor('operator'), passthroughT)
-    expect(operatorNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure'])
-    expect(operatorNav.groups.find((g) => g.key === 'hosts')?.items.map((i) => i.to)).toContain('/audit?tab=commands')
+    expect(operatorNav.groups.map((g) => g.key)).toEqual(['fleet', 'observe', 'security', 'network', 'automation'])
+    expect(operatorNav.groups.find((g) => g.key === 'security')?.items.map((i) => i.to)).toEqual(['/security', '/security/exposure', '/security/firewall', '/security/policy'])
+    expect(operatorNav.groups.find((g) => g.key === 'automation')?.items.map((i) => i.to)).toContain('/audit?tab=commands')
 
     const viewerNav = visibleSidebarNav(authFor('viewer'), passthroughT)
-    expect(viewerNav.groups.map((g) => g.key)).toEqual(['hosts', 'automation', 'infrastructure'])
-    expect(viewerNav.groups.find((g) => g.key === 'hosts')?.items.map((i) => i.to)).not.toContain('/audit?tab=commands')
+    expect(viewerNav.groups.find((g) => g.key === 'security')?.items.map((i) => i.to)).toEqual(['/security', '/security/exposure', '/security/firewall', '/security/policy'])
+    expect(viewerNav.groups.find((g) => g.key === 'automation')?.items.map((i) => i.to)).not.toContain('/audit?tab=commands')
   })
 })

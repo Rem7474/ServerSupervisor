@@ -69,4 +69,23 @@ describe('AlertReleaseSummary', () => {
     })
     expect(wrapper.text()).toContain('weird')
   })
+
+  it('sorts trackers across all sortable columns', async () => {
+    const wrapper = mount(AlertReleaseSummary, {
+      props: {
+        trackers: [
+          { id: 1, name: 'vaultwarden', host_id: 'h1', tracker_type: 'docker', last_release_tag: 'v1.30', last_checked_at: '2026-01-02T00:00:00Z', last_execution: { status: 'succeeded' } },
+          { id: 2, name: 'caddy', host_id: 'h2', tracker_type: 'git', last_release_tag: 'v2.7', last_checked_at: '2026-01-01T00:00:00Z', last_execution: { status: 'failed' } },
+        ],
+      },
+      ...mountOpts,
+    })
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('caddy')
+    for (const btn of wrapper.findAll('thead th button')) {
+      await btn.trigger('click')
+    }
+    await wrapper.findAll('thead th button')[0].trigger('click')
+    await wrapper.findAll('thead th button')[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('vaultwarden')
+  })
 })

@@ -15,6 +15,14 @@ import type {
   ProxmoxTestResult,
 } from '../types/proxmox'
 import type { HostExposure } from '../types/host'
+import type {
+  PveFirewallChange,
+  PveFirewallConnection,
+  PveFirewallEvaluation,
+  PveFirewallRuleInput,
+  PveFirewallTarget,
+  PveFirewallScopeDetail,
+} from '../types/pveFirewall'
 
 // Re-exported so existing `import { ProxmoxConnection } from '.../api/proxmox'`
 // sites keep working now that the type lives in the shared types layer.
@@ -45,6 +53,20 @@ export const proxmoxApi = {
     api.put(`/v1/proxmox/nodes/${id}/sensor-source`, { host_id: hostId ?? '' }),
   getProxmoxNodeMetrics: (hours?: number, bucketMinutes?: number) =>
     api.get('/v1/proxmox/nodes/metrics', { params: { hours: hours ?? 24, bucket_minutes: bucketMinutes ?? 5 } }),
+  getPveFirewallOverview: (connectionId?: string, signal?: AbortSignal) =>
+    api.get<PveFirewallConnection[]>('/v1/proxmox/firewall', { params: connectionId ? { connection_id: connectionId } : {}, signal }),
+  getPveFirewallScope: (connectionId: string, kind: string, ref: string, signal?: AbortSignal) =>
+    api.get<PveFirewallScopeDetail>('/v1/proxmox/firewall/scope', { params: { connection_id: connectionId, kind, ref }, signal }),
+  getPveFirewallChanges: (connectionId: string, limit = 100, signal?: AbortSignal) =>
+    api.get<PveFirewallChange[]>('/v1/proxmox/firewall/changes', { params: { connection_id: connectionId, limit }, signal }),
+  createPveFirewallRule: (target: PveFirewallTarget, rule: PveFirewallRuleInput) =>
+    api.post('/v1/proxmox/firewall/rules', { ...target, ...rule }),
+  updatePveFirewallRule: (target: PveFirewallTarget, pos: number, rule: PveFirewallRuleInput) =>
+    api.put(`/v1/proxmox/firewall/rules/${pos}`, { ...target, ...rule }),
+  deletePveFirewallRule: (target: PveFirewallTarget, pos: number) =>
+    api.delete(`/v1/proxmox/firewall/rules/${pos}`, { data: target }),
+  evaluatePveFirewall: (params: { connection_id: string; guest: string; src: string; proto: string; dport?: number }, signal?: AbortSignal) =>
+    api.get<PveFirewallEvaluation>('/v1/proxmox/firewall/evaluate', { params, signal }),
   getProxmoxGuests: (params?: JsonObject, signal?: AbortSignal) => api.get<ProxmoxGuest[]>('/v1/proxmox/guests', { params: params ?? {}, signal }),
   getProxmoxGuestMetrics: (guestId: string, hours?: number, bucketMinutes?: number, signal?: AbortSignal) =>
     api.get(`/v1/proxmox/guests/${guestId}/metrics`, { params: { hours: hours ?? 24, bucket_minutes: bucketMinutes ?? 5 }, signal }),

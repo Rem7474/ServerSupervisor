@@ -2,6 +2,7 @@ import { computed, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EntityTab } from '../components/EntityTabShell.vue'
 import type { HostRecord } from '../types/hostDetail'
+import type { HostTabVisibility } from '../utils/hostCapabilities'
 
 interface Options {
   aptStatus: Ref<HostRecord | null>
@@ -10,23 +11,25 @@ interface Options {
   exposureDomainCount: Ref<number>
   customTasksCount: Ref<number>
   tasksCount: Ref<number>
+  visibility?: Ref<HostTabVisibility>
+  capabilitiesAlertCount?: Ref<number>
 }
 
 export function useHostTabs(o: Options) {
   const { t } = useI18n()
-  // 6 clean top-level tabs; grouped tabs (services, maintenance, network,
-  // automation) render internal `nav-pills` sub-views with per-pill lazy
-  // mounting in HostDetailView.vue. `network` and `automation` remain eager at
-  // the shell level so HostExposureTab / HostTasksTab / HostCustomTasksTab
-  // still emit their badge counts on initial page load, while expensive
-  // sub-views (NetworkFlowsTable, HostTimelineTab, HostBackupTab, Systemd,
-  // Processes) mount lazily on first visit.
+  // Contextual top-level tabs: grouped tabs (services, maintenance, network)
+  // and logs are shown only when at least one of their underlying capabilities
+  // is active on the agent (or before collectors have been reported). The
+  // Capabilities tab is always shown so the user can inspect disabled or
+  // version-gated collectors at any time.
   return computed<EntityTab[]>(() => {
     const securityUpdates = o.aptStatus.value?.security_updates || 0
     const pendingPackages = o.aptStatus.value?.pending_packages || 0
     const totalTasks = o.tasksCount.value + o.customTasksCount.value
+    const vis = o.visibility?.value
+    const capAlerts = o.capabilitiesAlertCount?.value ?? 0
 
-    return [
+    const tabs: EntityTab[] = [
       {
         key: 'overview',
         label: t('host.overviewTabLabel'),
@@ -38,14 +41,20 @@ export function useHostTabs(o: Options) {
         key: 'metrics',
         label: t('host.metricsDisksTabLabel'),
       },
-      {
+    ]
+
+    if (!vis || vis.services) {
+      tabs.push({
         key: 'services',
         label: t('host.servicesTabLabel'),
         badges: o.containers.value.length
           ? [{ value: o.containers.value.length, badgeClass: 'badge bg-secondary-lt text-secondary ms-1' }]
           : [],
-      },
-      {
+      })
+    }
+
+    if (!vis || vis.maintenance) {
+      tabs.push({
         key: 'maintenance',
         label: t('host.maintenanceTabLabel'),
         badges: securityUpdates > 0
@@ -53,21 +62,39 @@ export function useHostTabs(o: Options) {
           : pendingPackages > 0
             ? [{ value: pendingPackages, badgeClass: 'badge bg-warning-lt text-warning ms-1' }]
             : [],
-      },
-      {
+      })
+    }
+
+    if (!vis || vis.network) {
+      tabs.push({
         key: 'network',
         label: t('host.networkExposureTabLabel'),
         badges: o.exposureDomainCount.value > 0
           ? [{ value: o.exposureDomainCount.value, badgeClass: 'badge bg-secondary-lt text-secondary ms-1' }]
           : [],
-      },
-      {
-        key: 'automation',
-        label: t('host.automationTabLabel'),
-        badges: totalTasks > 0
-          ? [{ value: totalTasks, badgeClass: 'badge bg-secondary-lt text-secondary ms-1' }]
-          : [],
-      },
-    ]
+      })
+    }
+
+    if (!vis || vis.logs) {
+      tabs.push({ key: 'logs', label: t('logs.tabLabel'), lazy: true })
+    }
+
+    tabs.push({
+      key: 'automation',
+      label: t('host.automationTabLabel'),
+      badges: totalTasks > 0
+        ? [{ value: totalTasks, badgeClass: 'badge bg-secondary-lt text-secondary ms-1' }]
+        : [],
+    })
+
+    tabs.push({
+      key: 'capabilities',
+      label: t('host.capabilitiesTabLabel'),
+      badges: capAlerts > 0
+        ? [{ value: capAlerts, badgeClass: 'badge bg-warning-lt text-warning ms-1' }]
+        : [],
+    })
+
+    return tabs
   })
 }

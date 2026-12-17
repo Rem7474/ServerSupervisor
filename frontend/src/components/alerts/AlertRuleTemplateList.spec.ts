@@ -43,7 +43,7 @@ describe('AlertRuleTemplateList', () => {
     const wrapper = mount(AlertRuleTemplateList, {
       props: { templates: [template({})], fetched: true, isAdmin: false },
     })
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.find('tbody button, .card-header button').exists()).toBe(false)
   })
 
   it('emits add/apply/edit/delete for an admin', async () => {

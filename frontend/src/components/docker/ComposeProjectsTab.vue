@@ -95,7 +95,7 @@
                   <router-link
                     v-if="vc.tracker_id"
                     :to="`/release-trackers/${vc.tracker_id}`"
-                    class="btn btn-sm btn-outline-secondary"
+                    class="btn btn-sm"
                     :title="t('docker.viewTracking')"
                   >
                     {{ vc.docker_image }}

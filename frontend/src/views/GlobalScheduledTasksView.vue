@@ -371,7 +371,7 @@
       </button>
       <button
         type="button"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
         :disabled="bulkLoading"
         @click="handleBulkDisable(selectedTasks)"
       >

@@ -1,0 +1,150 @@
+<template>
+  <div>
+    <div
+      class="row row-cards mb-3"
+      data-test="summary"
+    >
+      <div
+        v-for="sev in PVE_FIREWALL_SEVERITIES"
+        :key="sev"
+        class="col-4"
+      >
+        <button
+          type="button"
+          class="card card-sm w-100 text-start"
+          :class="{ 'border-primary': severityFilter === sev }"
+          :data-test="`kpi-${sev}`"
+          @click="$emit('toggle-severity', sev)"
+        >
+          <div class="card-body">
+            <div class="subheader">
+              {{ t(`firewall.severity.${sev}`) }}
+            </div>
+            <div class="h1 mb-0">
+              {{ counts[sev] }}
+            </div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>{{ t('firewall.colSeverity') }}</th>
+              <th>{{ t('firewall.colFinding') }}</th>
+              <th>{{ t('firewall.colScope') }}</th>
+              <th>{{ t('firewall.colConnection') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="!findings.length">
+              <td colspan="4">
+                <EmptyState :title="t('firewall.noFindings')" />
+              </td>
+            </tr>
+            <tr
+              v-for="f in findings"
+              :key="`${f.connectionId}:${f.code}:${f.scope_kind}:${f.scope_ref}`"
+              class="clickable-row"
+              role="button"
+              tabindex="0"
+              data-test="finding-row"
+              @click="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
+              @keydown.enter="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
+              @keydown.space.prevent="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
+            >
+              <td>
+                <span
+                  class="badge"
+                  :class="severityBadgeClass(f.severity)"
+                >{{ t(`firewall.severity.${f.severity}`) }}</span>
+              </td>
+              <td>
+                <div class="fw-medium">
+                  {{ t(`firewall.codes.${f.code}`) }}
+                </div>
+                <div
+                  v-if="f.detail"
+                  class="text-muted small"
+                >
+                  {{ f.detail }}
+                </div>
+              </td>
+              <td>
+                {{ f.scopeLabel }}
+                <span class="text-muted small">· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
+              </td>
+              <td>{{ f.connectionName }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div
+      v-if="unreadable.length"
+      class="card"
+      data-test="unreadable"
+    >
+      <div class="card-header">
+        <h3 class="card-title">
+          {{ t('firewall.unreadableTitle') }}
+        </h3>
+      </div>
+      <div class="card-body text-muted small">
+        {{ t('firewall.unreadableHint') }}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table table-sm">
+          <thead>
+            <tr>
+              <th>{{ t('firewall.colScope') }}</th>
+              <th>{{ t('firewall.colConnection') }}</th>
+              <th>{{ t('firewall.colAccess') }}</th>
+              <th>{{ t('firewall.colComment') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="s in unreadable"
+              :key="`${s.connectionId}:${s.kind}:${s.ref}`"
+            >
+              <td>{{ s.scopeLabel }}</td>
+              <td>{{ s.connectionName }}</td>
+              <td>
+                <span class="badge bg-warning-lt text-warning">{{ t(`firewall.access.${s.access_status}`) }}</span>
+              </td>
+              <td class="text-muted small">
+                {{ s.access_error }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import EmptyState from '../../EmptyState.vue'
+import { PVE_FIREWALL_SEVERITIES, type PveFirewallFindingRow } from '../../../composables/usePveFirewall'
+import type { PveFirewallScopeKind, PveFirewallScopeStatus, PveFirewallSeverity } from '../../../types/pveFirewall'
+import { severityBadgeClass } from '../../../utils/exposure'
+
+defineProps<{
+  findings: PveFirewallFindingRow[]
+  counts: Record<PveFirewallSeverity, number>
+  severityFilter: PveFirewallSeverity | ''
+  unreadable: (PveFirewallScopeStatus & { connectionId: string; connectionName: string; scopeLabel: string })[]
+}>()
+defineEmits<{
+  'toggle-severity': [severity: PveFirewallSeverity]
+  'select-scope': [connectionId: string, kind: PveFirewallScopeKind, ref: string]
+}>()
+
+const { t } = useI18n()
+</script>

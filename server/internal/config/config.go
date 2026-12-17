@@ -43,6 +43,15 @@ type Config struct {
 	MetricsEnabled bool
 	MetricsToken   string
 
+	// Centralised logs (VictoriaLogs). Disabled by default: with LogsEnabled
+	// false, POST /api/agent/logs answers 503 and the read API is hidden.
+	// LogsMaxBatchBytes bounds one agent upload (decompressed); LogsHostRate is
+	// the sustained lines/second one host may send.
+	LogsEnabled       bool
+	VictoriaLogsURL   string
+	LogsMaxBatchBytes int
+	LogsHostRate      int
+
 	// Logging
 	LogLevel  string // debug|info|warn|error
 	LogFormat string // json|text
@@ -232,6 +241,11 @@ func Load() *Config {
 
 		MetricsEnabled: getBoolEnv("METRICS_ENABLED", false),
 		MetricsToken:   getEnv("METRICS_TOKEN", ""),
+
+		LogsEnabled:       getBoolEnv("LOGS_ENABLED", false),
+		VictoriaLogsURL:   getEnv("VICTORIALOGS_URL", "http://victorialogs:9428"),
+		LogsMaxBatchBytes: getIntEnv("LOGS_MAX_BATCH_BYTES", 5<<20),
+		LogsHostRate:      getIntEnv("LOGS_HOST_RATE", 500),
 
 		LogLevel:  getEnv("LOG_LEVEL", "info"),
 		LogFormat: logFormatDefault(),

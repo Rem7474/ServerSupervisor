@@ -147,18 +147,39 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter table-striped card-table">
           <thead>
             <tr>
-              <th>{{ t('account.userColumnLabel') }}</th>
-              <th>{{ t('account.roleLabel') }}</th>
-              <th>{{ t('account.creationColumnLabel') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('account.userColumnLabel')"
+                  :active="sortKey === 'username'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('username')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('account.roleLabel')"
+                  :active="sortKey === 'role'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('role')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('account.creationColumnLabel')"
+                  :active="sortKey === 'created_at'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('created_at')"
+                />
+              </th>
               <th class="users-actions-col" />
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="user in users"
+              v-for="user in sortedUsers"
               :key="user.id"
             >
               <td class="fw-semibold">
@@ -231,17 +252,31 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconTrash } from '@tabler/icons-vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SortableHeader from '../components/common/SortableHeader.vue'
+import { compareValues } from '../utils/sort'
 import { useUsers } from '../composables/useUsers'
 
 const uid = useId()
 
 const { t } = useI18n()
+
+const sortKey = ref<'username' | 'role' | 'created_at'>('username')
+const sortDir = ref<'asc' | 'desc'>('asc')
+
+function toggleSort(key: 'username' | 'role' | 'created_at'): void {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDir.value = 'asc'
+  }
+}
 
 const {
   auth,
@@ -264,6 +299,12 @@ const {
   saveRole,
   deleteUser,
 } = useUsers()
+
+const sortedUsers = computed(() => {
+  const key = sortKey.value
+  const dir = sortDir.value
+  return [...users.value].sort((a, b) => compareValues(a[key] ?? '', b[key] ?? '', dir))
+})
 </script>
 
 <style scoped>

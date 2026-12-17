@@ -1,0 +1,204 @@
+<template>
+  <div>
+    <EmptyState
+      v-if="!findings.length"
+      data-test="no-findings"
+      :title="t('exposure.noFindings')"
+    />
+    <div
+      v-else
+      class="table-responsive"
+    >
+      <table class="table table-vcenter card-table">
+        <thead>
+          <tr>
+            <th>{{ t('exposure.colSeverity') }}</th>
+            <th v-if="showHost">
+              {{ t('exposure.colHost') }}
+            </th>
+            <th>{{ t('exposure.colFinding') }}</th>
+            <th>{{ t('exposure.colSince') }}</th>
+            <th class="w-1" />
+          </tr>
+        </thead>
+        <tbody>
+          <template
+            v-for="f in findings"
+            :key="f.id"
+          >
+            <tr :data-test="`finding-${f.id}`">
+              <td>
+                <span
+                  class="badge"
+                  :class="severityBadgeClass(f.severity)"
+                >{{ t(`exposure.severity.${f.severity}`) }}</span>
+              </td>
+              <td v-if="showHost">
+                <router-link :to="`/hosts/${f.host_id}`">
+                  {{ f.host_name || f.host_id }}
+                </router-link>
+              </td>
+              <td>
+                <div class="fw-medium">
+                  {{ ruleTitle(f.rule_key) }}
+                </div>
+                <div class="text-secondary small">
+                  {{ evidenceSummary(f) || f.subject }}
+                </div>
+                <div
+                  v-if="firewallVerdict(f)"
+                  class="small mt-1"
+                  data-test="pve-firewall"
+                >
+                  <span
+                    class="badge"
+                    :class="firewallVerdict(f) === 'denied' ? 'bg-success-lt text-success' : 'bg-warning-lt text-warning'"
+                  >{{ t(`exposure.pveFirewall.${firewallVerdict(f)}`) }}</span>
+                </div>
+                <div
+                  v-if="f.acknowledged_at"
+                  class="small mt-1"
+                  data-test="ack-info"
+                >
+                  <span class="badge bg-success-lt text-success me-1">{{ t('exposure.acknowledged') }}</span>
+                  <span class="text-secondary">{{ f.acknowledged_by }} — {{ f.ack_reason }}</span>
+                </div>
+              </td>
+              <td class="text-secondary small text-nowrap">
+                {{ formatDate(f.first_seen) }}
+                <span
+                  v-if="f.resolved_at"
+                  class="badge bg-secondary-lt text-secondary ms-1"
+                >{{ t('exposure.resolved') }}</span>
+              </td>
+              <td class="text-end text-nowrap">
+                <router-link
+                  v-if="f.rule_key === 'new_listener'"
+                  :to="logsRoute(f)"
+                  class="btn btn-sm btn-ghost-secondary"
+                  data-test="finding-logs"
+                >
+                  {{ t('exposure.viewLogs') }}
+                </router-link>
+                <template v-if="canAck && !f.resolved_at">
+                  <button
+                    v-if="f.acknowledged_at"
+                    type="button"
+                    class="btn btn-sm"
+                    :disabled="busy"
+                    data-test="unack"
+                    @click="emit('unack', f.id)"
+                  >
+                    {{ t('exposure.unacknowledge') }}
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-sm"
+                    :disabled="busy"
+                    data-test="ack-open"
+                    @click="startAck(f.id)"
+                  >
+                    {{ t('exposure.acknowledge') }}
+                  </button>
+                </template>
+              </td>
+            </tr>
+            <tr
+              v-if="ackingId === f.id"
+              :data-test="`ack-form-${f.id}`"
+            >
+              <td :colspan="showHost ? 5 : 4">
+                <form
+                  class="d-flex gap-2 align-items-center"
+                  @submit.prevent="submitAck(f.id)"
+                >
+                  <input
+                    v-model="reason"
+                    type="text"
+                    class="form-control form-control-sm"
+                    maxlength="500"
+                    :placeholder="t('exposure.reasonPlaceholder')"
+                    :aria-label="t('exposure.reasonPlaceholder')"
+                    data-test="ack-reason"
+                  >
+                  <button
+                    type="submit"
+                    class="btn btn-sm btn-primary"
+                    :disabled="busy || !reason.trim()"
+                    data-test="ack-confirm"
+                  >
+                    {{ t('exposure.confirmAck') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click="ackingId = null"
+                  >
+                    {{ t('common.cancel') }}
+                  </button>
+                </form>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import EmptyState from '../EmptyState.vue'
+import type { ExposureFinding } from '../../types/generated'
+import { aroundInstant, logsLink } from '../../utils/logs'
+import { evidenceSummary, severityBadgeClass } from '../../utils/exposure'
+
+defineProps<{
+  findings: ExposureFinding[]
+  showHost?: boolean
+  canAck?: boolean
+  busy?: boolean
+}>()
+
+const emit = defineEmits<{
+  (e: 'ack', id: number, reason: string): void
+  (e: 'unack', id: number): void
+}>()
+
+const { t, te } = useI18n()
+const ackingId = ref<number | null>(null)
+const reason = ref('')
+
+/** Logs of the host around the moment the port first showed up. */
+function logsRoute(f: ExposureFinding) {
+  return logsLink({ hostId: f.host_id, ...aroundInstant(f.first_seen) })
+}
+
+function startAck(id: number): void {
+  ackingId.value = id
+  reason.value = ''
+}
+
+function submitAck(id: number): void {
+  const r = reason.value.trim()
+  if (!r) return
+  emit('ack', id, r)
+  ackingId.value = null
+}
+
+/** What the guest's Proxmox firewall does to the listener, when it is known. */
+function firewallVerdict(f: ExposureFinding): 'denied' | 'allowed' | '' {
+  const v = (f.evidence as Record<string, unknown> | null)?.pve_firewall
+  return v === 'denied' || v === 'allowed' ? v : ''
+}
+
+function ruleTitle(key: string): string {
+  return te(`exposure.rules.${key}`) ? t(`exposure.rules.${key}`) : key
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleString()
+}
+</script>

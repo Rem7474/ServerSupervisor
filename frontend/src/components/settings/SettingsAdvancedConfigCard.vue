@@ -12,7 +12,7 @@
       <div class="d-flex align-items-center gap-2">
         <button
           type="button"
-          class="btn btn-outline-secondary d-flex align-items-center gap-1"
+          class="btn d-flex align-items-center gap-1"
           @click="toggleRevealSecrets"
         >
           <component
@@ -448,7 +448,7 @@
                     >
                     <button
                       type="button"
-                      class="btn btn-outline-secondary"
+                      class="btn"
                       :aria-label="showLocalPassword[entry.key] ? t('config.actions.hideSecrets') : t('config.actions.revealSecrets')"
                       @click="toggleLocalPassword(entry.key)"
                     >

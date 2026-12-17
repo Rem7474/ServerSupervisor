@@ -16,7 +16,7 @@
             :value="webhookUrl"
           >
           <button
-            class="btn btn-outline-secondary"
+            class="btn"
             type="button"
             :title="urlCopied ? t('webhooks.copiedTooltip') : t('webhooks.copyTooltip')"
             @click="copyUrl"
@@ -50,7 +50,7 @@
           >
           <button
             v-if="currentSecret"
-            class="btn btn-outline-secondary"
+            class="btn"
             type="button"
             :aria-label="t('webhooks.toggleSecretVisibility')"
             @click="showSecret = !showSecret"
@@ -66,7 +66,7 @@
           </button>
           <button
             v-if="currentSecret"
-            class="btn btn-outline-secondary"
+            class="btn"
             type="button"
             :title="secretCopied ? t('webhooks.copiedTooltip') : t('webhooks.copyTooltip')"
             @click="copySecret"
