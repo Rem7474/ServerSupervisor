@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"sync/atomic"
+	"time"
 
 	"github.com/serversupervisor/agent/internal/config"
 )
@@ -34,16 +35,30 @@ func Start(ctx context.Context, cfg *config.Config, poster Poster, dockerClient 
 	spawn("log-batch", func() { sh.Batch(ctx, in) })
 	spawn("log-upload", func() { sh.Upload(ctx) })
 	if cfg.CollectJournalStream {
-		j := NewJournald(JournalOptions{MinPriority: cfg.JournalMinPriority, ExcludeUnits: cfg.JournalUnitsExclude})
-		resume := spool.ResumeCursor(SourceJournald)
-		spawn("log-journald", func() { j.Run(ctx, resume, in) })
 		slog.Info("journald log shipping enabled", "min_priority", cfg.JournalMinPriority)
 	}
 	if dockerLogs {
-		src := NewDocker(NewDockerAPI(dockerClient), DockerOptions{Exclude: cfg.DockerLogsExclude})
-		spawn("log-docker", func() { src.Run(ctx, spool.ResumeCursor, in) })
 		slog.Info("docker log shipping enabled")
 	}
+	spawn("log-sources", func() {
+		sh.Supervise(ctx, time.Second, func(srcCtx context.Context, fresh bool) {
+			// After a "logs disabled" pause the stored cursors are stale: resuming
+			// from them would replay everything written in the meantime.
+			resume := spool.ResumeCursor
+			if fresh {
+				resume = func(string) string { return "" }
+			}
+			if cfg.CollectJournalStream {
+				j := NewJournald(JournalOptions{MinPriority: cfg.JournalMinPriority, ExcludeUnits: cfg.JournalUnitsExclude})
+				cursor := resume(SourceJournald)
+				spawn("log-journald", func() { j.Run(srcCtx, cursor, in) })
+			}
+			if dockerLogs {
+				src := NewDocker(NewDockerAPI(dockerClient), DockerOptions{Exclude: cfg.DockerLogsExclude})
+				spawn("log-docker", func() { src.Run(srcCtx, resume, in) })
+			}
+		})
+	})
 }
 
 var dockerErr atomic.Value // string: last failure of the Docker source, "" when healthy
