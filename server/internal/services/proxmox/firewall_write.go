@@ -10,6 +10,7 @@ import (
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/proxmoxclient"
+	"github.com/serversupervisor/server/internal/pvefirewall"
 )
 
 // FirewallTarget names the scope a rule write applies to: the connection, the
@@ -19,6 +20,8 @@ type FirewallTarget struct {
 	ConnectionID string `json:"connection_id"`
 	Kind         string `json:"kind"`
 	Ref          string `json:"ref"`
+	// Group, with Kind "cluster", addresses the rules of that security group.
+	Group string `json:"group,omitempty"`
 }
 
 // errFirewallChanged refuses a write whose author looked at an older version of
@@ -94,6 +97,9 @@ func anySource(s string) bool { return s == "" || s == "0.0.0.0/0" || s == "::/0
 // still applies its own validation.
 func validateFirewallRule(kind string, in FirewallRuleInput) (proxmoxclient.FirewallRuleSpec, error) {
 	var zero proxmoxclient.FirewallRuleSpec
+	if in.Type == "group" {
+		return validateGroupInclusion(kind, in)
+	}
 	if in.Type != "in" && in.Type != "out" {
 		return zero, apperr.Validation("type must be in or out")
 	}
@@ -152,6 +158,30 @@ func validateFirewallRule(kind string, in FirewallRuleInput) (proxmoxclient.Fire
 	}, nil
 }
 
+// validateGroupInclusion checks a rule of type "group": it applies a security
+// group, named by Action, and carries no match of its own.
+func validateGroupInclusion(kind string, in FirewallRuleInput) (proxmoxclient.FirewallRuleSpec, error) {
+	var zero proxmoxclient.FirewallRuleSpec
+	if kind == "group" {
+		return zero, apperr.Validation("a security group cannot include another one")
+	}
+	if !fwNameRe.MatchString(in.Action) {
+		return zero, apperr.Validation("action must name a security group")
+	}
+	if in.Source+in.Dest+in.Proto+in.Sport+in.Dport+in.Macro+in.Log+in.ICMPType != "" {
+		return zero, apperr.Validation("a group inclusion takes only an interface and a comment")
+	}
+	if in.Iface != "" && (!fwIfaceRe.MatchString(in.Iface) || !isGuestScope(kind)) {
+		return zero, apperr.Validation("iface only applies to guest rules")
+	}
+	if err := checkComment(in.Comment); err != nil {
+		return zero, err
+	}
+	return proxmoxclient.FirewallRuleSpec{
+		Type: in.Type, Action: in.Action, Enable: in.Enable, Iface: in.Iface, Comment: strings.TrimSpace(in.Comment),
+	}, nil
+}
+
 func parseFirewallScope(kind, ref string) (proxmoxclient.FirewallScope, error) {
 	switch proxmoxclient.FirewallScopeKind(kind) {
 	case proxmoxclient.FirewallCluster:
@@ -200,6 +230,12 @@ func (s *Service) firewallWriteTarget(ctx context.Context, t FirewallTarget) (*p
 			conn = c
 		}
 	}
+	if t.Group != "" {
+		if scope.Kind != proxmoxclient.FirewallCluster || !fwNameRe.MatchString(t.Group) {
+			return nil, conn, scope, apperr.Validation("a security group belongs to the datacenter")
+		}
+		scope.Group = t.Group
+	}
 	if conn.ID == "" || conn.TokenSecret == "" {
 		return nil, conn, scope, apperr.BadGateway("connection not found or disabled")
 	}
@@ -208,7 +244,7 @@ func (s *Service) firewallWriteTarget(ctx context.Context, t FirewallTarget) (*p
 
 func ruleSummary(t FirewallTarget, pos string, in FirewallRuleInput) string {
 	return fmt.Sprintf("connection=%s scope=%s/%s pos=%s type=%s action=%s enable=%t proto=%s source=%s dest=%s dport=%s macro=%s",
-		t.ConnectionID, t.Kind, t.Ref, pos, in.Type, in.Action, in.Enable, in.Proto, in.Source, in.Dest, in.Dport, in.Macro)
+		t.ConnectionID, t.Kind, t.Ref+t.Group, pos, in.Type, in.Action, in.Enable, in.Proto, in.Source, in.Dest, in.Dport, in.Macro)
 }
 
 // finishFirewallWrite audits the write and, when it succeeded, re-reads the
@@ -223,33 +259,72 @@ func (s *Service) finishFirewallWrite(ctx context.Context, actor Actor, action, 
 		return out
 	}
 	s.audit(ctx, actor, action, details, nil)
+	scope.Group = "" // the group's rules are part of the datacenter snapshot
 	s.poller.pollFirewallScope(ctx, client, conn, scope)
 	return nil
 }
 
-// liveRules re-reads a scope from PVE and checks that it still is the
-// configuration identified by revision, returning its rules (positions and
-// digests included). On a mismatch the stored view is refreshed so that a
-// reload shows the current state.
-func (s *Service) liveRules(ctx context.Context, client *proxmoxclient.Client, conn database.ProxmoxConnectionFull, scope proxmoxclient.FirewallScope, revision string) ([]proxmoxclient.PVEFirewallRule, error) {
+// liveScope re-reads a scope from PVE and checks that it still is the
+// configuration identified by revision. On a mismatch the stored view is
+// refreshed so that a reload shows the current state.
+func (s *Service) liveScope(ctx context.Context, client *proxmoxclient.Client, conn database.ProxmoxConnectionFull, scope proxmoxclient.FirewallScope, revision string) (pvefirewall.Snapshot, error) {
+	scope.Group = ""
 	if revision == "" {
-		return nil, apperr.Validation("revision is required")
+		return pvefirewall.Snapshot{}, apperr.Validation("revision is required")
 	}
 	snap, err := collectFirewall(client, scope)
 	if err != nil {
-		return nil, apperr.BadGateway(err.Error())
+		return snap, apperr.BadGateway(err.Error())
 	}
 	if snap.Hash() != revision {
 		s.poller.pollFirewallScope(ctx, client, conn, scope)
-		return nil, errFirewallChanged
+		return snap, errFirewallChanged
 	}
-	return snap.Rules, nil
+	return snap, nil
+}
+
+// liveRules returns the rules a write applies to, positions and digests
+// included, once the revision is verified.
+func (s *Service) liveRules(ctx context.Context, client *proxmoxclient.Client, conn database.ProxmoxConnectionFull, scope proxmoxclient.FirewallScope, revision string) ([]proxmoxclient.PVEFirewallRule, error) {
+	snap, err := s.liveScope(ctx, client, conn, scope, revision)
+	if err != nil {
+		return nil, err
+	}
+	if scope.Group == "" {
+		return snap.Rules, nil
+	}
+	for _, g := range snap.Groups {
+		if g.Group == scope.Group {
+			return g.Rules, nil
+		}
+	}
+	return nil, apperr.NotFound("security group not found")
+}
+
+// ruleKind is the kind whose safety checks a rule write is held to: a security
+// group is as sensitive as the datacenter once a host includes it.
+func (s *Service) ruleKind(ctx context.Context, t FirewallTarget) (string, error) {
+	if t.Group == "" {
+		return t.Kind, nil
+	}
+	scopes, _, err := s.loadFirewallScopes(ctx, t.ConnectionID)
+	if err != nil {
+		return "", err
+	}
+	if groupUsedByHost(scopes, t.Group) {
+		return string(proxmoxclient.FirewallCluster), nil
+	}
+	return "group", nil
 }
 
 // FirewallRuleCreate adds a rule to a scope: at in.Pos, or at the end when it
 // is nil.
 func (s *Service) FirewallRuleCreate(ctx context.Context, t FirewallTarget, in FirewallRuleInput, actor Actor) error {
-	spec, err := validateFirewallRule(t.Kind, in)
+	kind, err := s.ruleKind(ctx, t)
+	if err != nil {
+		return err
+	}
+	spec, err := validateFirewallRule(kind, in)
 	if err != nil {
 		return err
 	}
@@ -315,7 +390,11 @@ func (s *Service) FirewallRuleUpdate(ctx context.Context, t FirewallTarget, pos 
 	if pos < 0 {
 		return apperr.Validation("invalid rule position")
 	}
-	spec, err := validateFirewallRule(t.Kind, in)
+	kind, err := s.ruleKind(ctx, t)
+	if err != nil {
+		return err
+	}
+	spec, err := validateFirewallRule(kind, in)
 	if err != nil {
 		return err
 	}
@@ -361,6 +440,6 @@ func (s *Service) FirewallRuleDelete(ctx context.Context, t FirewallTarget, pos 
 		return apperr.NotFound("no rule at this position")
 	}
 	werr := client.DeleteFirewallRule(scope, pos, rules[pos].Digest)
-	details := fmt.Sprintf("connection=%s scope=%s/%s pos=%d", t.ConnectionID, t.Kind, t.Ref, pos)
+	details := fmt.Sprintf("connection=%s scope=%s/%s pos=%d", t.ConnectionID, t.Kind, t.Ref+t.Group, pos)
 	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_delete", details, client, conn, scope, werr)
 }

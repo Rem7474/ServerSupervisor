@@ -48,7 +48,7 @@ func TestValidateFirewallRule(t *testing.T) {
 	}{
 		{"valid guest rule", "qemu", ok, ""},
 		{"valid ip, cidr and alias sources", "lxc", bad(func(i *FirewallRuleInput) { i.Source = "10.0.0.0/24,+trusted,dc/office" }), ""},
-		{"bad type", "qemu", bad(func(i *FirewallRuleInput) { i.Type = "group" }), "type"},
+		{"bad type", "qemu", bad(func(i *FirewallRuleInput) { i.Type = "forward" }), "type"},
 		{"bad action", "qemu", bad(func(i *FirewallRuleInput) { i.Action = "ALLOW" }), "action"},
 		{"source with a space", "qemu", bad(func(i *FirewallRuleInput) { i.Source = "1.1.1.1 ; rm" }), "source"},
 		{"port with a symbol", "qemu", bad(func(i *FirewallRuleInput) { i.Dport = "80;" }), "dport"},

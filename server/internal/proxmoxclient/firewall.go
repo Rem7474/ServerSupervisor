@@ -29,6 +29,9 @@ type FirewallScope struct {
 	Kind FirewallScopeKind
 	Node string
 	VMID int
+	// Group, with Kind FirewallCluster, addresses the rules of that security
+	// group instead of the datacenter's own.
+	Group string
 }
 
 var (
@@ -57,6 +60,21 @@ func (s FirewallScope) prefix() (string, error) {
 	default:
 		return "", fmt.Errorf("unknown firewall scope kind %q", s.Kind)
 	}
+}
+
+// rulesPath is the API path of the scope's rule list.
+func (s FirewallScope) rulesPath() (string, error) {
+	if s.Group != "" {
+		if s.Kind != FirewallCluster || !firewallNameRe.MatchString(s.Group) {
+			return "", fmt.Errorf("invalid security group %q", s.Group)
+		}
+		return "/cluster/firewall/groups/" + s.Group, nil
+	}
+	prefix, err := s.prefix()
+	if err != nil {
+		return "", err
+	}
+	return prefix + "/rules", nil
 }
 
 // supportsObjects reports whether the scope can hold IP sets and aliases. PVE
@@ -155,11 +173,11 @@ func (c *Client) GetFirewallOptions(scope FirewallScope) (*PVEFirewallOptions, e
 // comes back without its type, its detail is fetched so callers always get
 // complete rules.
 func (c *Client) GetFirewallRules(scope FirewallScope) ([]PVEFirewallRule, error) {
-	prefix, err := scope.prefix()
+	path, err := scope.rulesPath()
 	if err != nil {
 		return nil, err
 	}
-	return c.getRules(prefix + "/rules")
+	return c.getRules(path)
 }
 
 func (c *Client) getRules(path string) ([]PVEFirewallRule, error) {

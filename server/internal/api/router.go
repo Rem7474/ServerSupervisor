@@ -676,6 +676,7 @@ func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {
 	g.GET("/proxmox/firewall/scope", h.GetFirewallScope)
 	g.GET("/proxmox/firewall/changes", h.ListFirewallChanges)
 	g.GET("/proxmox/firewall/evaluate", h.EvaluateFirewall)
+	g.GET("/proxmox/firewall/macros", h.GetFirewallMacros)
 	g.GET("/proxmox/nodes", h.ListNodes)
 	g.GET("/proxmox/nodes/metrics", h.GetNodeMetricsSummary)
 	g.GET("/proxmox/nodes/:id", h.GetNode)
@@ -707,6 +708,18 @@ func registerProxmoxRoutes(g *gin.RouterGroup, h *handlers.ProxmoxHandler) {
 	proxmoxAdmin.POST("/proxmox/firewall/rules", h.CreateFirewallRule)
 	proxmoxAdmin.PUT("/proxmox/firewall/rules/:pos", h.UpdateFirewallRule)
 	proxmoxAdmin.DELETE("/proxmox/firewall/rules/:pos", h.DeleteFirewallRule)
+	proxmoxAdmin.POST("/proxmox/firewall/preview", h.PreviewFirewallRule)
+	proxmoxAdmin.PUT("/proxmox/firewall/options", h.UpdateFirewallOptions)
+	proxmoxAdmin.POST("/proxmox/firewall/aliases", h.FirewallAlias)
+	proxmoxAdmin.PUT("/proxmox/firewall/aliases", h.FirewallAlias)
+	proxmoxAdmin.DELETE("/proxmox/firewall/aliases", h.FirewallAlias)
+	proxmoxAdmin.POST("/proxmox/firewall/ipsets", h.FirewallIPSet)
+	proxmoxAdmin.DELETE("/proxmox/firewall/ipsets", h.FirewallIPSet)
+	proxmoxAdmin.POST("/proxmox/firewall/ipsets/:set/entries", h.FirewallIPSetEntry)
+	proxmoxAdmin.PUT("/proxmox/firewall/ipsets/:set/entries", h.FirewallIPSetEntry)
+	proxmoxAdmin.DELETE("/proxmox/firewall/ipsets/:set/entries", h.FirewallIPSetEntry)
+	proxmoxAdmin.POST("/proxmox/firewall/groups", h.FirewallGroup)
+	proxmoxAdmin.DELETE("/proxmox/firewall/groups", h.FirewallGroup)
 	// Every other Proxmox mutation (link management, node service actions,
 	// apt refresh, guest migration) is admin-only for the same reason; reads
 	// below stay open to any authenticated user. All of them write an

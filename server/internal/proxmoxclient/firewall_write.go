@@ -55,7 +55,7 @@ func (r FirewallRuleSpec) values() url.Values {
 // CreateFirewallRule adds a rule. PVE always inserts it at position 0, the
 // highest priority, whatever `pos` says: use MoveFirewallRule to place it.
 func (c *Client) CreateFirewallRule(scope FirewallScope, rule FirewallRuleSpec) error {
-	prefix, err := scope.prefix()
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -65,13 +65,13 @@ func (c *Client) CreateFirewallRule(scope FirewallScope, rule FirewallRuleSpec) 
 			v.Set(o[0], o[1])
 		}
 	}
-	return c.sendForm(http.MethodPost, prefix+"/rules", v)
+	return c.sendForm(http.MethodPost, path, v)
 }
 
 // UpdateFirewallRule rewrites the rule at pos. A non-empty digest makes PVE
 // refuse the change when the rule set was modified since it was read.
 func (c *Client) UpdateFirewallRule(scope FirewallScope, pos int, rule FirewallRuleSpec, digest string) error {
-	prefix, err := scope.prefix()
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func (c *Client) UpdateFirewallRule(scope FirewallScope, pos int, rule FirewallR
 	if digest != "" {
 		v.Set("digest", digest)
 	}
-	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/rules/%d", prefix, pos), v)
+	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/%d", path, pos), v)
 }
 
 // MoveFirewallRule moves the rule at from so that it ends up at position to.
@@ -101,7 +101,7 @@ func (c *Client) UpdateFirewallRule(scope FirewallScope, pos int, rule FirewallR
 // move towards the end has to aim one past the target. PVE ignores every other
 // field of the request when it moves a rule.
 func (c *Client) MoveFirewallRule(scope FirewallScope, from, to int, digest string) error {
-	prefix, err := scope.prefix()
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -120,12 +120,12 @@ func (c *Client) MoveFirewallRule(scope FirewallScope, from, to int, digest stri
 	if digest != "" {
 		v.Set("digest", digest)
 	}
-	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/rules/%d", prefix, from), v)
+	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/%d", path, from), v)
 }
 
 // DeleteFirewallRule removes the rule at pos.
 func (c *Client) DeleteFirewallRule(scope FirewallScope, pos int, digest string) error {
-	prefix, err := scope.prefix()
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -136,7 +136,7 @@ func (c *Client) DeleteFirewallRule(scope FirewallScope, pos int, digest string)
 	if digest != "" {
 		v.Set("digest", digest)
 	}
-	return c.sendForm(http.MethodDelete, fmt.Sprintf("%s/rules/%d", prefix, pos), v)
+	return c.sendForm(http.MethodDelete, fmt.Sprintf("%s/%d", path, pos), v)
 }
 
 // sendForm performs a write request: the parameters go in the query string for

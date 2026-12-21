@@ -181,30 +181,46 @@ func (s *Service) FirewallChanges(ctx context.Context, connID string, limit int)
 	return out, nil
 }
 
-// FirewallEvaluate evaluates inbound reachability of a guest ("node/vmid")
-// from a source address, using the stored snapshots.
-func (s *Service) FirewallEvaluate(ctx context.Context, connID, guest, src, proto string, port int) (*FirewallEvaluation, error) {
+// evaluationQuery validates a connection to test.
+func evaluationQuery(src, proto string, port int) (pvefirewall.Query, error) {
+	var q pvefirewall.Query
 	addr, err := netip.ParseAddr(src)
 	if err != nil {
-		return nil, apperr.Validation("src must be an IP address")
+		return q, apperr.Validation("src must be an IP address")
 	}
 	proto = strings.ToLower(proto)
 	switch proto {
 	case "tcp", "udp":
 		if port < 1 || port > 65535 {
-			return nil, apperr.Validation("dport must be between 1 and 65535")
+			return q, apperr.Validation("dport must be between 1 and 65535")
 		}
 	case "icmp":
 		port = 0
 	default:
-		return nil, apperr.Validation("proto must be tcp, udp or icmp")
+		return q, apperr.Validation("proto must be tcp, udp or icmp")
+	}
+	return pvefirewall.Query{Src: addr, Proto: proto, DPort: port}, nil
+}
+
+// evaluationScopes are the two configurations a verdict needs; ok is false when
+// one of them is not readable.
+type evaluationScopes struct {
+	cluster, guest pvefirewall.Snapshot
+	ok             bool
+}
+
+func (s *Service) evaluationInputs(ctx context.Context, connID, guest, src, proto string, port int) (pvefirewall.Query, evaluationScopes, error) {
+	var out evaluationScopes
+	q, err := evaluationQuery(src, proto, port)
+	if err != nil {
+		return q, out, err
 	}
 	if c, err := s.repo.GetProxmoxConnectionByID(ctx, connID); err != nil || c == nil {
-		return nil, apperr.NotFound("connection not found")
+		return q, out, apperr.NotFound("connection not found")
 	}
 	scopes, _, err := s.loadFirewallScopes(ctx, connID)
 	if err != nil {
-		return nil, err
+		return q, out, err
 	}
 	var cluster, target *pvefirewall.ScopeSnapshot
 	for i := range scopes {
@@ -216,15 +232,28 @@ func (s *Service) FirewallEvaluate(ctx context.Context, connID, guest, src, prot
 		}
 	}
 	if target == nil {
-		return nil, apperr.NotFound("guest firewall not found")
+		return q, out, apperr.NotFound("guest firewall not found")
 	}
-	ev := &FirewallEvaluation{Guest: guest, Query: map[string]any{"src": addr.String(), "proto": proto, "dport": port}}
 	// Without a readable datacenter or guest snapshot no verdict is honest.
-	if cluster == nil || cluster.Access != "ok" || target.Access != "ok" {
+	if cluster != nil && cluster.Access == "ok" && target.Access == "ok" {
+		out = evaluationScopes{cluster: cluster.Snap, guest: target.Snap, ok: true}
+	}
+	return q, out, nil
+}
+
+// FirewallEvaluate evaluates inbound reachability of a guest ("node/vmid")
+// from a source address, using the stored snapshots.
+func (s *Service) FirewallEvaluate(ctx context.Context, connID, guest, src, proto string, port int) (*FirewallEvaluation, error) {
+	q, scopes, err := s.evaluationInputs(ctx, connID, guest, src, proto, port)
+	if err != nil {
+		return nil, err
+	}
+	ev := &FirewallEvaluation{Guest: guest, Query: map[string]any{"src": q.Src.String(), "proto": q.Proto, "dport": q.DPort}}
+	if !scopes.ok {
 		ev.Verdict = pvefirewall.Verdict{Result: pvefirewall.ResultUnknown, Reason: "firewall configuration not readable"}
 		return ev, nil
 	}
-	ev.Verdict = pvefirewall.Evaluate(target.Snap, cluster.Snap, pvefirewall.Query{Src: addr, Proto: proto, DPort: port})
+	ev.Verdict = pvefirewall.Evaluate(scopes.guest, scopes.cluster, q)
 	return ev, nil
 }
 
