@@ -8,3 +8,9 @@
 # mongo.Client.BulkWrite API lives in a different sub-package that is never
 # imported, so it is never linked into the binary.
 CVE-2026-81521
+
+# CVE-2026-150704: github.com/gin-gonic/gin <= 1.12.0 (no fixed release) — the
+# BSON binder skips struct-tag validation. It is reachable only through the
+# content-type driven binders (Bind, ShouldBind, ShouldBindBodyWith) or an
+# explicit BSON binder; this server calls ShouldBindJSON/Query/Uri only.
+CVE-2026-150704
