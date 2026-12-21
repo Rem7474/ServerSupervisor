@@ -8,6 +8,7 @@ const updateApi = vi.fn()
 const deleteApi = vi.fn()
 vi.mock('../../../api', () => ({
   default: {
+    getPveFirewallMacros: () => Promise.resolve({ data: [] }),
     createPveFirewallRule: (...a: unknown[]) => createApi(...a),
     updatePveFirewallRule: (...a: unknown[]) => updateApi(...a),
     deletePveFirewallRule: (...a: unknown[]) => deleteApi(...a),
@@ -48,7 +49,7 @@ describe('firewall rule editing', () => {
     const w = build(target)
     await w.get('[data-test="rule-add"]').trigger('click')
     await w.get('input[id$="-comment"]').setValue('ssh')
-    await w.get('form').trigger('submit')
+    await w.get('[data-test="rule-save"]').element.closest('form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
     expect(createApi).toHaveBeenCalledWith(target, expect.objectContaining({ type: 'in', action: 'ACCEPT', comment: 'ssh' }))
     expect(w.emitted('changed')).toHaveLength(1)
@@ -58,7 +59,7 @@ describe('firewall rule editing', () => {
     createApi.mockRejectedValue({ response: { data: { error: 'refused' } } })
     const w = build(target)
     await w.get('[data-test="rule-add"]').trigger('click')
-    await w.get('form').trigger('submit')
+    await w.get('[data-test="rule-save"]').element.closest('form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
     expect(w.find('[data-test="rule-error"]').exists()).toBe(true)
     expect(w.emitted('changed')).toBeUndefined()
@@ -68,7 +69,7 @@ describe('firewall rule editing', () => {
     updateApi.mockResolvedValue({})
     const w = build(target)
     await w.findAll('[data-test="rule-edit"]')[1].trigger('click')
-    await w.get('form').trigger('submit')
+    await w.get('[data-test="rule-save"]').element.closest('form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
     expect(updateApi).toHaveBeenCalledWith(target, 1, expect.objectContaining({ action: 'DROP', revision: 'rev1' }))
   })
@@ -110,9 +111,9 @@ describe('firewall rule editing', () => {
     updateApi.mockRejectedValue({ response: { status: 409, data: { error: 'changed' } } })
     const w = build(target)
     await w.findAll('[data-test="rule-edit"]')[0].trigger('click')
-    await w.get('form').trigger('submit')
+    await w.get('[data-test="rule-save"]').element.closest('form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
-    expect(w.find('form').exists()).toBe(false)
+    expect(w.find('[data-test="rule-save"]').exists()).toBe(false)
     expect(w.get('[data-test="rule-action-error"]').text()).toContain('a changé')
     expect(w.emitted('changed')).toHaveLength(1)
   })

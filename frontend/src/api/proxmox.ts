@@ -19,6 +19,12 @@ import type {
   PveFirewallChange,
   PveFirewallConnection,
   PveFirewallEvaluation,
+  PveFirewallMacro,
+  PveFirewallObjectInput,
+  PveFirewallObjectMethod,
+  PveFirewallOptionsInput,
+  PveFirewallPreview,
+  PveFirewallPreviewRequest,
   PveFirewallRuleInput,
   PveFirewallTarget,
   PveFirewallScopeDetail,
@@ -65,6 +71,15 @@ export const proxmoxApi = {
     api.put(`/v1/proxmox/firewall/rules/${pos}`, { ...target, ...rule }),
   deletePveFirewallRule: (target: PveFirewallTarget, pos: number, revision: string) =>
     api.delete(`/v1/proxmox/firewall/rules/${pos}`, { data: { ...target, revision } }),
+  setPveFirewallOptions: (target: PveFirewallTarget, options: PveFirewallOptionsInput) =>
+    api.put('/v1/proxmox/firewall/options', { ...target, ...options }),
+  /** `path` is "aliases", "ipsets", "ipsets/<set>/entries" or "groups". */
+  writePveFirewallObject: (method: PveFirewallObjectMethod, path: string, target: PveFirewallTarget, object: PveFirewallObjectInput) =>
+    api.request({ method, url: `/v1/proxmox/firewall/${path}`, data: { ...target, ...object } }),
+  getPveFirewallMacros: (connectionId: string, signal?: AbortSignal) =>
+    api.get<PveFirewallMacro[]>('/v1/proxmox/firewall/macros', { params: { connection_id: connectionId }, signal }),
+  previewPveFirewallRule: (target: PveFirewallTarget, request: PveFirewallPreviewRequest) =>
+    api.post<PveFirewallPreview>('/v1/proxmox/firewall/preview', { ...target, ...request }),
   evaluatePveFirewall: (params: { connection_id: string; guest: string; src: string; proto: string; dport?: number }, signal?: AbortSignal) =>
     api.get<PveFirewallEvaluation>('/v1/proxmox/firewall/evaluate', { params, signal }),
   getProxmoxGuests: (params?: JsonObject, signal?: AbortSignal) => api.get<ProxmoxGuest[]>('/v1/proxmox/guests', { params: params ?? {}, signal }),

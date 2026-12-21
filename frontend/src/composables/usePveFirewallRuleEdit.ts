@@ -5,9 +5,10 @@ import type { PveFirewallRule, PveFirewallRuleInput, PveFirewallTarget } from '.
 
 /** Turns a stored rule into the editable shape, keeping every field so an update never drops one. */
 export function ruleToInput(rule: PveFirewallRule): PveFirewallRuleInput {
+  const group = rule.type === 'group'
   return {
-    type: rule.type === 'out' ? 'out' : 'in',
-    action: rule.action === 'DROP' || rule.action === 'REJECT' ? rule.action : 'ACCEPT',
+    type: group ? 'group' : rule.type === 'out' ? 'out' : 'in',
+    action: group || rule.action === 'DROP' || rule.action === 'REJECT' ? rule.action : 'ACCEPT',
     enable: !!rule.enable,
     source: rule.source ?? '',
     dest: rule.dest ?? '',

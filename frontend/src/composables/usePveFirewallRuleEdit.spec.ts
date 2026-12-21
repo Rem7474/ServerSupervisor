@@ -26,9 +26,14 @@ describe('ruleToInput', () => {
   })
 
   it('falls back to ACCEPT / in for an unexpected action or direction', () => {
-    const input = ruleToInput({ pos: 0, type: 'group', action: 'web' } as unknown as PveFirewallRule)
+    const input = ruleToInput({ pos: 0, type: 'forward', action: 'NOPE' } as unknown as PveFirewallRule)
     expect(input.type).toBe('in')
     expect(input.action).toBe('ACCEPT')
+  })
+
+  it('keeps a security group inclusion as one', () => {
+    const input = ruleToInput({ pos: 0, type: 'group', action: 'web', enable: 1 } as PveFirewallRule)
+    expect(input).toMatchObject({ type: 'group', action: 'web' })
   })
 })
 
