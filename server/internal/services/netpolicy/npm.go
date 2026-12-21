@@ -3,6 +3,7 @@ package netpolicy
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"net/url"
@@ -51,6 +52,10 @@ type NPMRepository interface {
 // it: an unresolved name is then reported, never guessed.
 type NameResolver func(ctx context.Context, name string) (netip.Addr, bool)
 
+// GuestLister returns the Proxmox guests with the addresses they currently
+// hold, so a proxy host may name a guest that runs no agent.
+type GuestLister func(ctx context.Context) ([]models.NetworkProxmoxGuestIP, error)
+
 // NPMSyncResult summarises one reconciliation.
 type NPMSyncResult struct {
 	At         time.Time `json:"at"`
@@ -74,6 +79,39 @@ func (s *Service) EnableNPM(repo NPMRepository, resolve NameResolver, grace time
 		grace = DefaultNPMGrace
 	}
 	s.grace = grace
+}
+
+// SetGuestLister wires the Proxmox guest inventory used to resolve backend
+// names. Optional: without it guest names go to DNS.
+func (s *Service) SetGuestLister(list GuestLister) { s.guests = list }
+
+// guestAddresses maps each guest name to its IPv4 address. A name carried by
+// several guests with different addresses is left out: guessing one would open
+// a port towards the wrong machine.
+func guestAddresses(guests []models.NetworkProxmoxGuestIP) map[string]netip.Addr {
+	out := map[string]netip.Addr{}
+	ambiguous := map[string]bool{}
+	for _, g := range guests {
+		name := strings.ToLower(g.Name)
+		if name == "" {
+			continue
+		}
+		for _, ip := range g.IPAddresses {
+			a, err := netip.ParseAddr(ip)
+			if err != nil || !a.Is4() {
+				continue
+			}
+			if prev, ok := out[name]; ok && prev != a {
+				ambiguous[name] = true
+			}
+			out[name] = a
+			break
+		}
+	}
+	for name := range ambiguous {
+		delete(out, name)
+	}
+	return out
 }
 
 // LastNPMSync returns the result of the latest reconciliation, or nil.
@@ -207,12 +245,32 @@ func (s *Service) SyncNPM(ctx context.Context, a Actor) (*NPMSyncResult, error) 
 			}
 		}
 	}
+	// The guest inventory is read from Proxmox live, so only when a backend
+	// name is matched by nothing cheaper.
+	var guestsByName map[string]netip.Addr
+	guestAddr := func(name string) (netip.Addr, bool) {
+		if s.guests == nil {
+			return netip.Addr{}, false
+		}
+		if guestsByName == nil {
+			list, err := s.guests(ctx)
+			if err != nil {
+				slog.WarnContext(ctx, "network policy: Proxmox guest inventory unavailable", slog.Any("error", err))
+			}
+			guestsByName = guestAddresses(list)
+		}
+		a, ok := guestsByName[name]
+		return a, ok
+	}
 	resolveBackend := func(name string) (netip.Addr, bool) {
 		name = strings.TrimSpace(name)
 		if a, err := netip.ParseAddr(name); err == nil {
 			return a, true
 		}
 		if a, ok := byName[strings.ToLower(name)]; ok {
+			return a, true
+		}
+		if a, ok := guestAddr(strings.ToLower(name)); ok {
 			return a, true
 		}
 		if s.resolve != nil {

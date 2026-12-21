@@ -208,6 +208,13 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	networkSvc.SetIPInventoryBuilder(func(ctx context.Context) (*models.NetworkIPInventory, error) {
 		return networkview.BuildIPInventory(ctx, db, proxmoxService, npmService)
 	})
+	netPolicySvc.SetGuestLister(func(ctx context.Context) ([]models.NetworkProxmoxGuestIP, error) {
+		inv, err := networkview.BuildIPInventory(ctx, db, proxmoxService, npmService)
+		if err != nil {
+			return nil, err
+		}
+		return inv.ProxmoxGuests, nil
+	})
 
 	registerPublicRoutes(r, authH, oidcH, db)
 	registerPublicStatusPageRoutes(r, statusPageH, statusPageRateLimiter)

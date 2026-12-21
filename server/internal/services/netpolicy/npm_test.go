@@ -348,3 +348,48 @@ func TestAutoSyncNPMWaitsForAPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSyncNPMResolvesProxmoxGuestNames(t *testing.T) {
+	svc, repo, src, _ := npmSetup(t)
+	calls := 0
+	svc.SetGuestLister(func(context.Context) ([]models.NetworkProxmoxGuestIP, error) {
+		calls++
+		return []models.NetworkProxmoxGuestIP{
+			{Name: "Paperless", IPAddresses: []string{"fd00::1", "10.0.0.50"}},
+			{Name: "twin", IPAddresses: []string{"10.0.0.51"}},
+			{Name: "twin", IPAddresses: []string{"10.0.0.52"}},
+		}, nil
+	})
+	src.hosts["c1"] = []models.NPMProxyHost{
+		ph("g", "g.example.org", "paperless", 8000, true),
+		ph("t", "t.example.org", "twin", 8000, true),
+	}
+	res, err := svc.SyncNPM(context.Background(), admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := flowByOwner(repo, "npm:g"); f == nil || f.DstRef != "10.0.0.50" {
+		t.Fatalf("guest name not resolved: %+v", f)
+	}
+	if flowByOwner(repo, "npm:t") != nil || len(res.Unresolved) != 1 {
+		t.Fatalf("an ambiguous guest name must stay unresolved: %+v", res)
+	}
+	if calls != 1 {
+		t.Errorf("guest inventory read %d times, want once per sync", calls)
+	}
+
+	// An address literal or a known host never reads the live inventory.
+	calls = 0
+	src.hosts["c1"] = []models.NPMProxyHost{ph("h", "h.example.org", "wiki-ct", 80, true)}
+	_, _ = svc.SyncNPM(context.Background(), admin)
+	if calls != 0 {
+		t.Errorf("inventory read without need")
+	}
+
+	// An unreachable Proxmox leaves the name unresolved instead of failing.
+	svc.SetGuestLister(func(context.Context) ([]models.NetworkProxmoxGuestIP, error) { return nil, context.DeadlineExceeded })
+	src.hosts["c1"] = []models.NPMProxyHost{ph("x", "x.example.org", "paperless", 80, true)}
+	if res, err = svc.SyncNPM(context.Background(), admin); err != nil || len(res.Unresolved) != 1 {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+}
