@@ -3,17 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconShieldCheck } from '@tabler/icons-vue'
 import { formatNumber } from '../../utils/formatters'
-
-interface ThreatIP {
-  ip: string
-  level?: string
-  hits?: number
-  unique_paths?: number
-  host_count?: number
-  blocked?: boolean
-  blocked_type?: string | null
-  blocked_source?: string | null
-}
+import { pendingThreats, type ThreatIP } from '../../utils/threats'
 
 const props = withDefaults(defineProps<{
   ips: ThreatIP[]
@@ -24,15 +14,7 @@ defineEmits<{ (e: 'open-timeline', ip: string): void }>()
 
 const { t } = useI18n()
 
-const RANK: Record<string, number> = { CRITICAL: 2, HIGH: 1 }
-
-// An IP needs attention when it is rated high or critical and nothing blocks
-// it yet; the worst level first, then the most active.
-const pending = computed(() =>
-  props.ips
-    .filter((ip) => (RANK[ip.level ?? ''] ?? 0) > 0 && !(ip.blocked || ip.blocked_type || ip.blocked_source))
-    .sort((a, b) => (RANK[b.level ?? ''] - RANK[a.level ?? '']) || ((b.hits ?? 0) - (a.hits ?? 0)))
-)
+const pending = computed(() => pendingThreats(props.ips))
 const shown = computed(() => pending.value.slice(0, props.limit))
 </script>
 

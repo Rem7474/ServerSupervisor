@@ -10,14 +10,14 @@
     </div>
 
     <LoadingSkeleton
-      v-if="loading && !exposure && !firewall && !policy"
+      v-if="loading && !exposure && !firewall && !policy && !threats"
       variant="kpi"
     />
     <div
       v-else
       class="row row-cards"
     >
-      <div class="col-md-6 col-xl-4">
+      <div class="col-md-6 col-xl-3">
         <div
           class="card h-100"
           data-test="card-exposure"
@@ -65,7 +65,7 @@
         </div>
       </div>
 
-      <div class="col-md-6 col-xl-4">
+      <div class="col-md-6 col-xl-3">
         <div
           class="card h-100"
           data-test="card-firewall"
@@ -122,7 +122,7 @@
         </div>
       </div>
 
-      <div class="col-md-6 col-xl-4">
+      <div class="col-md-6 col-xl-3">
         <div
           class="card h-100"
           data-test="card-policy"
@@ -168,6 +168,58 @@
           </div>
         </div>
       </div>
+
+      <div class="col-md-6 col-xl-3">
+        <div
+          class="card h-100"
+          data-test="card-threats"
+        >
+          <div class="card-header">
+            <h3 class="card-title">
+              {{ t('posture.threats') }}
+            </h3>
+            <div class="card-options">
+              <router-link to="/security/threats">
+                {{ t('posture.details') }}
+              </router-link>
+            </div>
+          </div>
+          <div class="card-body">
+            <div
+              v-if="!threats"
+              class="text-muted"
+              data-test="unavailable"
+            >
+              {{ t('posture.unavailable') }}
+            </div>
+            <div
+              v-else-if="threats.pending === 0"
+              class="text-success"
+            >
+              {{ t('posture.allClear') }}
+            </div>
+            <template v-else>
+              <div>
+                <span class="h1 me-2">{{ threats.pending }}</span>
+                <span class="text-secondary">{{ t('posture.threatsPending', threats.pending) }}</span>
+              </div>
+              <ul class="list-unstyled small mb-0 mt-2">
+                <li
+                  v-for="ip in threats.top"
+                  :key="ip.ip"
+                  class="d-flex align-items-center gap-2"
+                >
+                  <span class="font-monospace">{{ ip.ip }}</span>
+                  <span
+                    class="badge"
+                    :class="severityBadgeClass(ip.level === 'CRITICAL' ? 'critical' : 'high')"
+                  >{{ ip.level }}</span>
+                </li>
+              </ul>
+            </template>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -182,7 +234,7 @@ import { useSecurityPosture } from '../composables/useSecurityPosture'
 import { EXPOSURE_SEVERITIES, severityBadgeClass } from '../utils/exposure'
 
 const { t } = useI18n()
-const { exposure, firewall, policy, loading, exposureTotal, load } = useSecurityPosture()
+const { exposure, firewall, policy, threats, loading, exposureTotal, load } = useSecurityPosture()
 const firewallTotal = computed(() => (firewall.value ? Object.values(firewall.value.counts).reduce((a, b) => a + b, 0) : 0))
 
 useAutoRefresh(load, { intervalSec: 60, enabled: ref(true) })

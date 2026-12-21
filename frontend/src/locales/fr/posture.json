@@ -1,6 +1,6 @@
 {
   "title": "Posture de sécurité",
-  "subtitle": "Vue d'ensemble de ce qui demande votre attention : exposition, pare-feu et politique réseau.",
+  "subtitle": "Vue d'ensemble de ce qui demande votre attention : exposition, pare-feu, politique réseau et menaces web.",
   "exposure": "Exposition réseau",
   "firewall": "Pare-feu Proxmox",
   "policy": "Politique réseau",
@@ -10,5 +10,7 @@
   "firewallUnreadable": "{count} portée non lisible | {count} portées non lisibles",
   "policyUnconfigured": "Aucune zone configurée.",
   "policyOpen": "écart ouvert | écarts ouverts",
-  "policyPending": "{count} flux en attente de validation | {count} flux en attente de validation"
+  "policyPending": "{count} flux en attente de validation | {count} flux en attente de validation",
+  "threats": "Menaces web",
+  "threatsPending": "IP à risque non bloquée (24 h) | IP à risque non bloquées (24 h)"
 }
