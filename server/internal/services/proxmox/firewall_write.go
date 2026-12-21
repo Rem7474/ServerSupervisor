@@ -246,31 +246,71 @@ func (s *Service) liveRules(ctx context.Context, client *proxmoxclient.Client, c
 	return snap.Rules, nil
 }
 
-// FirewallRuleCreate adds a rule to a scope.
+// FirewallRuleCreate adds a rule to a scope: at in.Pos, or at the end when it
+// is nil.
 func (s *Service) FirewallRuleCreate(ctx context.Context, t FirewallTarget, in FirewallRuleInput, actor Actor) error {
 	spec, err := validateFirewallRule(t.Kind, in)
 	if err != nil {
 		return err
+	}
+	if in.Pos != nil && *in.Pos < 0 {
+		return apperr.Validation("invalid rule position")
 	}
 	client, conn, scope, err := s.firewallWriteTarget(ctx, t)
 	if err != nil {
 		return err
 	}
 	// An insertion at a position depends on what is there; an append does not.
-	if in.Pos != nil || in.Revision != "" {
+	if (in.Pos != nil && *in.Pos > 0) || in.Revision != "" {
 		if _, err := s.liveRules(ctx, client, conn, scope, in.Revision); err != nil {
 			return err
 		}
 	}
-	pos := -1
+	pos := "end"
 	if in.Pos != nil {
-		pos = *in.Pos
+		pos = strconv.Itoa(*in.Pos)
 	}
-	werr := client.CreateFirewallRule(scope, spec, pos)
-	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_create", ruleSummary(t, strconv.Itoa(pos), in), client, conn, scope, werr)
+	werr := createRuleAt(client, scope, spec, in.Pos)
+	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_create", ruleSummary(t, pos, in), client, conn, scope, werr)
 }
 
-// FirewallRuleUpdate rewrites the rule at pos, optionally moving it.
+// createRuleAt places a new rule. PVE inserts every rule at the top, so any
+// other position takes a move. The rule stays disabled until it is in place:
+// it never filters traffic from a position that was not asked for.
+func createRuleAt(client *proxmoxclient.Client, scope proxmoxclient.FirewallScope, spec proxmoxclient.FirewallRuleSpec, at *int) error {
+	if at != nil && *at == 0 {
+		return client.CreateFirewallRule(scope, spec)
+	}
+	draft := spec
+	draft.Enable = false
+	if err := client.CreateFirewallRule(scope, draft); err != nil {
+		return err
+	}
+	rules, err := client.GetFirewallRules(scope)
+	if err != nil {
+		return fmt.Errorf("rule created disabled at the top, but not placed: %w", err)
+	}
+	to := len(rules) - 1
+	if at != nil && *at < to {
+		to = *at
+	}
+	if to < 0 {
+		return fmt.Errorf("the created rule is not listed by Proxmox")
+	}
+	if err := client.MoveFirewallRule(scope, 0, to, rules[0].Digest); err != nil {
+		return fmt.Errorf("rule created disabled at the top, but not placed: %w", err)
+	}
+	if !spec.Enable {
+		return nil
+	}
+	if err := client.UpdateFirewallRule(scope, to, spec, ""); err != nil {
+		return fmt.Errorf("rule placed but left disabled: %w", err)
+	}
+	return nil
+}
+
+// FirewallRuleUpdate rewrites the rule at pos. When in.MoveTo names another
+// position the rule is moved there instead, and its content is left as it is.
 func (s *Service) FirewallRuleUpdate(ctx context.Context, t FirewallTarget, pos int, in FirewallRuleInput, actor Actor) error {
 	if pos < 0 {
 		return apperr.Validation("invalid rule position")
@@ -290,12 +330,18 @@ func (s *Service) FirewallRuleUpdate(ctx context.Context, t FirewallTarget, pos 
 	if pos >= len(rules) {
 		return apperr.NotFound("no rule at this position")
 	}
-	moveTo := -1
-	if in.MoveTo != nil {
-		moveTo = *in.MoveTo
+	details := ruleSummary(t, strconv.Itoa(pos), in)
+	var werr error
+	if in.MoveTo != nil && *in.MoveTo != pos {
+		if *in.MoveTo < 0 || *in.MoveTo >= len(rules) {
+			return apperr.Validation("invalid target position")
+		}
+		details += fmt.Sprintf(" move_to=%d", *in.MoveTo)
+		werr = client.MoveFirewallRule(scope, pos, *in.MoveTo, rules[pos].Digest)
+	} else {
+		werr = client.UpdateFirewallRule(scope, pos, spec, rules[pos].Digest)
 	}
-	werr := client.UpdateFirewallRule(scope, pos, spec, moveTo, rules[pos].Digest)
-	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_update", ruleSummary(t, strconv.Itoa(pos), in), client, conn, scope, werr)
+	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_update", details, client, conn, scope, werr)
 }
 
 // FirewallRuleDelete removes the rule at pos.

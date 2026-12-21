@@ -3,10 +3,12 @@ package proxmox
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -100,13 +102,48 @@ func TestParseFirewallScope(t *testing.T) {
 }
 
 // fakeRuleServer is a PVE that serves the firewall reads of lxc pve/101 and
-// records every rule write.
+// applies rule writes the way pve-firewall does: a new rule goes to the top,
+// `moveto` inserts before an index of the current list and ignores the rest.
 type fakeRuleServer struct {
 	mu     sync.Mutex
 	writes []string
 	forms  []url.Values
 	rules  []map[string]any
 	status int
+}
+
+func (f *fakeRuleServer) list() []map[string]any {
+	out := []map[string]any{}
+	for i, r := range f.rules {
+		c := map[string]any{"pos": i, "digest": "abc"}
+		for k, v := range r {
+			if k != "pos" && k != "digest" {
+				c[k] = v
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func (f *fakeRuleServer) dports() string {
+	out := []string{}
+	for _, r := range f.rules {
+		s := fmt.Sprint(r["dport"])
+		if r["enable"] == 0 {
+			s += "(off)"
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " ")
+}
+
+func ruleFrom(form url.Values) map[string]any {
+	enable := 0
+	if form.Get("enable") == "1" {
+		enable = 1
+	}
+	return map[string]any{"type": form.Get("type"), "action": form.Get("action"), "enable": enable, "dport": form.Get("dport"), "proto": form.Get("proto")}
 }
 
 func (f *fakeRuleServer) handler() http.Handler {
@@ -131,18 +168,47 @@ func (f *fakeRuleServer) handler() http.Handler {
 			body, _ := io.ReadAll(r.Body)
 			form, _ := url.ParseQuery(string(body))
 			f.writes, f.forms = append(f.writes, "POST "+r.URL.Path), append(f.forms, form)
-			f.rules = append(f.rules, map[string]any{"pos": len(f.rules), "type": form.Get("type"), "action": form.Get("action"), "enable": 1, "digest": "abc", "dport": form.Get("dport"), "proto": form.Get("proto")})
+			f.rules = append([]map[string]any{ruleFrom(form)}, f.rules...)
 			data(w, nil)
 			return
 		}
-		data(w, f.rules)
+		data(w, f.list())
 	})
 	mux.HandleFunc(base+"/firewall/rules/", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.writes = append(f.writes, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+		pos, err := strconv.Atoi(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:])
+		if err != nil || pos >= len(f.rules) {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 		if r.Method == http.MethodDelete {
-			f.rules = f.rules[:0]
+			f.rules = append(f.rules[:pos:pos], f.rules[pos+1:]...)
+			data(w, nil)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		form, _ := url.ParseQuery(string(body))
+		f.forms = append(f.forms, form)
+		if form.Has("moveto") {
+			to, _ := strconv.Atoi(form.Get("moveto"))
+			out := []map[string]any{}
+			for i, rule := range f.rules {
+				if i == pos {
+					continue
+				}
+				if i == to {
+					out = append(out, f.rules[pos])
+				}
+				out = append(out, rule)
+			}
+			if to >= len(f.rules) {
+				out = append(out, f.rules[pos])
+			}
+			f.rules = out
+		} else {
+			f.rules[pos] = ruleFrom(form)
 		}
 		data(w, nil)
 	})
@@ -212,7 +278,7 @@ func TestFirewallRuleWritesReachPVEAuditAndRefreshSnapshot(t *testing.T) {
 	if err := svc.FirewallRuleCreate(ctx, tgt, in, actor); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.writes) != 1 || f.forms[0].Get("dport") != "443" || f.forms[0].Get("pos") != "0" {
+	if len(f.writes) != 1 || f.forms[0].Get("dport") != "443" {
 		t.Fatalf("PVE did not receive the rule: %v %v", f.writes, f.forms)
 	}
 	// The stored scope was re-read: it now holds the new rule without waiting for a poll.
@@ -319,5 +385,68 @@ func TestFirewallRuleWriteRefusedWhenFirewallChanged(t *testing.T) {
 	}
 	if err := svc.FirewallRuleDelete(ctx, tgt, 5, snap.Hash, Actor{}); err == nil {
 		t.Error("a position past the end must be refused")
+	}
+}
+
+// PVE puts every new rule at the top and reads `moveto` as "before that
+// index": both have to be compensated for the rule to land where asked.
+func TestFirewallRulePlacement(t *testing.T) {
+	f := &fakeRuleServer{}
+	svc, tgt, db := firewallWriteFixture(t, f)
+	ctx := context.Background()
+	add := func(dport string, pos *int, enable bool) {
+		t.Helper()
+		in := FirewallRuleInput{Type: "in", Action: "ACCEPT", Enable: enable, Proto: "tcp", Dport: dport, Pos: pos}
+		if pos != nil && *pos > 0 {
+			snap, err := db.GetPVEFirewallSnapshot(ctx, tgt.ConnectionID, "lxc", "pve/101")
+			if err != nil {
+				t.Fatal(err)
+			}
+			in.Revision = snap.Hash
+		}
+		if err := svc.FirewallRuleCreate(ctx, tgt, in, Actor{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move := func(from, to int) {
+		t.Helper()
+		snap, err := db.GetPVEFirewallSnapshot(ctx, tgt.ConnectionID, "lxc", "pve/101")
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := FirewallRuleInput{Type: "in", Action: "ACCEPT", Enable: true, MoveTo: &to, Revision: snap.Hash}
+		if err := svc.FirewallRuleUpdate(ctx, tgt, from, in, Actor{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(order string) {
+		t.Helper()
+		if got := f.dports(); got != order {
+			t.Fatalf("rules = %q, want %q", got, order)
+		}
+	}
+
+	add("1", nil, true)
+	add("2", nil, true)
+	add("3", nil, false)
+	want("1 2 3(off)")
+	zero, one := 0, 1
+	add("0", &zero, true)
+	want("0 1 2 3(off)")
+	add("9", &one, true)
+	want("0 9 1 2 3(off)")
+	move(1, 2) // down by one
+	want("0 1 9 2 3(off)")
+	move(2, 1) // up by one
+	want("0 9 1 2 3(off)")
+
+	snap, _ := db.GetPVEFirewallSnapshot(ctx, tgt.ConnectionID, "lxc", "pve/101")
+	bad := 9
+	if err := svc.FirewallRuleUpdate(ctx, tgt, 0, FirewallRuleInput{Type: "in", Action: "ACCEPT", MoveTo: &bad, Revision: snap.Hash}, Actor{}); err == nil {
+		t.Fatal("a target past the end must be refused")
+	}
+	neg := -1
+	if err := svc.FirewallRuleCreate(ctx, tgt, FirewallRuleInput{Type: "in", Action: "ACCEPT", Pos: &neg}, Actor{}); err == nil {
+		t.Fatal("a negative insert position must be refused")
 	}
 }
