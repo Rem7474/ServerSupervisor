@@ -298,6 +298,11 @@
       "x11_forwarding": true,
       "allow_tcp_forwarding": "contract"
     },
+    "host_firewall": {
+      "backend": "contract",
+      "input_policy": "contract",
+      "input_rules": 7
+    },
     "collected_at": "2024-01-02T03:04:05Z"
   },
   "timestamp": "2024-01-02T03:04:05Z"

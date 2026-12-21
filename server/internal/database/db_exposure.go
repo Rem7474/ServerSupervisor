@@ -64,7 +64,7 @@ func (db *DB) ListHostListeners(ctx context.Context, hostID string) ([]models.Ho
 
 // UpsertHostExposureState stores the non-listener part of a report.
 func (db *DB) UpsertHostExposureState(ctx context.Context, hostID string, r *models.ExposureReport) error {
-	var docker, sshd any
+	var docker, sshd, firewall any
 	if r.DockerDaemon != nil {
 		b, _ := json.Marshal(r.DockerDaemon)
 		docker = string(b)
@@ -73,28 +73,33 @@ func (db *DB) UpsertHostExposureState(ctx context.Context, hostID string, r *mod
 		b, _ := json.Marshal(r.SSHD)
 		sshd = string(b)
 	}
+	if r.HostFirewall != nil {
+		b, _ := json.Marshal(r.HostFirewall)
+		firewall = string(b)
+	}
 	collected := r.CollectedAt
 	if collected.IsZero() {
 		collected = time.Now()
 	}
 	_, err := db.conn.ExecContext(ctx, `
-		INSERT INTO host_exposure_state (host_id, truncated, docker_daemon, sshd, collected_at)
-		VALUES ($1,$2,$3,$4,$5)
+		INSERT INTO host_exposure_state (host_id, truncated, docker_daemon, sshd, collected_at, host_firewall)
+		VALUES ($1,$2,$3,$4,$5,$6)
 		ON CONFLICT (host_id) DO UPDATE
 		SET truncated = EXCLUDED.truncated, docker_daemon = EXCLUDED.docker_daemon,
-		    sshd = EXCLUDED.sshd, collected_at = EXCLUDED.collected_at`,
-		hostID, r.Truncated, docker, sshd, collected)
+		    sshd = EXCLUDED.sshd, collected_at = EXCLUDED.collected_at,
+		    host_firewall = EXCLUDED.host_firewall`,
+		hostID, r.Truncated, docker, sshd, collected, firewall)
 	return err
 }
 
 // GetHostExposureState returns (nil, nil) when the host never reported exposure.
 func (db *DB) GetHostExposureState(ctx context.Context, hostID string) (*models.HostExposureSurface, error) {
 	var s models.HostExposureSurface
-	var docker, sshd []byte
+	var docker, sshd, firewall []byte
 	var collected time.Time
 	err := db.conn.QueryRowContext(ctx, `
-		SELECT truncated, docker_daemon, sshd, collected_at FROM host_exposure_state WHERE host_id = $1`, hostID).
-		Scan(&s.Truncated, &docker, &sshd, &collected)
+		SELECT truncated, docker_daemon, sshd, collected_at, host_firewall FROM host_exposure_state WHERE host_id = $1`, hostID).
+		Scan(&s.Truncated, &docker, &sshd, &collected, &firewall)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -111,6 +116,12 @@ func (db *DB) GetHostExposureState(ctx context.Context, hostID string) (*models.
 		s.SSHD = &models.SSHDExposure{}
 		if json.Unmarshal(sshd, s.SSHD) != nil {
 			s.SSHD = nil
+		}
+	}
+	if len(firewall) > 0 {
+		s.HostFirewall = &models.HostFirewall{}
+		if json.Unmarshal(firewall, s.HostFirewall) != nil {
+			s.HostFirewall = nil
 		}
 	}
 	s.CollectedAt = &collected

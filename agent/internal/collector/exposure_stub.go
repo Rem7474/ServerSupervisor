@@ -13,6 +13,7 @@ type ExposureReport struct {
 	Truncated    bool                  `json:"truncated,omitempty"`
 	DockerDaemon *DockerDaemonExposure `json:"docker_daemon,omitempty"`
 	SSHD         *SSHDExposure         `json:"sshd,omitempty"`
+	HostFirewall *HostFirewall         `json:"host_firewall,omitempty"`
 	CollectedAt  time.Time             `json:"collected_at"`
 }
 
@@ -23,6 +24,12 @@ type Listener struct {
 	PID     int    `json:"pid,omitempty"`
 	Process string `json:"process,omitempty"`
 	Scope   string `json:"scope"`
+}
+
+type HostFirewall struct {
+	Backend     string `json:"backend"`
+	InputPolicy string `json:"input_policy"`
+	InputRules  int    `json:"input_rules"`
 }
 
 type DockerDaemonExposure struct {

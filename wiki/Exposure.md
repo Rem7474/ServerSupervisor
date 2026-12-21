@@ -18,6 +18,11 @@ Clé `collect_exposure` (défaut `true`, variable `SUPERVISOR_COLLECT_EXPOSURE`)
 | Portée : `loopback`, `any` (`0.0.0.0` / `::`) ou `specific` | adresse d'écoute |
 | Exposition du démon Docker (`tcp://…`, `tlsverify`) | `/etc/docker/daemon.json` et ligne de commande de `dockerd` |
 | Politique SSH effective | `sshd -T` (5 s max) |
+| Pare-feu de l'hôte : politique d'entrée et nombre de règles | `nft -j list ruleset`, sinon `iptables -S INPUT` (5 s max) |
+
+Le pare-feu de l'hôte est affiché à titre d'information : les règles ne sont pas évaluées port
+par port, il ne change donc la sévérité d'aucun constat. Les ports publiés par Docker ne passent
+pas par la chaîne d'entrée.
 
 Bornes : 512 sockets au maximum, les plus exposées d'abord ; un indicateur `truncated`
 signale la coupe. Si `sshd` est installé mais que `sshd -T` échoue, la politique SSH n'est pas

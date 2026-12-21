@@ -16,7 +16,7 @@
     </div>
     <template v-else>
       <div class="row row-cards mb-3">
-        <div class="col-md-6">
+        <div class="col-md-4">
           <div class="card h-100">
             <div class="card-header">
               <h3 class="card-title">
@@ -48,7 +48,7 @@
             </div>
           </div>
         </div>
-        <div class="col-md-6">
+        <div class="col-md-4">
           <div class="card h-100">
             <div class="card-header">
               <h3 class="card-title">
@@ -97,6 +97,36 @@
                   <code>{{ surface.sshd.allow_tcp_forwarding }}</code>
                 </dd>
               </dl>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card h-100">
+            <div class="card-header">
+              <h3 class="card-title">
+                {{ t('exposure.hostFirewall') }}
+              </h3>
+            </div>
+            <div
+              class="card-body"
+              data-test="host-firewall"
+            >
+              <div
+                v-if="!surface.host_firewall"
+                class="text-secondary"
+              >
+                {{ t('exposure.hostFirewallUnknown') }}
+              </div>
+              <template v-else>
+                <span
+                  class="badge me-2"
+                  :class="surface.host_firewall.input_policy === 'drop' ? 'bg-success-lt text-success' : 'bg-warning-lt text-warning'"
+                >{{ t(surface.host_firewall.input_policy === 'drop' ? 'exposure.inputDrop' : 'exposure.inputAccept') }}</span>
+                <span class="text-secondary">{{ t('exposure.inputRules', { count: surface.host_firewall.input_rules }, surface.host_firewall.input_rules) }} ({{ surface.host_firewall.backend }})</span>
+                <div class="text-secondary small mt-2">
+                  {{ t('exposure.hostFirewallHint') }}
+                </div>
+              </template>
             </div>
           </div>
         </div>
