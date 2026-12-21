@@ -207,7 +207,7 @@
                 <li
                   v-for="ip in threats.top"
                   :key="ip.ip"
-                  class="d-flex align-items-center gap-2"
+                  class="d-flex align-items-center gap-2 mb-1"
                 >
                   <span class="font-monospace">{{ ip.ip }}</span>
                   <span
