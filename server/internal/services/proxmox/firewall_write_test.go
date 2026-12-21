@@ -131,7 +131,7 @@ func (f *fakeRuleServer) handler() http.Handler {
 			body, _ := io.ReadAll(r.Body)
 			form, _ := url.ParseQuery(string(body))
 			f.writes, f.forms = append(f.writes, "POST "+r.URL.Path), append(f.forms, form)
-			f.rules = append(f.rules, map[string]any{"pos": len(f.rules), "type": form.Get("type"), "action": form.Get("action"), "enable": 1, "dport": form.Get("dport"), "proto": form.Get("proto")})
+			f.rules = append(f.rules, map[string]any{"pos": len(f.rules), "type": form.Get("type"), "action": form.Get("action"), "enable": 1, "digest": "abc", "dport": form.Get("dport"), "proto": form.Get("proto")})
 			data(w, nil)
 			return
 		}
@@ -171,6 +171,15 @@ func firewallWriteFixture(t *testing.T, f *fakeRuleServer) (*Service, FirewallTa
 	return NewService(db, nil, nil), FirewallTarget{ConnectionID: connID, Kind: "lxc", Ref: "pve/101"}, db
 }
 
+func connURL(t *testing.T, db *database.DB, tgt FirewallTarget) string {
+	t.Helper()
+	c, err := db.GetProxmoxConnectionByID(context.Background(), tgt.ConnectionID)
+	if err != nil || c == nil {
+		t.Fatal(err)
+	}
+	return c.APIURL
+}
+
 func auditStatus(t *testing.T, db *database.DB, action string) []string {
 	t.Helper()
 	rows, err := db.Query(context.Background(), `SELECT status FROM audit_logs WHERE action = $1 ORDER BY id`, action)
@@ -193,8 +202,13 @@ func TestFirewallRuleWritesReachPVEAuditAndRefreshSnapshot(t *testing.T) {
 	ctx := context.Background()
 	actor := Actor{Username: "admin", ClientIP: "10.0.0.1"}
 
+	// An insertion at a position needs the revision of what is there now.
+	live, err := collectFirewall(proxmoxclient.New(connURL(t, db, tgt), "r@pam!t", "s", false), proxmoxclient.FirewallScope{Kind: proxmoxclient.FirewallLXC, Node: "pve", VMID: 101})
+	if err != nil {
+		t.Fatal(err)
+	}
 	pos := 0
-	in := FirewallRuleInput{Type: "in", Action: "ACCEPT", Enable: true, Proto: "tcp", Dport: "443", Pos: &pos}
+	in := FirewallRuleInput{Type: "in", Action: "ACCEPT", Enable: true, Proto: "tcp", Dport: "443", Pos: &pos, Revision: live.Hash()}
 	if err := svc.FirewallRuleCreate(ctx, tgt, in, actor); err != nil {
 		t.Fatal(err)
 	}
@@ -214,11 +228,14 @@ func TestFirewallRuleWritesReachPVEAuditAndRefreshSnapshot(t *testing.T) {
 		t.Fatalf("the write must be recorded in the change history, got %d", len(ch))
 	}
 
-	up := FirewallRuleInput{Type: "in", Action: "DROP", Enable: true, Proto: "tcp", Dport: "23", Digest: "abc"}
+	up := FirewallRuleInput{Type: "in", Action: "DROP", Enable: true, Proto: "tcp", Dport: "23", Revision: snap.Hash}
 	if err := svc.FirewallRuleUpdate(ctx, tgt, 0, up, actor); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.FirewallRuleDelete(ctx, tgt, 0, "abc", actor); err != nil {
+	if snap, err = db.GetPVEFirewallSnapshot(ctx, tgt.ConnectionID, "lxc", "pve/101"); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.FirewallRuleDelete(ctx, tgt, 0, snap.Hash, actor); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.writes[len(f.writes)-1]; !strings.HasPrefix(got, "DELETE ") || !strings.Contains(got, "digest=abc") {
@@ -267,5 +284,40 @@ func TestFirewallRuleWriteRefusesUnknownScopeAndInvalidRule(t *testing.T) {
 	}
 	if st := auditStatus(t, db, "proxmox_firewall_rule_create"); len(st) != 0 {
 		t.Fatalf("a refused write is not audited as an action: %v", st)
+	}
+}
+
+// Positions shift when someone edits in PVE: a write carrying the revision of
+// an older view must not reach PVE, and the stored view must catch up.
+func TestFirewallRuleWriteRefusedWhenFirewallChanged(t *testing.T) {
+	f := &fakeRuleServer{rules: []map[string]any{{"pos": 0, "type": "in", "action": "ACCEPT", "enable": 1, "dport": "22", "proto": "tcp"}}}
+	svc, tgt, db := firewallWriteFixture(t, f)
+	ctx := context.Background()
+	in := FirewallRuleInput{Type: "in", Action: "ACCEPT", Enable: true, Revision: "stale"}
+	pos := 0
+	create := in
+	create.Pos = &pos
+
+	for name, err := range map[string]error{
+		"update": svc.FirewallRuleUpdate(ctx, tgt, 0, in, Actor{}),
+		"delete": svc.FirewallRuleDelete(ctx, tgt, 0, "stale", Actor{}),
+		"insert": svc.FirewallRuleCreate(ctx, tgt, create, Actor{}),
+	} {
+		if e, ok := err.(*apperr.Error); !ok || e.HTTPStatus != http.StatusConflict {
+			t.Errorf("%s: want a conflict, got %v", name, err)
+		}
+	}
+	if err := svc.FirewallRuleDelete(ctx, tgt, 0, "", Actor{}); err == nil {
+		t.Error("a delete without a revision must be refused")
+	}
+	if len(f.writes) != 0 {
+		t.Fatalf("nothing may reach PVE: %v", f.writes)
+	}
+	snap, err := db.GetPVEFirewallSnapshot(ctx, tgt.ConnectionID, "lxc", "pve/101")
+	if err != nil || snap.Hash == "h0" {
+		t.Fatalf("the stored view must be refreshed: %+v %v", snap, err)
+	}
+	if err := svc.FirewallRuleDelete(ctx, tgt, 5, snap.Hash, Actor{}); err == nil {
+		t.Error("a position past the end must be refused")
 	}
 }

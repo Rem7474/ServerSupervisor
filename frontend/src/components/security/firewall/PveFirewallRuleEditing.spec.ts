@@ -21,6 +21,7 @@ import PveFirewallScopeDetail from './PveFirewallScopeDetail.vue'
 const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr } })
 const target = { connection_id: 'c1', kind: 'lxc', ref: 'pve1/101' }
 const detail = {
+  revision: 'rev1',
   snapshot: { options: { enable: true }, rules: [
     { pos: 0, type: 'in', action: 'ACCEPT', enable: 1, dport: '80', proto: 'tcp' },
     { pos: 1, type: 'in', action: 'DROP', enable: 1 },
@@ -69,7 +70,7 @@ describe('firewall rule editing', () => {
     await w.findAll('[data-test="rule-edit"]')[1].trigger('click')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(updateApi).toHaveBeenCalledWith(target, 1, expect.objectContaining({ action: 'DROP' }))
+    expect(updateApi).toHaveBeenCalledWith(target, 1, expect.objectContaining({ action: 'DROP', revision: 'rev1' }))
   })
 
   it('deletes only after confirmation', async () => {
@@ -82,7 +83,7 @@ describe('firewall rule editing', () => {
     confirmMock.mockResolvedValueOnce(true)
     await w.findAll('[data-test="rule-delete"]')[0].trigger('click')
     await flushPromises()
-    expect(deleteApi).toHaveBeenCalledWith(target, 0)
+    expect(deleteApi).toHaveBeenCalledWith(target, 0, 'rev1')
     expect(w.emitted('changed')).toHaveLength(1)
   })
 
@@ -93,7 +94,7 @@ describe('firewall rule editing', () => {
     expect(w.findAll('[data-test="rule-down"]')[1].attributes('disabled')).toBeDefined()
     await w.findAll('[data-test="rule-down"]')[0].trigger('click')
     await flushPromises()
-    expect(updateApi).toHaveBeenCalledWith(target, 0, expect.objectContaining({ move_to: 1 }))
+    expect(updateApi).toHaveBeenCalledWith(target, 0, expect.objectContaining({ move_to: 1, revision: 'rev1' }))
   })
 
   it('shows a failed delete next to the table', async () => {
@@ -103,5 +104,29 @@ describe('firewall rule editing', () => {
     await w.findAll('[data-test="rule-delete"]')[0].trigger('click')
     await flushPromises()
     expect(w.find('[data-test="rule-action-error"]').exists()).toBe(true)
+  })
+
+  it('closes the modal, explains and reloads when the firewall changed', async () => {
+    updateApi.mockRejectedValue({ response: { status: 409, data: { error: 'changed' } } })
+    const w = build(target)
+    await w.findAll('[data-test="rule-edit"]')[0].trigger('click')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.find('form').exists()).toBe(false)
+    expect(w.get('[data-test="rule-action-error"]').text()).toContain('a changé')
+    expect(w.emitted('changed')).toHaveLength(1)
+  })
+
+  it.each([
+    ['delete', '[data-test="rule-delete"]', () => deleteApi],
+    ['move', '[data-test="rule-down"]', () => updateApi],
+  ])('reloads after a refused %s on a changed firewall', async (_name, button, api) => {
+    api().mockRejectedValue({ response: { status: 409 } })
+    confirmMock.mockResolvedValue(true)
+    const w = build(target)
+    await w.findAll(button)[0].trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="rule-action-error"]').text()).toContain('a changé')
+    expect(w.emitted('changed')).toHaveLength(1)
   })
 })

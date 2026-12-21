@@ -26,14 +26,18 @@ export function ruleToInput(rule: PveFirewallRule): PveFirewallRuleInput {
 export function usePveFirewallRuleEdit(fallbackError = 'Error') {
   const saving = ref(false)
   const error = ref('')
+  /** The server refused the last write because the firewall changed meanwhile. */
+  const conflict = ref(false)
 
   async function run(op: () => Promise<unknown>): Promise<boolean> {
     saving.value = true
     error.value = ''
+    conflict.value = false
     try {
       await op()
       return true
     } catch (err: unknown) {
+      conflict.value = (err as { response?: { status?: number } })?.response?.status === 409
       error.value = getApiErrorMessage(err, fallbackError)
       return false
     } finally {
@@ -44,11 +48,12 @@ export function usePveFirewallRuleEdit(fallbackError = 'Error') {
   return {
     saving,
     error,
+    conflict,
     create: (target: PveFirewallTarget, rule: PveFirewallRuleInput) => run(() => api.createPveFirewallRule(target, rule)),
     update: (target: PveFirewallTarget, pos: number, rule: PveFirewallRuleInput) => run(() => api.updatePveFirewallRule(target, pos, rule)),
-    remove: (target: PveFirewallTarget, pos: number) => run(() => api.deletePveFirewallRule(target, pos)),
+    remove: (target: PveFirewallTarget, pos: number, revision: string) => run(() => api.deletePveFirewallRule(target, pos, revision)),
     /** Moves a rule by `delta` positions, keeping its content. */
-    move: (target: PveFirewallTarget, rule: PveFirewallRule, delta: number) =>
-      run(() => api.updatePveFirewallRule(target, rule.pos, { ...ruleToInput(rule), move_to: rule.pos + delta })),
+    move: (target: PveFirewallTarget, rule: PveFirewallRule, delta: number, revision: string) =>
+      run(() => api.updatePveFirewallRule(target, rule.pos, { ...ruleToInput(rule), move_to: rule.pos + delta, revision })),
   }
 }

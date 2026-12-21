@@ -63,8 +63,8 @@ export const proxmoxApi = {
     api.post('/v1/proxmox/firewall/rules', { ...target, ...rule }),
   updatePveFirewallRule: (target: PveFirewallTarget, pos: number, rule: PveFirewallRuleInput) =>
     api.put(`/v1/proxmox/firewall/rules/${pos}`, { ...target, ...rule }),
-  deletePveFirewallRule: (target: PveFirewallTarget, pos: number) =>
-    api.delete(`/v1/proxmox/firewall/rules/${pos}`, { data: target }),
+  deletePveFirewallRule: (target: PveFirewallTarget, pos: number, revision: string) =>
+    api.delete(`/v1/proxmox/firewall/rules/${pos}`, { data: { ...target, revision } }),
   evaluatePveFirewall: (params: { connection_id: string; guest: string; src: string; proto: string; dport?: number }, signal?: AbortSignal) =>
     api.get<PveFirewallEvaluation>('/v1/proxmox/firewall/evaluate', { params, signal }),
   getProxmoxGuests: (params?: JsonObject, signal?: AbortSignal) => api.get<ProxmoxGuest[]>('/v1/proxmox/guests', { params: params ?? {}, signal }),

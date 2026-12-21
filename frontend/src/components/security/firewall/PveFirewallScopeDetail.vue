@@ -206,6 +206,7 @@ const blankRule: PveFirewallRuleInput = {
 const modalOpen = ref(false)
 const editPos = ref<number | null>(null)
 const editInitial = ref<PveFirewallRuleInput>({ ...blankRule })
+const editRevision = ref('')
 const actionError = ref('')
 
 function openCreate(): void {
@@ -218,6 +219,7 @@ function openCreate(): void {
 function openEdit(rule: PveFirewallRule): void {
   writeError.value = ''
   editPos.value = rule.pos
+  editRevision.value = props.detail?.revision ?? ''
   editInitial.value = ruleToInput(rule)
   modalOpen.value = true
 }
@@ -226,15 +228,25 @@ async function saveRule(rule: PveFirewallRuleInput): Promise<void> {
   if (!props.editTarget) return
   const ok = editPos.value === null
     ? await edit.create(props.editTarget, rule)
-    : await edit.update(props.editTarget, editPos.value, rule)
+    : await edit.update(props.editTarget, editPos.value, { ...rule, revision: editRevision.value })
   if (ok) {
     modalOpen.value = false
     emit('changed')
+  } else if (edit.conflict.value) {
+    modalOpen.value = false
+    reportConflict()
   }
+}
+
+/** The list on screen is outdated: say so and show the current one. */
+function reportConflict(): void {
+  actionError.value = t('firewall.conflict')
+  emit('changed')
 }
 
 async function removeRule(rule: PveFirewallRule): Promise<void> {
   if (!props.editTarget) return
+  const revision = props.detail?.revision ?? ''
   const confirmed = await confirmDialog.confirm({
     title: t('firewall.deleteConfirmTitle'),
     message: t('firewall.deleteConfirmMessage', { pos: rule.pos, action: rule.action }),
@@ -243,14 +255,16 @@ async function removeRule(rule: PveFirewallRule): Promise<void> {
   })
   if (!confirmed) return
   actionError.value = ''
-  if (await edit.remove(props.editTarget, rule.pos)) emit('changed')
+  if (await edit.remove(props.editTarget, rule.pos, revision)) emit('changed')
+  else if (edit.conflict.value) reportConflict()
   else actionError.value = writeError.value
 }
 
 async function moveRule(rule: PveFirewallRule, delta: number): Promise<void> {
   if (!props.editTarget) return
   actionError.value = ''
-  if (await edit.move(props.editTarget, rule, delta)) emit('changed')
+  if (await edit.move(props.editTarget, rule, delta, props.detail?.revision ?? '')) emit('changed')
+  else if (edit.conflict.value) reportConflict()
   else actionError.value = writeError.value
 }
 </script>

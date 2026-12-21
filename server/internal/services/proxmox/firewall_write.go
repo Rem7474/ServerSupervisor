@@ -21,10 +21,15 @@ type FirewallTarget struct {
 	Ref          string `json:"ref"`
 }
 
+// errFirewallChanged refuses a write whose author looked at an older version of
+// the firewall: rules are addressed by position, so writing blind could hit
+// another rule than the one they chose.
+var errFirewallChanged = apperr.Conflict("the firewall changed since it was loaded; reload and try again")
+
 // FirewallRuleInput is the editable description of a rule. Pos on create
 // inserts at that position (nil appends); MoveTo on update repositions the
-// rule; Digest, read from the stored rule, makes PVE refuse the write when the
-// rule set changed since.
+// rule. Revision is the one served with the scope; it is required to update or
+// delete a rule.
 type FirewallRuleInput struct {
 	Type     string `json:"type"`
 	Action   string `json:"action"`
@@ -41,7 +46,7 @@ type FirewallRuleInput struct {
 	ICMPType string `json:"icmp_type"`
 	Pos      *int   `json:"pos"`
 	MoveTo   *int   `json:"move_to"`
-	Digest   string `json:"digest"`
+	Revision string `json:"revision"`
 }
 
 var (
@@ -222,6 +227,25 @@ func (s *Service) finishFirewallWrite(ctx context.Context, actor Actor, action, 
 	return nil
 }
 
+// liveRules re-reads a scope from PVE and checks that it still is the
+// configuration identified by revision, returning its rules (positions and
+// digests included). On a mismatch the stored view is refreshed so that a
+// reload shows the current state.
+func (s *Service) liveRules(ctx context.Context, client *proxmoxclient.Client, conn database.ProxmoxConnectionFull, scope proxmoxclient.FirewallScope, revision string) ([]proxmoxclient.PVEFirewallRule, error) {
+	if revision == "" {
+		return nil, apperr.Validation("revision is required")
+	}
+	snap, err := collectFirewall(client, scope)
+	if err != nil {
+		return nil, apperr.BadGateway(err.Error())
+	}
+	if snap.Hash() != revision {
+		s.poller.pollFirewallScope(ctx, client, conn, scope)
+		return nil, errFirewallChanged
+	}
+	return snap.Rules, nil
+}
+
 // FirewallRuleCreate adds a rule to a scope.
 func (s *Service) FirewallRuleCreate(ctx context.Context, t FirewallTarget, in FirewallRuleInput, actor Actor) error {
 	spec, err := validateFirewallRule(t.Kind, in)
@@ -231,6 +255,12 @@ func (s *Service) FirewallRuleCreate(ctx context.Context, t FirewallTarget, in F
 	client, conn, scope, err := s.firewallWriteTarget(ctx, t)
 	if err != nil {
 		return err
+	}
+	// An insertion at a position depends on what is there; an append does not.
+	if in.Pos != nil || in.Revision != "" {
+		if _, err := s.liveRules(ctx, client, conn, scope, in.Revision); err != nil {
+			return err
+		}
 	}
 	pos := -1
 	if in.Pos != nil {
@@ -253,16 +283,23 @@ func (s *Service) FirewallRuleUpdate(ctx context.Context, t FirewallTarget, pos 
 	if err != nil {
 		return err
 	}
+	rules, err := s.liveRules(ctx, client, conn, scope, in.Revision)
+	if err != nil {
+		return err
+	}
+	if pos >= len(rules) {
+		return apperr.NotFound("no rule at this position")
+	}
 	moveTo := -1
 	if in.MoveTo != nil {
 		moveTo = *in.MoveTo
 	}
-	werr := client.UpdateFirewallRule(scope, pos, spec, moveTo, in.Digest)
+	werr := client.UpdateFirewallRule(scope, pos, spec, moveTo, rules[pos].Digest)
 	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_update", ruleSummary(t, strconv.Itoa(pos), in), client, conn, scope, werr)
 }
 
 // FirewallRuleDelete removes the rule at pos.
-func (s *Service) FirewallRuleDelete(ctx context.Context, t FirewallTarget, pos int, digest string, actor Actor) error {
+func (s *Service) FirewallRuleDelete(ctx context.Context, t FirewallTarget, pos int, revision string, actor Actor) error {
 	if pos < 0 {
 		return apperr.Validation("invalid rule position")
 	}
@@ -270,7 +307,14 @@ func (s *Service) FirewallRuleDelete(ctx context.Context, t FirewallTarget, pos 
 	if err != nil {
 		return err
 	}
-	werr := client.DeleteFirewallRule(scope, pos, digest)
+	rules, err := s.liveRules(ctx, client, conn, scope, revision)
+	if err != nil {
+		return err
+	}
+	if pos >= len(rules) {
+		return apperr.NotFound("no rule at this position")
+	}
+	werr := client.DeleteFirewallRule(scope, pos, rules[pos].Digest)
 	details := fmt.Sprintf("connection=%s scope=%s/%s pos=%d", t.ConnectionID, t.Kind, t.Ref, pos)
 	return s.finishFirewallWrite(ctx, actor, "proxmox_firewall_rule_delete", details, client, conn, scope, werr)
 }

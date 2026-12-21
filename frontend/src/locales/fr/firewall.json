@@ -144,6 +144,7 @@
   "hintMacro": "Remplace le protocole et les ports (ex. SSH, HTTPS).",
   "save": "Enregistrer",
   "saveError": "L'écriture de la règle a échoué.",
+  "conflict": "Le pare-feu a changé depuis son chargement. La liste a été rechargée : vérifiez et recommencez.",
   "deleteConfirmTitle": "Supprimer la règle",
   "deleteConfirmMessage": "Supprimer la règle {pos} ({action}) ? Elle est retirée immédiatement du pare-feu Proxmox.",
   "ruleEditableHint": "Modifiable : administrateur uniquement, appliqué immédiatement."

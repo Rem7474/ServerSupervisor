@@ -9,6 +9,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/database"
+	"github.com/serversupervisor/server/internal/proxmoxclient"
 	"github.com/serversupervisor/server/internal/pvefirewall"
 )
 
@@ -116,6 +117,9 @@ func (s *Service) FirewallOverview(ctx context.Context, connID string) ([]Firewa
 // nil when the scope could not be read.
 type FirewallScopeDetail struct {
 	FirewallScopeStatus
+	// Revision identifies the configuration served. A write sends it back so
+	// that it is refused when the firewall changed since.
+	Revision string                `json:"revision,omitempty"`
 	Snapshot *pvefirewall.Snapshot `json:"snapshot,omitempty"`
 }
 
@@ -139,11 +143,24 @@ func (s *Service) FirewallScope(ctx context.Context, connID, kind, ref string) (
 			on := sc.Snap.Options != nil && sc.Snap.Options.Enable != nil && *sc.Snap.Options.Enable == 1
 			d.Enabled = &on
 			snap := sc.Snap
+			numberRules(snap.Rules)
+			for _, g := range snap.Groups {
+				numberRules(g.Rules)
+			}
 			d.Snapshot = &snap
+			d.Revision = rows[i].Hash
 		}
 		return d, nil
 	}
 	return nil, apperr.NotFound("firewall scope not found")
+}
+
+// numberRules restores the positions that the stored form leaves at zero: the
+// list is in evaluation order and PVE addresses a rule by its index in it.
+func numberRules(rules []proxmoxclient.PVEFirewallRule) {
+	for i := range rules {
+		rules[i].Pos = proxmoxclient.FlexInt(i)
+	}
 }
 
 // FirewallChanges returns the recent change history of a connection.

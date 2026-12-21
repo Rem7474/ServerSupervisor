@@ -69,6 +69,8 @@ export interface PveFirewallSnapshot {
 
 export interface PveFirewallScopeDetail extends PveFirewallScopeStatus {
   snapshot?: PveFirewallSnapshot
+  /** Identifies the configuration served; sent back with every write. */
+  revision?: string
 }
 
 export interface PveFirewallEvaluation {
@@ -103,4 +105,6 @@ export interface PveFirewallRuleInput {
   pos?: number
   /** Update: move the rule to this position. */
   move_to?: number
+  /** Revision of the scope the edit was made on; required to update or delete. */
+  revision?: string
 }
