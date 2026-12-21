@@ -1,6 +1,6 @@
 {
   "title": "Proxmox firewall",
-  "subtitle": "Findings, rules and configuration of the Proxmox VE firewall, read-only.",
+  "subtitle": "Findings, rules and configuration of the Proxmox VE firewall.",
   "loadError": "Could not load the Proxmox firewall",
   "scopeLoadError": "Could not load this scope's configuration",
   "tabs": {

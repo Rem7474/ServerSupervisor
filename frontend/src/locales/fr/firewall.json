@@ -1,6 +1,6 @@
 {
   "title": "Pare-feu Proxmox",
-  "subtitle": "Constats, règles et configuration du pare-feu Proxmox VE, en lecture seule.",
+  "subtitle": "Constats, règles et configuration du pare-feu Proxmox VE.",
   "loadError": "Impossible de charger le pare-feu Proxmox",
   "scopeLoadError": "Impossible de charger la configuration de cette portée",
   "tabs": {
