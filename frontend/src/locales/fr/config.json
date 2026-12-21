@@ -66,6 +66,10 @@
     "noResults": "Aucun paramètre de configuration ne correspond à votre recherche."
   },
   "params": {
+    "EXPOSURE_DOCKER_MIN_MAJOR": {
+      "label": "Version majeure minimale de Docker",
+      "description": "Un hôte dont le moteur Docker est d'une version majeure inférieure reçoit un constat d'exposition. 0 désactive la règle."
+    },
     "SERVER_PORT": {
       "label": "Port d'écoute du serveur",
       "description": "Port TCP sur lequel le serveur écoute les requêtes HTTP."

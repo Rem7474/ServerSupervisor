@@ -33,6 +33,7 @@ type HostListener struct {
 type DockerDaemonExposure struct {
 	TCPHosts  []string `json:"tcp_hosts"`
 	TLSVerify bool     `json:"tls_verify"`
+	Version   string   `json:"version,omitempty"` // engine version reported by the daemon
 }
 
 // SSHDExposure is the effective sshd policy reported by `sshd -T`.

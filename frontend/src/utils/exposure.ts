@@ -24,6 +24,7 @@ export function evidenceSummary(f: ExposureFinding): string {
   if (typeof ev.listener === 'string' && ev.listener) parts.push(ev.listener)
   if (Array.isArray(ev.tcp_hosts) && ev.tcp_hosts.length) parts.push(ev.tcp_hosts.join(', '))
   if (typeof ev.permit_root_login === 'string' && ev.permit_root_login) parts.push(`PermitRootLogin ${ev.permit_root_login}`)
+  if (typeof ev.version === 'string' && ev.version) parts.push(`Docker ${ev.version} < ${ev.min_major}`)
   return parts.join(' · ')
 }
 

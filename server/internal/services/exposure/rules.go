@@ -19,11 +19,13 @@ const (
 	RuleSSHPasswordAuth      = "ssh_password_auth"
 	RuleSSHRootPassword      = "ssh_root_password"
 	RuleNewListener          = "new_listener"
+	RuleDockerEngineEOL      = "docker_engine_eol"
 )
 
 const (
 	dockerAPIPlainPort        = 2375
 	dockerAPISubject          = "docker-api"
+	dockerEngineSubject       = "docker-engine"
 	scopeAny                  = "any"
 	protoTCP                  = "tcp"
 	sourceListener            = "listener"
@@ -67,6 +69,9 @@ type EvalInput struct {
 	// OpenNewListener holds the subjects of currently-open new_listener
 	// findings: they stay open while their port is still listening.
 	OpenNewListener []string
+	// DockerMinMajor is the oldest engine major version still considered
+	// maintained; 0 disables docker_engine_eol.
+	DockerMinMajor int
 }
 
 // Evaluate returns the findings that are true right now.
@@ -109,6 +114,15 @@ func Evaluate(in EvalInput) []database.ExposureFindingInput {
 			RuleKey: RuleDockerAPIPlainTCP, Subject: dockerAPISubject,
 			Severity: models.ExposureSeverityCritical, Evidence: dockerEvidence,
 		})
+	}
+
+	if d := r.DockerDaemon; d != nil {
+		if major, ok := engineMajor(d.Version); ok && major < in.DockerMinMajor {
+			out = append(out, database.ExposureFindingInput{
+				RuleKey: RuleDockerEngineEOL, Subject: dockerEngineSubject, Severity: models.ExposureSeverityMedium,
+				Evidence: map[string]any{"version": d.Version, "min_major": in.DockerMinMajor},
+			})
+		}
 	}
 
 	seen := map[string]bool{}
@@ -208,6 +222,14 @@ func newListenerFindings(in EvalInput, current map[string]models.HostListener) [
 		})
 	}
 	return out
+}
+
+// engineMajor reads the major number of a Docker version ("29.1.3",
+// "20.10.24+dfsg1"); ok is false for an empty or unrecognised string.
+func engineMajor(version string) (int, bool) {
+	head, _, _ := strings.Cut(version, ".")
+	major, err := strconv.Atoi(head)
+	return major, err == nil && major > 0
 }
 
 func isAnyAddr(ip string) bool {

@@ -289,7 +289,8 @@
       "tcp_hosts": [
         "contract"
       ],
-      "tls_verify": true
+      "tls_verify": true,
+      "version": "contract"
     },
     "sshd": {
       "password_auth": true,

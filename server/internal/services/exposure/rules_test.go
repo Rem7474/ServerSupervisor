@@ -172,6 +172,35 @@ func TestEvaluate_NilReport(t *testing.T) {
 	}
 }
 
+func TestEvaluate_DockerEngineEOL(t *testing.T) {
+	cases := []struct {
+		version  string
+		minMajor int
+		want     bool
+	}{
+		{"28.5.2", 29, true},
+		{"20.10.24+dfsg1", 29, true},
+		{"29.1.0", 29, false},
+		{"30.0.0", 29, false},
+		{"28.5.2", 0, false}, // disabled
+		{"", 29, false},      // old agent or silent daemon
+		{"dev", 29, false},
+	}
+	for _, c := range cases {
+		got := Evaluate(EvalInput{
+			Report:         &models.ExposureReport{DockerDaemon: &models.DockerDaemonExposure{Version: c.version}},
+			DockerMinMajor: c.minMajor,
+		})
+		f := find(got, RuleDockerEngineEOL, dockerEngineSubject)
+		if (f != nil) != c.want {
+			t.Errorf("version %q min %d: findings %+v", c.version, c.minMajor, got)
+		}
+		if f != nil && (f.Severity != models.ExposureSeverityMedium || f.Evidence["version"] != c.version) {
+			t.Errorf("finding = %+v", f)
+		}
+	}
+}
+
 func TestParsePublishedPorts(t *testing.T) {
 	got := ParsePublishedPorts("0.0.0.0:8080->80/tcp, :::5353->53/udp, 443/tcp, 127.0.0.1:9000->9000/tcp", "c")
 	want := []PublishedPort{

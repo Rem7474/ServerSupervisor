@@ -61,7 +61,8 @@
     "admin_ui_exposed": "Interface d'administration exposée",
     "ssh_password_auth": "SSH : authentification par mot de passe activée",
     "ssh_root_password": "SSH : connexion root par mot de passe autorisée",
-    "new_listener": "Nouveau socket en écoute"
+    "new_listener": "Nouveau socket en écoute",
+    "docker_engine_eol": "Moteur Docker d'une version qui n'est plus maintenue"
   },
   "pveFirewall": {
     "denied": "Filtré par le pare-feu Proxmox (sévérité réduite)",

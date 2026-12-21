@@ -1181,6 +1181,7 @@ export interface HostListener {
 export interface DockerDaemonExposure {
   tcp_hosts: string[];
   tls_verify: boolean;
+  version?: string; // engine version reported by the daemon
 }
 /**
  * SSHDExposure is the effective sshd policy reported by `sshd -T`.

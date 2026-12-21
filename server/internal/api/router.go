@@ -166,6 +166,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	backupH := handlers.NewBackupHandler(backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc), db)
 	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
 	exposureH.Service().SetFirewallResolver(exposuresvc.NewPVEFirewallResolver(db))
+	exposureH.Service().SetDockerMinMajor(func() int { return cfg.ExposureDockerMinMajor })
 	agentH.SetExposureIngestor(exposureH.Service())
 	var logsH *handlers.LogsHandler
 	if cfg.LogsEnabled {

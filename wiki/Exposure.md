@@ -35,7 +35,12 @@ depuis le rapport Docker (utile avec `userland-proxy=false`, où aucun `docker-p
 | `ssh_root_password` | `permitrootlogin yes` | élevée |
 | `admin_ui_exposed` | 8006, 8007, 9000, 9443 ou 81 (TCP) sur `any` | moyenne |
 | `ssh_password_auth` | `passwordauthentication yes` | moyenne |
+| `docker_engine_eol` | version majeure du moteur Docker sous `EXPOSURE_DOCKER_MIN_MAJOR` (29 par défaut, 0 désactive) | moyenne |
 | `new_listener` | port `any` absent du dernier état connu (le premier rapport d'un hôte n'en génère aucun) | faible |
+
+La version du moteur vient du démon lui-même. Un paquet de distribution (`docker.io` de Debian
+ou d'Ubuntu) reçoit des correctifs sans changer de version majeure : acquittez le constat ou
+abaissez le seuil. La règle demande un agent qui remonte la version.
 
 Un constat se résout automatiquement quand sa condition disparaît, et se rouvre (comme neuf)
 si elle revient. Seule la portée `any` compte : un service lié à `127.0.0.1` n'est jamais signalé.

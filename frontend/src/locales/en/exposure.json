@@ -61,7 +61,8 @@
     "admin_ui_exposed": "Admin interface exposed",
     "ssh_password_auth": "SSH: password authentication enabled",
     "ssh_root_password": "SSH: root login with password allowed",
-    "new_listener": "New listening socket"
+    "new_listener": "New listening socket",
+    "docker_engine_eol": "Docker Engine version no longer maintained"
   },
   "pveFirewall": {
     "denied": "Filtered by the Proxmox firewall (severity lowered)",

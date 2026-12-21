@@ -45,6 +45,7 @@ type Listener struct {
 type DockerDaemonExposure struct {
 	TCPHosts  []string `json:"tcp_hosts"`
 	TLSVerify bool     `json:"tls_verify"`
+	Version   string   `json:"version,omitempty"` // engine version, "" when the daemon did not answer
 }
 
 // SSHDExposure is the effective sshd policy (`sshd -T`).
@@ -232,7 +233,21 @@ func collectDockerDaemonExposure(ctx context.Context) *DockerDaemonExposure {
 	if !found {
 		return nil
 	}
-	return &DockerDaemonExposure{TCPHosts: dedupStrings(hosts), TLSVerify: tlsVerify}
+	return &DockerDaemonExposure{TCPHosts: dedupStrings(hosts), TLSVerify: tlsVerify, Version: dockerEngineVersion(ctx)}
+}
+
+// dockerEngineVersion asks the daemon for its version; a variable so tests run
+// without one.
+var dockerEngineVersion = func(ctx context.Context) string {
+	client, err := newDockerClient()
+	if err != nil {
+		return ""
+	}
+	env, err := client.VersionWithContext(ctx)
+	if err != nil {
+		return ""
+	}
+	return env.Get("Version")
 }
 
 func parseDaemonJSON(data []byte) (tcpHosts []string, tlsVerify bool) {
