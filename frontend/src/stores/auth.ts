@@ -47,6 +47,8 @@ function readStoredAccess(): AccountAccess | null {
 // The service worker keeps API answers for offline use: the next account on
 // this device must not find them.
 function clearRuntimeCaches(): void {
+  // The worker also drops the answers still on their way.
+  navigator.serviceWorker?.controller?.postMessage({ type: 'SIGN_OUT' })
   if (!('caches' in window)) return
   void caches.keys().then((names) =>
     Promise.all(names.filter((name) => name.includes('-runtime')).map((name) => caches.delete(name)))
