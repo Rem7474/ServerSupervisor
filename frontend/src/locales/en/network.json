@@ -231,5 +231,6 @@
   "activeFilterBadge": "Active filter",
   "noNetworkNodeDetectedTitle": "No network node detected",
   "addHostsHint": "Add hosts or configure your topology to see the diagram.",
-  "graphRenderErrorTitle": "Error while rendering the network graph"
+  "graphRenderErrorTitle": "Error while rendering the network graph",
+  "configLoadError": "The saved configuration could not be read. Your changes will not be saved until it loads."
 }

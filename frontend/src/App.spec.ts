@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createRouter, createMemoryHistory } from 'vue-router'
-import { ref } from 'vue'
+import { createRouter, createMemoryHistory, useRoute } from 'vue-router'
+import { h, ref } from 'vue'
 
 const { logout, unsubscribePush } = vi.hoisted(() => ({
   logout: vi.fn().mockResolvedValue(undefined),
   unsubscribePush: vi.fn().mockResolvedValue(undefined),
 }))
+
+const attention = vi.hoisted(() => ({ enabled: (() => true) as () => boolean }))
 
 vi.mock('./api', () => ({
   default: { logout, unsubscribePush },
@@ -20,7 +22,10 @@ vi.mock('./composables/useCommandPalette', () => ({
   useCommandPalette: () => ({ isOpen: ref(false), toggle: vi.fn() }),
 }))
 vi.mock('./composables/useAttentionCenter', () => ({
-  useAttentionCenter: () => ({ items: ref([]) }),
+  useAttentionCenter: (options: { enabled: () => boolean }) => {
+    attention.enabled = options.enabled
+    return { items: ref([]) }
+  },
 }))
 
 import App from './App.vue'
@@ -44,6 +49,7 @@ function mountApp() {
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/account', component: { template: '<div />' } },
+      { path: '/hosts/:id', component: { setup: () => ({ id: useRoute().params.id as string }), render(this: { id: string }) { return h('div', { class: 'host-page' }, this.id) } } },
       { path: '/alerts', component: { template: '<div />' } },
       { path: '/audit', component: { template: '<div />' } },
       { path: '/login', component: { template: '<div />' } },
@@ -302,7 +308,40 @@ describe('App.vue — app-resume debounce', () => {
   })
 })
 
+describe('App.vue — changing entity', () => {
+  it('rebuilds a detail page for another id, and keeps it for a tab change', async () => {
+    const { wrapper, router } = mountApp()
+    await router.push('/hosts/a?tab=overview')
+    await flushPromises()
+    expect(wrapper.find('.host-page').text()).toBe('a')
+    const before = wrapper.find('.host-page').element
+
+    await router.push('/hosts/a?tab=docker')
+    await flushPromises()
+    expect(wrapper.find('.host-page').element).toBe(before)
+
+    await router.push('/hosts/b?tab=docker')
+    await flushPromises()
+    expect(wrapper.find('.host-page').text()).toBe('b')
+    wrapper.unmount()
+  })
+})
+
 describe('App.vue — standalone pages', () => {
+  it('never mounts the shell while the address of a standalone page resolves', async () => {
+    window.history.replaceState({}, '', '/status')
+    const { wrapper, router } = mountApp()
+    expect(wrapper.find('aside.navbar-vertical').exists()).toBe(false)
+    expect(attention.enabled()).toBe(false)
+
+    window.history.replaceState({}, '', '/')
+    await router.push('/')
+    await flushPromises()
+    expect(wrapper.find('aside.navbar-vertical').exists()).toBe(true)
+    expect(attention.enabled()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('renders a standalone route without the app shell, even when signed in', async () => {
     const { wrapper, router } = mountApp()
     await router.push('/')
