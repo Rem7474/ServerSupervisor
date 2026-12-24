@@ -162,13 +162,13 @@
 import { onMounted, reactive, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconArrowRight, IconCircleCheck, IconMinus, IconPlus } from '@tabler/icons-vue'
-import EmptyState from '../EmptyState.vue'
-import LoadingSkeleton from '../LoadingSkeleton.vue'
-import { CHANGE_PERIODS, useInventoryChanges, type ChangeGroup } from '../../composables/useInventoryChanges'
-import { useInventoryText } from '../../composables/useInventoryText'
-import type { InventoryChange, InventoryTarget } from '../../types/generated'
-import { formatDateLong, formatTime } from '../../utils/formatters'
-import { changeValues } from '../../utils/inventory'
+import EmptyState from '../../../components/EmptyState.vue'
+import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import { CHANGE_PERIODS, useInventoryChanges, type ChangeGroup } from '../lib/useInventoryChanges'
+import { useInventoryText } from '../lib/useInventoryText'
+import type { InventoryChange, InventoryTarget } from '../../../types/generated'
+import { formatDateLong, formatTime } from '../../../utils/formatters'
+import { changeValues } from '../lib/inventory'
 
 // A weekly upgrade touches hundreds of packages: each machine shows a few first.
 const COLLAPSED = 8

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { InventoryChange, InventoryComponent, InventorySection, InventoryTarget } from '../types/generated'
+import type { InventoryChange, InventoryComponent, InventorySection, InventoryTarget } from '../../../types/generated'
 import { asInventoryStatus, changeValues, imageReference, sectionCount, sortSections, sortTargets, targetRoute } from './inventory'
 
 function target(o: Partial<InventoryTarget> = {}): InventoryTarget {

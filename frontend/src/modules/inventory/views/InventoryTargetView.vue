@@ -27,7 +27,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { IconArrowLeft } from '@tabler/icons-vue'
-import InventoryTargetPanel from '../components/inventory/InventoryTargetPanel.vue'
+import InventoryTargetPanel from '../components/InventoryTargetPanel.vue'
 
 const { t } = useI18n()
 const route = useRoute()

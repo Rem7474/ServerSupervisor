@@ -1,11 +1,11 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../api'
-import { getApiErrorMessage, isApiAbort } from '../api/client'
-import type { InventoryTarget } from '../types/generated'
-import { INVENTORY_STATUSES, asInventoryStatus, sortTargets, type InventoryStatus } from '../utils/inventory'
-import { useAbortSignal } from './useAbortSignal'
-import { useAutoRefresh } from './useAutoRefresh'
+import { inventoryApi as api } from '../api'
+import { getApiErrorMessage, isApiAbort } from '../../../api/client'
+import type { InventoryTarget } from '../../../types/generated'
+import { INVENTORY_STATUSES, asInventoryStatus, sortTargets, type InventoryStatus } from './inventory'
+import { useAbortSignal } from '../../../composables/useAbortSignal'
+import { useAutoRefresh } from '../../../composables/useAutoRefresh'
 
 export const INVENTORY_REFRESH_SEC = 60
 

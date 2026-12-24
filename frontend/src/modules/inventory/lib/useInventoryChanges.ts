@@ -1,10 +1,10 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../api'
-import { getApiErrorMessage, isApiAbort } from '../api/client'
-import type { InventoryChange } from '../types/generated'
-import dayjs from '../utils/dayjs'
-import { useAbortSignal } from './useAbortSignal'
+import { inventoryApi as api } from '../api'
+import { getApiErrorMessage, isApiAbort } from '../../../api/client'
+import type { InventoryChange } from '../../../types/generated'
+import dayjs from '../../../utils/dayjs'
+import { useAbortSignal } from '../../../composables/useAbortSignal'
 
 export const CHANGE_PERIODS = [7, 30, 90] as const
 const PAGE = 200

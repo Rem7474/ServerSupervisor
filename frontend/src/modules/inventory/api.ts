@@ -1,7 +1,7 @@
-import { api } from './client'
+import { api } from '../../api/client'
 import type {
   InventoryAgent, InventoryChangePage, InventoryPage, InventoryTarget, InventoryTokenCreated,
-} from '../types/generated'
+} from '../../types/generated'
 
 export interface InventoryComponentQuery {
   kind?: string

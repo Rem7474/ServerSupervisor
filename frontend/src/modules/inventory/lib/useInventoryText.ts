@@ -1,7 +1,7 @@
 import { useI18n } from 'vue-i18n'
-import type { InventoryTarget } from '../types/generated'
-import { asInventoryStatus } from '../utils/inventory'
-import { formatRelativeTime } from './useDateFormatter'
+import type { InventoryTarget } from '../../../types/generated'
+import { asInventoryStatus } from './inventory'
+import { formatRelativeTime } from '../../../composables/useDateFormatter'
 
 /** Sentences explaining the state of a reading, shared by the overview and a machine's page. */
 export function useInventoryText() {

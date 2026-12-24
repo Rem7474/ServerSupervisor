@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { setLocale } from '../../i18n'
-import type { InventoryComponent, InventorySection } from '../../types/generated'
+import { setLocale } from '../../../i18n'
+import type { InventoryComponent, InventorySection } from '../../../types/generated'
 
 const api = vi.hoisted(() => ({ getInventoryTarget: vi.fn(), getInventoryComponents: vi.fn() }))
-vi.mock('../../api', () => ({ default: api }))
+vi.mock('../api', () => ({ inventoryApi: api }))
 
 import InventoryTargetPanel from './InventoryTargetPanel.vue'
 

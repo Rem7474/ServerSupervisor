@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import {
   IconAlertTriangle, IconCircleCheck, IconClockExclamation, IconPlugConnectedX, IconQuestionMark,
 } from '@tabler/icons-vue'
-import type { InventoryChange, InventoryComponent, InventorySection, InventoryTarget } from '../types/generated'
+import type { InventoryChange, InventoryComponent, InventorySection, InventoryTarget } from '../../../types/generated'
 
 export type InventoryStatus = 'silent' | 'stale' | 'incomplete' | 'never' | 'current'
 
