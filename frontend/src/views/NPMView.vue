@@ -88,8 +88,8 @@
       >
         <EmptyState
           :title="t('npm.noProxyHostFoundTitle')"
-          :subtitle="t('npm.configureNpmConnectionHint')"
-          :cta-label="t('npm.settingsIntegrationsLink')"
+          :subtitle="can('settings.manage') ? t('npm.configureNpmConnectionHint') : ''"
+          :cta-label="can('settings.manage') ? t('npm.settingsIntegrationsLink') : ''"
           cta-to="/settings?tab=integrations"
         />
       </div>

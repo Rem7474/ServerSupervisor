@@ -47,6 +47,16 @@ describe('NPMView', () => {
     expect(wrapper.text()).toContain('Paramètres → Intégrations')
   })
 
+  it('does not send an account to settings it cannot open', async () => {
+    signIn('viewer')
+    const wrapper = mount(NPMView, mountOpts)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucun proxy host trouvé')
+    expect(wrapper.text()).not.toContain('Configurez une connexion NPM')
+    expect(wrapper.find('a[href^="/settings"]').exists()).toBe(false)
+  })
+
   it('renders the translated table headers and expiring-certificate banner', async () => {
     listAllProxyHosts.mockResolvedValue({
       data: { proxy_hosts: [host({ ssl_certificate_id: 'c1', ssl_days_remaining: 5 })] },
