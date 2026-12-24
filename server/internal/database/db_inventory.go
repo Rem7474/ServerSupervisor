@@ -78,7 +78,8 @@ func (db *DB) EnsureProxmoxInventoryTarget(ctx context.Context, id, nodeID, name
 	return err
 }
 
-const inventoryAgentColumns = `
+// inventoryAgentsQuery reads one agent by id, or every agent when $1 is NULL.
+const inventoryAgentsQuery = `
 	SELECT t.id, t.kind, COALESCE(h.name, t.name), t.agent_version, t.enroll_blocked,
 	       COALESCE(k.prefix, ''), k.created_at, u.last_used_at, COALESCE(u.last_used_ip, '')
 	FROM inventory_targets t
@@ -87,12 +88,9 @@ const inventoryAgentColumns = `
 	LEFT JOIN LATERAL (
 		SELECT last_used_at, last_used_ip FROM inventory_tokens
 		WHERE target_id = t.id AND last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT 1
-	) u ON TRUE`
-
-const (
-	inventoryAgentByIDQuery = inventoryAgentColumns + ` WHERE t.id = $1`
-	inventoryAgentsQuery    = inventoryAgentColumns + ` WHERE t.kind <> 'proxmox_node' ORDER BY lower(COALESCE(h.name, t.name)), t.id`
-)
+	) u ON TRUE
+	WHERE t.id = $1 OR ($1::varchar IS NULL AND t.kind <> 'proxmox_node')
+	ORDER BY lower(COALESCE(h.name, t.name)), t.id`
 
 func scanInventoryAgent(row interface{ Scan(...any) error }) (models.InventoryAgent, error) {
 	var a models.InventoryAgent
@@ -102,7 +100,7 @@ func scanInventoryAgent(row interface{ Scan(...any) error }) (models.InventoryAg
 
 // GetInventoryAgent returns sql.ErrNoRows for an unknown target.
 func (db *DB) GetInventoryAgent(ctx context.Context, targetID string) (*models.InventoryAgent, error) {
-	a, err := scanInventoryAgent(db.conn.QueryRowContext(ctx, inventoryAgentByIDQuery, targetID))
+	a, err := scanInventoryAgent(db.conn.QueryRowContext(ctx, inventoryAgentsQuery, targetID))
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +108,7 @@ func (db *DB) GetInventoryAgent(ctx context.Context, targetID string) (*models.I
 }
 
 func (db *DB) ListInventoryAgents(ctx context.Context) ([]models.InventoryAgent, error) {
-	rows, err := db.conn.QueryContext(ctx, inventoryAgentsQuery)
+	rows, err := db.conn.QueryContext(ctx, inventoryAgentsQuery, nil)
 	if err != nil {
 		return nil, err
 	}
