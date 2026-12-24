@@ -8,6 +8,10 @@ Scoped guidance for the Go collector/agent. Read the root [CLAUDE.md](../CLAUDE.
 
 Custom task commands run as argv arrays via `exec.CommandContext`, never through a shell — don't change this to string-based shell execution.
 
+The server may add variables to a task only under `SS_*` names (`validateTaskEnv`): `BASH_ENV`, `LD_PRELOAD` or `PATH` would change what the declared command runs. Compose working directories come from the host's own Docker labels (`composeWorkingDir`), never from the payload.
+
+Captured output goes through `internal/boundedbuf` (beginning and end kept, 2 MiB) and live output through `boundedStream` (8 MiB): don't accumulate a command's output in a `strings.Builder`.
+
 ## Dispatcher & concurrency
 
 - `internal/dispatcher/dispatcher.go`: one mutex (`aptMu`) serializes every `apt` command (dpkg doesn't support concurrent invocations); a 4-slot semaphore bounds everything else; every command has a 45-minute absolute timeout (`maxCmdDuration`), with one deliberate exception: `module=restic action=run_backup` gets a 24h safety ceiling instead (`resticBackupMaxDuration`, see `cmdTimeout`), because a large backup can legitimately run far longer than 45 minutes as long as it keeps progressing. The real cutoff for a stuck restic backup is an idle-timeout watchdog inside `collector.RunResticBackupWithProgress` (shared with apt's `runCommandWithStreaming`/`aptCommandIdleTimeout` pattern), not a fixed duration — don't copy the 24h exception to another module without the same idle-watchdog justification.
@@ -43,7 +47,7 @@ Fail-open by design: rotation, truncation, a missing/corrupt cursor file all deg
 
 ## Smaller packages
 
-Listed so they aren't rediscovered as undocumented: `internal/agentws` (the optional WebSocket client for `/api/agent/ws` — receives only `{"type":"poll_now"}`, never command content; toggle with `disable_ws_push`), `internal/security` (the single authoritative list of "this key name holds a secret" patterns, shared by env-var filtering and YAML redaction — add to that list, don't grow a second one), `internal/logging` (slog setup, text-for-journald by default).
+Listed so they aren't rediscovered as undocumented: `internal/agentws` (the optional WebSocket client for `/api/agent/ws` — receives only `{"type":"poll_now"}`, never command content; toggle with `disable_ws_push`), `internal/security` (the single authoritative list of "this key name holds a secret" patterns, shared by env-var filtering and YAML redaction — and `MaskText`, the shapes of secrets inside a value, shared with log masking; add to those lists, don't grow a second one), `internal/logging` (slog setup, text-for-journald by default).
 
 ## Protocol contract with the server
 

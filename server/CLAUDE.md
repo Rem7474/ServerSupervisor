@@ -22,6 +22,12 @@ A user-facing error also carries a catalog key: `apperr.Validation("...").I18n(a
 
 Never start a bare `go func(){...}()`. Use `internal/safego` (`safego.Go`, `.Recover`, `.RecoverErr`) instead — Go has no way for one goroutine to recover another's panic, so an unprotected goroutine takes down the entire process, not just itself. Use `RecoverErr` specifically when the goroutine reports back over a channel another goroutine is blocked reading (e.g. a fan-out joined via `select` on N channels) — a bare `Recover` would just log and leave that reader blocked forever.
 
+## Request hardening
+
+- The client IP is `c.ClientIP()`, never a header read by hand: `configureTrustedProxies` ([client_ip.go](internal/api/client_ip.go)) is the only place that decides when `X-Forwarded-For` counts.
+- Every body is bounded by `BodyLimitMiddleware` (2 MiB). A route that needs more is listed in `bodyLimits`.
+- `dispatch.ValidatePayload` accepts only `SS_*` names in a command payload's `env`; the agent enforces the same rule.
+
 ## Logging and authorization
 
 - Any user-controlled value passed to `slog` (path, query, client IP, usernames, names…) goes through `logging.Sanitize` — CodeQL's `go/log-injection` gate is blocking.

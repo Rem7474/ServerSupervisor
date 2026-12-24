@@ -66,11 +66,14 @@ import (
 func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, func()) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
+	configureTrustedProxies(r, cfg.TrustedProxyCIDRs)
 	r.Use(gin.Recovery())
 	r.Use(RequestIDMiddleware())
 	r.Use(metrics.Middleware())
 	r.Use(RequestLogger())
 	r.Use(SecurityHeadersMiddleware())
+	r.Use(untrustedProxyWarning(cfg.TrustedProxyCIDRs))
+	r.Use(BodyLimitMiddleware())
 	r.Use(CORSMiddleware(cfg.BaseURL, cfg.AllowedOrigins))
 	// The SPA bundle and the JSON API are both served straight from this
 	// process (registerStaticFiles below, plus every /api route), so without
@@ -96,17 +99,17 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	// ERR_CONTENT_DECODING_FAILED.
 	r.Use(gzip.Gzip(gzip.DefaultCompression))
 
-	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
+	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst)
 	r.Use(RateLimiterMiddleware(ipRateLimiter))
-	agentRateLimiter := NewIPRateLimiter(cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst, cfg.TrustedProxyCIDRs)
+	agentRateLimiter := NewIPRateLimiter(cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst)
 	// Per-API-key token buckets, same rate/burst as the per-IP limiter: a key
 	// shared by several clients behind different IPs stays bounded too.
-	apiKeyRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
+	apiKeyRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst)
 	// Stricter limiter for the unauthenticated public webhook receiver (5 req/s, burst 10).
-	webhookRateLimiter := NewIPRateLimiter(5, 10, cfg.TrustedProxyCIDRs)
+	webhookRateLimiter := NewIPRateLimiter(5, 10)
 	// Unauthenticated public status page (JSON + SPA entry point): 2 req/s,
 	// burst 10, on top of the service's own 30 s cache.
-	statusPageRateLimiter := NewIPRateLimiter(2, 10, cfg.TrustedProxyCIDRs)
+	statusPageRateLimiter := NewIPRateLimiter(2, 10)
 
 	// Instantiate handlers
 	authnService := authnsvc.NewService(db, cfg)

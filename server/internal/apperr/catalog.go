@@ -125,6 +125,8 @@ const (
 	CodeScheduledTaskModuleInvalid    = "SCHEDULED_TASK_MODULE_INVALID"
 	CodeScheduledTaskActionRequired   = "SCHEDULED_TASK_ACTION_REQUIRED"
 	CodeScheduledTaskCronInvalid      = "SCHEDULED_TASK_CRON_INVALID"
+	CodeCommandPayloadInvalid         = "COMMAND_PAYLOAD_INVALID"
+	CodeCommandEnvNameInvalid         = "COMMAND_ENV_NAME_INVALID"
 	CodeProxmoxLinkStatusInvalid      = "PROXMOX_LINK_STATUS_INVALID"
 	CodeProxmoxMetricsSourceInvalid   = "PROXMOX_METRICS_SOURCE_INVALID"
 	CodeProxmoxConsoleQemuUnsupported = "PROXMOX_CONSOLE_QEMU_UNSUPPORTED"
@@ -384,6 +386,8 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeScheduledTaskModuleInvalid:    {"en": "invalid module: {module}", "fr": "module invalide : {module}"},
 	CodeScheduledTaskActionRequired:   {"en": "action is required", "fr": "action requise"},
 	CodeScheduledTaskCronInvalid:      {"en": "invalid cron expression: {reason}", "fr": "expression cron invalide : {reason}"},
+	CodeCommandPayloadInvalid:         {"en": "invalid parameters: a JSON object is expected", "fr": "paramètres invalides : un objet JSON est attendu"},
+	CodeCommandEnvNameInvalid:         {"en": "variable names must start with SS_ and use only capitals, digits and underscores", "fr": "les noms de variables doivent commencer par SS_ et n'utiliser que des majuscules, des chiffres et des tirets bas"},
 	CodeProxmoxLinkStatusInvalid:      {"en": "invalid status: must be suggested, confirmed or ignored", "fr": "status invalide : doit être suggested, confirmed ou ignored"},
 	CodeProxmoxMetricsSourceInvalid:   {"en": "invalid metrics_source: must be auto, agent or proxmox", "fr": "metrics_source invalide : doit être auto, agent ou proxmox"},
 	CodeProxmoxConsoleQemuUnsupported: {"en": "the terminal console is for LXC containers: use the VNC console for QEMU VMs", "fr": "la console terminal est réservée aux conteneurs LXC : utilisez la console VNC pour les VM QEMU"},

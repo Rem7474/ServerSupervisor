@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,17 +27,15 @@ type IPRateLimiter struct {
 	lastSeen map[string]time.Time
 	rps      rate.Limit
 	burst    int
-	trusted  []*net.IPNet
 	done     chan struct{}
 }
 
-func NewIPRateLimiter(rps int, burst int, trustedProxyCIDRs []string) *IPRateLimiter {
+func NewIPRateLimiter(rps int, burst int) *IPRateLimiter {
 	rl := &IPRateLimiter{
 		limiters: make(map[string]*rate.Limiter),
 		lastSeen: make(map[string]time.Time),
 		rps:      rate.Limit(rps),
 		burst:    burst,
-		trusted:  parseTrustedProxies(trustedProxyCIDRs),
 		done:     make(chan struct{}),
 	}
 
@@ -66,30 +63,6 @@ func NewIPRateLimiter(rps int, burst int, trustedProxyCIDRs []string) *IPRateLim
 // Stop terminates the background cleanup goroutine.
 func (rl *IPRateLimiter) Stop() {
 	close(rl.done)
-}
-
-func (rl *IPRateLimiter) getClientIP(c *gin.Context) string {
-	remoteIP := rl.remoteAddrIP(c)
-	if remoteIP == "" {
-		return c.Request.RemoteAddr
-	}
-
-	if rl.isTrustedProxy(remoteIP) {
-		// Check X-Forwarded-For header first (trusted proxy only)
-		if forwarded := c.Request.Header.Get("X-Forwarded-For"); forwarded != "" {
-			if idx := strings.Index(forwarded, ","); idx > 0 {
-				return strings.TrimSpace(forwarded[:idx])
-			}
-			return strings.TrimSpace(forwarded)
-		}
-
-		// Check X-Real-IP header
-		if realIP := c.Request.Header.Get("X-Real-IP"); realIP != "" {
-			return realIP
-		}
-	}
-
-	return remoteIP
 }
 
 func (rl *IPRateLimiter) Allow(ip string) bool {
@@ -122,58 +95,12 @@ func (rl *IPRateLimiter) cleanup() {
 	}
 }
 
-func (rl *IPRateLimiter) remoteAddrIP(c *gin.Context) string {
-	if host, _, err := net.SplitHostPort(c.Request.RemoteAddr); err == nil {
-		return host
-	}
-	return c.Request.RemoteAddr
-}
-
-func (rl *IPRateLimiter) isTrustedProxy(ip string) bool {
-	parsed := net.ParseIP(ip)
-	if parsed == nil {
-		return false
-	}
-	for _, cidr := range rl.trusted {
-		if cidr.Contains(parsed) {
-			return true
-		}
-	}
-	return false
-}
-
-func parseTrustedProxies(values []string) []*net.IPNet {
-	var nets []*net.IPNet
-	for _, entry := range values {
-		entry = strings.TrimSpace(entry)
-		if entry == "" {
-			continue
-		}
-		if strings.Contains(entry, "/") {
-			_, ipnet, err := net.ParseCIDR(entry)
-			if err != nil {
-				continue
-			}
-			nets = append(nets, ipnet)
-			continue
-		}
-		ip := net.ParseIP(entry)
-		if ip == nil {
-			continue
-		}
-		bits := 32
-		if ip.To4() == nil {
-			bits = 128
-		}
-		nets = append(nets, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
-	}
-	return nets
-}
-
-// RateLimiterMiddleware applies per-IP rate limiting
+// RateLimiterMiddleware applies per-IP rate limiting. The IP is gin's
+// ClientIP, whose trust in forwarding headers is set once by
+// configureTrustedProxies.
 func RateLimiterMiddleware(rl *IPRateLimiter) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		clientIP := rl.getClientIP(c)
+		clientIP := c.ClientIP()
 
 		if !rl.Allow(clientIP) {
 			safePath := strings.ReplaceAll(strings.ReplaceAll(c.Request.URL.Path, "\n", ""), "\r", "")

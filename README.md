@@ -393,7 +393,7 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | `SERVER_PORT` | Port d'écoute | `8080` |
 | `BASE_URL` | URL publique (CORS + WebSocket) | `http://localhost:8080` |
 | `TZ` | Fuseau horaire d'interprétation des expressions cron des Tâches planifiées globales et de calcul de leur prochaine exécution — nom IANA/tzdata (ex: `Europe/Paris`). Laissé à `UTC`, une tâche créée pour "23h00" s'exécute réellement à 23h00 UTC, soit 01h00 le lendemain en UTC+2 | `UTC` |
-| `TRUSTED_PROXIES` | CIDRs des reverse proxies (ex: `172.18.0.0/16`) — utilisés pour la résolution de l'IP cliente | `` |
+| `TRUSTED_PROXIES` | Adresses ou CIDR des reverse proxies (ex : `172.18.0.0/16`). **Obligatoire derrière un proxy** : sans elle, tous les visiteurs partagent l'IP du proxy et cinq échecs de connexion bloquent tout le monde. `X-Forwarded-For` n'est lu que venant de ces adresses | `` |
 | `ALLOWED_ORIGINS` | Origins CORS supplémentaires autorisées (virgule) | `` |
 | `APP_ENV` | `dev`/`development` assouplit la validation stricte des secrets (JWT auto-généré) ; toute autre valeur = production stricte | `production` |
 | `LOG_LEVEL` | Niveau de log (`debug`/`info`/`warn`/`error`) | `info` |

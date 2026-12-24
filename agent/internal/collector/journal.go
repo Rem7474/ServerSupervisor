@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os/exec"
 	"regexp"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
+
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 )
 
 // validServiceName matches valid systemd service names.
@@ -26,6 +28,14 @@ type journalEntry struct {
 }
 
 var priorityLabel = [8]string{"EMERG", "ALERT", "CRIT", "ERR", "WARN", "NOTICE", "INFO", "DEBUG"}
+
+// newLineScanner reads lines of up to 1 MiB: past bufio's default of 64 KiB the
+// scan stops and the command blocks on a full pipe until its timeout.
+func newLineScanner(r io.Reader) *bufio.Scanner {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	return sc
+}
 
 func formatJournalLine(e journalEntry) string {
 	ts := time.Now().UTC()
@@ -79,11 +89,11 @@ func ExecuteJournalctl(serviceName string, chunkCB func(string)) (string, error)
 		return "", fmt.Errorf("failed to start journalctl: %w", err)
 	}
 
-	var builder strings.Builder
+	var builder boundedbuf.Buffer
 	var outMu sync.Mutex
 	emit := func(line string) {
 		outMu.Lock()
-		builder.WriteString(line)
+		_, _ = builder.WriteString(line)
 		outMu.Unlock()
 		if chunkCB != nil {
 			chunkCB(line)
@@ -94,13 +104,13 @@ func ExecuteJournalctl(serviceName string, chunkCB func(string)) (string, error)
 	stderrWg.Add(1)
 	go func() {
 		defer stderrWg.Done()
-		errScanner := bufio.NewScanner(stderr)
+		errScanner := newLineScanner(stderr)
 		for errScanner.Scan() {
 			emit(errScanner.Text() + "\n")
 		}
 	}()
 
-	scanner := bufio.NewScanner(stdout)
+	scanner := newLineScanner(stdout)
 	for scanner.Scan() {
 		var entry journalEntry
 		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {

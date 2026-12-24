@@ -96,6 +96,8 @@
   "SCHEDULED_TASK_MODULE_INVALID": "module invalide : {module}",
   "SCHEDULED_TASK_ACTION_REQUIRED": "action requise",
   "SCHEDULED_TASK_CRON_INVALID": "expression cron invalide : {reason}",
+  "COMMAND_PAYLOAD_INVALID": "paramètres invalides : un objet JSON est attendu",
+  "COMMAND_ENV_NAME_INVALID": "les noms de variables doivent commencer par SS_ et n'utiliser que des majuscules, des chiffres et des tirets bas",
   "PROXMOX_LINK_STATUS_INVALID": "status invalide : doit être suggested, confirmed ou ignored",
   "PROXMOX_METRICS_SOURCE_INVALID": "metrics_source invalide : doit être auto, agent ou proxmox",
   "PROXMOX_CONSOLE_QEMU_UNSUPPORTED": "la console terminal est réservée aux conteneurs LXC : utilisez la console VNC pour les VM QEMU",
