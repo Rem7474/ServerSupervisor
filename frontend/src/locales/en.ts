@@ -20,6 +20,7 @@ import posture from './en/posture.json'
 import logs from './en/logs.json'
 import errors from './en/errors.json'
 import host from './en/host.json'
+import inventory from './en/inventory.json'
 import monitoring from './en/monitoring.json'
 import nav from './en/nav.json'
 import netpolicy from './en/netpolicy.json'
@@ -49,6 +50,7 @@ export default {
   posture,
   logs,
   host,
+  inventory,
   monitoring,
   nav,
   netpolicy,

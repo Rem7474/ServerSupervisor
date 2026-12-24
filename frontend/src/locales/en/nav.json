@@ -12,6 +12,7 @@
       "items": {
         "proxmox": "Proxmox",
         "docker": "Docker",
+        "inventory": "Inventory",
         "updates": "Updates"
       }
     },

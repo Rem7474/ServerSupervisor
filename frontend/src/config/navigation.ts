@@ -5,7 +5,7 @@ import {
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
   IconShield, IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
   IconStack2, IconServer2, IconTopologyStar3, IconBox,
-  IconAdjustments, IconSettings, IconUsers, IconClipboardList,
+  IconAdjustments, IconListDetails, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
 
 export interface NavItem {
@@ -65,6 +65,7 @@ const navigationSections: NavSectionDef[] = [
     items: [
       { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
       { key: 'docker', to: '/docker', icon: IconBrandDocker },
+      { key: 'inventory', to: '/inventory', icon: IconListDetails },
       { key: 'updates', to: '/apt', icon: IconRefresh },
     ],
   },
