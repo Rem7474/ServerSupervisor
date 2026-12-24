@@ -172,6 +172,12 @@ func TestInventory_EndToEnd(t *testing.T) {
 	var pbs models.InventoryTokenCreated
 	_ = json.Unmarshal(w.Body.Bytes(), &pbs)
 	want(do(http.MethodPost, "/api/v1/inventory/agents", viewer, `{"name":"x"}`), http.StatusForbidden, "viewer creates an agent")
+	want(do(http.MethodGet, "/api/v1/inventory/agents", viewer, ""), http.StatusForbidden, "viewer lists agents")
+	var listed []models.InventoryAgent
+	decode(do(http.MethodGet, "/api/v1/inventory/agents", admin, ""), &listed)
+	if len(listed) != 3 || listed[0].Name != "db" || listed[1].Name != "pbs" || listed[2].Name != "web" {
+		t.Fatalf("agents: %+v", listed)
+	}
 	var targets []models.InventoryTarget
 	decode(do(http.MethodGet, "/api/v1/inventory/targets", viewer, ""), &targets)
 	if len(targets) != 3 {
