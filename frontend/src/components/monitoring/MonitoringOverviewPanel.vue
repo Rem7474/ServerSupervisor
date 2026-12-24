@@ -97,7 +97,7 @@
       v-else-if="!visibleRows.length"
       :title="hasActiveFilters ? t('monitoring.noResultsTitle') : t('monitoring.noProbesTitle')"
       :subtitle="hasActiveFilters ? t('monitoring.noResultsSubtitle') : t('monitoring.noProbesSubtitle')"
-      :cta-label="!hasActiveFilters && auth.role === 'admin' ? t('monitoring.newTrackerButton') : ''"
+      :cta-label="!hasActiveFilters && can('monitoring.manage') ? t('monitoring.newTrackerButton') : ''"
       @cta="openCreateProbe"
     />
 
@@ -109,7 +109,7 @@
       :probe-history="probeHistory"
       :checking-probe-id="checkingProbeId"
       :checking-cert-id="checkingCertId"
-      :is-admin="auth.role === 'admin'"
+      :is-admin="can('monitoring.manage')"
       :page="rowPage"
       :total-pages="rowTotalPages"
       :page-size="PAGE_SIZE"
@@ -150,7 +150,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useAuthStore } from '../../stores/auth'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
@@ -159,8 +158,8 @@ import MonitoringKpiStrip from './MonitoringKpiStrip.vue'
 import MonitoringRowsTable from './MonitoringRowsTable.vue'
 import MonitoringTrackerModal from './MonitoringTrackerModal.vue'
 import { useMonitoringOverview } from '../../composables/useMonitoringOverview'
+import { can } from '../../shared/auth'
 
-const auth = useAuthStore()
 const { t } = useI18n()
 
 const {

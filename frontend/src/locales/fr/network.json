@@ -1,4 +1,5 @@
 {
+  "configReadOnly": "Lecture seule : votre compte ne permet pas de modifier cette configuration.",
   "flowsSummaryTitle": "Bande passante trackée",
   "flowsTalkerTitle": "Historique du talker",
   "flowsRangeSevenDays": "7j",

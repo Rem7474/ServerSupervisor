@@ -163,6 +163,9 @@ api.interceptors.response.use(
       auth.logout()
       hardRedirectToLogin()
     } else if (status === 403) {
+      // A refused read says nothing about what the user just did: the screen that
+      // started it handles it. The banner answers a command.
+      if (!isStateChangingMethod(error.config?.method)) return Promise.reject(error)
       emitHttpError(403, i18n.global.t('common.httpForbidden'))
     } else if (status === 502) {
       // apperr.BadGateway: an upstream dependency (Proxmox, a Git provider, …)

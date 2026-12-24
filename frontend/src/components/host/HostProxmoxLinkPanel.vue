@@ -43,7 +43,7 @@
           tone="success"
           compact
         />
-        <template v-if="proxmoxLink.status === 'suggested'">
+        <template v-if="proxmoxLink.status === 'suggested' && canEdit">
           <button
             type="button"
             class="btn btn-sm btn-success"
@@ -65,7 +65,7 @@
 
       <!-- Metrics source selector (shown only when confirmed) -->
       <div
-        v-if="proxmoxLink.status === 'confirmed'"
+        v-if="proxmoxLink.status === 'confirmed' && canEdit"
         class="d-flex align-items-center gap-2 ms-auto"
       >
         <label
@@ -130,7 +130,7 @@
 
   <!-- No link banner + manual link button -->
   <div
-    v-else-if="!proxmoxLink && showLinkButton"
+    v-else-if="!proxmoxLink && showLinkButton && canEdit"
     class="d-flex align-items-center gap-2 mb-3"
   >
     <button
@@ -148,7 +148,7 @@
 
   <!-- Manual link form -->
   <div
-    v-if="showLinkForm"
+    v-if="showLinkForm && canEdit"
     class="card mb-3"
   >
     <div class="card-body">
@@ -215,6 +215,7 @@ import { useI18n } from 'vue-i18n'
 import BadgePill from '../common/BadgePill.vue'
 import { getMetricColorClass } from '../../utils/metricColor'
 import type { HostRecord } from '../../types/hostDetail'
+import { can } from '../../shared/auth'
 
 const uid = useId()
 
@@ -240,6 +241,7 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const canEdit = computed(() => can('proxmox.links'))
 
 // CPU/RAM/disk % for the linked guest's live metrics, colored with the same
 // shared thresholds as the dashboard/Proxmox views (see metricColor.ts) —

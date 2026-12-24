@@ -14,10 +14,18 @@ Gotcha hit repeatedly during that migration: `vue-tsc` flags a template ref (`re
 
 `api/client.ts` holds the shared Axios instance + interceptors (CSRF double-submit, 401 → hard redirect). Endpoints live one file per domain (`api/auth.ts`, `api/hosts.ts`, `api/npm.ts`, `api/uptime.ts`, ...). `api/index.ts` is a thin barrel that spreads them into one default export — **add new endpoints to the domain module, never to `index.ts`.** Views/composables should go through a composable, not call `api` directly, for anything beyond the one tracked exception above.
 
+## Rights
+
+- The server decides what an account may do and sends it with the profile (`access`). Ask `can('<action>', { hostId })` from `shared/auth`; never test a role (`local/no-role-check` fails the lint). Pass `hostId` for an action carried out on one host: an account may be limited to some hosts.
+- Hide a control, a link or a tab the account cannot use, and do not start a read it is refused: browsing as a viewer or an operator produces no 403 (`e2e/routes.e2e.ts`, `e2e/rights.e2e.ts`).
+- A page reserved to some accounts carries `meta.action`; the router then shows "Accès refusé" at the same address.
+- A new right is declared in `server/internal/authz/actions.go` and in `shared/auth/actions.ts` (a spec compares both).
+- In a spec, `signIn('viewer')` from `shared/auth/testing` gives the rights the server gives that role.
+
 ## Stores (Pinia)
 
 Four stores, each with a `stores/*.spec.ts` — update the matching spec when you change one, and think twice before adding a fifth:
-- `auth` — identity only.
+- `auth` — identity and the rights sent by the server (read them through `can()`).
 - `hosts` — the host list (REST, TTL cache), consumed by several places (navbar, bot, scheduled tasks, traffic, alerts).
 - `dashboard` — WS-driven live dashboard state. Its host up/down state is a `computed` sourced from `hosts`, **not** an independent copy — the two used to disagree on-screen (navbar badge vs. dashboard KPIs) because each tracked host status separately. Don't reintroduce a second copy of state `hosts` already owns.
 - `alertRules` — TTL cache.

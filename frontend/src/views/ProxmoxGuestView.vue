@@ -73,7 +73,7 @@
           </div>
         </div>
         <div
-          v-if="auth.isAdmin"
+          v-if="can('proxmox.guests')"
           class="d-flex gap-2"
         >
           <span
@@ -384,15 +384,14 @@ import EmptyState from '../components/EmptyState.vue'
 import PveFirewallScopeCard from '../components/security/firewall/PveFirewallScopeCard.vue'
 import GuestExposureCard from '../components/proxmox/GuestExposureCard.vue'
 import GuestLinkCell from '../components/proxmox/GuestLinkCell.vue'
-import { useAuthStore } from '../stores/auth'
 import { useProxmoxGuest } from '../composables/useProxmoxGuest'
 import { getEntityStateClass, getEntityStateLabel } from '../utils/statusClasses'
 import { getMetricColorClass } from '../utils/metricColor'
 import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
 import { formatUptime, formatBytes as formatBytesShared } from '../utils/formatters'
+import { can } from '../shared/auth'
 
 const router = useRouter()
-const auth = useAuthStore()
 const { t } = useI18n()
 
 const {

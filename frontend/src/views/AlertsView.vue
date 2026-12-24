@@ -22,7 +22,7 @@
         </div>
         <div class="col-auto ms-auto d-flex gap-2">
           <button
-            v-if="alertsTab === 'rules' && auth.isAdmin"
+            v-if="alertsTab === 'rules' && can('alerts.manage')"
             type="button"
             class="btn btn-primary btn-sm"
             @click="startAddAlert"
@@ -34,7 +34,7 @@
             {{ t('alerts.newAlertButton') }}
           </button>
           <button
-            v-else-if="alertsTab === 'templates' && auth.isAdmin"
+            v-else-if="alertsTab === 'templates' && can('alerts.manage')"
             type="button"
             class="btn btn-primary btn-sm"
             @click="startAddTemplate"
@@ -68,7 +68,7 @@
           :incidents="incidents"
           :loading="incidentsLoading"
           :error="incidentsError"
-          :is-admin="auth.isAdmin"
+          :is-admin="can('alerts.incidents')"
           :resolving-id="resolvingId"
           :acknowledging-id="acknowledgingId"
           @resolve="resolveIncident"
@@ -84,7 +84,7 @@
           :loading="loading"
           :fetched="fetched"
           :error="saveError"
-          :is-admin="auth.isAdmin"
+          :is-admin="can('alerts.manage')"
           :format-date="formatDate"
           @add="startAddAlert"
           @edit="startEditAlert"
@@ -107,7 +107,7 @@
           :loading="incidentsLoading"
           :error="incidentsError"
           :active-incident-count="activeIncidentCount"
-          :is-admin="auth.isAdmin"
+          :is-admin="can('alerts.incidents')"
           :initial-search="hostFilterFromQuery"
           :marking-read="markingRead"
           :resolving-id="resolvingId"
@@ -119,7 +119,7 @@
       </template>
 
       <template #maintenance>
-        <MaintenanceWindowsPanel :is-admin="auth.isAdmin" />
+        <MaintenanceWindowsPanel :is-admin="can('maintenance.global')" />
       </template>
 
       <template #templates>
@@ -127,7 +127,7 @@
           :templates="templates"
           :loading="templatesLoading"
           :fetched="templatesFetched"
-          :is-admin="auth.isAdmin"
+          :is-admin="can('alerts.manage')"
           @add="startAddTemplate"
           @edit="startEditTemplate"
           @delete="deleteTemplate"
@@ -197,11 +197,10 @@ import { useNotificationHistory } from '../composables/useNotificationHistory'
 import { useAlertRuleTemplates } from '../composables/useAlertRuleTemplates'
 import { onNotificationsMessage } from '../composables/useNotifications'
 import { useAlertRulesStore } from '../stores/alertRules'
-import { useAuthStore } from '../stores/auth'
 import type { AlertRule } from '../types/alert'
 import type { AlertRuleTemplate, AlertRuleTemplateRequest } from '../types/generated'
+import { can } from '../shared/auth'
 
-const auth = useAuthStore()
 const { t } = useI18n()
 
 const TAB_TITLES = computed<Record<string, string>>(() => ({

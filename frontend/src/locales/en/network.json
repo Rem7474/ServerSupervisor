@@ -1,4 +1,5 @@
 {
+  "configReadOnly": "Read only: your account cannot change this configuration.",
   "flowsSummaryTitle": "Tracked bandwidth",
   "flowsTalkerTitle": "Talker history",
   "flowsRangeSevenDays": "7d",

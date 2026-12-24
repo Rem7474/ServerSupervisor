@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import HostDetailHeader from './HostDetailHeader.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 beforeEach(() => {
   setLocale('fr')
@@ -9,7 +12,7 @@ beforeEach(() => {
 
 function mountHeader(host: Record<string, unknown>) {
   return mount(HostDetailHeader, {
-    props: { host, isAdmin: false, canUpdateAgent: false, agentUpdateLoading: false, isAgentUpToDate: () => true },
+    props: { host, canUpdateAgent: false, agentUpdateLoading: false, isAgentUpToDate: () => true },
     global: { stubs: { RouterLink: RouterLinkStub, RelativeTime: true } },
   })
 }
@@ -33,7 +36,6 @@ describe('HostDetailHeader — tags', () => {
     const withLxc = mount(HostDetailHeader, {
       props: {
         host: { id: 'h1', name: 'web-1', status: 'online' },
-        isAdmin: true,
         canUpdateAgent: false,
         agentUpdateLoading: false,
         isAgentUpToDate: () => true,

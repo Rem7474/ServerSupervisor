@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
-import { useAuthStore } from '../../stores/auth'
+import { signIn } from '../../shared/auth/testing'
 
 const { getHostExposure, getHostExposureFindings, getHostExposureSurface, ackExposureFinding } = vi.hoisted(() => ({
   getHostExposure: vi.fn(),
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers()
   setActivePinia(createPinia())
-  useAuthStore().role = 'operator'
+  signIn('operator')
   getHostExposureFindings.mockResolvedValue({ data: [] })
   getHostExposureSurface.mockResolvedValue({ data: { listeners: [], truncated: false } })
 })

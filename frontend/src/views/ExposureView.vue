@@ -88,7 +88,7 @@
         v-else
         :findings="findings"
         show-host
-        :can-ack="auth.canManage"
+        :can-ack="can('exposure.ack')"
         :busy="busy"
         @ack="onAck"
         @unack="onUnack"
@@ -102,12 +102,11 @@ import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import ExposureFindingsTable from '../components/security/ExposureFindingsTable.vue'
-import { useAuthStore } from '../stores/auth'
 import { useExposureFindings } from '../composables/useExposureFindings'
 import { EXPOSURE_SEVERITIES } from '../utils/exposure'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
-const auth = useAuthStore()
 const { findings, summary, loading, busy, error, filters, load, loadSummary, acknowledge, unacknowledge } =
   useExposureFindings(undefined, t('exposure.loadError'))
 

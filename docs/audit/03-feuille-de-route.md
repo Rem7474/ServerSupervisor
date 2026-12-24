@@ -90,7 +90,7 @@ Deux parties indépendantes. **1A précède le pilote**, car tous les modules ut
 2. **Front** : `shared/auth` avec `can()`, page « accès refusé », bannière 403 réservée aux actions.
 3. **Écrans fautifs de P3** : commandes interdites masquées, lectures interdites non lancées.
 4. **Déconnexion** : vider le cache du service worker.
-5. Règle ESLint contre `auth.role`, `isAdmin`, `isOperator` et `canManage`. Elle s'applique à chaque module migré, puis partout au lot 12 (123 lignes aujourd'hui).
+5. Règle ESLint contre `auth.role`, `isAdmin`, `isOperator` et `canManage`. Elle s'applique à tout le code, sans exception (123 lignes avant le lot).
 
 **Risque** : un droit mal déclaré cache un bouton utile. Le serveur reste seul juge ; un test compare sa liste d'actions à ses propres refus.
 

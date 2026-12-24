@@ -295,6 +295,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from './stores/auth'
+import { can } from './shared/auth'
 import { useHostsStore } from './stores/hosts'
 import { useRouter, useRoute } from 'vue-router'
 import ConfirmDialog from './components/ConfirmDialog.vue'
@@ -385,7 +386,7 @@ function handlePageShow(event: PageTransitionEvent): void {
   }
 }
 
-const sidebarNav = computed(() => visibleSidebarNav(auth, t))
+const sidebarNav = computed(() => visibleSidebarNav(can, t))
 
 function isPathPrefix(base: string, path: string): boolean {
   return path === base || path.startsWith(base + '/')

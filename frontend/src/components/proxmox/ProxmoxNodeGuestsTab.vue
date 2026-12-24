@@ -157,7 +157,7 @@
           </td>
           <td v-if="showActionsCol">
             <div class="d-flex align-items-center gap-1">
-              <template v-if="auth.isAdmin">
+              <template v-if="can('proxmox.guests')">
                 <button
                   v-if="g.status === 'stopped'"
                   type="button"
@@ -236,12 +236,12 @@ import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import EmptyState from '../EmptyState.vue'
-import { useAuthStore } from '../../stores/auth'
 import type { GuestPowerAction } from '../../composables/useProxmoxGuestActions'
 import type { ProxmoxGuest, ProxmoxNode } from '../../types/proxmox'
 import { compareValues } from '../../utils/sort'
 import { getEntityStateClass, getEntityStateLabel } from '../../utils/statusClasses'
 import { getMetricColorClass } from '../../utils/metricColor'
+import { can } from '../../shared/auth'
 
 type Guest = ProxmoxGuest
 
@@ -264,14 +264,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const auth = useAuthStore()
-
-const showMigrate = computed(() => props.kind === 'vm')
-// Migrate is open to any authenticated user (PVE-token-scoped, see the
-// Proxmox integration note in root CLAUDE.md), so the VM tab already shows
-// this column regardless of role. Power actions are admin-only, so the LXC
-// tab only gains the column for admins — it never had a migrate button.
-const showActionsCol = computed(() => showMigrate.value || auth.isAdmin)
+// Only a VM can be migrated from here.
+const showMigrate = computed(() => props.kind === 'vm' && can('proxmox.nodes'))
+const showActionsCol = computed(() => showMigrate.value || can('proxmox.guests'))
 const idLabel = computed(() => (props.kind === 'vm' ? 'VMID' : 'CT ID'))
 const emptyText = computed(() => (props.kind === 'vm' ? t('proxmox.noVmsText') : t('proxmox.noLxcText')))
 const colspan = computed(() => (showActionsCol.value ? 9 : 8))

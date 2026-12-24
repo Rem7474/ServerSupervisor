@@ -1,15 +1,15 @@
 import { installScrollMemory } from './scroll'
 import { createRouter, createWebHistory, RouteRecordRaw, NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { can, ensureAccess, type Action } from '../shared/auth'
 import { i18n } from '../i18n'
 import { returnQuery, safeReturnPath } from '../utils/loginReturn'
 
 interface RouteMeta {
   requiresAuth?: boolean
-  requiresAdmin?: boolean
-  // Permission string checked via auth.hasPermission — for routes open to
-  // operator+admin but not viewer, where requiresAdmin is too coarse.
-  requiresPermission?: string
+  // Right needed to open the page, checked through can(). Without it the page
+  // says so instead of opening.
+  action?: Action
   // Rendered without the app shell (navbar, menus), even for a signed-in
   // user: the public status page looks the same for everyone.
   standalone?: boolean
@@ -18,7 +18,7 @@ interface RouteMeta {
 // Traffic and Threats are two modes of the same shell, told apart by the path.
 const trafficThreatsRoute = {
   component: () => import('../views/TrafficThreatsShell.vue'),
-  meta: { requiresAuth: true, requiresAdmin: true },
+  meta: { requiresAuth: true, action: 'weblogs.read' },
 }
 
 const routes: RouteRecordRaw[] = [
@@ -117,17 +117,15 @@ const routes: RouteRecordRaw[] = [
     path: '/hosts/new',
     name: 'AddHost',
     component: () => import('../views/AddHostView.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, action: 'hosts.manage' },
   },
   {
     path: '/audit',
     name: 'AuditLogs',
     component: () => import('../views/AuditLogsView.vue'),
-    // Not admin-only: the Commandes tab is meant for operator+admin
-    // (ROLE_PERMISSIONS' 'view:audit:commands') — it absorbed the standalone
-    // /commands page below. The Connexions tab stays admin-only, gated
-    // in-template (auth.role === 'admin'), same as before this change.
-    meta: { requiresAuth: true, requiresPermission: 'view:audit:commands' },
+    // The Commandes tab is open to operators; the other tabs need audit.read
+    // and are hidden inside the page.
+    meta: { requiresAuth: true, action: 'commands.read' },
   },
   { path: '/traffic', name: 'Traffic', ...trafficThreatsRoute },
   { path: '/security/threats', name: 'Threats', ...trafficThreatsRoute },
@@ -135,13 +133,13 @@ const routes: RouteRecordRaw[] = [
     path: '/users',
     name: 'Users',
     component: () => import('../views/UsersView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, action: 'users.manage' },
   },
   {
     path: '/settings',
     name: 'Settings',
     component: () => import('../views/SettingsView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, action: 'settings.manage' },
   },
   {
     path: '/account',
@@ -159,25 +157,25 @@ const routes: RouteRecordRaw[] = [
     path: '/git-webhooks',
     name: 'GitWebhooks',
     component: () => import('../views/GitWebhooksView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, action: 'webhooks.manage' },
   },
   {
     path: '/git-webhooks/:id',
     name: 'GitWebhookDetail',
     component: () => import('../views/GitWebhookDetailView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, action: 'webhooks.manage' },
   },
   {
     path: '/release-trackers/:id',
     name: 'ReleaseTrackerDetail',
     component: () => import('../views/ReleaseTrackerDetailView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, action: 'releases.manage' },
   },
   {
     path: '/runbooks',
     name: 'Runbooks',
     component: () => import('../views/RunbooksView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, action: 'runbooks.manage' },
   },
   {
     path: '/proxmox',
@@ -242,6 +240,14 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, standalone: true },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
+  // Reached by name from the guard only, so that the address stays the one the
+  // user asked for.
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'Forbidden',
+    component: () => import('../views/ForbiddenView.vue'),
+    meta: { requiresAuth: true },
+  },
 ]
 
 const router = createRouter({
@@ -281,8 +287,10 @@ function emitChunkFatalError(error: unknown): void {
 }
 
 router.beforeEach(
-  (to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext) => {
+  async (to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext) => {
     const auth = useAuthStore()
+    // A public page looks the same for everyone: it asks for no rights.
+    if (to.meta.requiresAuth) await ensureAccess()
     const meta = to.meta as RouteMeta
 
     if (meta.requiresAuth && !auth.isAuthenticated) {
@@ -290,10 +298,8 @@ router.beforeEach(
     } else if (auth.isAuthenticated && auth.mustChangePassword && to.path !== '/account') {
       // Force password change before accessing any other page
       next('/account')
-    } else if (meta.requiresAdmin && !auth.hasPermission('*')) {
-      next('/')
-    } else if (meta.requiresPermission && !auth.hasPermission(meta.requiresPermission)) {
-      next('/')
+    } else if (meta.action && auth.access && !can(meta.action)) {
+      next({ name: 'Forbidden', params: { pathMatch: to.path.split('/').slice(1) }, query: to.query, hash: to.hash })
     } else if (to.path === '/login' && auth.isAuthenticated) {
       next(safeReturnPath(to.query.redirect) ?? '/')
     } else {

@@ -34,6 +34,9 @@ vi.mock('../api', () => ({
 }))
 
 import { useProxmoxGuest } from './useProxmoxGuest'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const guest = {
   id: 'guest-1',

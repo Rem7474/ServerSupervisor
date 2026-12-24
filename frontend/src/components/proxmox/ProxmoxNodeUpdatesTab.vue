@@ -1,7 +1,10 @@
 <template>
   <div class="card-body">
     <!-- Apt update action bar -->
-    <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+    <div
+      v-if="can('proxmox.nodes')"
+      class="d-flex align-items-center gap-2 mb-3 flex-wrap"
+    >
       <button
         type="button"
         class="btn btn-sm"
@@ -56,6 +59,7 @@
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import { formatDateTime } from '../../utils/formatters'
+import { can } from '../../shared/auth'
 
 const { t } = useI18n()
 

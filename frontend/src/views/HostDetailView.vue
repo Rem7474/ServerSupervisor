@@ -2,7 +2,6 @@
   <div class="host-detail-page">
     <HostDetailHeader
       :host="host"
-      :is-admin="auth.isAdmin"
       :can-update-agent="canUpdateAgent"
       :agent-update-loading="agentUpdateLoading"
       :is-agent-up-to-date="isAgentUpToDate"
@@ -415,7 +414,7 @@
                 </button>
               </li>
               <li
-                v-if="auth.isAdmin"
+                v-if="can('hosts.permissions')"
                 class="nav-item"
                 role="presentation"
               >
@@ -464,7 +463,7 @@
               />
             </div>
             <div
-              v-if="auth.isAdmin"
+              v-if="can('hosts.permissions')"
               v-show="automationSubTab === 'securite'"
             >
               <HostSecurityTab
@@ -578,11 +577,11 @@ import HostCapabilitiesTab from '../components/host/HostCapabilitiesTab.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 
 const {
-  auth,
   hostId,
   canRunApt,
   activeTab,
@@ -784,7 +783,7 @@ function applyTabSelection(tab: string): void {
   } else if (mapped.top === 'automation') {
     const sub = (mapped.sub as AutomationSubTab | undefined) ?? automationSubTab.value
     const allowedSub: AutomationSubTab =
-      sub === 'securite' && !auth.isAdmin ? 'planifiees' : sub
+      sub === 'securite' && !can('hosts.permissions') ? 'planifiees' : sub
     automationSubTab.value = allowedSub
     markSubVisited(allowedSub)
   }
@@ -861,7 +860,7 @@ const {
   hasLxcConsole, hasVncConsole, hasGuestConsole, ProxmoxConsoleLazy, ProxmoxVncConsoleLazy, showLxcConsole, hasOpenedLxcConsole,
   showVncConsole, hasOpenedVncConsole, consoleKind, openLxcConsole, openVncConsole, reopenConsole, closeActiveConsole,
 } = useHostLxcConsole({
-  isAdmin: () => !!auth.isAdmin, proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
+  isAdmin: () => can('proxmox.guests'), proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
 })
 
 function handleOpenConsole(): void {

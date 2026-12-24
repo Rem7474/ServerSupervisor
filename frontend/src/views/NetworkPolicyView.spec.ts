@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 
 const api = vi.hoisted(() => ({
@@ -64,7 +64,7 @@ describe('NetworkPolicyView', () => {
       'deleteNetworkFlow', 'ackNetworkPolicyFinding', 'unackNetworkPolicyFinding', 'syncNetworkPolicyNPM'] as const) {
       api[k].mockResolvedValue({ data: {} })
     }
-    useAuthStore().role = 'admin'
+    signIn('admin')
   })
 
   it('lists zones with their members and the NPM badge', async () => {
@@ -119,7 +119,7 @@ describe('NetworkPolicyView', () => {
   })
 
   it('hides every write control from a non-admin', async () => {
-    useAuthStore().role = 'viewer'
+    signIn('viewer')
     seed({ flows: [flow('f1', { status: 'pending' })] })
     const w = mount(NetworkPolicyView, mountOpts)
     await flushPromises()

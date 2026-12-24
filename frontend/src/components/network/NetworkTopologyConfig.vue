@@ -1,5 +1,14 @@
 <template>
-  <div class="network-config">
+  <fieldset
+    class="network-config"
+    :disabled="!can('network.layout')"
+  >
+    <p
+      v-if="!can('network.layout')"
+      class="text-secondary"
+    >
+      {{ t('network.configReadOnly') }}
+    </p>
     <div class="network-config-row">
       <div class="network-config-item">
         <label
@@ -560,7 +569,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </fieldset>
 </template>
 
 <script setup lang="ts">
@@ -570,6 +579,7 @@ import { IconPlus, IconRefresh } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { buildDiscoveredPortsByHost, createDefaultPortSetting, ensureHostPortConfig, getHostPortEntry, type HostPortEntry, type PortSetting } from '../../utils/networkPorts'
+import { can } from '../../shared/auth'
 
 interface NetworkService {
   id: string

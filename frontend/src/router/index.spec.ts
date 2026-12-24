@@ -10,7 +10,7 @@ vi.mock('../views/AccountView.vue', () => ({ default: { template: '<div />' } })
 vi.mock('../views/ConsentView.vue', () => ({ default: { template: '<div />' } }))
 
 import router from './index'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 
 describe('router navigation guards', () => {
   beforeEach(async () => {
@@ -30,54 +30,49 @@ describe('router navigation guards', () => {
     expect(router.currentRoute.value.path).toBe('/login')
     expect(router.currentRoute.value.query.redirect).toBe(consent)
 
-    useAuthStore().setAuth({ role: 'viewer', username: 'bob' }, 'bob')
+    signIn('viewer')
     await router.push({ path: '/login', query: { redirect: consent, again: '1' } })
     expect(router.currentRoute.value.fullPath).toBe(consent)
     await router.push({ path: '/login', query: { redirect: '//evil.example' } })
     expect(router.currentRoute.value.path).toBe('/')
   })
 
-  it('redirects non-admin roles (viewer, operator) away from /settings to /', async () => {
-    const auth = useAuthStore()
+  it('says so, at the same address, when a page is not granted', async () => {
+    signIn('operator')
+    await router.push('/settings?tab=logs')
+    expect(router.currentRoute.value.name).toBe('Forbidden')
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=logs')
 
-    auth.setAuth({ role: 'viewer', username: 'bob' }, 'bob')
-    await router.push('/settings')
-    expect(router.currentRoute.value.path).toBe('/')
-
-    auth.setAuth({ role: 'operator', username: 'carol' }, 'carol')
-    await router.push('/settings')
-    expect(router.currentRoute.value.path).toBe('/')
+    signIn('viewer')
+    await router.push('/hosts/new')
+    expect(router.currentRoute.value.name).toBe('Forbidden')
   })
 
   it('allows admins to access /settings', async () => {
-    const auth = useAuthStore()
-    auth.setAuth({ role: 'admin', username: 'alice' }, 'alice')
+    signIn('admin')
 
     await router.push('/settings')
-    expect(router.currentRoute.value.path).toBe('/settings')
+    expect(router.currentRoute.value.name).toBe('Settings')
   })
 
   it('has no redirect for retired paths: they fall through to the dashboard', async () => {
-    const auth = useAuthStore()
-    auth.setAuth({ role: 'admin', username: 'alice' }, 'alice')
+    signIn('admin')
     for (const old of ['/admin/configuration', '/exposure', '/threats', '/network/policy', '/uptime', '/ssl', '/commands', '/notifications']) {
       await router.push(old)
       expect(router.currentRoute.value.path).toBe('/')
     }
   })
 
-  it('allows operator and admin on /audit while redirecting viewer to /', async () => {
-    const auth = useAuthStore()
-
-    auth.setAuth({ role: 'viewer', username: 'bob' }, 'bob')
+  it('opens /audit to operators and administrators only', async () => {
+    signIn('viewer')
     await router.push('/audit?tab=commands')
-    expect(router.currentRoute.value.path).toBe('/')
+    expect(router.currentRoute.value.name).toBe('Forbidden')
 
-    auth.setAuth({ role: 'operator', username: 'carol' }, 'carol')
+    signIn('operator')
     await router.push('/audit?tab=commands')
-    expect(router.currentRoute.value.path).toBe('/audit')
+    expect(router.currentRoute.value.name).toBe('AuditLogs')
 
-    auth.setAuth({ role: 'admin', username: 'alice' }, 'alice')
+    signIn('admin')
     await router.push('/audit?tab=audit-log')
     expect(router.currentRoute.value.path).toBe('/audit')
   })

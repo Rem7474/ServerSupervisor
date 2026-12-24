@@ -8,7 +8,7 @@ const confirm = vi.hoisted(() => vi.fn())
 vi.mock('../api', () => ({ default: api }))
 vi.mock('../composables/useConfirmDialog', () => ({ useConfirmDialog: () => ({ confirm }) }))
 
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 import ClaudeAccessView from './ClaudeAccessView.vue'
 
 const inDays = (n: number) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString()
@@ -19,7 +19,7 @@ const grant = (over = {}) => ({
 const access = { enabled: true, connector_url: 'https://ss.example.org/mcp', can_authorize: true, has_mfa: true, grants: [] }
 
 async function render(over = {}, role = 'viewer') {
-  useAuthStore().role = role
+  signIn(role)
   api.getClaudeAccess.mockResolvedValue({ data: { ...access, ...over } })
   const w = mount(ClaudeAccessView, { global: { stubs: { RouterLink: RouterLinkStub } } })
   await flushPromises()

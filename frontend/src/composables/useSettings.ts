@@ -1,17 +1,16 @@
 import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
 import apiClient, { getApiErrorMessage } from '../api'
 import { isApiAbort } from '../api/client'
 import { useAbortSignal } from './useAbortSignal'
 import { i18n } from '../i18n'
 import { formatNumber } from '../utils/formatters'
 import type { SettingsUpdateRequest } from '../types/settings'
+import { can } from '../shared/auth'
 
 export function useSettings() {
   const route = useRoute()
   const router = useRouter()
-  const auth = useAuthStore()
   const signal = useAbortSignal()
 
   const tab = ref((route.query.tab as string) || 'general')
@@ -352,11 +351,10 @@ export function useSettings() {
   }
 
   onMounted(() => {
-    if (auth.isAdmin) void fetchSettings()
+    if (can('settings.manage')) void fetchSettings()
   })
 
   return {
-    auth,
     tab,
     settings,
     dbStatus,

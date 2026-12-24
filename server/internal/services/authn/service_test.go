@@ -33,6 +33,9 @@ func (f *fakeRepo) GetUserByUsername(context.Context, string) (*models.User, err
 func (f *fakeRepo) GetUserByID(context.Context, int64) (*models.User, error) {
 	return f.user, f.getUserErr
 }
+func (f *fakeRepo) ListUserHostPermissions(context.Context, string) ([]models.HostPermission, error) {
+	return nil, nil
+}
 func (f *fakeRepo) CreateLoginEvent(_ context.Context, _, _, _ string, success bool) error {
 	f.loginEvents = append(f.loginEvents, success)
 	return nil

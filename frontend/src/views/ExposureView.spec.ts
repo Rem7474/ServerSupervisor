@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 
 const api = vi.hoisted(() => ({
   getExposureFindings: vi.fn(),
@@ -21,7 +21,7 @@ const f = {
 
 function mountView(role = 'admin') {
   setActivePinia(createPinia())
-  useAuthStore().role = role
+  signIn(role)
   return mount(ExposureView, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
 }
 

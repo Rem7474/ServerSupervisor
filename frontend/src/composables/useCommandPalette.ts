@@ -33,6 +33,7 @@ import type {
   UptimeProbe,
 } from '../types/generated'
 import { visibleNavSections } from '../config/navigation'
+import { can } from '../shared/auth'
 import { getAlertMetricMeta } from '../utils/alertMetrics'
 import { getEntityStateLabel } from '../utils/statusClasses'
 
@@ -217,7 +218,7 @@ export function useCommandPalette() {
     try {
       const [tasksRes, runbooksRes] = await Promise.allSettled([
         apiClient.getAllScheduledTasks ? apiClient.getAllScheduledTasks() : Promise.resolve({ data: [] }),
-        auth.isAdmin && apiClient.getRunbooks ? apiClient.getRunbooks() : Promise.resolve({ data: [] }),
+        can('runbooks.manage') && apiClient.getRunbooks ? apiClient.getRunbooks() : Promise.resolve({ data: [] }),
       ])
       if (tasksRes.status === 'fulfilled') {
         scheduledTasks.value = Array.isArray(tasksRes.value.data) ? tasksRes.value.data : []
@@ -232,7 +233,7 @@ export function useCommandPalette() {
   }
 
   async function ensureTrackersLoaded(): Promise<void> {
-    if (!auth.isAdmin || trackersLoaded.value || trackersLoading.value) return
+    if (!can('releases.manage') || trackersLoaded.value || trackersLoading.value) return
     trackersLoading.value = true
     try {
       const [trackersRes, webhooksRes] = await Promise.allSettled([
@@ -300,7 +301,7 @@ export function useCommandPalette() {
   const navResults = computed<PaletteResult[]>(() => {
     const q = query.value.trim().toLowerCase()
     const results: PaletteResult[] = []
-    for (const section of visibleNavSections(auth, t)) {
+    for (const section of visibleNavSections(can, t)) {
       for (const item of section.items) {
         if (!q || item.label.toLowerCase().includes(q) || section.label.toLowerCase().includes(q)) {
           results.push({
@@ -593,7 +594,7 @@ export function useCommandPalette() {
 
   const trackerAndWebhookResults = computed<PaletteResult[]>(() => {
     const q = query.value.trim().toLowerCase()
-    if (!q || !auth.isAdmin) return []
+    if (!q || !can('runbooks.manage')) return []
     const items: PaletteResult[] = []
     for (const tr of releaseTrackers.value) {
       const target = tr.docker_image || [tr.repo_owner, tr.repo_name].filter(Boolean).join('/')

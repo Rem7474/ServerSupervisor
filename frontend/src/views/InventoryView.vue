@@ -69,12 +69,11 @@ import InventoryChangesPanel from '../components/inventory/InventoryChangesPanel
 import InventoryOverviewCards from '../components/inventory/InventoryOverviewCards.vue'
 import InventoryTargetList from '../components/inventory/InventoryTargetList.vue'
 import { INVENTORY_REFRESH_SEC, useInventory } from '../composables/useInventory'
-import { useAuthStore } from '../stores/auth'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 const {
   targets, loading, error, statusFilter, segments, currentCount, security, rebootCount, visibleTargets,
   autoRefresh, lastUpdatedAt, load, toggleStatus,
@@ -83,7 +82,7 @@ const {
 const tabs = computed<EntityTab[]>(() => [
   { key: 'machines', label: t('inventory.tabMachines') },
   { key: 'changes', label: t('inventory.tabChanges'), lazy: true },
-  ...(auth.isAdmin ? [{ key: 'agents', label: t('inventory.tabAgents'), lazy: true }] : []),
+  ...(can('inventory.agents') ? [{ key: 'agents', label: t('inventory.tabAgents'), lazy: true }] : []),
 ])
 const tab = computed({
   get: () => tabs.value.find((x) => x.key === route.query.tab)?.key ?? 'machines',

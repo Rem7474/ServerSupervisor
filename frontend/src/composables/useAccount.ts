@@ -9,6 +9,7 @@ import { useAbortSignal } from './useAbortSignal'
 import type { RemoteCommand } from '../types/generated'
 import { useStatusBadge } from './useStatusBadge'
 import { moduleLabel, moduleClass } from '../utils/moduleMeta'
+import { can } from '../shared/auth'
 
 // The audit/commands endpoint enriches RemoteCommand with the resolved host name.
 type CommandRow = RemoteCommand & { host_name?: string }
@@ -165,6 +166,7 @@ export function useAccount() {
   }
 
   async function loadMyCommands(): Promise<void> {
+    if (!can('commands.read')) return
     cmdsLoading.value = true
     try {
       const res = await apiClient.getCommandsHistory(1, 100, undefined, signal)

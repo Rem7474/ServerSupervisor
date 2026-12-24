@@ -17,6 +17,7 @@
         </div>
       </div>
       <router-link
+        v-if="can('hosts.manage')"
         to="/hosts/new"
         class="btn btn-primary btn-sm"
       >
@@ -422,7 +423,7 @@
         <EmptyState
           :title="t('dashboard.noHostsRegistered')"
           :subtitle="t('dashboard.noHostsSubtitle')"
-          :cta-label="t('dashboard.addHost')"
+          :cta-label="can('hosts.manage') ? t('dashboard.addHost') : ''"
           cta-to="/hosts/new"
         />
       </div>
@@ -578,6 +579,7 @@ import { isNeverConnectedHost } from '../utils/hosts'
 import { useDashboard, type DashboardProxmoxLinkRecord } from '../composables/useDashboard'
 import { useAttentionCenter } from '../composables/useAttentionCenter'
 import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const route = useRoute()

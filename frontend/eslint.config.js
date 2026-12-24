@@ -109,6 +109,7 @@ export default [
       'local/no-forbidden-tabler-class': 'error',
       'local/no-native-confirm': 'error',
       'local/icon-button-needs-label': 'error',
+      'local/no-role-check': 'error',
     },
   },
   {
