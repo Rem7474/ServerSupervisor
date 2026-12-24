@@ -29,6 +29,9 @@ describe.concurrent('commands of an administrator', () => {
   it.for(['viewer', 'admin'] as const)('proxy hosts and network layout, as %s', async (role, { expect }) => {
     await withPage(role, async ({ page }) => {
       const active = (scope: string) => page.locator(`${scope} :is(input, select, button):enabled`).count()
+      // The demo fleet has no NPM connection.
+      const proxyHost = { id: 'sample', connection_name: 'demo', domain_names: ['sample.example'], forward_host: '10.0.0.1', forward_port: 80, npm_enabled: true, ssl_enabled: true }
+      await page.route('**/api/v1/npm/proxy-hosts', (r) => r.fulfill({ json: { proxy_hosts: [proxyHost] } }))
       await page.goto('/npm')
       await page.locator('tbody input[type=checkbox]').first().waitFor()
       const switches = await active('tbody')

@@ -40,14 +40,16 @@ describe('scroll position', () => {
   it('opens a page at the top and comes back where the previous one was', async () => {
     await withPage('admin', async ({ page }) => {
       const scrollTop = () => page.evaluate(() => Math.round(document.body.scrollTop))
+      // Short enough for the few containers of the demo fleet to overflow.
+      await page.setViewportSize({ width: 1440, height: 500 })
       await page.goto('/docker')
-      await page.locator('main table tbody tr').nth(15).waitFor()
-      await page.evaluate(() => { document.body.scrollTop = 600 })
+      await page.locator('main table tbody tr').nth(5).waitFor()
+      await page.evaluate(() => { document.body.scrollTop = 300 })
       await page.locator('aside a[href="/apt"]').click()
       await page.locator('main h1, main h2').filter({ hasText: 'APT' }).first().waitFor()
       await expect.poll(scrollTop).toBe(0)
       await page.goBack()
-      await expect.poll(scrollTop).toBe(600)
+      await expect.poll(scrollTop).toBe(300)
     })
   })
 })
