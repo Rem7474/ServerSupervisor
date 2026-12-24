@@ -14,6 +14,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 |---|---|
 | [Proxmox](https://github.com/Rem7474/ServerSupervisor/wiki/Proxmox) | Connecter un cluster Proxmox VE (token API, permissions, actions en écriture) |
 | [NPM](https://github.com/Rem7474/ServerSupervisor/wiki/NPM) | Connecter Nginx Proxy Manager (sync, monitoring auto par proxy host) |
+| [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude) | Inventaire des versions, connecteur Claude (OAuth), Nginx Proxy Manager et CrowdSec |
 | [Git-Webhooks-and-Releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
 | [Runbooks-and-Scheduled-Tasks](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks) | Runbooks multi-étapes vs tâches planifiées par hôte |
 | [Restic-Backups](https://github.com/Rem7474/ServerSupervisor/wiki/Restic-Backups) | Sauvegardes Restic (installation, resticprofile, déclenchement) |
@@ -190,6 +191,12 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - Streaming temps réel de la sortie des commandes longues (chunk par chunk)
 - Rapport de résultat des commandes autonomes au démarrage (ex: `apt update`)
 - Binaire unique sans dépendances, multi-architecture (amd64/arm64/armv7/armv6)
+
+### Inventaire des versions et accès de Claude
+- Versions réellement installées, datées et sourcées : système, noyau, paquets, Docker, conteneurs, nginx de Nginx Proxy Manager, applications Nextcloud, paquets des nœuds Proxmox. Une valeur illisible est « inconnue », jamais devinée
+- Vue d'ensemble des machines à jour, incomplètes, périmées ou muettes, et historique des changements de version (400 jours)
+- Un jeton par agent, haché, révocable, limité à l'envoi de son propre inventaire ; mode `inventory_only` pour une machine sans supervision (Proxmox Backup Server)
+- **Connecteur Claude** (optionnel, désactivé par défaut) : serveur MCP en lecture seule sur `/mcp`, protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude)
 
 ### Interface multilingue
 - **Français et anglais**, sélecteur disponible sur la page de connexion et dans le menu utilisateur — voir [Internationalisation](https://github.com/Rem7474/ServerSupervisor/wiki/Internationalization)
@@ -417,6 +424,16 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | `REFRESH_TOKEN_EXPIRATION` | Durée de vie du refresh token | `168h` |
 | `ADMIN_USER` | Nom du compte admin initial | `admin` |
 | `ADMIN_PASSWORD` | Mot de passe admin initial (généré et affiché dans les logs au 1er boot si omis) | _Auto-généré_ |
+
+#### Accès de Claude (`/mcp`)
+| Variable | Description | Défaut |
+|---|---|---|
+| `MCP_ENABLED` | Active `/mcp` et le parcours d'autorisation. Exige `OAUTH_TOKEN_KEY` et une `BASE_URL` en HTTPS | `false` |
+| `OAUTH_TOKEN_KEY` | Clé des empreintes de codes et de jetons, 32 caractères au moins (`openssl rand -hex 32`) | `` |
+| `OAUTH_TOKEN_KEY_PREVIOUS` | Ancienne clé, encore acceptée pendant un remplacement | `` |
+| `MCP_CLIENT_IDS` | Seuls clients acceptés | Claude et Claude Code |
+
+Installation complète : [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude).
 
 #### Rate limiting
 | Variable | Description | Défaut |

@@ -11,9 +11,20 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 - **Lot 4, OAuth** : migration 114, `internal/services/oauth` (métadonnées, `/oauth/authorize`, `/oauth/token`, documents des clients, rotation), droit par compte (`PUT /users/:id/mcp-access`), page de consentement `/oauth/consent`, page `/claude-access`, colonne « Claude » des utilisateurs. Vérifié dans un navigateur avec le document publié par Claude Code : connexion, second facteur, consentement, échange du code (74 ms).
 - **Lot 5, MCP** : `internal/mcpserver`, `/mcp` sans état avec le SDK officiel v1.9.1 et quatre outils en lecture seule. Tous les jetons qui ne sont pas ceux de Claude y sont refusés, et le sien n'ouvre rien d'autre. Relevés réels d'Ubuntu 22.04 et 24.04 lus par les outils.
 
+- **Lot 6, bout en bout et documentation** : guide `wiki/Inventory-and-Claude.md`, README, `CLAUDE.md`. Parcours OAuth complet avec MCP Inspector 2.20 (mode terminal, document publié de Claude Code), appel d'outil, révocation immédiate. Restriction de `/mcp` essayée dans un vrai Nginx Proxy Manager. Relevés Ubuntu 22.04 et 24.04 visibles dans l'interface et par les outils.
+
 ## Reste
 
-- Lot 6 : essais de bout en bout et README.
+- Fusion de la PR #592, sur laquelle cette branche est empilée, puis PR de cette branche vers `dev`.
+- Mise en service : mise à jour du serveur et des agents, `TRUSTED_PROXIES`, `MCP_ENABLED`, connecteur dans Claude.
+
+## Non testé
+
+- Le vrai Claude (web, bureau, mobile, Claude Code) : il faut l'adresse publique.
+- Une tâche Claude planifiée avec ce connecteur, et le renouvellement d'une semaine sur l'autre avec Claude.
+- L'exception CrowdSec : commandes reprises de la documentation, non exécutées.
+- Un vrai Proxmox VE et un vrai Proxmox Backup Server ; Nextcloud AIO (l'essai utilise l'image officielle `nextcloud`).
+- La clé de sécurité au consentement dans un navigateur (tests automatiques seulement).
 
 ## Décisions
 
@@ -37,6 +48,8 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 | Réponses MCP | JSON compact, donné une seule fois (pas de `structuredContent`). Au-delà de 40 000 caractères, la page est raccourcie et le curseur reprend où elle s'arrête. |
 | Lots JSON-RPC | Refusés : un seul appel contournerait la limite de débit. |
 | nginx de NPM | Listé sous son vrai nom, `openresty` ; la description de l'outil dit de chercher les deux. |
+| Mises à jour en attente | Pour Claude, `version` est toujours la version installée ; celle du correctif est dans `available_version`. |
+| Plages d'Anthropic | `160.79.104.0/21` et `153.61.208.0/20`, d'après la page publiée par Anthropic. |
 | Activation | `/mcp` et `/oauth` désactivés par défaut. |
 
 ## Signalé, non corrigé

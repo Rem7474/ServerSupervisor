@@ -304,6 +304,26 @@ func TestSearchSaysWhereItCannotTell(t *testing.T) {
 	}
 }
 
+// The version of a pending update must never read as the installed one.
+func TestPendingUpdateGivesTheInstalledVersion(t *testing.T) {
+	brought := "3.0.2-0ubuntu1.31"
+	tl := &tools{inv: &fakeInventory{}}
+	got := tl.components([]models.InventoryComponent{
+		{Kind: "security_update", Name: "openssl", Version: &brought, InstalledVersion: "3.0.2-0ubuntu1"},
+		{Kind: "security_update", Name: "libx", Version: &brought},
+		{Kind: "package", Name: "openssl", Version: &brought},
+	}, false)
+	if *got[0].Version != "3.0.2-0ubuntu1" || *got[0].AvailableVersion != brought {
+		t.Errorf("pending update: %+v", got[0])
+	}
+	if got[1].Version != nil || *got[1].AvailableVersion != brought {
+		t.Errorf("installed version not read: %+v", got[1])
+	}
+	if *got[2].Version != brought || got[2].AvailableVersion != nil {
+		t.Errorf("package: %+v", got[2])
+	}
+}
+
 func TestListChangesPeriod(t *testing.T) {
 	inv := &fakeInventory{targets: []models.InventoryTarget{{ID: "h1"}}}
 	s := connect(t, inv)

@@ -67,14 +67,17 @@ func (t *tools) register(s *mcp.Server) {
 			"status is current (all read recently), incomplete (something could not be read), stale (readings older than a day), silent (no contact for a day) or never. "+
 			"null means unknown or not applicable; issues says which readings are missing.", t.listHosts)
 	add(s, "get_host_inventory", "Host inventory",
-		"Everything installed on one machine: state, date and source of each section, then packages, containers (image, tag, digest), runtimes and applications.", t.hostInventory)
+		"Everything installed on one machine: state, date and source of each section, then packages, containers (image, tag, digest), runtimes and applications. "+
+			"version is always the installed one; a security_update also gives available_version, not installed yet.", t.hostInventory)
 	add(s, "search_component", "Search a component",
 		"Find a package, container image, runtime or application on every machine, with its installed version. "+
+			"A security_update is an update still pending: available_version is not installed. "+
 			"hosts_not_covered lists machines where the component may be installed although it is not in the results. "+
 			"A component is listed under the name it gives itself: the nginx of Nginx Proxy Manager is openresty (1.27.1.2 is built on nginx 1.27.1), so search openresty as well as nginx. "+
 			"A container found by its image may have an unknown version: its tag is not a version.", t.search)
 	add(s, "list_changes", "List changes",
-		"Version changes detected between readings, newest first: added, removed, updated, unknown (no longer readable) or known (readable again).", t.changes)
+		"Version changes detected between readings, newest first: added, removed, updated, unknown (no longer readable) or known (readable again). "+
+			"For kind security_update the versions are those of the pending update: added means it became available, removed that it is no longer pending.", t.changes)
 }
 
 // add registers a read-only tool answering compact JSON.
@@ -179,7 +182,7 @@ type component struct {
 	Arch             string     `json:"arch,omitempty"`
 	Version          *string    `json:"version"`
 	UnknownReason    string     `json:"unknown_reason,omitempty"`
-	InstalledVersion string     `json:"installed_version,omitempty"`
+	AvailableVersion *string    `json:"available_version,omitempty"` // security_update only
 	Image            string     `json:"image,omitempty"`
 	Tag              string     `json:"tag,omitempty"`
 	Digest           string     `json:"digest,omitempty"`
@@ -195,8 +198,16 @@ func (t *tools) components(items []models.InventoryComponent, withHost bool) []c
 	for i, c := range items {
 		out[i] = component{
 			Kind: c.Kind, Container: c.Scope, Name: c.Name, Arch: c.Arch, Version: c.Version, UnknownReason: c.UnknownReason,
-			InstalledVersion: c.InstalledVersion, Image: c.Image, Tag: c.Tag, Digest: c.Digest, LastKnownVersion: c.LastKnownVersion,
+			Image: c.Image, Tag: c.Tag, Digest: c.Digest, LastKnownVersion: c.LastKnownVersion,
 			LastKnownAt: c.LastKnownAt, Source: c.Source, CollectedAt: c.CollectedAt, Stale: t.inv.IsStale(c.CollectedAt),
+		}
+		// The inventory files a pending update under the version it brings.
+		// "version" must always be what is installed.
+		if c.Kind == models.InventoryKindSecurityUpdate {
+			out[i].Version, out[i].AvailableVersion = nil, c.Version
+			if c.InstalledVersion != "" {
+				out[i].Version = &c.InstalledVersion
+			}
 		}
 		if withHost {
 			out[i].Host, out[i].HostID = c.TargetName, c.TargetID
