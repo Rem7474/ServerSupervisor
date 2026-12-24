@@ -52,20 +52,20 @@ de ~2 900 messages. Exemple ci-dessous avec l'espagnol (`es`).
 ### 1. Créer les fichiers de messages
 
 ```bash
-cd frontend/src/locales
-mkdir es
-cp fr/*.json es/
+cd frontend/src
+for dossier in locales modules/*/locales; do cp -r "$dossier/fr" "$dossier/es"; done
 ```
 
-Les fichiers sont découpés par domaine (`common`, `nav`, `alerts`, `host`, …).
+Les fichiers sont découpés par domaine (`common`, `nav`, `alerts`, `host`, …) :
+ceux d'un module sont dans son dossier, les autres dans `src/locales`.
 Gardez exactement les mêmes clés que dans `fr/` : un test échoue si une clé
 existe dans une langue et pas dans une autre.
 
 ### 2. Créer le module de la langue
 
-`frontend/src/locales/es.ts`, sur le modèle de `en.ts` : un `import` par fichier
-JSON, puis un `export default` qui les regroupe. Ce module est ce qui permet à
-la langue de tenir dans un seul chunk plutôt qu'un par domaine.
+`frontend/src/locales/es.ts`, copie de `en.ts` où `en` devient `es` dans les deux
+chemins. Ce fichier rassemble tous les textes de la langue, modules compris, dans
+un seul chunk plutôt qu'un par domaine.
 
 ### 3. Déclarer la langue
 
@@ -160,12 +160,13 @@ Ces vérifications tournent en CI et bloquent la fusion :
 | Vérification | Ce qu'elle empêche |
 |---|---|
 | `npm run lint:i18n` | Un texte français écrit en dur dans un `.vue` ou un `.ts` au lieu d'être extrait ; un `v-html` pointé sur une traduction |
-| `src/locales/locales.spec.ts` | Une clé présente dans une langue et absente d'une autre ; un message vide ; des variables `{…}` qui diffèrent entre deux langues ; une forme de pluriel perdue |
+| `src/locales/locales.spec.ts` | Une clé présente dans une langue et absente d'une autre ; deux fichiers du même nom ; un message vide ; des variables `{…}` qui diffèrent entre deux langues ; une forme de pluriel perdue |
 | `server/internal/apperr/catalog_test.go` | Un code d'erreur sans entrée au catalogue, une entrée sans traduction dans toutes les langues, ou un code absent de `errors.json` côté interface |
 
 ## Conventions
 
-- Une clé se nomme `<domaine>.<clefEnCamelCase>` — `host.deleteHostConfirmTitle`.
+- Une clé se nomme `<domaine>.<clefEnCamelCase>` — `host.deleteHostConfirmTitle` ;
+  le domaine est le nom du fichier, unique dans toute l'interface.
   Les clés en `MAJUSCULES_AVEC_UNDERSCORES` reprennent un code d'erreur du
   serveur, celles en `snake_case` un identifiant de métrique ou de module.
 - Un texte qui affiche un nombre utilise un message au pluriel

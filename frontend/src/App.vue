@@ -419,8 +419,9 @@ async function handleLogout(): Promise<void> {
   // Remove push subscription before clearing auth token so the DELETE /push/subscribe call succeeds
   if ('serviceWorker' in navigator && 'PushManager' in window) {
     try {
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.getSubscription()
+      // Not `ready`: without a worker (untrusted certificate) it never settles.
+      const reg = await navigator.serviceWorker.getRegistration()
+      const sub = await reg?.pushManager.getSubscription()
       if (sub) {
         await apiClient.unsubscribePush(sub.endpoint).catch(() => {})
         await sub.unsubscribe()
@@ -436,8 +437,9 @@ async function handleLogout(): Promise<void> {
   } catch {
     // Server might be unreachable; we still purge local state.
   }
-  auth.logout()
-  router.push('/login')
+  await auth.logout()
+  // A full load: what the stores and the cache hold belongs to this account.
+  window.location.assign('/login')
 }
 
 function toggleUserMenu(): void {

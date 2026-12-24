@@ -159,9 +159,7 @@ api.interceptors.response.use(
     }
     const status = error.response?.status ?? null
     if (status === 401) {
-      const auth = useAuthStore()
-      auth.logout()
-      hardRedirectToLogin()
+      void useAuthStore().logout().then(hardRedirectToLogin)
     } else if (status === 403) {
       // A refused read says nothing about what the user just did: the screen that
       // started it handles it. The banner answers a command.

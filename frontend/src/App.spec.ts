@@ -236,9 +236,9 @@ describe('App.vue — user menu outside-click handling', () => {
 })
 
 describe('App.vue — logout', () => {
-  it('calls the server logout, clears local auth state, and redirects to /login', async () => {
-    const { wrapper, auth, router } = mountApp()
-    const pushSpy = vi.spyOn(router, 'push')
+  it('calls the server logout, clears local auth state, and loads /login afresh', async () => {
+    const { wrapper, auth } = mountApp()
+    const load = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
 
     await wrapper.find('.user-menu > .btn').trigger('click')
     await wrapper.find('.dropdown-item.text-danger').trigger('click')
@@ -246,7 +246,8 @@ describe('App.vue — logout', () => {
 
     expect(logout).toHaveBeenCalled()
     expect(auth.isAuthenticated).toBe(false)
-    expect(pushSpy).toHaveBeenCalledWith('/login')
+    // A page load, not a navigation: nothing read by this account stays in memory.
+    expect(load).toHaveBeenCalledWith('/login')
     wrapper.unmount()
   })
 

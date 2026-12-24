@@ -1,69 +1,33 @@
-import { ref, watch, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { inventoryApi as api } from '../api'
-import { getApiErrorMessage, isApiAbort } from '../../../api/client'
-import type { InventoryComponent, InventoryTarget } from '../../../types/generated'
-import { useAbortSignal } from '../../../composables/useAbortSignal'
+import { getApiErrorMessage } from '../../../api/client'
+import { useQueryParam } from '../../../shared/lib/useQueryParam'
+import { useComponents, useTarget } from '../queries'
 
+export const COMPONENT_KINDS = ['package', 'security_update', 'container', 'app', 'runtime', 'os', 'kernel'] as const
 const SEARCH_DELAY_MS = 250
 
 /** Inventory of one machine: its dated sections, and its components by page. */
 export function useInventoryTarget(targetId: Ref<string>) {
   const { t } = useI18n()
-  const signal = useAbortSignal()
-  const target = ref<InventoryTarget | null>(null)
-  const loading = ref(true)
-  const error = ref('')
-
-  const components = ref<InventoryComponent[]>([])
-  const nextCursor = ref('')
-  const componentsLoading = ref(false)
-  const kind = ref('')
-  const name = ref('')
-
-  async function loadTarget(): Promise<void> {
-    loading.value = true
-    error.value = ''
-    try {
-      target.value = (await api.getInventoryTarget(targetId.value, signal)).data
-    } catch (e: unknown) {
-      if (!isApiAbort(e)) error.value = getApiErrorMessage(e, t('inventory.loadError'))
-    } finally {
-      loading.value = false
-    }
-  }
-
-  // An answer to a search the user has since changed is dropped.
-  let request = 0
-  async function fetchComponents(cursor: string): Promise<void> {
-    const current = ++request
-    componentsLoading.value = true
-    try {
-      const { data } = await api.getInventoryComponents(targetId.value, {
-        kind: kind.value || undefined, name: name.value.trim() || undefined, cursor: cursor || undefined,
-      }, signal)
-      if (current !== request) return
-      components.value = cursor ? [...components.value, ...data.items] : data.items
-      nextCursor.value = data.next_cursor ?? ''
-    } catch (e: unknown) {
-      if (current === request && !isApiAbort(e)) error.value = getApiErrorMessage(e, t('inventory.loadError'))
-    } finally {
-      if (current === request) componentsLoading.value = false
-    }
-  }
-  const loadMore = (): Promise<void> => fetchComponents(nextCursor.value)
-
-  async function load(): Promise<void> {
-    await Promise.all([loadTarget(), fetchComponents('')])
-  }
-
-  let timer: ReturnType<typeof setTimeout> | undefined
-  watch(name, (_, __, onCleanup) => {
-    timer = setTimeout(() => void fetchComponents(''), SEARCH_DELAY_MS)
+  const kind = useQueryParam<(typeof COMPONENT_KINDS)[number] | ''>('kind', '', COMPONENT_KINDS)
+  const search = useQueryParam<string>('q', '')
+  const name = ref(search.value)
+  watch(name, (value, _, onCleanup) => {
+    const timer = setTimeout(() => { search.value = value.trim() }, SEARCH_DELAY_MS)
     onCleanup(() => clearTimeout(timer))
   })
-  watch(kind, () => void fetchComponents(''))
-  watch(targetId, () => void load())
 
-  return { target, loading, error, components, nextCursor, componentsLoading, kind, name, load, loadMore }
+  const reading = useTarget(targetId)
+  const list = useComponents(targetId, () => ({ kind: kind.value, name: search.value }))
+  const components = computed(() => list.data.value?.pages.flatMap((p) => p.items) ?? [])
+  const error = computed(() => {
+    const failure = reading.error.value ?? list.error.value
+    return failure ? getApiErrorMessage(failure, t('inventory.loadError')) : ''
+  })
+
+  return {
+    target: reading.data, loading: reading.isPending, error, components, kind, name,
+    componentsLoading: list.isFetching, hasMore: list.hasNextPage, loadMore: () => list.fetchNextPage(),
+  }
 }

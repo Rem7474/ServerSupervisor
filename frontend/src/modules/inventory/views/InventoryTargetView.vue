@@ -1,32 +1,20 @@
 <template>
-  <div>
-    <div class="page-header d-print-none mb-4">
-      <router-link
-        to="/inventory"
-        class="text-decoration-none small"
-      >
-        <IconArrowLeft
-          :size="14"
-          class="icon"
-        />
-        {{ t('inventory.title') }}
-      </router-link>
-      <h1 class="page-title text-break">
-        {{ name || t('inventory.title') }}
-      </h1>
-    </div>
+  <PageLayout
+    :title="name || t('inventory.title')"
+    :parent="{ label: t('inventory.title'), to: '/inventory' }"
+  >
     <InventoryTargetPanel
       :target-id="id"
       @loaded="name = $event"
     />
-  </div>
+  </PageLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { IconArrowLeft } from '@tabler/icons-vue'
+import PageLayout from '../../../shared/ui/PageLayout.vue'
 import InventoryTargetPanel from '../components/InventoryTargetPanel.vue'
 
 const { t } = useI18n()

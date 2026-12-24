@@ -46,11 +46,14 @@ function readStoredAccess(): AccountAccess | null {
 
 // The service worker keeps API answers for offline use: the next account on
 // this device must not find them.
-function clearRuntimeCaches(): void {
+async function clearRuntimeCaches(): Promise<void> {
   if (!('caches' in window)) return
-  void caches.keys().then((names) =>
-    Promise.all(names.filter((name) => name.includes('-runtime')).map((name) => caches.delete(name)))
-  )
+  try {
+    const names = await caches.keys()
+    await Promise.all(names.filter((name) => name.includes('-runtime')).map((name) => caches.delete(name)))
+  } catch {
+    // Storage blocked by the browser: there is no copy to remove.
+  }
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -106,7 +109,8 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('mustChangePassword', 'false')
   }
 
-  function logout(): void {
+  /** Signs out at once; resolves when the offline copies are gone too. */
+  async function logout(): Promise<void> {
     role.value = ''
     username.value = ''
     user.value = { username: '', role: '' }
@@ -117,7 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('username')
     localStorage.removeItem('user')
     localStorage.removeItem('mustChangePassword')
-    clearRuntimeCaches()
+    await clearRuntimeCaches()
   }
 
   return {

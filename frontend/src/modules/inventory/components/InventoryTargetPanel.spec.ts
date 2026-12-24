@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '../../../i18n'
 import type { InventoryComponent, InventorySection } from '../../../types/generated'
 
@@ -14,6 +15,14 @@ const section = (o: Partial<InventorySection>): InventorySection =>
 const item = (o: Partial<InventoryComponent>): InventoryComponent =>
   ({ id: 1, target_id: 't', section: 'packages', kind: 'package', name: 'openssl', version: '3.0', source: 's', collected_at: at, first_seen_at: at, changed_at: at, ...o })
 
+async function mountPanel(url = '/') {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
+  await router.push(url)
+  const w = mount(InventoryTargetPanel, { props: { targetId: 't' }, global: { plugins: [router] } })
+  await flushPromises()
+  return { w, router }
+}
+
 beforeEach(() => {
   setLocale('fr')
   vi.clearAllMocks()
@@ -27,8 +36,7 @@ it('shows an unreadable value as unknown, with the last known one dated', async 
   api.getInventoryComponents.mockResolvedValue({ data: { items: [
     item({ id: 2, kind: 'app', name: 'mail', scope: 'nextcloud', version: undefined, last_known_version: '5.1', last_known_at: at }),
   ] } })
-  const w = mount(InventoryTargetPanel, { props: { targetId: 't' } })
-  await flushPromises()
+  const { w } = await mountPanel()
   expect(w.find('[data-test="section-apps"]').text()).toContain('Lecture impossible')
   expect(w.find('[data-test="section-apps"]').text()).toContain('Dernière lecture réussie le')
   expect(w.find('[data-test="section-packages"]').text()).toContain('3 éléments')
@@ -39,8 +47,7 @@ it('shows an unreadable value as unknown, with the last known one dated', async 
 
 it('appends the next page and drops the answer of an outdated search', async () => {
   api.getInventoryComponents.mockResolvedValueOnce({ data: { items: [item({})], next_cursor: 'c1' } })
-  const w = mount(InventoryTargetPanel, { props: { targetId: 't' } })
-  await flushPromises()
+  const { w } = await mountPanel()
 
   let answerLate!: (v: unknown) => void
   api.getInventoryComponents.mockReturnValueOnce(new Promise((r) => { answerLate = r }))
@@ -53,4 +60,24 @@ it('appends the next page and drops the answer of an outdated search', async () 
   answerLate({ data: { items: [item({ id: 5, name: 'late' })] } })
   await flushPromises()
   expect(w.findAll('tbody tr').map((r) => r.find('.fw-medium').text())).toEqual(['web'])
+})
+
+it('keeps the search in the address, and shows the rows it had while the next ones load', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    api.getInventoryComponents.mockResolvedValue({ data: { items: [item({})] } })
+    const { w, router } = await mountPanel('/?kind=package&q=ssl')
+    expect(api.getInventoryComponents).toHaveBeenCalledWith('t', { kind: 'package', name: 'ssl', cursor: undefined }, expect.anything())
+
+    api.getInventoryComponents.mockReturnValue(new Promise(() => {}))
+    await w.find('[data-test="component-search"]').setValue('open')
+    expect(api.getInventoryComponents).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ kind: 'package', q: 'open' })
+    expect(api.getInventoryComponents).toHaveBeenLastCalledWith('t', expect.objectContaining({ name: 'open' }), expect.anything())
+    expect(w.find('tbody tr').text()).toContain('openssl')
+  } finally {
+    vi.useRealTimers()
+  }
 })

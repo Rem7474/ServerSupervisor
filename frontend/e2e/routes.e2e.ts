@@ -58,7 +58,8 @@ describe.concurrent.each(ROLES)('every route, as %s', (role) => {
 })
 
 it('lists every route of the router', async () => {
-  const { default: source } = await import('../src/router/index.ts?raw')
+  const manifests = import.meta.glob<string>('../src/modules/*/manifest.ts', { query: '?raw', import: 'default', eager: true })
+  const source = [(await import('../src/router/index.ts?raw')).default, ...Object.values(manifests)].join('\n')
   const declared = [...source.matchAll(/path: '(\/[^']*)'/g)].map((m) => m[1]!).filter((p) => !p.includes('pathMatch') && p !== '/login')
   const covered = [...EVERYONE, ...OPERATORS, ...ADMINS]
   const missing = declared.filter((route) => !covered.some((path) => new RegExp(`^${route.replace(/:[a-z]+/g, '[^/]+')}$`).test(path)))

@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => ({ inventoryApi: api }))
 
 import InventoryView from './InventoryView.vue'
+import { searchItems } from '../search'
 
 const target = (o: Partial<InventoryTarget>): InventoryTarget => ({
   id: 'x', kind: 'host', name: 'x', status: 'current', issues: [], shared_kernel: false, packages: 10, containers: 2,
@@ -82,6 +83,44 @@ describe('machines', () => {
     const w = await mountView()
     expect(w.find('[role="alert"]').text()).toBe("Impossible de charger l'inventaire")
     expect(w.text()).not.toContain('Aucune machine à afficher')
+  })
+})
+
+describe('shared data', () => {
+  it('does not ask again for a recent answer, and does once it is old', async () => {
+    const first = await mountView()
+    first.unmount()
+    const second = await mountView()
+    expect(second.findAll('.list-group-item')).toHaveLength(3)
+    expect(api.getInventoryTargets).toHaveBeenCalledTimes(1)
+    await searchItems()
+    expect(api.getInventoryTargets).toHaveBeenCalledTimes(1)
+    second.unmount()
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31_000 })
+    try {
+      const later = await mountView()
+      expect(later.findAll('.list-group-item')).toHaveLength(3)
+      expect(api.getInventoryTargets).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the filter in the address and ignores one that means nothing', async () => {
+    const filtered = await mountView('/inventory?status=silent')
+    expect(filtered.findAll('.list-group-item')).toHaveLength(1)
+    filtered.unmount()
+    expect((await mountView('/inventory?status=nonsense')).findAll('.list-group-item')).toHaveLength(3)
+  })
+
+  it('offers every machine to the search, at the page that shows it', async () => {
+    api.getInventoryTargets.mockResolvedValue({ data: [
+      target({ id: '1', name: 'web', os: 'Debian 13' }), target({ id: 'n1', name: 'pve', kind: 'proxmox_node', status: 'silent' }),
+    ] })
+    expect((await searchItems()).map((x) => [x.label, x.sublabel, x.to])).toEqual([
+      ['web', 'Debian 13 · À jour', '/hosts/1?tab=inventory'], ['pve', 'Muet', '/inventory/n1'],
+    ])
   })
 })
 

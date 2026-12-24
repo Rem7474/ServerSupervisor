@@ -2,7 +2,7 @@
   <div>
     <div class="d-flex flex-wrap gap-2 mb-3">
       <select
-        v-model.number="period"
+        v-model="period"
         class="form-select form-select-sm w-auto"
         :aria-label="t('inventory.periodLabel')"
       >
@@ -11,7 +11,7 @@
           :key="days_"
           :value="days_"
         >
-          {{ t('inventory.periodDays', { count: days_ }, days_) }}
+          {{ t('inventory.periodDays', { count: days_ }, Number(days_)) }}
         </option>
       </select>
       <select
@@ -40,7 +40,7 @@
           {{ t('inventory.allKinds') }}
         </option>
         <option
-          v-for="k in KINDS"
+          v-for="k in CHANGE_KINDS"
           :key="k"
           :value="k"
         >
@@ -143,7 +143,7 @@
     </section>
 
     <div
-      v-if="nextCursor"
+      v-if="hasMore"
       class="text-center"
     >
       <button
@@ -159,12 +159,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, type Component } from 'vue'
+import { reactive, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconArrowRight, IconCircleCheck, IconMinus, IconPlus } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
-import { CHANGE_PERIODS, useInventoryChanges, type ChangeGroup } from '../lib/useInventoryChanges'
+import { CHANGE_KINDS, CHANGE_PERIODS, useInventoryChanges, type ChangeGroup } from '../lib/useInventoryChanges'
 import { useInventoryText } from '../lib/useInventoryText'
 import type { InventoryChange, InventoryTarget } from '../../../types/generated'
 import { formatDateLong, formatTime } from '../../../utils/formatters'
@@ -172,7 +172,6 @@ import { changeValues } from '../lib/inventory'
 
 // A weekly upgrade touches hundreds of packages: each machine shows a few first.
 const COLLAPSED = 8
-const KINDS = ['package', 'container', 'app', 'runtime', 'os', 'kernel', 'section']
 const CHANGE_META: Record<string, { icon: Component; color: string }> = {
   updated: { icon: IconArrowRight, color: 'text-primary' },
   added: { icon: IconPlus, color: 'text-success' },
@@ -184,7 +183,7 @@ const CHANGE_META: Record<string, { icon: Component; color: string }> = {
 defineProps<{ targets: InventoryTarget[] }>()
 const { t } = useI18n()
 const { sectionLabel, kindLabel } = useInventoryText()
-const { days, nextCursor, loading, error, period, targetId, kind, load, loadMore } = useInventoryChanges()
+const { days, hasMore, loading, error, period, targetId, kind, loadMore } = useInventoryChanges()
 
 const expanded = reactive(new Set<string>())
 const groupKey = (day: string, g: ChangeGroup): string => `${day}/${g.targetId}`
@@ -196,8 +195,6 @@ function shown(day: string, g: ChangeGroup): InventoryChange[] {
 function changeKey(c: InventoryChange): string {
   return changeValues(c).imageOnly ? 'rebuilt' : c.change
 }
-
-onMounted(() => void load())
 </script>
 
 <style scoped>

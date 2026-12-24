@@ -2,17 +2,34 @@
 
 Scoped guidance for the Vue 3 + TypeScript SPA. Read the root [CLAUDE.md](../CLAUDE.md) first.
 
-## Adding or changing a view
+## Modules
 
-Every view should own its data/logic via a dedicated `composables/use<Domain>.ts` (see the ~70 files in `composables/` for the pattern — `useNPM.ts`, `useUptimeProbes.ts`, `useProxmoxNode.ts`, `useGlobalScheduledTasks.ts`, etc.); the view itself keeps only template refs (DOM focus targets, child-component refs via `defineExpose`) and display formatting. `GlobalScheduledTasksView.vue` was the last holdout and has since been migrated too — there is no longer a standing exception to this pattern. A view can also delegate its whole body to a shell + panel components when it covers more than one genuinely distinct sub-domain (`TrafficThreatsShell.vue` → `TrafficOverviewPanel.vue`/`ThreatsPanel.vue`) — each panel still owns its own composable, this just moves the "which composable" decision from the view into its shell. `MonitoringView.vue` used to follow this same split (separate uptime/SSL tabs) but was merged into one table (`MonitoringOverviewPanel.vue`/`useMonitoringOverview.ts`) once a real shared identity between the two domains showed up (an NPM proxy host's `npm_proxy_host_id` can link one probe and one cert together) — don't use the shell+panel pattern as a default; check whether the sub-domains actually share an identity worth merging on first.
+Target and reasons: [docs/audit/02-architecture-cible.md](../docs/audit/02-architecture-cible.md). `src/modules/inventory` is the model. These rules hold for new code and for the features already in `src/modules`; the rest of `src/` moves there one feature at a time, following [the roadmap](../docs/audit/03-feuille-de-route.md).
+
+- A feature is a folder `src/modules/<id>/` with a `manifest.ts` (`defineModule`, `shared/module.ts`) that declares its routes, menu entries, host tabs and search. The registry (`src/app/`) finds it: do not edit the router, the menu, the host page or the search to add one. An extension point no module needs yet is added with the first one that does.
+- A module imports `shared/` and itself, and another module through its `public.ts` only; `shared/` imports neither `app/` nor a module (`local/module-boundaries` fails the lint). Generic code still in `components/`, `composables/` and `utils/` may be imported until it moves to `shared/`.
+- Data from the server: `api.ts` holds the calls, `queries.ts` the reads and writes with their cache keys (TanStack Query, `shared/data/queryClient.ts`). Never copy it into a store, never call the API from a component. A write invalidates the keys it changes. Periodic refresh is `refetchInterval`, not a `setInterval`.
+- The logic of a screen lives in a composable of the module (`lib/use<Screen>.ts`); the view keeps the layout.
+- Ids, tabs and filters live in the address (`shared/lib/useQueryParam.ts`) and stay reactive.
+- Never save from a `watch`.
+- A page starts with `shared/ui/PageLayout.vue`, which also names the browser tab.
+- Check every screen at 390 px: no sideways scroll, targets of 32 px at least.
+- A risky action asks for a confirmation that names its target.
+- Keep existing addresses: the server writes them in its notifications.
+
+## Changing a view that is not in a module yet
+
+Its data and logic sit in a dedicated `composables/use<Domain>.ts`; the view keeps template refs (DOM focus targets, child-component refs via `defineExpose`) and display formatting. A view covering several distinct sub-domains delegates its body to a shell + panels (`TrafficThreatsShell.vue` → `TrafficOverviewPanel.vue`/`ThreatsPanel.vue`), each with its own composable; when the sub-domains share an identity, one merged table is better (`MonitoringOverviewPanel.vue`).
 
 A page that auto-refreshes behind `PageRefreshBar` gets its toggle, timer and `lastUpdatedAt` from `composables/useAutoRefresh.ts` rather than its own `setInterval`.
 
-Gotcha hit repeatedly during that migration: `vue-tsc` flags a template ref (`ref="x"`) returned by a composable as "never read," because the template's `ref` attribute isn't a JS read `vue-tsc` can see. Keep template refs declared in the view; have the composable expose a plain signal (e.g. a counter) if it needs to trigger something back in the view.
+`vue-tsc` flags a template ref (`ref="x"`) returned by a composable as "never read," because the template's `ref` attribute isn't a JS read `vue-tsc` can see. Keep template refs declared in the view; have the composable expose a plain signal (e.g. a counter) if it needs to trigger something back in the view.
 
 ## API calls
 
-`api/client.ts` holds the shared Axios instance + interceptors (CSRF double-submit, 401 → hard redirect). Endpoints live one file per domain (`api/auth.ts`, `api/hosts.ts`, `api/npm.ts`, `api/uptime.ts`, ...). `api/index.ts` is a thin barrel that spreads them into one default export — **add new endpoints to the domain module, never to `index.ts`.** Views/composables should go through a composable, not call `api` directly, for anything beyond the one tracked exception above.
+`api/client.ts` holds the shared Axios instance + interceptors (CSRF double-submit, 401 → hard redirect). A module keeps its endpoints in its own `modules/<id>/api.ts`. The others live one file per domain (`api/auth.ts`, `api/hosts.ts`, ...), spread into one default export by `api/index.ts`: **add an endpoint to the domain file, never to `index.ts`.** A view goes through a composable, not through `api`.
+
+Signing out loads `/login` afresh, so nothing read by an account stays in memory for the next one; the store also removes the service worker's copies of API answers.
 
 ## Rights
 
@@ -24,7 +41,7 @@ Gotcha hit repeatedly during that migration: `vue-tsc` flags a template ref (`re
 
 ## Stores (Pinia)
 
-Four stores, each with a `stores/*.spec.ts` — update the matching spec when you change one, and think twice before adding a fifth:
+Four stores, each with a `stores/*.spec.ts` — update the matching spec when you change one. Do not add one: server data goes to the query cache, and `auth` is the only store meant to remain.
 - `auth` — identity and the rights sent by the server (read them through `can()`).
 - `hosts` — the host list (REST, TTL cache), consumed by several places (navbar, bot, scheduled tasks, traffic, alerts).
 - `dashboard` — WS-driven live dashboard state. Its host up/down state is a `computed` sourced from `hosts`, **not** an independent copy — the two used to disagree on-screen (navbar badge vs. dashboard KPIs) because each tracked host status separately. Don't reintroduce a second copy of state `hosts` already owns.
@@ -42,15 +59,15 @@ Calling an async function without awaiting it (a `setInterval` tick, a watcher, 
 
 - `npm run test` (Vitest, happy-dom) — unit/component tests, `*.spec.ts` co-located, runs in CI, covers all 4 stores.
 - `npm run test:browser` (Vitest + Playwright/Chromium, `*.browser.test.ts`) — for anything asserting on actual ApexCharts/D3 rendering (SVG), which happy-dom can't do. Runs in CI (`ci-frontend.yml`'s `browser-tests` job) and feeds SonarCloud coverage via a separate lcov report (`npm run test:browser:coverage` → `coverage-browser/lcov.info`, declared alongside the happy-dom report in `sonar-project.properties`). Run it locally before merging a change that touches chart or map rendering: `npx playwright install --with-deps chromium && npm run test:browser`.
-- `npm run test:e2e` (Vitest + Playwright/Chromium, `e2e/*.e2e.ts`) — whole-app behaviour against a running DEMO_MODE stack: every route in each role, moving between entities, no write on a plain visit. Needs `docker compose -f docker-compose.demo.yml up -d --build --wait` and `… exec server-demo /app/seed-demo`; `BASE_URL` selects another server. Add a route to `e2e/routes.e2e.ts` when you add one to the router (a test fails otherwise). Runs in CI (`ci-frontend.yml`'s `e2e` job).
+- `npm run test:e2e` (Vitest + Playwright/Chromium, `e2e/*.e2e.ts`) — whole-app behaviour against a running DEMO_MODE stack: every route in each role, moving between entities, no write on a plain visit. Needs `docker compose -f docker-compose.demo.yml up -d --build --wait` and `… exec server-demo /app/seed-demo`; `BASE_URL` selects another server. Add a route to `e2e/routes.e2e.ts` when you add one to the router or to a manifest (a test fails otherwise). Runs in CI (`ci-frontend.yml`'s `e2e` job).
 - When adding a test to close a coverage gap rather than to cover new behavior you just wrote, every assertion still has to earn its place (see root CLAUDE.md's "a coverage percentage is a symptom, not a goal") — a `mount()` with no meaningful `expect` just to touch a line doesn't count as a test.
 
 ## Don't
 
-- Don't add a new Axios call inline in a view — add it to the domain's `api/<domain>.ts` module and call it from a composable.
+- Don't add an Axios call inline in a view: see Modules and API calls.
 - Don't hand-edit `types/generated.ts`.
 - Don't open a second WebSocket connection to an endpoint another composable already subscribes to (e.g. `useNotifications` for `/api/v1/ws/notifications`) — share the existing connection instead of instantiating `useWebSocket` again.
-- Don't hardcode a user-facing string. Every one goes through `vue-i18n` (`t('<namespace>.<key>')`) with the text in **both** `src/locales/fr/*.json` and `src/locales/en/*.json` — `npm run lint:i18n` fails the build on hardcoded French in any `.vue` or `.ts` file, and `src/locales/locales.spec.ts` fails on a key present in one language but not the other.
+- Don't hardcode a user-facing string. Every one goes through `vue-i18n` (`t('<namespace>.<key>')`) with the text in **both** languages — `npm run lint:i18n` fails the build on hardcoded French in any `.vue` or `.ts` file, and `src/locales/locales.spec.ts` fails on a key present in one language but not the other.
 
 ## Design system
 
@@ -123,7 +140,7 @@ Destructive confirmation: `useConfirmDialog()` (a module-level singleton, `Confi
 
 ### Copy
 
-All user-facing copy lives in `src/locales/{fr,en}/*.json`, keyed `<namespace>.<camelCaseKey>` — never inline in a template or a `.ts` toast/dialog. Both languages are required for every key.
+All user-facing copy lives in the `locales/{fr,en}/*.json` of its module, or of `src/` for code that is not in one, keyed `<file name>.<camelCaseKey>` — never inline in a template or a `.ts` toast/dialog. `errors.json` and `config.json` stay in `src/locales`: Go tests read them there. Each language is one chunk, assembled by `src/locales/{fr,en}.ts`; a file name is used once in the whole application. Both languages are required for every key.
 
 French copy is accented, sentence case, `…` (real ellipsis character, not three dots); action labels are infinitive verbs (`Supprimer`, not `SUPPRIMER`). English copy is sentence case too, with an imperative verb (`Delete`).
 

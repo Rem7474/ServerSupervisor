@@ -1,13 +1,13 @@
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { inventoryApi as api } from '../api'
-import { getApiErrorMessage, isApiAbort } from '../../../api/client'
+import { getApiErrorMessage } from '../../../api/client'
+import { useQueryParam } from '../../../shared/lib/useQueryParam'
 import type { InventoryChange } from '../../../types/generated'
 import dayjs from '../../../utils/dayjs'
-import { useAbortSignal } from '../../../composables/useAbortSignal'
+import { useChanges } from '../queries'
 
-export const CHANGE_PERIODS = [7, 30, 90] as const
-const PAGE = 200
+export const CHANGE_PERIODS = ['7', '30', '90'] as const
+export const CHANGE_KINDS = ['package', 'container', 'app', 'runtime', 'os', 'kernel', 'section'] as const
 
 export interface ChangeGroup {
   targetId: string
@@ -42,42 +42,16 @@ export function groupChanges(changes: readonly InventoryChange[]): ChangeDay[] {
 /** History of version changes, by period, machine and type. */
 export function useInventoryChanges() {
   const { t } = useI18n()
-  const signal = useAbortSignal()
-  const changes = ref<InventoryChange[]>([])
-  const nextCursor = ref('')
-  const loading = ref(false)
-  const error = ref('')
-  const period = ref<number>(30)
-  const targetId = ref('')
-  const kind = ref('')
+  const period = useQueryParam<(typeof CHANGE_PERIODS)[number]>('period', '30', CHANGE_PERIODS)
+  const targetId = useQueryParam<string>('machine', '')
+  const kind = useQueryParam<(typeof CHANGE_KINDS)[number] | ''>('kind', '', CHANGE_KINDS)
 
-  let request = 0
-  async function fetchPage(cursor: string): Promise<void> {
-    const current = ++request
-    loading.value = true
-    error.value = ''
-    try {
-      const { data } = await api.getInventoryChanges({
-        since: dayjs().subtract(period.value, 'day').toISOString(),
-        target_id: targetId.value || undefined,
-        kind: kind.value || undefined,
-        cursor: cursor || undefined,
-        limit: PAGE,
-      }, signal)
-      if (current !== request) return
-      changes.value = cursor ? [...changes.value, ...data.items] : data.items
-      nextCursor.value = data.next_cursor ?? ''
-    } catch (e: unknown) {
-      if (current === request && !isApiAbort(e)) error.value = getApiErrorMessage(e, t('inventory.changesLoadError'))
-    } finally {
-      if (current === request) loading.value = false
-    }
+  const query = useChanges(() => ({ days: Number(period.value), targetId: targetId.value, kind: kind.value }))
+  const days = computed(() => groupChanges(query.data.value?.pages.flatMap((p) => p.items) ?? []))
+  const error = computed(() => (query.error.value ? getApiErrorMessage(query.error.value, t('inventory.changesLoadError')) : ''))
+
+  return {
+    days, error, period, targetId, kind,
+    loading: query.isFetching, hasMore: query.hasNextPage, loadMore: () => query.fetchNextPage(),
   }
-  const load = (): Promise<void> => fetchPage('')
-  const loadMore = (): Promise<void> => fetchPage(nextCursor.value)
-
-  const days = computed(() => groupChanges(changes.value))
-  watch([period, targetId, kind], () => void load())
-
-  return { days, nextCursor, loading, error, period, targetId, kind, load, loadMore }
 }
