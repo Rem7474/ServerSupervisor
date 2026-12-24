@@ -14,3 +14,11 @@ CVE-2026-81521
 # content-type driven binders (Bind, ShouldBind, ShouldBindBodyWith) or an
 # explicit BSON binder; this server calls ShouldBindJSON/Query/Uri only.
 CVE-2026-150704
+
+# CVE-2026-92543: Docker Engine daemon (insecure-registry fallback through a
+# malicious DNS answer), fixed in Docker Engine 29.8.2. OSS Index also reports it
+# on every release of the github.com/moby/moby/api and /client modules, which do
+# not contain the daemon's registry code (loadInsecureRegistries, isCIDRMatch).
+# The agent links them through go-dockerclient; the server uses them in tests
+# only, through testcontainers. The hosts' Docker Engine is what needs updating.
+CVE-2026-92543
