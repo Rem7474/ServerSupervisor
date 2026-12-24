@@ -106,10 +106,15 @@ func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int6
 	return n == 1, err
 }
 
-func revokeOAuthGrantTx(ctx context.Context, tx *sql.Tx, id, reason string, now time.Time) error {
-	_, err := tx.ExecContext(ctx,
+// revokeOAuthGrantTx reports whether the authorization was still active.
+func revokeOAuthGrantTx(ctx context.Context, tx *sql.Tx, id, reason string, now time.Time) (bool, error) {
+	res, err := tx.ExecContext(ctx,
 		`UPDATE oauth_grants SET revoked_at = $2, revoke_reason = $3 WHERE id = $1 AND revoked_at IS NULL`, id, now, reason)
-	return err
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
 func insertOAuthTokensTx(ctx context.Context, tx *sql.Tx, grantID string, t OAuthTokens, now time.Time) (refreshID int64, err error) {
@@ -187,11 +192,15 @@ func (db *DB) RedeemOAuthCode(ctx context.Context, p OAuthCodeRedemption) (*OAut
 			return nil, ErrOAuthInvalid // the first attempt was refused: nothing was issued
 		}
 		g.ID = grantID.String
-		if err := revokeOAuthGrantTx(ctx, tx, g.ID, OAuthRevokedCodeReplay, p.Now); err != nil {
+		cut, err := revokeOAuthGrantTx(ctx, tx, g.ID, OAuthRevokedCodeReplay, p.Now)
+		if err != nil {
 			return nil, err
 		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
+		}
+		if !cut {
+			return nil, ErrOAuthInvalid // already revoked: one alert per incident
 		}
 		return g, ErrOAuthReuse
 	}
@@ -292,7 +301,7 @@ func (db *DB) RotateOAuthRefreshToken(ctx context.Context, p OAuthRotation) (*OA
 			}
 		}
 		if !lost {
-			if err := revokeOAuthGrantTx(ctx, tx, g.ID, OAuthRevokedTokenReuse, p.Now); err != nil {
+			if _, err := revokeOAuthGrantTx(ctx, tx, g.ID, OAuthRevokedTokenReuse, p.Now); err != nil {
 				return nil, err
 			}
 			if err := tx.Commit(); err != nil {

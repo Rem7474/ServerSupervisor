@@ -1,6 +1,6 @@
 # Inventaire des versions et serveur MCP : avancement
 
-Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups`). Un commit par lot.
+Branche `feat/inventory-mcp`, PR #596 vers `dev`. Un commit par lot.
 
 ## Fait
 
@@ -15,7 +15,7 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 
 ## Reste
 
-- Fusion de la PR #592, sur laquelle cette branche est empilée, puis PR de cette branche vers `dev`.
+- Fusion de la PR #596 dans `dev`.
 - Mise en service : mise à jour du serveur et des agents, `TRUSTED_PROXIES`, `MCP_ENABLED`, connecteur dans Claude.
 
 ## Non testé

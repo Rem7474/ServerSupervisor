@@ -40,10 +40,19 @@ func answer(status int, body string) *http.Response {
 	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
 }
 
-type notices struct{ reused, expiring []string }
+type notices struct {
+	mu               sync.Mutex
+	reused, expiring []string
+}
 
-func (n *notices) TokenReused(_ context.Context, user, _ string) { n.reused = append(n.reused, user) }
+func (n *notices) TokenReused(_ context.Context, user, _ string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.reused = append(n.reused, user)
+}
 func (n *notices) Expiring(_ context.Context, user, _ string, _ time.Time) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	n.expiring = append(n.expiring, user)
 }
 
@@ -490,6 +499,9 @@ func TestOAuth_SimultaneousExchanges(t *testing.T) {
 	}
 	if issued != 1 {
 		t.Errorf("%d exchanges of the same code succeeded, want 1: %v", issued, statuses)
+	}
+	if len(b.notes.reused) != 1 {
+		t.Errorf("%d notices for one replayed code, want 1", len(b.notes.reused))
 	}
 }
 
