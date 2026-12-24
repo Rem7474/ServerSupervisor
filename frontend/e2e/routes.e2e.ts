@@ -23,7 +23,7 @@ function allowed(role: Role): string[] {
 describe.concurrent.each(ROLES)('every route, as %s', (role) => {
   const paths = allowed(role)
   // Three pages at a time keeps the run short without starving the server.
-  it.for([0, 1, 2])('opens without a JavaScript error (%i/2)', async (shard, { expect }) => {
+  it.for([0, 1, 2])('opens without a JavaScript error (%i/2)', { timeout: 90_000 }, async (shard, { expect }) => {
     await withPage(role, async ({ page, errors }) => {
       for (const path of paths.filter((_, i) => i % 3 === shard)) {
         await page.goto(path, { waitUntil: 'load' })
@@ -34,7 +34,7 @@ describe.concurrent.each(ROLES)('every route, as %s', (role) => {
         expect.soft(await page.locator('.error-boundary').count(), path).toBe(0)
       }
     })
-  }, 90_000)
+  })
 
   it.runIf(role !== 'admin')('keeps administration pages closed', async ({ expect }) => {
     await withPage(role, async ({ page }) => {

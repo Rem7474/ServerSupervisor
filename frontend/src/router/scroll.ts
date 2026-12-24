@@ -54,7 +54,7 @@ export function installScrollMemory(router: Router): void {
   })
 
   // Called once the new page is in the DOM.
-  router.options.scrollBehavior = async (to, from) => {
+  router.options.scrollBehavior = async (to, from): Promise<false> => {
     const restoring = isHistoryMove
     isHistoryMove = false
     current = historyPosition()
