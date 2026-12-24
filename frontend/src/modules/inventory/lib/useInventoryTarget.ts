@@ -1,9 +1,9 @@
 import { ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../api'
-import { getApiErrorMessage, isApiAbort } from '../api/client'
-import type { InventoryComponent, InventoryTarget } from '../types/generated'
-import { useAbortSignal } from './useAbortSignal'
+import { inventoryApi as api } from '../api'
+import { getApiErrorMessage, isApiAbort } from '../../../api/client'
+import type { InventoryComponent, InventoryTarget } from '../../../types/generated'
+import { useAbortSignal } from '../../../composables/useAbortSignal'
 
 const SEARCH_DELAY_MS = 250
 

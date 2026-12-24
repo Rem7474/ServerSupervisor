@@ -346,10 +346,6 @@
             </div>
           </template>
 
-          <template #inventory>
-            <InventoryTargetPanel :target-id="hostId" />
-          </template>
-
           <template
             v-for="tab in moduleHostTabs"
             :key="tab.key"
@@ -578,7 +574,6 @@ import HostSecurityTab from '../components/host/HostSecurityTab.vue'
 import HostPermissionModal from '../components/host/HostPermissionModal.vue'
 import HostEditForm from '../components/host/HostEditForm.vue'
 import HostExposureTab from '../components/host/HostExposureTab.vue'
-import InventoryTargetPanel from '../components/inventory/InventoryTargetPanel.vue'
 import LogViewer from '../components/logs/LogViewer.vue'
 import HostSystemTab from '../components/host/HostSystemTab.vue'
 import HostTasksTab from '../components/host/HostTasksTab.vue'
@@ -666,7 +661,7 @@ const {
   openUULog,
 } = useHostDetail()
 
-type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'inventory' | 'network' | 'logs' | 'automation' | 'capabilities'
+type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'automation' | 'capabilities'
 type ServicesSubTab = 'docker' | 'systeme' | 'processus'
 type MaintenanceSubTab = 'apt' | 'backup'
 type NetworkSubTab = 'reseau-flux' | 'exposition'
@@ -682,7 +677,6 @@ const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   maintenance: { top: 'maintenance' },
   apt: { top: 'maintenance', sub: 'apt' },
   backup: { top: 'maintenance', sub: 'backup' },
-  inventory: { top: 'inventory' },
   network: { top: 'network' },
   'reseau-flux': { top: 'network', sub: 'reseau-flux' },
   exposition: { top: 'network', sub: 'exposition' },

@@ -212,15 +212,15 @@
 import { onMounted, toRef, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconCircleCheck, IconExclamationCircle, IconMinus } from '@tabler/icons-vue'
-import EmptyState from '../EmptyState.vue'
-import LoadingSkeleton from '../LoadingSkeleton.vue'
+import EmptyState from '../../../components/EmptyState.vue'
+import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import InventoryStatusBadge from './InventoryStatusBadge.vue'
-import { formatRelativeTime } from '../../composables/useDateFormatter'
-import { useInventoryTarget } from '../../composables/useInventoryTarget'
-import { useInventoryText } from '../../composables/useInventoryText'
-import type { InventorySection } from '../../types/generated'
-import { formatDateTime } from '../../utils/formatters'
-import { imageReference, sortSections } from '../../utils/inventory'
+import { formatRelativeTime } from '../../../composables/useDateFormatter'
+import { useInventoryTarget } from '../lib/useInventoryTarget'
+import { useInventoryText } from '../lib/useInventoryText'
+import type { InventorySection } from '../../../types/generated'
+import { formatDateTime } from '../../../utils/formatters'
+import { imageReference, sortSections } from '../lib/inventory'
 
 const KINDS = ['package', 'security_update', 'container', 'app', 'runtime', 'os', 'kernel']
 

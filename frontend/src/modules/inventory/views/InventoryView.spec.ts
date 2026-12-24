@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { setLocale } from '../i18n'
-import { signIn } from '../shared/auth/testing'
-import { useConfirmDialog } from '../composables/useConfirmDialog'
-import type { InventoryAgent, InventoryChange, InventoryTarget } from '../types/generated'
+import { setLocale } from '../../../i18n'
+import { signIn } from '../../../shared/auth/testing'
+import { useConfirmDialog } from '../../../composables/useConfirmDialog'
+import type { InventoryAgent, InventoryChange, InventoryTarget } from '../../../types/generated'
 
 const api = vi.hoisted(() => ({
   getInventoryTargets: vi.fn(),
@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   revokeInventoryToken: vi.fn(),
   deleteInventoryAgent: vi.fn(),
 }))
-vi.mock('../api', () => ({ default: api }))
+vi.mock('../api', () => ({ inventoryApi: api }))
 
 import InventoryView from './InventoryView.vue'
 

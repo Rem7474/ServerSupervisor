@@ -175,13 +175,13 @@
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconBan, IconKey, IconPlus, IconTrash } from '@tabler/icons-vue'
-import EmptyState from '../EmptyState.vue'
-import LoadingSkeleton from '../LoadingSkeleton.vue'
-import SortableHeader from '../common/SortableHeader.vue'
+import EmptyState from '../../../components/EmptyState.vue'
+import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import SortableHeader from '../../../components/common/SortableHeader.vue'
 import InventoryTokenDialog from './InventoryTokenDialog.vue'
-import { formatRelativeTime } from '../../composables/useDateFormatter'
-import { inventoryAccess, useInventoryAgents, type InventoryAccess } from '../../composables/useInventoryAgents'
-import { useTableSort } from '../../composables/useTableSort'
+import { formatRelativeTime } from '../../../composables/useDateFormatter'
+import { inventoryAccess, useInventoryAgents, type InventoryAccess } from '../lib/useInventoryAgents'
+import { useTableSort } from '../../../composables/useTableSort'
 
 const ACCESS_CLASS: Record<InventoryAccess, string> = {
   active: 'bg-success-lt text-success',

@@ -1,10 +1,10 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../api'
-import { getApiErrorMessage, isApiAbort } from '../api/client'
-import type { InventoryAgent } from '../types/generated'
-import { useAbortSignal } from './useAbortSignal'
-import { useConfirmDialog } from './useConfirmDialog'
+import { inventoryApi as api } from '../api'
+import { getApiErrorMessage, isApiAbort } from '../../../api/client'
+import type { InventoryAgent } from '../../../types/generated'
+import { useAbortSignal } from '../../../composables/useAbortSignal'
+import { useConfirmDialog } from '../../../composables/useConfirmDialog'
 
 export type InventoryAccess = 'active' | 'revoked' | 'none'
 

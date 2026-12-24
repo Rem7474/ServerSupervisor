@@ -112,7 +112,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconRotateClockwise, IconShieldExclamation } from '@tabler/icons-vue'
-import { inventoryStatusMeta, type InventoryStatus } from '../../utils/inventory'
+import { inventoryStatusMeta, type InventoryStatus } from '../lib/inventory'
 
 defineProps<{
   segments: { status: InventoryStatus; count: number }[]

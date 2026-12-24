@@ -132,8 +132,8 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconCheck, IconCopy } from '@tabler/icons-vue'
-import { useModalChrome } from '../../composables/useModalChrome'
-import { buildInventoryConfig } from '../../utils/agentInstall'
+import { useModalChrome } from '../../../composables/useModalChrome'
+import { buildInventoryConfig } from '../../../utils/agentInstall'
 
 const name = defineModel<string>('name', { required: true })
 const props = defineProps<{ open: boolean; token: string; saving: boolean; error: string }>()

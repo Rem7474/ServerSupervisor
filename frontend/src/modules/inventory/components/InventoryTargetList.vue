@@ -87,12 +87,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconRotateClockwise, IconShieldExclamation } from '@tabler/icons-vue'
-import EmptyState from '../EmptyState.vue'
+import EmptyState from '../../../components/EmptyState.vue'
 import InventoryStatusBadge from './InventoryStatusBadge.vue'
-import { useInventoryText } from '../../composables/useInventoryText'
-import { formatRelativeTime } from '../../composables/useDateFormatter'
-import type { InventoryTarget } from '../../types/generated'
-import { sectionCount, targetRoute } from '../../utils/inventory'
+import { useInventoryText } from '../lib/useInventoryText'
+import { formatRelativeTime } from '../../../composables/useDateFormatter'
+import type { InventoryTarget } from '../../../types/generated'
+import { sectionCount, targetRoute } from '../lib/inventory'
 
 defineProps<{ targets: InventoryTarget[] }>()
 const { t } = useI18n()

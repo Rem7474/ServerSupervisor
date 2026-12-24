@@ -15,7 +15,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { asInventoryStatus, inventoryStatusMeta } from '../../utils/inventory'
+import { asInventoryStatus, inventoryStatusMeta } from '../lib/inventory'
 
 const props = defineProps<{ status: string }>()
 const { t } = useI18n()

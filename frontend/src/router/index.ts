@@ -92,18 +92,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/inventory',
-    name: 'Inventory',
-    component: () => import('../views/InventoryView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: '/inventory/:id',
-    name: 'InventoryTarget',
-    component: () => import('../views/InventoryTargetView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
     path: '/apt',
     name: 'APT',
     component: () => import('../views/AptView.vue'),
