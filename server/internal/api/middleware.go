@@ -194,6 +194,14 @@ func toLogAttrs(attrs []any) []slog.Attr {
 // maskSensitiveParams removes or masks sensitive query parameters like tokens, passwords, keys
 func maskSensitiveParams(query string) string {
 	sensitiveKeys := map[string]bool{
+		// OAuth parameters, wherever a client or a user may paste them.
+		"code":           true,
+		"state":          true,
+		"code_verifier":  true,
+		"code_challenge": true,
+		"refresh_token":  true,
+		"access_token":   true,
+		"request":        true,
 		"token":    true,
 		"api_key":  true,
 		"key":      true,

@@ -1,0 +1,46 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/serversupervisor/server/internal/config"
+	"github.com/serversupervisor/server/internal/handlers"
+	authnsvc "github.com/serversupervisor/server/internal/services/authn"
+	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
+)
+
+// isMachinePath reports whether an unknown path belongs to a protocol rather
+// than to the web interface.
+func isMachinePath(path string) bool {
+	return strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/.well-known/") ||
+		path == oauthsvc.ResourcePath || strings.HasPrefix(path, oauthsvc.ResourcePath+"/") ||
+		path == oauthsvc.AuthorizePath || path == oauthsvc.TokenPath
+}
+
+// registerOAuthRoutes exposes the authorization server when the MCP server is
+// enabled. The "Claude access" page answers either way, to say it is off.
+func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, svc *oauthsvc.Service, authn *authnsvc.Service, rl *IPRateLimiter) {
+	h := handlers.NewOAuthHandler(svc, authn, cfg.MCPEnabled)
+	g.GET("/oauth/grants", h.Access)
+	if !cfg.MCPEnabled {
+		return
+	}
+	g.DELETE("/oauth/grants/:id", h.Revoke)
+	g.GET("/oauth/requests/:id", h.Request)
+	g.POST("/oauth/requests/:id/webauthn", h.BeginWebAuthn)
+	g.POST("/oauth/requests/:id/approve", h.Approve)
+	g.POST("/oauth/requests/:id/deny", h.Deny)
+
+	protocol := svc.Handler()
+	limited := r.Group("", RateLimiterMiddleware(rl))
+	limited.Any(oauthsvc.AuthorizePath, h.Protocol(protocol))
+	limited.Any(oauthsvc.TokenPath, h.Protocol(protocol))
+
+	resource := func(c *gin.Context) { c.JSON(http.StatusOK, svc.ResourceMetadata()) }
+	r.GET("/.well-known/oauth-protected-resource", resource)
+	r.GET("/.well-known/oauth-protected-resource"+oauthsvc.ResourcePath, resource)
+	r.GET("/.well-known/oauth-authorization-server", func(c *gin.Context) { c.JSON(http.StatusOK, svc.Metadata()) })
+}

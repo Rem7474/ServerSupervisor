@@ -7,6 +7,8 @@ vi.mock('../views/SettingsView.vue', () => ({ default: { template: '<div />' } }
 vi.mock('../views/AuditLogsView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../views/AccountView.vue', () => ({ default: { template: '<div />' } }))
 
+vi.mock('../views/ConsentView.vue', () => ({ default: { template: '<div />' } }))
+
 import router from './index'
 import { useAuthStore } from '../stores/auth'
 
@@ -20,6 +22,19 @@ describe('router navigation guards', () => {
   it('redirects unauthenticated users accessing /settings to /login', async () => {
     await router.push('/settings')
     expect(router.currentRoute.value.path).toBe('/login')
+  })
+
+  it('comes back to the consent page after signing in, and to nothing else', async () => {
+    const consent = '/oauth/consent?request=abc'
+    await router.push(consent)
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe(consent)
+
+    useAuthStore().setAuth({ role: 'viewer', username: 'bob' }, 'bob')
+    await router.push({ path: '/login', query: { redirect: consent, again: '1' } })
+    expect(router.currentRoute.value.fullPath).toBe(consent)
+    await router.push({ path: '/login', query: { redirect: '//evil.example' } })
+    expect(router.currentRoute.value.path).toBe('/')
   })
 
   it('redirects non-admin roles (viewer, operator) away from /settings to /', async () => {

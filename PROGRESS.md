@@ -8,10 +8,10 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 - **Lot 1, réception** : migration 113, jetons `ssi_` (hachés, un actif par machine, blocage après révocation), `POST /api/agent/inventory` et `/token`, historique des changements (400 jours), états, lecture sous `/api/v1/inventory` limitée aux hôtes visibles et fermée aux clés API personnelles.
 - **Lot 2, collecte** : `agent/internal/inventory` (système, noyau, paquets, mises à jour de sécurité, Docker, conteneurs, NPM, Nextcloud), mode `inventory_only`, paquets des nœuds Proxmox par l'API. Vérifié dans Ubuntu 22.04 et 24.04 avec Docker : mêmes nombres que `apt` et `dpkg`, aucune variable d'environnement en base.
 - **Lot 3, interface** : page `/inventory` (onglets Machines, Changements, Agents), page d'une machine sans fiche hôte `/inventory/:id`, onglet Inventaire de la fiche hôte. Captures ordinateur et téléphone vérifiées ; un nom contenant du HTML s'affiche en texte.
+- **Lot 4, OAuth** : migration 114, `internal/services/oauth` (métadonnées, `/oauth/authorize`, `/oauth/token`, documents des clients, rotation), droit par compte (`PUT /users/:id/mcp-access`), page de consentement `/oauth/consent`, page `/claude-access`, colonne « Claude » des utilisateurs. Vérifié dans un navigateur avec le document publié par Claude Code : connexion, second facteur, consentement, échange du code (74 ms).
 
 ## Reste
 
-- Lot 4 : OAuth (prototype zitadel/oidc d'abord, migration 114).
 - Lot 5 : `/mcp` et ses quatre outils.
 - Lot 6 : essais de bout en bout et README.
 
@@ -26,6 +26,13 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 | Label OCI hérité | Une image construite sur `ubuntu` hérite de son label de version : dans ce cas la version est « inconnue », pas celle d'Ubuntu. |
 | Redémarrage requis | Sans outil qui crée `/run/reboot-required`, la section est « sans objet », pas « non ». |
 | Clés API personnelles | L'inventaire leur est fermé, comme les règles de pare-feu. |
+| Jetons | Opaques et enregistrés sous forme d'empreinte HMAC-SHA256 avec `OAUTH_TOKEN_KEY`, hors base et hors dépôt. Il n'y a donc pas de clé de signature. `OAUTH_TOKEN_KEY_PREVIOUS` reste acceptée pendant un remplacement. |
+| Paramètre `resource` | Exigé sur `/oauth/authorize` ; facultatif sur `/oauth/token`, mais il doit alors correspondre. |
+| Code mal utilisé | Un mauvais PKCE, client ou redirection consomme le code. Un code rejoué coupe l'accès. |
+| Redirections | Même hôte que le document du client, ou boucle locale (port libre). Comparaison exacte. Avant qu'une redirection soit validée, une erreur s'affiche et ne redirige jamais. |
+| Fin d'un accès | Droit retiré, mot de passe changé, sessions révoquées ou compte supprimé : les accès sont coupés. |
+| Second facteur | Redemandé au consentement. Un refus donne 400 ou 429, pas 401, qui déconnecterait l'interface. |
+| Retour après connexion | Seule la page de consentement est acceptée comme destination. |
 | Activation | `/mcp` et `/oauth` désactivés par défaut. |
 
 ## Signalé, non corrigé
@@ -34,3 +41,5 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 - La connexion SSO ne demande pas la MFA locale.
 - `X-Request-ID` est repris tel quel de l'appelant.
 - Le masquage repose sur des formes reconnaissables : un secret sans forme particulière (`redis-cli -a motdepasse`) reste visible.
+- Une session ouverte suffit pour ajouter un second facteur à un compte qui n'en a pas.
+- Rien ne peut empêcher techniquement quelqu'un d'envoyer son propre lien d'autorisation : la page de consentement le dit.

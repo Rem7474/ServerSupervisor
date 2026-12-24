@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-contrib/gzip"
@@ -45,6 +44,7 @@ import (
 	networksvc "github.com/serversupervisor/server/internal/services/network"
 	notifssvc "github.com/serversupervisor/server/internal/services/notifications"
 	npmsvc "github.com/serversupervisor/server/internal/services/npm"
+	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
 	oidcsvc "github.com/serversupervisor/server/internal/services/oidc"
 	proxmoxsvc "github.com/serversupervisor/server/internal/services/proxmox"
 	pushsvc "github.com/serversupervisor/server/internal/services/push"
@@ -175,6 +175,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	inventoryH := handlers.NewInventoryHandler(inventorysvc.NewService(db, bus), db)
 	proxmoxService.SetInventorySink(inventoryH.Service())
 	inventoryRateLimiter := newInventoryRateLimiter()
+	// Authorization and token requests: a client sends a handful an hour.
+	oauthRateLimiter := NewIPRateLimiter(2, 20)
+	oauthSvc := oauthsvc.NewService(db, cfg, authnService, oauthsvc.NewChannelNotifier(cfg, pushSvc))
 	var logsH *handlers.LogsHandler
 	if cfg.LogsEnabled {
 		logsH = handlers.NewLogsHandler(logssvc.NewService(logstore.New(cfg.VictoriaLogsURL), cfg.LogsMaxBatchBytes, cfg.LogsHostRate), db)
@@ -239,6 +242,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerWebLogsRoutes(v1, webLogsH)
 	registerExposureRoutes(v1, exposureH, db)
 	registerInventoryRoutes(v1, inventoryH)
+	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH, db)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
@@ -276,6 +280,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		ipRateLimiter.Stop()
 		agentRateLimiter.Stop()
 		inventoryRateLimiter.Stop()
+		oauthRateLimiter.Stop()
 		apiKeyRateLimiter.Stop()
 		webhookRateLimiter.Stop()
 		statusPageRateLimiter.Stop()
@@ -649,6 +654,7 @@ func registerUserRoutes(g *gin.RouterGroup, h *handlers.UserHandler) {
 	g.POST("/users", h.CreateUser)
 	g.PATCH("/users/:id/role", h.UpdateUserRole)
 	g.DELETE("/users/:id", h.DeleteUser)
+	g.PUT("/users/:id/mcp-access", h.SetMCPAccess)
 }
 
 func registerGitWebhookRoutes(r *gin.Engine, g *gin.RouterGroup, h *handlers.GitWebhookHandler, webhookRL *IPRateLimiter) {
@@ -962,8 +968,9 @@ func registerStaticFiles(r *gin.Engine) {
 	serveNoCacheFile("/service-worker.js", "./frontend/dist/service-worker.js")
 
 	r.NoRoute(func(c *gin.Context) {
-		// API and WebSocket routes that don't match should return 404 JSON, not HTML
-		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+		// API, OAuth and MCP routes that don't match should return 404 JSON, not
+		// HTML: a client probing /.well-known must not take the page for an answer.
+		if isMachinePath(c.Request.URL.Path) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "endpoint not found", "code": "NOT_FOUND"})
 			return
 		}

@@ -162,5 +162,12 @@
   "INVENTORY_KIND_INVALID": "unknown component type",
   "INVENTORY_MATCH_INVALID": "unknown search mode",
   "INVENTORY_SEARCH_TOO_SHORT": "enter at least two characters",
-  "INVENTORY_SINCE_INVALID": "invalid start date"
+  "INVENTORY_SINCE_INVALID": "invalid start date",
+  "SECOND_FACTOR_INVALID": "incorrect verification code",
+  "SECOND_FACTOR_BLOCKED": "too many failed attempts: try again in a few minutes",
+  "OAUTH_REQUEST_GONE": "this request has expired or was already answered: start again from Claude",
+  "OAUTH_NOT_ALLOWED": "your account may not authorize Claude: ask an administrator",
+  "OAUTH_MFA_REQUIRED": "turn on two-step verification on your account first",
+  "OAUTH_GRANT_NOT_FOUND": "this access no longer exists",
+  "USER_NOT_FOUND": "user not found"
 }

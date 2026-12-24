@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/auth'
 import { emitHttpError, emitNetworkOk } from '../utils/httpErrorBus'
 import { i18n, localeTag } from '../i18n'
 import { keyedErrorMessage } from '../utils/translateError'
+import { returnQuery } from '../utils/loginReturn'
 
 export type JsonObject = Record<string, unknown>
 
@@ -83,7 +84,8 @@ function hardRedirectToLogin(): void {
   redirectingToLogin = true
 
   const now = Date.now()
-  const target = `/login?reauth=${now}`
+  const back = new URLSearchParams(returnQuery(window.location.pathname + window.location.search)).toString()
+  const target = `/login?reauth=${now}${back ? `&${back}` : ''}`
 
   if (window.location.pathname === '/login') {
     window.location.replace(target)

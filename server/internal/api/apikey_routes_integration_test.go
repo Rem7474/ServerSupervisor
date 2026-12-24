@@ -201,6 +201,7 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 // to API keys, or listed in apiKeyOpenUndocumentedRoutes — exactly one of them.
 func TestAPIKeyRouteClassification(t *testing.T) {
 	db, cfg := testutil.NewPostgresDBWithConfig(t)
+	cfg.MCPEnabled, cfg.OAuthTokenKey = true, strings.Repeat("k", 32) // every route, optional ones included
 	disp := dispatch.New(db)
 	cfg.LogsEnabled = true
 	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)

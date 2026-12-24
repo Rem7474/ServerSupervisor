@@ -178,11 +178,21 @@ const (
 	CodeInventoryMatchInvalid    = "INVENTORY_MATCH_INVALID"
 	CodeInventorySearchTooShort  = "INVENTORY_SEARCH_TOO_SHORT"
 	CodeInventorySinceInvalid    = "INVENTORY_SINCE_INVALID"
-	CodeLogsUnavailable          = "LOGS_UNAVAILABLE"
-	CodeLogDetectionNotFound     = "LOG_DETECTION_NOT_FOUND"
-	CodeLogDetectionKeyTaken     = "LOG_DETECTION_KEY_TAKEN"
-	CodeLogDetectionInvalid      = "LOG_DETECTION_INVALID"
-	CodeLogDetectionBuiltin      = "LOG_DETECTION_BUILTIN"
+
+	// Claude access (internal/services/oauth) and the second factor it asks
+	CodeSecondFactorInvalid = "SECOND_FACTOR_INVALID"
+	CodeSecondFactorBlocked = "SECOND_FACTOR_BLOCKED"
+	CodeOAuthRequestGone    = "OAUTH_REQUEST_GONE"
+	CodeOAuthNotAllowed     = "OAUTH_NOT_ALLOWED"
+	CodeOAuthMFARequired    = "OAUTH_MFA_REQUIRED"
+	CodeOAuthGrantNotFound  = "OAUTH_GRANT_NOT_FOUND"
+	CodeUserNotFound        = "USER_NOT_FOUND"
+
+	CodeLogsUnavailable      = "LOGS_UNAVAILABLE"
+	CodeLogDetectionNotFound = "LOG_DETECTION_NOT_FOUND"
+	CodeLogDetectionKeyTaken = "LOG_DETECTION_KEY_TAKEN"
+	CodeLogDetectionInvalid  = "LOG_DETECTION_INVALID"
+	CodeLogDetectionBuiltin  = "LOG_DETECTION_BUILTIN"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -447,6 +457,13 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeInventoryMatchInvalid:         {"en": "unknown search mode", "fr": "mode de recherche inconnu"},
 	CodeInventorySearchTooShort:       {"en": "enter at least two characters", "fr": "saisissez au moins deux caractères"},
 	CodeInventorySinceInvalid:         {"en": "invalid start date", "fr": "date de début invalide"},
+	CodeSecondFactorInvalid:           {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
+	CodeSecondFactorBlocked:           {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
+	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from Claude", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis Claude"},
+	CodeOAuthNotAllowed:               {"en": "your account may not authorize Claude: ask an administrator", "fr": "votre compte ne peut pas autoriser Claude : demandez à un administrateur"},
+	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
+	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
+	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 

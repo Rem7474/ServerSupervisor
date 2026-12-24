@@ -2163,6 +2163,67 @@ export interface NPMProxyHostPreview {
 }
 
 //////////
+// source: oauth.go
+
+/**
+ * OAuthConsentRequest is what the consent page shows before an account lets a
+ * client read the inventory.
+ */
+export interface OAuthConsentRequest {
+  id: string;
+  client_name: string;
+  client_id: string;
+  redirect_host: string;
+  /**
+   * Loopback is true when the answer goes to a program on the user's own
+   * computer rather than to a website.
+   */
+  loopback: boolean;
+  scope: string;
+  expires_at: string;
+  /**
+   * Allowed is the account's right to authorize a client.
+   */
+  allowed: boolean;
+  mfa: MFARequirement;
+  /**
+   * AllHosts is true when the account sees every host; otherwise HostNames
+   * lists the ones it sees.
+   */
+  all_hosts: boolean;
+  host_names: string[];
+}
+/**
+ * OAuthGrant is one authorization given to a client.
+ */
+export interface OAuthGrant {
+  id: string;
+  username: string;
+  client_name: string;
+  client_id: string;
+  redirect_host: string;
+  scope: string;
+  created_at: string;
+  expires_at: string;
+  last_used_at?: string;
+  last_used_ip: string;
+  /**
+   * IdleExpiresAt is when the access ends if the client does not use it.
+   */
+  idle_expires_at: string;
+}
+/**
+ * OAuthAccess is the state of the "Claude access" page.
+ */
+export interface OAuthAccess {
+  enabled: boolean;
+  connector_url: string;
+  can_authorize: boolean;
+  has_mfa: boolean;
+  grants: OAuthGrant[];
+}
+
+//////////
 // source: oidc.go
 
 /**
@@ -3342,6 +3403,10 @@ export interface User {
   email?: string;
   mfa_enabled: boolean;
   must_change_password: boolean;
+  /**
+   * CanAuthorizeMCP is the right to let Claude read the inventory.
+   */
+  can_authorize_mcp: boolean;
   created_at: string;
 }
 /**
