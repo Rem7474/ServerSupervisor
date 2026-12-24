@@ -572,7 +572,11 @@ func TestOAuth_AccessTokenRefusals(t *testing.T) {
 
 	b.opens("", false, "no token")
 	b.opens(tok.Refresh, false, "refresh token")
-	b.opens(tok.Access[:len(tok.Access)-1]+"A", false, "altered token")
+	last := "A"
+	if strings.HasSuffix(tok.Access, last) {
+		last = "B"
+	}
+	b.opens(tok.Access[:len(tok.Access)-1]+last, false, "altered token")
 	b.opens("ssi_"+tok.Access[4:], false, "agent token")
 	b.opens("ssk_"+tok.Access[4:], false, "API key")
 	b.opens("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJyZW15In0.x", false, "web session")
