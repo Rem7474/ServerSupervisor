@@ -20,6 +20,9 @@ const DefaultJWTSecret = "change-me-in-production-please"
 // password, default DB password) and APP_ENV is not "dev"/"development".
 var ErrInsecureConfig = errors.New("insecure configuration detected")
 
+// DefaultDockerMinMajor is the oldest Docker Engine major maintained upstream.
+const DefaultDockerMinMajor = 29
+
 type Config struct {
 	// Server
 	Port       string
@@ -138,6 +141,9 @@ type Config struct {
 	// short applicative-job retention (internal/background/network_flows.go)
 	// rather than a fixed TimescaleDB policy, same posture as WebLogsRetentionDays.
 	NetworkFlowsRetentionDays int
+	// ExposureDockerMinMajor is the oldest Docker Engine major version still
+	// considered maintained (finding docker_engine_eol); 0 disables it.
+	ExposureDockerMinMajor int
 	// DiscoveryAllowedSubnets restricts the agent-run port scans and SNMP
 	// probes to these declared IPv4 CIDRs (on top of the always-enforced
 	// RFC 1918 rule). Empty means any private range.
@@ -312,6 +318,7 @@ func Load() *Config {
 		MetricsRetentionDays:      getIntEnv("METRICS_RETENTION_DAYS", 30),
 		AuditRetentionDays:        getIntEnv("AUDIT_RETENTION_DAYS", 90),
 		WebLogsRetentionDays:      getIntEnv("WEB_LOGS_RETENTION_DAYS", 30),
+		ExposureDockerMinMajor:    getIntEnv("EXPOSURE_DOCKER_MIN_MAJOR", DefaultDockerMinMajor),
 		NetworkFlowsRetentionDays: getIntEnv("NETWORK_FLOWS_RETENTION_DAYS", 14),
 		DiscoveryAllowedSubnets:   getCSVEnv("DISCOVERY_ALLOWED_SUBNETS"),
 		DiscoveryPortScanMaxPorts: getIntEnv("DISCOVERY_PORT_SCAN_MAX_PORTS", 1024),
@@ -432,6 +439,12 @@ func (c *Config) OverrideFromDB(db DBSettingsLoader) map[string]bool {
 		if err := json.Unmarshal([]byte(v), &byCategory); err == nil {
 			c.AuditRetentionDaysByCategory = byCategory
 			applied["audit_retention_days_by_category"] = true
+		}
+	}
+	if v, ok := settings["exposure_docker_min_major"]; ok && v != "" {
+		if i, err := strconv.Atoi(v); err == nil && i >= 0 {
+			c.ExposureDockerMinMajor = i
+			applied["exposure_docker_min_major"] = true
 		}
 	}
 	if v, ok := settings["web_logs_retention_days"]; ok && v != "" {

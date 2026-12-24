@@ -66,6 +66,10 @@
     "noResults": "No configuration parameter matches your search."
   },
   "params": {
+    "EXPOSURE_DOCKER_MIN_MAJOR": {
+      "label": "Minimum Docker major version",
+      "description": "A host running a Docker Engine with a lower major version gets an exposure finding. 0 disables the rule."
+    },
     "SERVER_PORT": {
       "label": "Server listen port",
       "description": "TCP port the server listens for HTTP requests on."

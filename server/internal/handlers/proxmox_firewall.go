@@ -105,8 +105,8 @@ func (h *ProxmoxHandler) UpdateFirewallRule(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
-// DeleteFirewallRule removes the rule at :pos. The scope and digest come in the
-// body since a DELETE has no other place for a structured target.
+// DeleteFirewallRule removes the rule at :pos. The scope and revision come in the
+// body (with the revision) since a DELETE has no other place for a structured target.
 func (h *ProxmoxHandler) DeleteFirewallRule(c *gin.Context) {
 	pos, perr := strconv.Atoi(c.Param("pos"))
 	if perr != nil {
@@ -117,7 +117,7 @@ func (h *ProxmoxHandler) DeleteFirewallRule(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.FirewallRuleDelete(c.Request.Context(), req.FirewallTarget, pos, req.Digest, proxmoxActor(c)); err != nil {
+	if err := h.svc.FirewallRuleDelete(c.Request.Context(), req.FirewallTarget, pos, req.Revision, proxmoxActor(c)); err != nil {
 		respondError(c, err)
 		return
 	}

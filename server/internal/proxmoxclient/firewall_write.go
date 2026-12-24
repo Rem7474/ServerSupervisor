@@ -52,10 +52,10 @@ func (r FirewallRuleSpec) values() url.Values {
 	return v
 }
 
-// CreateFirewallRule adds a rule. pos < 0 appends it; otherwise it is inserted
-// at that position.
-func (c *Client) CreateFirewallRule(scope FirewallScope, rule FirewallRuleSpec, pos int) error {
-	prefix, err := scope.prefix()
+// CreateFirewallRule adds a rule. PVE always inserts it at position 0, the
+// highest priority, whatever `pos` says: use MoveFirewallRule to place it.
+func (c *Client) CreateFirewallRule(scope FirewallScope, rule FirewallRuleSpec) error {
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -65,17 +65,13 @@ func (c *Client) CreateFirewallRule(scope FirewallScope, rule FirewallRuleSpec, 
 			v.Set(o[0], o[1])
 		}
 	}
-	if pos >= 0 {
-		v.Set("pos", strconv.Itoa(pos))
-	}
-	return c.sendForm(http.MethodPost, prefix+"/rules", v)
+	return c.sendForm(http.MethodPost, path, v)
 }
 
-// UpdateFirewallRule rewrites the rule at pos. moveTo >= 0 also moves it to
-// that position. A non-empty digest makes PVE refuse the change when the rule
-// set was modified since it was read.
-func (c *Client) UpdateFirewallRule(scope FirewallScope, pos int, rule FirewallRuleSpec, moveTo int, digest string) error {
-	prefix, err := scope.prefix()
+// UpdateFirewallRule rewrites the rule at pos. A non-empty digest makes PVE
+// refuse the change when the rule set was modified since it was read.
+func (c *Client) UpdateFirewallRule(scope FirewallScope, pos int, rule FirewallRuleSpec, digest string) error {
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -94,18 +90,42 @@ func (c *Client) UpdateFirewallRule(scope FirewallScope, pos int, rule FirewallR
 	if len(clear) > 0 {
 		v.Set("delete", strings.Join(clear, ","))
 	}
-	if moveTo >= 0 {
-		v.Set("moveto", strconv.Itoa(moveTo))
-	}
 	if digest != "" {
 		v.Set("digest", digest)
 	}
-	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/rules/%d", prefix, pos), v)
+	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/%d", path, pos), v)
+}
+
+// MoveFirewallRule moves the rule at from so that it ends up at position to.
+// PVE's `moveto` means "insert before this index of the current list", so a
+// move towards the end has to aim one past the target. PVE ignores every other
+// field of the request when it moves a rule.
+func (c *Client) MoveFirewallRule(scope FirewallScope, from, to int, digest string) error {
+	path, err := scope.rulesPath()
+	if err != nil {
+		return err
+	}
+	if from < 0 || to < 0 {
+		return fmt.Errorf("invalid rule position %d -> %d", from, to)
+	}
+	if to == from {
+		return nil
+	}
+	moveTo := to
+	if to > from {
+		moveTo++
+	}
+	v := url.Values{}
+	v.Set("moveto", strconv.Itoa(moveTo))
+	if digest != "" {
+		v.Set("digest", digest)
+	}
+	return c.sendForm(http.MethodPut, fmt.Sprintf("%s/%d", path, from), v)
 }
 
 // DeleteFirewallRule removes the rule at pos.
 func (c *Client) DeleteFirewallRule(scope FirewallScope, pos int, digest string) error {
-	prefix, err := scope.prefix()
+	path, err := scope.rulesPath()
 	if err != nil {
 		return err
 	}
@@ -116,7 +136,7 @@ func (c *Client) DeleteFirewallRule(scope FirewallScope, pos int, digest string)
 	if digest != "" {
 		v.Set("digest", digest)
 	}
-	return c.sendForm(http.MethodDelete, fmt.Sprintf("%s/rules/%d", prefix, pos), v)
+	return c.sendForm(http.MethodDelete, fmt.Sprintf("%s/%d", path, pos), v)
 }
 
 // sendForm performs a write request: the parameters go in the query string for

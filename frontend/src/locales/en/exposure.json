@@ -12,6 +12,12 @@
   "dockerDaemon": "Docker daemon",
   "sshd": "SSH server",
   "sshPasswordAuth": "Password authentication",
+  "hostFirewall": "Host firewall",
+  "hostFirewallUnknown": "Not readable or not reported by the agent",
+  "inputDrop": "Input dropped by default",
+  "inputAccept": "Input accepted by default",
+  "inputRules": "{count} input rule | {count} input rules",
+  "hostFirewallHint": "Rules are not evaluated port by port. Ports published by Docker bypass this filtering.",
   "listeners": "Listening sockets",
   "onlyPublic": "Exposed only",
   "noListeners": "No socket to display",
@@ -61,7 +67,8 @@
     "admin_ui_exposed": "Admin interface exposed",
     "ssh_password_auth": "SSH: password authentication enabled",
     "ssh_root_password": "SSH: root login with password allowed",
-    "new_listener": "New listening socket"
+    "new_listener": "New listening socket",
+    "docker_engine_eol": "Docker Engine version no longer maintained"
   },
   "pveFirewall": {
     "denied": "Filtered by the Proxmox firewall (severity lowered)",

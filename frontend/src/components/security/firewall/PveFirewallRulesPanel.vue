@@ -66,6 +66,7 @@
       :loading="detailLoading"
       :error="detailError"
       :edit-target="editTarget"
+      :guests="guests"
       @changed="$emit('changed')"
     />
   </div>
@@ -86,6 +87,7 @@ defineProps<{
   detailLoading: boolean
   detailError: string
   editTarget?: PveFirewallTarget | null
+  guests?: string[]
 }>()
 defineEmits<{ select: [connectionId: string, kind: PveFirewallScopeKind, ref: string]; changed: [] }>()
 

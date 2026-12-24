@@ -65,6 +65,7 @@
           :detail-loading="detailLoading"
           :detail-error="detailError"
           :edit-target="editTarget"
+          :guests="guestRefs"
           @select="openScope"
           @changed="reloadSelected"
         />
@@ -107,6 +108,11 @@ const selectedKey = ref('')
 const selected = ref<PveFirewallTarget | null>(null)
 // Rule editing is for administrators only; the server enforces it too.
 const isAdmin = computed(() => (getActivePinia() ? useAuthStore().isAdmin : false))
+const guestRefs = computed(() =>
+  guests.value
+    .filter((g) => g.connection_id === selected.value?.connection_id)
+    .map((g) => `${g.node_name}/${g.vmid}`),
+)
 const editTarget = computed(() => (isAdmin.value ? selected.value : null))
 const tabs = computed(() => [
   { key: 'findings', label: t('firewall.tabs.findings'), badges: [{ value: findings.value.length }] },

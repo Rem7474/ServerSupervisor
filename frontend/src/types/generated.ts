@@ -1156,6 +1156,7 @@ export interface ExposureReport {
   truncated?: boolean;
   docker_daemon?: DockerDaemonExposure;
   sshd?: SSHDExposure;
+  host_firewall?: HostFirewall;
   collected_at: string;
 }
 /**
@@ -1181,6 +1182,16 @@ export interface HostListener {
 export interface DockerDaemonExposure {
   tcp_hosts: string[];
   tls_verify: boolean;
+  version?: string; // engine version reported by the daemon
+}
+/**
+ * HostFirewall summarises the input filtering of the host itself (nftables or
+ * iptables): default policy and rule count, without evaluating the rules.
+ */
+export interface HostFirewall {
+  backend: string; // nftables | iptables
+  input_policy: string; // drop | accept
+  input_rules: number /* int */;
 }
 /**
  * SSHDExposure is the effective sshd policy reported by `sshd -T`.
@@ -1260,6 +1271,7 @@ export interface HostExposureSurface {
   truncated: boolean;
   docker_daemon?: DockerDaemonExposure;
   sshd?: SSHDExposure;
+  host_firewall?: HostFirewall;
   collected_at?: string;
 }
 

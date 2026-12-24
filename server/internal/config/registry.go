@@ -118,6 +118,7 @@ var AllParams = []ConfigParamDef{
 
 	// ==================== Network & Proxies ====================
 	csvParam("TRUSTED_PROXIES", "trusted_proxies", "network", "", "Proxies de confiance (CIDRs)", "Liste séparée par virgules des plages IP / reverse proxies autorisés à relayer les en-têtes X-Forwarded-For.", false),
+	intParam("EXPOSURE_DOCKER_MIN_MAJOR", "exposure_docker_min_major", "network", strconv.Itoa(DefaultDockerMinMajor), "Version majeure minimale de Docker", "Un hôte dont le moteur Docker est d'une version majeure inférieure reçoit un constat d'exposition. 0 désactive la règle.", false, validateNonNegativeInt),
 	csvParam("ALLOWED_ORIGINS", "allowed_origins", "network", "", "Origines WebSocket autorisées (CORS)", "Liste des origines web autorisées pour la connexion au flux WebSocket en direct.", false),
 	defParam("DISCOVERY_ALLOWED_SUBNETS", "discovery_allowed_subnets", "network", TypeCSV, "", "Sous-réseaux autorisés pour la découverte active", "Liste séparée par virgules des plages IPv4 privées (CIDR) que les scans de ports et sondes SNMP lancés depuis un agent peuvent cibler. Vide : toute plage privée RFC 1918.", false, true, false, validatePrivateCIDRList),
 	intParam("DISCOVERY_PORT_SCAN_MAX_PORTS", "discovery_port_scan_max_ports", "network", "1024", "Ports maximum par scan", "Nombre maximal de ports qu'un scan de ports peut cibler (1 à 4096).", false, validatePortScanMaxPorts),
@@ -317,6 +318,14 @@ func validatePositiveFloat(val string) error {
 	f, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
 	if err != nil || f <= 0 {
 		return fmt.Errorf("positive number expected, got '%s'", val)
+	}
+	return nil
+}
+
+func validateNonNegativeInt(val string) error {
+	i, err := strconv.Atoi(strings.TrimSpace(val))
+	if err != nil || i < 0 {
+		return fmt.Errorf("non-negative integer expected, got '%s'", val)
 	}
 	return nil
 }

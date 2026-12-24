@@ -12,6 +12,7 @@ type ExposureReport struct {
 	Truncated    bool                  `json:"truncated,omitempty"`
 	DockerDaemon *DockerDaemonExposure `json:"docker_daemon,omitempty"`
 	SSHD         *SSHDExposure         `json:"sshd,omitempty"`
+	HostFirewall *HostFirewall         `json:"host_firewall,omitempty"`
 	CollectedAt  time.Time             `json:"collected_at"`
 }
 
@@ -33,6 +34,15 @@ type HostListener struct {
 type DockerDaemonExposure struct {
 	TCPHosts  []string `json:"tcp_hosts"`
 	TLSVerify bool     `json:"tls_verify"`
+	Version   string   `json:"version,omitempty"` // engine version reported by the daemon
+}
+
+// HostFirewall summarises the input filtering of the host itself (nftables or
+// iptables): default policy and rule count, without evaluating the rules.
+type HostFirewall struct {
+	Backend     string `json:"backend"`      // nftables | iptables
+	InputPolicy string `json:"input_policy"` // drop | accept
+	InputRules  int    `json:"input_rules"`
 }
 
 // SSHDExposure is the effective sshd policy reported by `sshd -T`.
@@ -98,5 +108,6 @@ type HostExposureSurface struct {
 	Truncated    bool                  `json:"truncated"`
 	DockerDaemon *DockerDaemonExposure `json:"docker_daemon,omitempty"`
 	SSHD         *SSHDExposure         `json:"sshd,omitempty"`
+	HostFirewall *HostFirewall         `json:"host_firewall,omitempty"`
 	CollectedAt  *time.Time            `json:"collected_at,omitempty"`
 }

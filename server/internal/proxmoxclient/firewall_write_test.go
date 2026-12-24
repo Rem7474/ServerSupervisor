@@ -30,44 +30,34 @@ func writeServer(t *testing.T, status int) (*Client, *recorded) {
 func TestCreateFirewallRule(t *testing.T) {
 	c, rec := writeServer(t, http.StatusOK)
 	err := c.CreateFirewallRule(FirewallScope{Kind: FirewallQEMU, Node: "pve1", VMID: 100},
-		FirewallRuleSpec{Type: "in", Action: "ACCEPT", Enable: true, Proto: "tcp", Dport: "443", Comment: "web"}, 2)
+		FirewallRuleSpec{Type: "in", Action: "ACCEPT", Enable: true, Proto: "tcp", Dport: "443", Comment: "web"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rec.method != http.MethodPost || rec.path != "/nodes/pve1/qemu/100/firewall/rules" {
 		t.Fatalf("got %s %s", rec.method, rec.path)
 	}
-	for k, want := range map[string]string{"type": "in", "action": "ACCEPT", "enable": "1", "proto": "tcp", "dport": "443", "comment": "web", "pos": "2"} {
+	for k, want := range map[string]string{"type": "in", "action": "ACCEPT", "enable": "1", "proto": "tcp", "dport": "443", "comment": "web"} {
 		if got := rec.form.Get(k); got != want {
 			t.Errorf("%s = %q, want %q", k, got, want)
 		}
 	}
-	if rec.form.Has("source") || rec.form.Has("delete") {
+	if rec.form.Has("source") || rec.form.Has("delete") || rec.form.Has("pos") {
 		t.Errorf("empty optional fields must be omitted on create: %v", rec.form)
 	}
 }
 
-func TestCreateFirewallRuleAppendsWithoutPos(t *testing.T) {
-	c, rec := writeServer(t, http.StatusOK)
-	if err := c.CreateFirewallRule(FirewallScope{Kind: FirewallCluster}, FirewallRuleSpec{Type: "in", Action: "DROP"}, -1); err != nil {
-		t.Fatal(err)
-	}
-	if rec.form.Has("pos") || rec.form.Get("enable") != "0" || rec.path != "/cluster/firewall/rules" {
-		t.Fatalf("unexpected request %s %v", rec.path, rec.form)
-	}
-}
-
-func TestUpdateFirewallRuleClearsEmptyFieldsAndMoves(t *testing.T) {
+func TestUpdateFirewallRuleClearsEmptyFields(t *testing.T) {
 	c, rec := writeServer(t, http.StatusOK)
 	err := c.UpdateFirewallRule(FirewallScope{Kind: FirewallNode, Node: "pve1"},
-		3, FirewallRuleSpec{Type: "in", Action: "ACCEPT", Enable: true, Dport: "22"}, 0, "abc")
+		3, FirewallRuleSpec{Type: "in", Action: "ACCEPT", Enable: true, Dport: "22"}, "abc")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rec.method != http.MethodPut || rec.path != "/nodes/pve1/firewall/rules/3" {
 		t.Fatalf("got %s %s", rec.method, rec.path)
 	}
-	if rec.form.Get("moveto") != "0" || rec.form.Get("digest") != "abc" || rec.form.Get("dport") != "22" {
+	if rec.form.Has("moveto") || rec.form.Get("digest") != "abc" || rec.form.Get("dport") != "22" {
 		t.Fatalf("form = %v", rec.form)
 	}
 	del := rec.form.Get("delete")
@@ -76,6 +66,31 @@ func TestUpdateFirewallRuleClearsEmptyFieldsAndMoves(t *testing.T) {
 	}
 	if rec.form.Has("source") {
 		t.Fatal("a cleared field must not also be set")
+	}
+}
+
+func TestMoveFirewallRule(t *testing.T) {
+	for _, tc := range []struct {
+		from, to int
+		moveto   string
+	}{{3, 1, "1"}, {1, 2, "3"}, {0, 3, "4"}} {
+		c, rec := writeServer(t, http.StatusOK)
+		if err := c.MoveFirewallRule(FirewallScope{Kind: FirewallCluster}, tc.from, tc.to, "d"); err != nil {
+			t.Fatal(err)
+		}
+		if rec.form.Get("moveto") != tc.moveto || rec.form.Get("digest") != "d" || rec.form.Has("type") {
+			t.Errorf("%d -> %d: form = %v", tc.from, tc.to, rec.form)
+		}
+	}
+	c, rec := writeServer(t, http.StatusOK)
+	if err := c.MoveFirewallRule(FirewallScope{Kind: FirewallCluster}, 2, 2, ""); err != nil || rec.method != "" {
+		t.Fatalf("a move in place must not reach PVE: %v %s", err, rec.method)
+	}
+	if err := c.MoveFirewallRule(FirewallScope{Kind: FirewallCluster}, -1, 0, ""); err == nil {
+		t.Fatal("a negative position must be refused")
+	}
+	if err := c.MoveFirewallRule(FirewallScope{Kind: FirewallNode, Node: "../x"}, 0, 1, ""); err == nil {
+		t.Fatal("an invalid node must be refused")
 	}
 }
 
@@ -91,10 +106,10 @@ func TestDeleteFirewallRuleUsesQuery(t *testing.T) {
 
 func TestFirewallWriteRejectsBadInputAndReportsDenied(t *testing.T) {
 	c, _ := writeServer(t, http.StatusForbidden)
-	if err := c.CreateFirewallRule(FirewallScope{Kind: FirewallNode, Node: "../x"}, FirewallRuleSpec{}, -1); err == nil {
+	if err := c.CreateFirewallRule(FirewallScope{Kind: FirewallNode, Node: "../x"}, FirewallRuleSpec{}); err == nil {
 		t.Fatal("an invalid node name must be refused before any request")
 	}
-	if err := c.UpdateFirewallRule(FirewallScope{Kind: FirewallCluster}, -1, FirewallRuleSpec{}, -1, ""); err == nil {
+	if err := c.UpdateFirewallRule(FirewallScope{Kind: FirewallCluster}, -1, FirewallRuleSpec{}, ""); err == nil {
 		t.Fatal("a negative position must be refused")
 	}
 	if err := c.DeleteFirewallRule(FirewallScope{Kind: FirewallCluster}, -1, ""); err == nil {

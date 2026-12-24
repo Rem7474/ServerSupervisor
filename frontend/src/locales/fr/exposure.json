@@ -12,6 +12,12 @@
   "dockerDaemon": "Daemon Docker",
   "sshd": "Serveur SSH",
   "sshPasswordAuth": "Authentification par mot de passe",
+  "hostFirewall": "Pare-feu de l'hôte",
+  "hostFirewallUnknown": "Non lisible ou non remonté par l'agent",
+  "inputDrop": "Entrée bloquée par défaut",
+  "inputAccept": "Entrée acceptée par défaut",
+  "inputRules": "{count} règle en entrée | {count} règles en entrée",
+  "hostFirewallHint": "Les règles ne sont pas évaluées port par port. Les ports publiés par Docker ne passent pas par ce filtrage.",
   "listeners": "Sockets en écoute",
   "onlyPublic": "Exposés uniquement",
   "noListeners": "Aucun socket à afficher",
@@ -61,7 +67,8 @@
     "admin_ui_exposed": "Interface d'administration exposée",
     "ssh_password_auth": "SSH : authentification par mot de passe activée",
     "ssh_root_password": "SSH : connexion root par mot de passe autorisée",
-    "new_listener": "Nouveau socket en écoute"
+    "new_listener": "Nouveau socket en écoute",
+    "docker_engine_eol": "Moteur Docker d'une version qui n'est plus maintenue"
   },
   "pveFirewall": {
     "denied": "Filtré par le pare-feu Proxmox (sévérité réduite)",

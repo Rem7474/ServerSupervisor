@@ -39,7 +39,13 @@ type Service struct {
 	repo     Repository
 	bus      *events.Bus
 	firewall FirewallResolver // optional; nil = Proxmox firewall not consulted
+	// dockerMinMajor is read at each report so a settings change applies
+	// without restart; nil = docker_engine_eol disabled.
+	dockerMinMajor func() int
 }
+
+// SetDockerMinMajor wires the configured docker_engine_eol threshold.
+func (s *Service) SetDockerMinMajor(fn func() int) { s.dockerMinMajor = fn }
 
 // SetFirewallResolver wires the optional Proxmox-firewall lookup used to qualify
 // listener findings (same post-construction pattern as the agent pusher).
@@ -77,9 +83,14 @@ func (s *Service) Ingest(ctx context.Context, hostID string, report *models.Expo
 		}
 	}
 
+	minMajor := 0
+	if s.dockerMinMajor != nil {
+		minMajor = s.dockerMinMajor()
+	}
 	findings := Evaluate(EvalInput{
 		Report: report, Published: published,
 		Previous: previous, HadState: state != nil, OpenNewListener: openNew,
+		DockerMinMajor: minMajor,
 	})
 
 	if s.firewall != nil {
