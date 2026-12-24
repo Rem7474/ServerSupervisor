@@ -17,7 +17,7 @@ export interface Session {
 }
 
 /** Runs `use` in a fresh browser context signed in as `role` (null: signed out). */
-export async function withPage(role: Role | null, use: (session: Session) => Promise<void>, { serviceWorkers = 'block' as 'allow' | 'block' } = {}): Promise<void> {
+export async function withPage(role: Role | 'limited' | null, use: (session: Session) => Promise<void>, { serviceWorkers = 'block' as 'allow' | 'block' } = {}): Promise<void> {
   const context = await browser.newContext({
     baseURL: inject('baseURL'),
     storageState: role ? inject('sessions')[role] : undefined,

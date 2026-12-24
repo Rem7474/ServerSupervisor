@@ -5,6 +5,7 @@ package dashboard
 import (
 	"context"
 	"fmt"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"time"
 
 	"github.com/serversupervisor/server/internal/models"
@@ -81,9 +82,9 @@ func isTrackerMonitorOnly(t models.ReleaseTracker) bool {
 // deliberately excluded here: they already have their own backend-driven
 // surfaces — GET /apt/cve-summary and the dashboard WS snapshot's
 // proxmox_summary — duplicating them into this feed would just be noise).
-// Never returns nil; a source that fails to load is skipped rather than
+// Counts only what scope makes visible. Never returns nil; a source that fails to load is skipped rather than
 // failing the whole feed, matching the frontend's Promise.allSettled.
-func (s *Service) Attention(ctx context.Context) []models.AttentionItem {
+func (s *Service) Attention(ctx context.Context, scope hostscope.Scope) []models.AttentionItem {
 	items := []models.AttentionItem{}
 
 	certs, err := s.repo.ListSSLCertificates(ctx)
@@ -108,7 +109,7 @@ func (s *Service) Attention(ctx context.Context) []models.AttentionItem {
 	hosts, err := s.repo.GetAllHosts(ctx)
 	if err == nil {
 		n := 0
-		for _, h := range hosts {
+		for _, h := range scope.Hosts(hosts) {
 			if isNeverConnectedHost(h) {
 				n++
 			}
@@ -125,6 +126,7 @@ func (s *Service) Attention(ctx context.Context) []models.AttentionItem {
 	}
 
 	links, err := s.repo.ListProxmoxGuestLinks(ctx, "suggested")
+	links = scope.ProxmoxLinks(links)
 	if err == nil && len(links) > 0 {
 		n := len(links)
 		items = append(items, models.AttentionItem{
@@ -159,7 +161,7 @@ func (s *Service) Attention(ctx context.Context) []models.AttentionItem {
 	if err == nil {
 		monitorOnly, drifted := 0, 0
 		for _, t := range trackers {
-			if !t.Enabled {
+			if !t.Enabled || !scope.AllowsOptional(t.HostID) {
 				continue
 			}
 			if isTrackerMonitorOnly(t) {

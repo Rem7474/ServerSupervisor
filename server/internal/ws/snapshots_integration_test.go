@@ -1,4 +1,4 @@
-﻿package ws
+package ws
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gorilla/websocket"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/testutil"
 )
@@ -69,7 +70,7 @@ func TestSnapshots_Integration(t *testing.T) {
 
 	// 1. Dashboard snapshot
 	var dashHash string
-	if err := h.sendDashboardSnapshot(ctx, conn, &dashHash); err != nil {
+	if err := h.sendDashboardSnapshot(ctx, conn, hostscope.All(), &dashHash); err != nil {
 		t.Fatalf("sendDashboardSnapshot error: %v", err)
 	}
 	if dashHash == "" {
@@ -78,13 +79,13 @@ func TestSnapshots_Integration(t *testing.T) {
 	if _, _, err := clientConn.ReadMessage(); err != nil {
 		t.Fatalf("client read dashboard error: %v", err)
 	}
-	if err := h.sendDashboardSnapshot(ctx, conn, &dashHash); err != nil {
+	if err := h.sendDashboardSnapshot(ctx, conn, hostscope.All(), &dashHash); err != nil {
 		t.Fatalf("sendDashboardSnapshot unchanged error: %v", err)
 	}
 
 	// 2. Host snapshot
 	var hostHash string
-	if err := h.sendHostSnapshot(ctx, conn, h1.ID, &hostHash); err != nil {
+	if err := h.sendHostSnapshot(ctx, conn, hostscope.All(), h1.ID, &hostHash); err != nil {
 		t.Fatalf("sendHostSnapshot error: %v", err)
 	}
 	if hostHash == "" {
@@ -93,13 +94,13 @@ func TestSnapshots_Integration(t *testing.T) {
 	if _, _, err := clientConn.ReadMessage(); err != nil {
 		t.Fatalf("client read host error: %v", err)
 	}
-	if err := h.sendHostSnapshot(ctx, conn, h1.ID, &hostHash); err != nil {
+	if err := h.sendHostSnapshot(ctx, conn, hostscope.All(), h1.ID, &hostHash); err != nil {
 		t.Fatalf("sendHostSnapshot unchanged error: %v", err)
 	}
 
 	// 3. Apt snapshot
 	var aptHash string
-	if err := h.sendAptSnapshot(ctx, conn, &aptHash); err != nil {
+	if err := h.sendAptSnapshot(ctx, conn, hostscope.All(), &aptHash); err != nil {
 		t.Fatalf("sendAptSnapshot error: %v", err)
 	}
 	if aptHash == "" {
@@ -108,13 +109,13 @@ func TestSnapshots_Integration(t *testing.T) {
 	if _, _, err := clientConn.ReadMessage(); err != nil {
 		t.Fatalf("client read apt error: %v", err)
 	}
-	if err := h.sendAptSnapshot(ctx, conn, &aptHash); err != nil {
+	if err := h.sendAptSnapshot(ctx, conn, hostscope.All(), &aptHash); err != nil {
 		t.Fatalf("sendAptSnapshot unchanged error: %v", err)
 	}
 
 	// 4. Docker snapshot
 	var dockerHash string
-	if err := h.sendDockerSnapshot(ctx, conn, &dockerHash); err != nil {
+	if err := h.sendDockerSnapshot(ctx, conn, hostscope.All(), &dockerHash); err != nil {
 		t.Fatalf("sendDockerSnapshot error: %v", err)
 	}
 	if dockerHash == "" {
@@ -123,13 +124,13 @@ func TestSnapshots_Integration(t *testing.T) {
 	if _, _, err := clientConn.ReadMessage(); err != nil {
 		t.Fatalf("client read docker error: %v", err)
 	}
-	if err := h.sendDockerSnapshot(ctx, conn, &dockerHash); err != nil {
+	if err := h.sendDockerSnapshot(ctx, conn, hostscope.All(), &dockerHash); err != nil {
 		t.Fatalf("sendDockerSnapshot unchanged error: %v", err)
 	}
 
 	// 5. Network snapshot
 	var netHash string
-	if err := h.sendNetworkSnapshot(ctx, conn, &netHash); err != nil {
+	if err := h.sendNetworkSnapshot(ctx, conn, hostscope.All(), &netHash); err != nil {
 		t.Fatalf("sendNetworkSnapshot error: %v", err)
 	}
 	if netHash == "" {
@@ -138,7 +139,7 @@ func TestSnapshots_Integration(t *testing.T) {
 	if _, _, err := clientConn.ReadMessage(); err != nil {
 		t.Fatalf("client read net error: %v", err)
 	}
-	if err := h.sendNetworkSnapshot(ctx, conn, &netHash); err != nil {
+	if err := h.sendNetworkSnapshot(ctx, conn, hostscope.All(), &netHash); err != nil {
 		t.Fatalf("sendNetworkSnapshot unchanged error: %v", err)
 	}
 }

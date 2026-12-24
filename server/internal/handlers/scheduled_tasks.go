@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/database"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	sttask "github.com/serversupervisor/server/internal/services/scheduledtask"
 )
@@ -26,12 +27,16 @@ func NewScheduledTaskHandler(svc *sttask.Service, db *database.DB) *ScheduledTas
 
 // ListAllScheduledTasks returns all scheduled tasks across all hosts (global view).
 func (h *ScheduledTaskHandler) ListAllScheduledTasks(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	tasks, err := h.svc.ListAll(c.Request.Context())
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, tasks)
+	c.JSON(http.StatusOK, hostscope.Filter(scope, tasks, func(t models.ScheduledTaskWithHost) bool { return scope.Allows(t.HostID) }))
 }
 
 // ListScheduledTasks returns all scheduled tasks for a host.
@@ -140,6 +145,14 @@ func (h *ScheduledTaskHandler) GetScheduledTaskExecutions(c *gin.Context) {
 		if n, err := strconv.Atoi(l); err == nil && n > 0 && n <= 100 {
 			limit = n
 		}
+	}
+	task, err := h.svc.Get(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	if !callerSees(c, task.HostID) {
+		return
 	}
 	cmds, err := h.svc.Executions(c.Request.Context(), c.Param("id"), limit)
 	if err != nil {

@@ -20,6 +20,9 @@ type Action struct {
 	// AnyRole, with PerHost: the level on the host is enough for a limited
 	// account, whatever its global role.
 	AnyRole bool
+	// Fleet: the action touches every host at once, so an account limited to
+	// some hosts never holds it.
+	Fleet bool
 	// Routes the action opens ("METHOD /path" below /api/v1). A path ending in
 	// "/*" covers everything below it.
 	Routes []string
@@ -79,7 +82,7 @@ var Actions = []Action{
 	{Name: "npm.manage", Role: models.RoleAdmin, Routes: []string{
 		"POST /npm/*", "PUT /npm/*", "PATCH /npm/*", "DELETE /npm/*",
 	}},
-	{Name: "network.layout", Role: models.RoleOperator, Routes: []string{"PUT /network/config"}},
+	{Name: "network.layout", Role: models.RoleOperator, Fleet: true, Routes: []string{"PUT /network/config"}},
 	{Name: "network.policy", Role: models.RoleAdmin, Routes: []string{
 		"POST /network/policy/*", "PUT /network/policy/*", "DELETE /network/policy/*",
 	}},
@@ -103,7 +106,7 @@ var Actions = []Action{
 		"POST /security/web-logs/ip/:ip/decisions", "DELETE /security/web-logs/ip/:ip/decisions",
 	}},
 	{Name: "commands.read", Role: models.RoleOperator, Routes: []string{"GET /audit/commands", "GET /commands/:id"}},
-	{Name: "commands.cancel", Role: models.RoleOperator, Routes: []string{"POST /commands/:id/cancel"}},
+	{Name: "commands.cancel", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /commands/:id/cancel"}},
 	{Name: "audit.read", Role: models.RoleAdmin, Routes: []string{
 		"GET /audit/logs", "GET /audit/logs/export", "GET /audit/logs/user/:username", "GET /auth/login-events/admin",
 	}},
@@ -111,7 +114,7 @@ var Actions = []Action{
 		"POST /release-trackers", "POST /release-trackers/bulk", "PUT /release-trackers/:id",
 		"DELETE /release-trackers/:id", "POST /release-trackers/:id/check-now",
 	}},
-	{Name: "releases.run", Role: models.RoleOperator, Routes: []string{"POST /release-trackers/:id/run"}},
+	{Name: "releases.run", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /release-trackers/:id/run"}},
 	{Name: "webhooks.manage", Role: models.RoleAdmin, Routes: []string{
 		"POST /webhooks/git", "PUT /webhooks/git/:id", "DELETE /webhooks/git/:id", "POST /webhooks/git/:id/regenerate-secret",
 	}},
@@ -144,7 +147,7 @@ func Access(role string, perms []models.HostPermission) models.AccountAccess {
 		Hosts:      map[string][]string{},
 	}
 	for _, a := range Actions {
-		if roleGrants(role, a.Role) && (!a.PerHost || !access.Restricted) {
+		if roleGrants(role, a.Role) && (!access.Restricted || !a.PerHost && !a.Fleet) {
 			access.Actions = append(access.Actions, a.Name)
 		}
 	}

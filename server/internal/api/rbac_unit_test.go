@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/handlers"
+	"github.com/serversupervisor/server/internal/models"
 )
 
 // Database-free coverage for issue #485: the global role must still gate
@@ -25,6 +26,10 @@ type fakeHostAccess struct {
 
 func (f fakeHostAccess) GetHostAccess(context.Context, string, string) (bool, string, error) {
 	return f.restricted, f.level, nil
+}
+
+func (f fakeHostAccess) ListUserHostPermissions(context.Context, string) ([]models.HostPermission, error) {
+	return nil, nil
 }
 
 // asRole fakes JWTMiddleware: it sets the context values downstream code reads.
@@ -144,7 +149,7 @@ func TestNetworkConfigSave_RequiresOperator(t *testing.T) {
 		r := gin.New()
 		r.Use(gin.Recovery())
 		g := r.Group("")
-		g.Use(asRole(role))
+		g.Use(asRole(role), handlers.HostScopeMiddleware(fakeHostAccess{}, nil))
 		registerDockerRoutes(g, nil, nil, h, nil)
 		return r
 	}

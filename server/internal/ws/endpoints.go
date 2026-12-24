@@ -8,14 +8,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/serversupervisor/server/internal/events"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/safego"
 )
 
 func (h *WSHandler) Dashboard(c *gin.Context) {
 	ctx := c.Request.Context()
-	h.serveSnapshot(c, true, []string{events.TopicDashboard}, func(conn *websocket.Conn, lastHash *string) error {
-		return h.sendDashboardSnapshot(ctx, conn, lastHash)
+	h.serveSnapshot(c, true, []string{events.TopicDashboard}, func(conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
+		return h.sendDashboardSnapshot(ctx, conn, scope, lastHash)
 	})
 }
 
@@ -26,7 +27,12 @@ func (h *WSHandler) DashboardInit(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to build dashboard"})
 		return
 	}
-	c.JSON(http.StatusOK, payload)
+	scope, err := hostscope.Resolve(ctx, h.db, c.GetString("role"), c.GetString("username"))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to validate host permissions"})
+		return
+	}
+	c.JSON(http.StatusOK, scope.Dashboard(payload))
 }
 
 func (h *WSHandler) HostDetail(c *gin.Context) {
@@ -37,29 +43,29 @@ func (h *WSHandler) HostDetail(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	h.serveSnapshot(c, false, []string{events.HostTopic(hostID)}, func(conn *websocket.Conn, lastHash *string) error {
-		return h.sendHostSnapshot(ctx, conn, hostID, lastHash)
+	h.serveSnapshot(c, false, []string{events.HostTopic(hostID)}, func(conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
+		return h.sendHostSnapshot(ctx, conn, scope, hostID, lastHash)
 	})
 }
 
 func (h *WSHandler) Docker(c *gin.Context) {
 	ctx := c.Request.Context()
-	h.serveSnapshot(c, false, []string{events.TopicDocker}, func(conn *websocket.Conn, lastHash *string) error {
-		return h.sendDockerSnapshot(ctx, conn, lastHash)
+	h.serveSnapshot(c, false, []string{events.TopicDocker}, func(conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
+		return h.sendDockerSnapshot(ctx, conn, scope, lastHash)
 	})
 }
 
 func (h *WSHandler) Network(c *gin.Context) {
 	ctx := c.Request.Context()
-	h.serveSnapshot(c, false, []string{events.TopicNetwork}, func(conn *websocket.Conn, lastHash *string) error {
-		return h.sendNetworkSnapshot(ctx, conn, lastHash)
+	h.serveSnapshot(c, false, []string{events.TopicNetwork}, func(conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
+		return h.sendNetworkSnapshot(ctx, conn, scope, lastHash)
 	})
 }
 
 func (h *WSHandler) Apt(c *gin.Context) {
 	ctx := c.Request.Context()
-	h.serveSnapshot(c, false, []string{events.TopicApt}, func(conn *websocket.Conn, lastHash *string) error {
-		return h.sendAptSnapshot(ctx, conn, lastHash)
+	h.serveSnapshot(c, false, []string{events.TopicApt}, func(conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
+		return h.sendAptSnapshot(ctx, conn, scope, lastHash)
 	})
 }
 
@@ -145,7 +151,7 @@ func (h *WSHandler) AgentChannel(c *gin.Context) {
 // it rebuilds and sends whenever a writer publishes one of `topics` (debounced to
 // coalesce bursts), with a slow safety-net rebuild as a backstop. The diff-hash in
 // each sendSnapshot still suppresses redundant writes when nothing actually changed.
-func (h *WSHandler) serveSnapshot(c *gin.Context, enforceIPLimit bool, topics []string, sendSnapshot func(*websocket.Conn, *string) error) {
+func (h *WSHandler) serveSnapshot(c *gin.Context, enforceIPLimit bool, topics []string, sendSnapshot func(*websocket.Conn, hostscope.Scope, *string) error) {
 	if enforceIPLimit {
 		ip := c.ClientIP()
 		if !h.acquireConn(ip) {
@@ -164,8 +170,16 @@ func (h *WSHandler) serveSnapshot(c *gin.Context, enforceIPLimit bool, topics []
 		_ = conn.Close()
 	}()
 
-	if !h.authenticateWS(c, conn) {
+	claims, ok := h.authenticateWSClaims(c, conn)
+	if !ok {
 		return
+	}
+	send := func(lastHash *string) error {
+		scope, err := h.scopeOf(c.Request.Context(), claims)
+		if err != nil {
+			return err
+		}
+		return sendSnapshot(conn, scope, lastHash)
 	}
 
 	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
@@ -182,7 +196,7 @@ func (h *WSHandler) serveSnapshot(c *gin.Context, enforceIPLimit bool, topics []
 	defer pingTicker.Stop()
 
 	var lastHash string
-	if err := sendSnapshot(conn, &lastHash); err != nil {
+	if err := send(&lastHash); err != nil {
 		return
 	}
 
@@ -215,11 +229,11 @@ func (h *WSHandler) serveSnapshot(c *gin.Context, enforceIPLimit bool, topics []
 		case <-debounceC:
 			debounce = nil
 			debounceC = nil
-			if err := sendSnapshot(conn, &lastHash); err != nil {
+			if err := send(&lastHash); err != nil {
 				return
 			}
 		case <-safetyTicker.C:
-			if err := sendSnapshot(conn, &lastHash); err != nil {
+			if err := send(&lastHash); err != nil {
 				return
 			}
 		case <-pingTicker.C:
@@ -267,14 +281,9 @@ func (h *WSHandler) CommandStream(c *gin.Context) {
 		return
 	}
 
-	role, _ := claims["role"].(string)
-	if role != "admin" {
-		username, _ := claims["sub"].(string)
-		restricted, level, accessErr := h.db.GetHostAccess(c.Request.Context(), username, cmd.HostID)
-		if accessErr != nil || (restricted && level == "") {
-			_ = safeWriteJSON(conn, gin.H{"type": "auth_error", "error": "access denied"})
-			return
-		}
+	if scope, err := h.scopeOf(c.Request.Context(), claims); err != nil || !scope.Allows(cmd.HostID) {
+		_ = safeWriteJSON(conn, gin.H{"type": "auth_error", "error": "access denied"})
+		return
 	}
 
 	h.streamHub.Register(commandID, conn)
@@ -323,11 +332,11 @@ func (h *WSHandler) NotificationStream(c *gin.Context) {
 		_ = conn.Close()
 	}()
 
-	ok, role := h.authenticateWSWithRole(c, conn)
+	claims, ok := h.authenticateWSClaims(c, conn)
 	if !ok {
 		return
 	}
-	if role != "admin" {
+	if role, _ := claims["role"].(string); role != "admin" {
 		_ = safeWriteJSON(conn, gin.H{"type": "auth_error", "error": "forbidden"})
 		return
 	}

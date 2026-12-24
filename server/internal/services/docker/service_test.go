@@ -8,6 +8,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/dispatch"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -94,12 +95,12 @@ func TestAllContainers_Paginates(t *testing.T) {
 	all := make([]models.DockerContainer, 5)
 	svc := NewService(&fakeRepo{all: all}, &fakeDispatcher{})
 
-	page, total, _ := svc.AllContainers(context.Background(), 2, 1)
+	page, total, _ := svc.AllContainers(context.Background(), hostscope.All(), 2, 1)
 	if total != 5 || len(page) != 2 {
 		t.Errorf("page=%d total=%d, want 2/5", len(page), total)
 	}
 	// Offset past the end yields an empty (non-nil) page with the real total.
-	page, total, _ = svc.AllContainers(context.Background(), 2, 10)
+	page, total, _ = svc.AllContainers(context.Background(), hostscope.All(), 2, 10)
 	if total != 5 || page == nil || len(page) != 0 {
 		t.Errorf("offset-past-end: page=%v total=%d, want empty/5", page, total)
 	}

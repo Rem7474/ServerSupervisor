@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => ({ default: api }))
 
 import { useNetwork } from './useNetwork'
+import { signIn } from '../shared/auth/testing'
 
 function mountUseNetwork() {
   let result!: ReturnType<typeof useNetwork>
@@ -44,6 +45,7 @@ const PORT = { name: '', domain: '', path: '/', enabled: true, linkToProxy: fals
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  signIn('operator')
   wsHandler.current = null
   api.getTopologyConfig.mockResolvedValue({ data: null })
   api.saveTopologyConfig.mockResolvedValue({})
@@ -428,6 +430,16 @@ describe('useNetwork — saving the topology config', () => {
     expect(n.nodePositions.value).toEqual({ a: { x: 1, y: 2 } })
     await vi.advanceTimersByTimeAsync(500)
     expect(JSON.parse(api.saveTopologyConfig.mock.calls[0][0].node_positions)).toEqual({ a: { x: 1, y: 2 } })
+  })
+
+  it('lets a viewer move a node without sending anything', async () => {
+    signIn('viewer')
+    const { n } = await mountLoaded()
+    vi.useFakeTimers()
+    n.onNodePositionsUpdate({ a: { x: 1, y: 2 } })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(api.saveTopologyConfig).not.toHaveBeenCalled()
+    expect(n.saveStatus.value).toBe('idle')
   })
 })
 

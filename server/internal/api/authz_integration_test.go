@@ -59,8 +59,8 @@ func TestAuthzMatchesRoutes(t *testing.T) {
 		}
 	}
 
-	const operated, viewed = "host-operated", "host-viewed"
-	for i, id := range []string{operated, viewed} {
+	const operated, viewed, hidden = "host-operated", "host-viewed", "host-hidden"
+	for i, id := range []string{operated, viewed, hidden} {
 		must(db.RegisterHost(ctx, &models.Host{ID: id, Name: id, IPAddress: fmt.Sprintf("10.0.0.%d", i+1), APIKey: id}))
 	}
 
@@ -81,6 +81,14 @@ func TestAuthzMatchesRoutes(t *testing.T) {
 			found, err := db.ListExposureFindings(ctx, models.ExposureFindingFilter{HostID: host})
 			must(err)
 			return fmt.Sprint(found[0].ID)
+		case strings.HasPrefix(path, "/api/v1/commands/:id"):
+			cmd, err := db.CreateRemoteCommand(ctx, host, "apt", "update", "", "{}", "t", nil)
+			must(err)
+			return cmd.ID
+		case strings.HasPrefix(path, "/api/v1/release-trackers/:id"):
+			tracker, err := db.CreateReleaseTracker(ctx, models.ReleaseTracker{Name: "t", TrackerType: "docker", DockerImage: "i", DockerTag: "1", HostID: host})
+			must(err)
+			return tracker.ID
 		case strings.HasPrefix(path, "/api/v1/hosts/:id"):
 			return host
 		}
@@ -134,7 +142,10 @@ func TestAuthzMatchesRoutes(t *testing.T) {
 				continue
 			}
 			action := actionOf(t, ri.Method, ri.Path)
-			for _, host := range []string{operated, viewed} {
+			for _, host := range []string{operated, viewed, hidden} {
+				if action == nil && host == hidden && account.limited {
+					continue // reads: TestHostScopeReads
+				}
 				segments := strings.Split(ri.Path, "/")
 				for i, s := range segments {
 					if s == ":id" {

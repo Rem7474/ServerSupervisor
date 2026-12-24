@@ -12,7 +12,7 @@ import (
 )
 
 // ExposureHandler translates HTTP to the exposure service. The db reference is
-// only for host authorization (requireHostAccess / resolveAlertHostScope).
+// only for host authorization (requireHostAccess).
 type ExposureHandler struct {
 	svc *exposuresvc.Service
 	db  *database.DB
@@ -48,29 +48,13 @@ func (h *ExposureHandler) GetHostFindings(c *gin.Context) {
 	c.JSON(http.StatusOK, findings)
 }
 
-// scopedHostIDs returns the host ids the caller may see, or nil for "all hosts".
-func (h *ExposureHandler) scopedHostIDs(c *gin.Context) ([]string, error) {
-	scope, err := resolveAlertHostScope(c, h.db)
-	if err != nil {
-		return nil, err
-	}
-	if scope.unrestricted {
-		return nil, nil
-	}
-	ids := make([]string, 0, len(scope.hosts))
-	for id := range scope.hosts {
-		ids = append(ids, id)
-	}
-	return ids, nil
-}
-
 // ListFindings lists findings across the hosts the caller may see.
 func (h *ExposureHandler) ListFindings(c *gin.Context) {
-	ids, err := h.scopedHostIDs(c)
-	if err != nil {
-		respondError(c, apperr.Failed("failed to resolve host permissions"))
+	scope, ok := callerScope(c)
+	if !ok {
 		return
 	}
+	ids := scope.IDs()
 	findings, err := h.svc.ListFindings(c.Request.Context(), models.ExposureFindingFilter{
 		HostIDs: ids, HostID: c.Query("host_id"), Severity: c.Query("severity"), Status: c.Query("status"),
 	})
@@ -83,11 +67,11 @@ func (h *ExposureHandler) ListFindings(c *gin.Context) {
 
 // GetSummary counts open unacknowledged findings per severity (dashboard card).
 func (h *ExposureHandler) GetSummary(c *gin.Context) {
-	ids, err := h.scopedHostIDs(c)
-	if err != nil {
-		respondError(c, apperr.Failed("failed to resolve host permissions"))
+	scope, ok := callerScope(c)
+	if !ok {
 		return
 	}
+	ids := scope.IDs()
 	sum, err := h.svc.Summary(c.Request.Context(), ids)
 	if err != nil {
 		respondError(c, err)

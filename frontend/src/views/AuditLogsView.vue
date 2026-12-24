@@ -201,7 +201,7 @@
                           />
                         </button>
                         <button
-                          v-if="cmd.status === 'pending' || cmd.status === 'running'"
+                          v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
                           type="button"
                           class="btn btn-icon btn-sm btn-ghost-danger ms-1"
                           :disabled="cancellingId === cmd.id"

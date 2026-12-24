@@ -16,7 +16,7 @@ import (
 func newAuditRouter(t *testing.T, role string) (*gin.Engine, *database.DB) {
 	t.Helper()
 	db, _ := testutil.NewPostgresDBWithConfig(t)
-	h := handlers.NewAuditHandler(auditsvc.NewService(db))
+	h := handlers.NewAuditHandler(auditsvc.NewService(db), db)
 
 	r := gin.New()
 	r.Use(withRole(role))
