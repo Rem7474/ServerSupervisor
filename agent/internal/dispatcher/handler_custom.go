@@ -7,10 +7,11 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"strings"
+	"regexp"
 	"sync"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/sender"
 )
@@ -34,7 +35,7 @@ func handleCustom(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd send
 	}
 	_ = json.Unmarshal([]byte(cmd.Payload), &payloadData)
 
-	stream := func(chunk string) { streamChunk(ctx, s, cmd.ID, chunk) }
+	stream := boundedStream(ctx, s, cmd.ID)
 	output, err := executeTask(ctx, task, payloadData.Env, stream)
 	status := "completed"
 	if err != nil {
@@ -47,12 +48,29 @@ func handleCustom(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd send
 	reportTerminal(ctx, s, cmd, status, output)
 }
 
+// taskEnvName is the only shape of variable the server may add to a task. Any
+// other name is refused: BASH_ENV, LD_PRELOAD or PATH would make the task run
+// something else than the command declared in tasks.yaml.
+var taskEnvName = regexp.MustCompile(`^SS_[A-Z0-9_]{1,64}$`)
+
+func validateTaskEnv(env map[string]string) error {
+	for name := range env {
+		if !taskEnvName.MatchString(name) {
+			return fmt.Errorf("env variable %q refused: only SS_* names are accepted", name)
+		}
+	}
+	return nil
+}
+
 // executeTask runs a tasks.yaml-declared task, streaming combined output via
 // streamCB, and returns the captured output plus any execution error. It does
 // NOT report command status — the caller owns reporting. Used by handleCustom
 // and as pre/post hooks by the compose module. The argv is exec'd directly (no
 // shell), so env values cannot expand into shell metacharacters.
 func executeTask(ctx context.Context, task *config.CustomTask, env map[string]string, streamCB func(string)) (string, error) {
+	if err := validateTaskEnv(env); err != nil {
+		return "", err
+	}
 	timeout := time.Duration(task.Timeout) * time.Second
 	taskCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -78,14 +96,14 @@ func executeTask(ctx context.Context, task *config.CustomTask, env map[string]st
 		return "", fmt.Errorf("failed to start: %w", err)
 	}
 
-	var builder strings.Builder
+	var builder boundedbuf.Buffer
 	streamPipe := func(r interface{ Read([]byte) (int, error) }) {
 		buf := make([]byte, 4096)
 		for {
 			n, readErr := r.Read(buf)
 			if n > 0 {
 				chunk := string(buf[:n])
-				builder.WriteString(chunk)
+				_, _ = builder.WriteString(chunk)
 				if streamCB != nil {
 					streamCB(chunk)
 				}

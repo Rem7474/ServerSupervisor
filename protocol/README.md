@@ -47,3 +47,18 @@ Both tests run in normal CI (`go test ./...` per module) — no extra wiring.
 
 The golden is intentionally committed: a diff to it in a PR is the human-visible
 signal that the agent↔server wire format changed.
+
+## Inventory
+
+`agent_inventory.golden.json` pins the body of `POST /api/agent/inventory` the
+same way, with separate types on each side (`agent/internal/inventory`,
+`server/internal/models/inventory.go`):
+
+```bash
+cd agent && go test ./internal/inventory -run TestInventoryContractGolden -update
+cd server && go test ./internal/services/inventory -run TestAgentInventoryContract
+```
+
+The endpoint itself refuses unknown fields. An agent newer than its server
+would have its whole inventory refused, so a new field needs a new `schema`
+value that the server knows before the agent sends it.

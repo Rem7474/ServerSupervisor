@@ -12,6 +12,7 @@
       "items": {
         "proxmox": "Proxmox",
         "docker": "Docker",
+        "inventory": "Inventaire",
         "updates": "Mises à jour"
       }
     },
@@ -30,7 +31,8 @@
         "exposure": "Exposition réseau",
         "firewall": "Pare-feu Proxmox",
         "netpolicy": "Politique réseau",
-        "webThreats": "Menaces web"
+        "webThreats": "Menaces web",
+        "claudeAccess": "Accès de Claude"
       }
     },
     "network": {

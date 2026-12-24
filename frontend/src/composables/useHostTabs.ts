@@ -65,6 +65,8 @@ export function useHostTabs(o: Options) {
       })
     }
 
+    tabs.push({ key: 'inventory', label: t('inventory.title'), lazy: true })
+
     if (!vis || vis.network) {
       tabs.push({
         key: 'network',

@@ -22,6 +22,7 @@ import (
 	"github.com/serversupervisor/server/internal/scheduler"
 	backupsvc "github.com/serversupervisor/server/internal/services/backup"
 	"github.com/serversupervisor/server/internal/services/logdetect"
+	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
 	pushsvc "github.com/serversupervisor/server/internal/services/push"
 	"github.com/serversupervisor/server/internal/ws"
 )
@@ -53,6 +54,10 @@ func main() {
 	}
 	if err := cfg.ValidateDiscovery(); err != nil {
 		slog.ErrorContext(rootCtx, "refusing to start due to invalid discovery configuration", slog.Any("err", err))
+		log.Fatalf("Refusing to start: %v", err)
+	}
+	if err := cfg.ValidateMCP(); err != nil {
+		slog.ErrorContext(rootCtx, "refusing to start due to invalid MCP configuration", slog.Any("err", err))
 		log.Fatalf("Refusing to start: %v", err)
 	}
 	if config.IsDevEnv() {
@@ -146,6 +151,7 @@ func main() {
 	bg.Add(background.NewMetricsRetentionJob(db, cfg))
 	bg.Add(background.NewWebLogsRetentionJob(db, cfg))
 	bg.Add(background.NewWebLogsRollupJob(db))
+	bg.Add(background.NewInventoryRetentionJob(db))
 	bg.Add(background.NewNetworkFlowsRetentionJob(db, cfg))
 	if cfg.DemoMode {
 		slog.Info("demo mode: skipping uptime/SSL probe workers (no outbound network calls)")
@@ -159,6 +165,10 @@ func main() {
 	bg.Add(background.NewBackupStallJob(backupStallSvc, 360))
 	if cfg.LogsEnabled {
 		bg.Add(background.NewLogDetectionJob(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
+	}
+	if cfg.MCPEnabled {
+		// Only the maintenance use-case: no request, so no second factor to check.
+		bg.Add(background.NewOAuthMaintenanceJob(oauthsvc.NewService(db, cfg, nil, oauthsvc.NewChannelNotifier(cfg, pushSvc))))
 	}
 	bg.Start(rootCtx)
 	defer bg.Stop()

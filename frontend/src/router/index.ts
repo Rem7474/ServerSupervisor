@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, RouteRecordRaw, NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { i18n } from '../i18n'
+import { returnQuery, safeReturnPath } from '../utils/loginReturn'
 
 interface RouteMeta {
   requiresAuth?: boolean
@@ -85,6 +86,18 @@ const routes: RouteRecordRaw[] = [
     path: '/security/firewall',
     name: 'SecurityFirewall',
     component: () => import('../views/SecurityFirewallView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/inventory',
+    name: 'Inventory',
+    component: () => import('../views/InventoryView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/inventory/:id',
+    name: 'InventoryTarget',
+    component: () => import('../views/InventoryTargetView.vue'),
     meta: { requiresAuth: true },
   },
   {
@@ -213,6 +226,20 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/ProxmoxGuestView.vue'),
     meta: { requiresAuth: true },
   },
+  {
+    path: '/claude-access',
+    name: 'ClaudeAccess',
+    component: () => import('../views/ClaudeAccessView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    // Opened by Claude, in a browser window of its own: no menus around the
+    // question.
+    path: '/oauth/consent',
+    name: 'OAuthConsent',
+    component: () => import('../views/ConsentView.vue'),
+    meta: { requiresAuth: true, standalone: true },
+  },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
@@ -257,7 +284,7 @@ router.beforeEach(
     const meta = to.meta as RouteMeta
 
     if (meta.requiresAuth && !auth.isAuthenticated) {
-      next('/login')
+      next({ path: '/login', query: returnQuery(to.fullPath) })
     } else if (auth.isAuthenticated && auth.mustChangePassword && to.path !== '/account') {
       // Force password change before accessing any other page
       next('/account')
@@ -266,7 +293,7 @@ router.beforeEach(
     } else if (meta.requiresPermission && !auth.hasPermission(meta.requiresPermission)) {
       next('/')
     } else if (to.path === '/login' && auth.isAuthenticated) {
-      next('/')
+      next(safeReturnPath(to.query.redirect) ?? '/')
     } else {
       next()
     }

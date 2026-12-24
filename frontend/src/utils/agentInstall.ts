@@ -18,3 +18,8 @@ export function buildInstallCommand(apiKey: string): string {
 export function buildAgentConfig(apiKey: string): string {
   return `server_url: "${resolveServerUrl()}"\napi_key: "${apiKey}"\nreport_interval: 30\ncollect_docker: true\ncollect_apt: true`
 }
+
+/** The agent.yaml lines of a machine whose token was issued by hand. */
+export function buildInventoryConfig(token: string): string {
+  return `server_url: "${resolveServerUrl()}"\ninventory_token: "${token}"`
+}

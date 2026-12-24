@@ -20,6 +20,8 @@ import posture from './fr/posture.json'
 import logs from './fr/logs.json'
 import errors from './fr/errors.json'
 import host from './fr/host.json'
+import claudeAccess from './fr/claudeAccess.json'
+import inventory from './fr/inventory.json'
 import monitoring from './fr/monitoring.json'
 import nav from './fr/nav.json'
 import netpolicy from './fr/netpolicy.json'
@@ -49,6 +51,8 @@ export default {
   posture,
   logs,
   host,
+  claudeAccess,
+  inventory,
   monitoring,
   nav,
   netpolicy,

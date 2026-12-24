@@ -139,6 +139,9 @@ func New(cfg *config.Config) *Sender {
 	}
 }
 
+// maxResponseBytes bounds what the agent reads back from the server.
+const maxResponseBytes = 16 << 20
+
 // SendReport sends a full report to the server and returns any pending commands
 func (s *Sender) SendReport(ctx context.Context, report *Report) (*ReportResponse, error) {
 	data, err := json.Marshal(report)
@@ -160,7 +163,7 @@ func (s *Sender) SendReport(ctx context.Context, report *Report) (*ReportRespons
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, _ := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("server returned status %d: %s", resp.StatusCode, string(body))
@@ -255,7 +258,7 @@ func (s *Sender) ReportCommandResult(ctx context.Context, result *CommandResult)
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 		return fmt.Errorf("server returned status %d: %s", resp.StatusCode, string(body))
 	}
 

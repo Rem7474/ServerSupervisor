@@ -33,6 +33,12 @@ func TestMaskSensitiveParams(t *testing.T) {
 			leaked: []string{"xyz", "zzz"},
 		},
 		{
+			name:   "OAuth answer pasted on the wrong address",
+			query:  "code=c0de&state=st4te&iss=x&refresh_token=r3f",
+			masked: []string{"iss=x"},
+			leaked: []string{"c0de", "st4te", "r3f"},
+		},
+		{
 			name:   "non-sensitive params untouched",
 			query:  "host=h1&limit=50",
 			masked: []string{"host=h1", "limit=50"},

@@ -6,15 +6,16 @@ import { setLocale } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 import { useConfirmDialog } from './useConfirmDialog'
 
-const { getUsers, createUser, updateUserRole, deleteUser } = vi.hoisted(() => ({
+const { getUsers, createUser, updateUserRole, deleteUser, setUserClaudeAccess } = vi.hoisted(() => ({
   getUsers: vi.fn(),
   createUser: vi.fn(),
   updateUserRole: vi.fn(),
   deleteUser: vi.fn(),
+  setUserClaudeAccess: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
-  default: { getUsers, createUser, updateUserRole, deleteUser },
+  default: { getUsers, createUser, updateUserRole, deleteUser, setUserClaudeAccess },
   getApiErrorMessage: (e: unknown, fallback?: string) => (e instanceof Error ? e.message : fallback),
 }))
 
@@ -37,6 +38,22 @@ describe('useUsers', () => {
     setLocale('fr')
     setActivePinia(createPinia())
     useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+  })
+
+  it('gives the Claude right directly but asks before removing it', async () => {
+    getUsers.mockResolvedValue({ data: [] })
+    setUserClaudeAccess.mockResolvedValue({})
+    const api = mountHost()
+    await flushPromises()
+    await api.toggleClaudeAccess({ id: 'u2', username: 'bob', role: 'viewer', can_authorize_mcp: false })
+    expect(setUserClaudeAccess).toHaveBeenCalledExactlyOnceWith('u2', true)
+
+    const pending = api.toggleClaudeAccess({ id: 'u2', username: 'bob', role: 'viewer', can_authorize_mcp: true })
+    await flushPromises()
+    expect(setUserClaudeAccess).toHaveBeenCalledOnce()
+    useConfirmDialog().onConfirm()
+    await pending
+    expect(setUserClaudeAccess).toHaveBeenLastCalledWith('u2', false)
   })
 
   it('formats a date and falls back to a dash', async () => {

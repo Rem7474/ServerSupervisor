@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
-	"strings"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/sender"
 )
@@ -23,12 +23,12 @@ var validComposeName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 // All execution behaviour is data, never a command string: pre/post hooks are
 // tasks.yaml IDs (host-declared), and booleans map to fixed flags agent-side.
 type composePayload struct {
-	Service          string            `json:"service"`            // optional: limit to one service
-	PreTaskID        string            `json:"pre_task_id"`        // optional tasks.yaml hook
-	PostTaskID       string            `json:"post_task_id"`       // optional tasks.yaml hook
-	Cleanup          bool              `json:"cleanup"`            // prune dangling images after success
+	Service          string            `json:"service"`      // optional: limit to one service
+	PreTaskID        string            `json:"pre_task_id"`  // optional tasks.yaml hook
+	PostTaskID       string            `json:"post_task_id"` // optional tasks.yaml hook
+	Cleanup          bool              `json:"cleanup"`      // prune dangling images after success
 	HealthTimeoutSec int               `json:"healthcheck_timeout_sec"`
-	Rollback         bool              `json:"rollback"`           // retag+redeploy old image on failure
+	Rollback         bool              `json:"rollback"` // retag+redeploy old image on failure
 	Env              map[string]string `json:"env"`
 }
 
@@ -79,10 +79,11 @@ func handleCompose(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sen
 	defer unlock()
 
 	reportRunning(ctx, s, cmd)
-	var out strings.Builder
+	var out boundedbuf.Buffer
+	send := boundedStream(ctx, s, cmd.ID)
 	stream := func(chunk string) {
-		out.WriteString(chunk)
-		streamChunk(ctx, s, cmd.ID, chunk)
+		_, _ = out.WriteString(chunk)
+		send(chunk)
 	}
 	section := func(title string) { stream("\n=== " + title + " ===\n") }
 
@@ -126,7 +127,7 @@ func handleCompose(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sen
 	if _, uerr := collector.ComposeUp(ctx, project, proj.WorkingDir, p.Service, stream); uerr != nil {
 		fmt.Fprintf(&out, "\nERROR: up failed: %v", uerr)
 		if rolledBack := tryRollback(ctx, project, proj.WorkingDir, p, snapshot, stream); rolledBack {
-			out.WriteString("\nRolled back to previous images.")
+			_, _ = out.WriteString("\nRolled back to previous images.")
 		}
 		reportTerminal(ctx, s, cmd, "failed", out.String())
 		return
@@ -139,9 +140,9 @@ func handleCompose(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sen
 			time.Duration(p.HealthTimeoutSec)*time.Second, stream)
 		stream("\n" + detail + "\n")
 		if !healthy {
-			out.WriteString("\nERROR: containers did not become healthy")
+			_, _ = out.WriteString("\nERROR: containers did not become healthy")
 			if rolledBack := tryRollback(ctx, project, proj.WorkingDir, p, snapshot, stream); rolledBack {
-				out.WriteString("\nRolled back to previous images.")
+				_, _ = out.WriteString("\nRolled back to previous images.")
 			}
 			reportTerminal(ctx, s, cmd, "failed", out.String())
 			return

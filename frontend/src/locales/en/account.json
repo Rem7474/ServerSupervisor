@@ -212,5 +212,14 @@
   "apiKeyRevokeError": "Could not revoke the API key",
   "passwordChangeRevokesApiKeysHint": "Changing the password also revokes all your API keys.",
   "apiKeysRevocationHint": "Changing your password or revoking all your sessions also revokes all your API keys.",
-  "apiKeyAdminWriteWarning": "An administrator's write key controls the whole fleet: runbooks, scheduled tasks, Docker/systemd/APT commands, Proxmox actions, alert rules that trigger a command, CrowdSec decisions. Keep it for one precise use, give it a short expiry and store it like an administrator password."
+  "apiKeyAdminWriteWarning": "An administrator's write key controls the whole fleet: runbooks, scheduled tasks, Docker/systemd/APT commands, Proxmox actions, alert rules that trigger a command, CrowdSec decisions. Keep it for one precise use, give it a short expiry and store it like an administrator password.",
+  "claudeColumnLabel": "Claude",
+  "claudeAllowed": "May authorize",
+  "claudeNotAllowed": "No",
+  "claudeSwitchAria": "Let {username} authorize Claude to read the inventory",
+  "claudeRemoveTitle": "Remove this right",
+  "claudeRemoveMessage": "{username} will no longer be able to authorize Claude, and the accesses already given will be removed.",
+  "claudeAllowedMessage": "{username} may now authorize Claude",
+  "claudeRemovedMessage": "{username} may no longer authorize Claude",
+  "claudeSaveError": "Could not change the right of {username}"
 }

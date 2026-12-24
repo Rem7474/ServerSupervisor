@@ -1,11 +1,11 @@
 import type { Component } from 'vue'
 import {
-  IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
+  IconPlugConnected, IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
   IconServer, IconBrandDocker, IconRefresh, IconActivity,
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
   IconShield, IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
   IconStack2, IconServer2, IconTopologyStar3, IconBox,
-  IconAdjustments, IconSettings, IconUsers, IconClipboardList,
+  IconAdjustments, IconListDetails, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
 
 export interface NavItem {
@@ -65,6 +65,7 @@ const navigationSections: NavSectionDef[] = [
     items: [
       { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
       { key: 'docker', to: '/docker', icon: IconBrandDocker },
+      { key: 'inventory', to: '/inventory', icon: IconListDetails },
       { key: 'updates', to: '/apt', icon: IconRefresh },
     ],
   },
@@ -86,6 +87,7 @@ const navigationSections: NavSectionDef[] = [
       { key: 'firewall', to: '/security/firewall', icon: IconFlame },
       { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },
       { key: 'webThreats', to: '/security/threats', icon: IconShieldCheck, adminOnly: true },
+      { key: 'claudeAccess', to: '/claude-access', icon: IconPlugConnected },
     ],
   },
   {

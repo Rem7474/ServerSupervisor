@@ -85,7 +85,7 @@ func validate(req *models.ScheduledTaskRequest) error {
 	if req.Payload == "" {
 		req.Payload = "{}"
 	}
-	return nil
+	return dispatch.ValidatePayload(req.Payload)
 }
 
 // ListAll returns every scheduled task across hosts (never nil).

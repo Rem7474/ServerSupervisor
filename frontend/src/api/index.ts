@@ -29,6 +29,8 @@ import { discoveryApi } from './discovery'
 import { exposureApi } from './exposure'
 import { logsApi } from './logs'
 import { netPolicyApi } from './netpolicy'
+import { claudeAccessApi } from './claudeAccess'
+import { inventoryApi } from './inventory'
 
 // Re-export shared helpers/types so `import api, { getApiErrorMessage } from '../api'`
 // and type imports keep resolving.
@@ -66,4 +68,6 @@ export default {
   ...exposureApi,
   ...logsApi,
   ...netPolicyApi,
+  ...claudeAccessApi,
+  ...inventoryApi,
 }

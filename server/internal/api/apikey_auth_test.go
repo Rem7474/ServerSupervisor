@@ -178,7 +178,7 @@ func TestSessionOrAPIKey_SensitiveRoutesClosedToKeys(t *testing.T) {
 }
 
 func TestSessionOrAPIKey_PerKeyRateLimit(t *testing.T) {
-	rl := NewIPRateLimiter(1, 1, nil)
+	rl := NewIPRateLimiter(1, 1)
 	t.Cleanup(rl.Stop)
 	r := newKeyRouter(&fakeKeys{}, rl)
 	if got := call(t, r, http.MethodGet, "/api/v1/hosts", "Bearer "+readKey); got.code != http.StatusOK {

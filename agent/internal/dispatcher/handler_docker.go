@@ -2,7 +2,7 @@ package dispatcher
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -11,19 +11,21 @@ import (
 )
 
 func handleDocker(ctx context.Context, _ *Dispatcher, s *sender.Sender, cmd sender.PendingCommand) {
-	var extra struct {
-		WorkingDir string `json:"working_dir"`
+	// Same allow-list for containers and compose projects: the name ends up in a
+	// Docker API path or on a command line.
+	if !validComposeName.MatchString(cmd.Target) {
+		reportTerminal(ctx, s, cmd, "failed", fmt.Sprintf("invalid container or project name: %q", cmd.Target))
+		return
 	}
-	_ = json.Unmarshal([]byte(cmd.Payload), &extra)
 
 	reportRunning(ctx, s, cmd)
 
 	isCompose := strings.HasPrefix(cmd.Action, "compose_")
 	var output string
 	var execErr error
-	stream := func(chunk string) { streamChunk(ctx, s, cmd.ID, chunk) }
+	stream := boundedStream(ctx, s, cmd.ID)
 	if isCompose {
-		output, execErr = collector.ExecuteComposeCommand(cmd.Action, cmd.Target, extra.WorkingDir, stream)
+		output, execErr = collector.ExecuteComposeCommand(cmd.Action, cmd.Target, stream)
 	} else {
 		output, execErr = collector.ExecuteDockerCommand(cmd.Action, cmd.Target, stream)
 	}

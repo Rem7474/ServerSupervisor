@@ -1,4 +1,6 @@
 # Files TruffleHog skips (one path regex per line, see secret-scan.yml).
-# Only tests of the credential masking belong here: their input has to look
-# like a real credential.
+# Only tests whose input has to look like a credential belong here: the masking
+# of secrets, and the refusal of a redirect address with user info.
 ^agent/internal/logship/logship_test\.go$
+^agent/internal/security/sensitive_test\.go$
+^server/internal/services/oauth/oauth_integration_test\.go$

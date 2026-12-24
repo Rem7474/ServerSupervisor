@@ -58,6 +58,17 @@ type Config struct {
 	// computed server-side; the agent never decides what is "risky".
 	CollectExposure bool `yaml:"collect_exposure"`
 
+	// Inventory of installed versions, pushed every six hours under its own
+	// token (fetched with api_key and kept in InventoryTokenFile, or given in
+	// InventoryToken). InventoryAppProbes also reads, inside the containers,
+	// the versions of Nginx Proxy Manager and Nextcloud. InventoryOnly turns
+	// everything else off: no report, no command, no api_key.
+	CollectInventory   bool   `yaml:"collect_inventory"`
+	InventoryOnly      bool   `yaml:"inventory_only"`
+	InventoryToken     string `yaml:"inventory_token"`
+	InventoryTokenFile string `yaml:"inventory_token_file"`
+	InventoryAppProbes bool   `yaml:"inventory_app_probes"`
+
 	// Centralized logs. CollectJournalStream follows the systemd journal and
 	// ships it to the server (opt-in: it forwards system logs off the host).
 	// JournalMinPriority keeps lines with PRIORITY <= N (0 emerg … 7 debug);
@@ -270,6 +281,18 @@ func Load(path string) (*Config, error) {
 	if env := os.Getenv("SUPERVISOR_COLLECT_EXPOSURE"); env != "" {
 		cfg.CollectExposure = env == "true" || env == "1"
 	}
+	if env := os.Getenv("SUPERVISOR_COLLECT_INVENTORY"); env != "" {
+		cfg.CollectInventory = env == "true" || env == "1"
+	}
+	if env := os.Getenv("SUPERVISOR_INVENTORY_ONLY"); env != "" {
+		cfg.InventoryOnly = env == "true" || env == "1"
+	}
+	if env := os.Getenv("SUPERVISOR_INVENTORY_TOKEN"); env != "" {
+		cfg.InventoryToken = strings.TrimSpace(env)
+	}
+	if env := os.Getenv("SUPERVISOR_INVENTORY_APP_PROBES"); env != "" {
+		cfg.InventoryAppProbes = env == "true" || env == "1"
+	}
 	if env := os.Getenv("SUPERVISOR_COLLECT_JOURNAL_STREAM"); env != "" {
 		cfg.CollectJournalStream = env == "true" || env == "1"
 	}
@@ -308,6 +331,12 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
+	if cfg.InventoryOnly {
+		if cfg.InventoryToken == "" {
+			return nil, fmt.Errorf("inventory_only needs inventory_token (set in config or SUPERVISOR_INVENTORY_TOKEN env var)")
+		}
+		return cfg, nil
+	}
 	if cfg.APIKey == "" {
 		return nil, fmt.Errorf("api_key is required (set in config or SUPERVISOR_API_KEY env var)")
 	}
@@ -347,6 +376,8 @@ func defaultConfig() *Config {
 		NetworkFlowsTopN:               50,
 		NetworkFlowsL7Capture:          false,
 		CollectExposure:                true,
+		CollectInventory:               true,
+		InventoryTokenFile:             "/var/lib/serversupervisor/inventory_token",
 		JournalMinPriority:             6,
 		JournalBufferMaxMB:             64,
 		CollectDockerLogs:              true,
@@ -463,6 +494,20 @@ network_flows_l7_capture: false
 # exposure and the effective sshd policy. Passive reads only; the server
 # derives the findings.
 collect_exposure: true
+
+# Inventory of installed versions (system, packages, Docker, containers), sent
+# every six hours under a token that only allows that. No environment variable,
+# compose file or secret is read.
+# inventory_app_probes also runs "nginx -v" in Nginx Proxy Manager and "occ"
+# in Nextcloud, inside their containers.
+collect_inventory: true
+inventory_app_probes: false
+
+# A machine that only sends its inventory (a Proxmox Backup Server, for
+# instance): no report and no remote command. Create it under Inventory > Agents
+# in the interface and paste its token here; api_key is then not needed.
+inventory_only: false
+inventory_token: ""
 
 # Centralized logs, shipped to the server (needs LOGS_ENABLED on the server).
 # collect_journal_stream follows the systemd journal (opt-in: it sends system
