@@ -231,5 +231,6 @@
   "activeFilterBadge": "Filtre actif",
   "noNetworkNodeDetectedTitle": "Aucun nœud réseau détecté",
   "addHostsHint": "Ajoute des hôtes ou configure ta topologie pour voir le diagramme.",
-  "graphRenderErrorTitle": "Erreur lors du rendu du graphe réseau"
+  "graphRenderErrorTitle": "Erreur lors du rendu du graphe réseau",
+  "configLoadError": "La configuration enregistrée n'a pas pu être lue. Vos modifications ne seront pas enregistrées tant qu'elle n'est pas chargée."
 }

@@ -34,6 +34,7 @@ Calling an async function without awaiting it (a `setInterval` tick, a watcher, 
 
 - `npm run test` (Vitest, happy-dom) — unit/component tests, `*.spec.ts` co-located, runs in CI, covers all 4 stores.
 - `npm run test:browser` (Vitest + Playwright/Chromium, `*.browser.test.ts`) — for anything asserting on actual ApexCharts/D3 rendering (SVG), which happy-dom can't do. Runs in CI (`ci-frontend.yml`'s `browser-tests` job) and feeds SonarCloud coverage via a separate lcov report (`npm run test:browser:coverage` → `coverage-browser/lcov.info`, declared alongside the happy-dom report in `sonar-project.properties`). Run it locally before merging a change that touches chart or map rendering: `npx playwright install --with-deps chromium && npm run test:browser`.
+- `npm run test:e2e` (Vitest + Playwright/Chromium, `e2e/*.e2e.ts`) — whole-app behaviour against a running DEMO_MODE stack: every route in each role, moving between entities, no write on a plain visit. Needs `docker compose -f docker-compose.demo.yml up -d --build --wait` and `… exec server-demo /app/seed-demo`; `BASE_URL` selects another server. Add a route to `e2e/routes.e2e.ts` when you add one to the router (a test fails otherwise). Runs in CI (`ci-frontend.yml`'s `e2e` job).
 - When adding a test to close a coverage gap rather than to cover new behavior you just wrote, every assertion still has to earn its place (see root CLAUDE.md's "a coverage percentage is a symptom, not a goal") — a `mount()` with no meaningful `expect` just to touch a line doesn't count as a test.
 
 ## Don't

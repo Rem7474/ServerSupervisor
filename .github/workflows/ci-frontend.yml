@@ -87,3 +87,43 @@ jobs:
 
       - name: Real-browser tests
         run: npm run test:browser
+
+  # Real Chromium against the DEMO_MODE stack (docker-compose.demo.yml), seeded
+  # with fictional data: no external service and no real agent is involved.
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci --no-audit
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Start demo stack
+        run: docker compose -f docker-compose.demo.yml up -d --build --wait
+
+      - name: Seed demo data
+        run: docker compose -f docker-compose.demo.yml exec -T server-demo /app/seed-demo
+
+      - name: End-to-end tests
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Server logs
+        if: failure()
+        run: docker compose -f docker-compose.demo.yml logs server-demo --tail 200

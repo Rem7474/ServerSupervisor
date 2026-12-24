@@ -1,3 +1,4 @@
+import { installScrollMemory } from './scroll'
 import { createRouter, createWebHistory, RouteRecordRaw, NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { i18n } from '../i18n'
@@ -247,6 +248,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
 })
+installScrollMemory(router)
 
 const CHUNK_RETRY_FLAG = 'ss:chunk-retry-once'
 

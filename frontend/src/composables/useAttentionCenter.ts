@@ -67,7 +67,7 @@ async function refresh(): Promise<void> {
  * dashboard WebSocket snapshot's proxmox_summary), duplicating them here
  * would just be noise.
  */
-export function useAttentionCenter() {
+export function useAttentionCenter(options: { enabled?: () => boolean } = {}) {
   const auth = useAuthStore()
 
   // Gated on the isAuthenticated transition (not a bare onMounted call), for
@@ -76,12 +76,13 @@ export function useAttentionCenter() {
   // including on the login page — an unconditional call here 401s on every
   // unauthenticated load, and login is a soft router.push (no remount), so
   // onMounted alone would never fire again once the user actually signs in.
+  // `enabled` lets App.vue keep standalone pages (public status) silent.
   if (!watcherReady) {
     watcherReady = true
     watch(
-      () => auth.isAuthenticated,
-      (isAuth) => {
-        if (isAuth) {
+      () => auth.isAuthenticated && (options.enabled?.() ?? true),
+      (active) => {
+        if (active) {
           void refresh()
           if (!refreshTimer) refreshTimer = setInterval(() => { void refresh() }, REFRESH_INTERVAL_MS)
         } else {

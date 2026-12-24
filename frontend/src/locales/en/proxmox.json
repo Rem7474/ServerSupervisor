@@ -220,6 +220,7 @@
   "aptUpdateLaunchError": "Error launching apt update.",
   "loadServicesError": "Error loading services.",
   "loadBackupsError": "Error loading backups.",
+  "serviceActionConfirmMessage": "Run systemctl {action} {name} on node {node}?",
   "serviceActionLaunchedLogsMessage": "{action} {name} launched — logs in progress…",
   "serviceActionLaunchedMessage": "{action} {name} launched.",
   "serviceActionError": "Error during {action} {name}.",

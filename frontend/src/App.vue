@@ -265,7 +265,12 @@
         >
           <div class="container-xl">
             <ErrorBoundary>
-              <router-view />
+              <router-view v-slot="{ Component }">
+                <component
+                  :is="Component"
+                  :key="entityKey"
+                />
+              </router-view>
             </ErrorBoundary>
           </div>
         </main>
@@ -312,7 +317,16 @@ const hostsStore = useHostsStore()
 const router = useRouter()
 const route = useRoute()
 // Pages such as the public status page render without the app shell.
-const isStandalone = computed(() => route.meta.standalone === true)
+// Until the first navigation resolves, `route` carries no meta: read it from the
+// address, or the shell would mount (and call private endpoints) for a moment.
+const isStandalone = computed(() => {
+  const current = route.matched.length > 0 ? route : router.resolve(window.location.pathname)
+  return current.meta.standalone === true
+})
+
+// Moving from one entity to another of the same type rebuilds the page: detail
+// pages read their id once. Query changes (tabs, filters) keep it mounted.
+const entityKey = computed(() => Object.values(route.params).flat().join('/'))
 
 const { isOpen: paletteOpen, toggle: paletteToggle } = useCommandPalette()
 const navbarOpen = ref(false)
@@ -337,7 +351,7 @@ const hostsDownCount = computed(() => {
 // state (and its own auth-gated poll/watch — see that composable) rather
 // than fetching independently, so this badge and DashboardView's "Attention
 // requise" card can no longer disagree about the count.
-const { items: attentionItems } = useAttentionCenter()
+const { items: attentionItems } = useAttentionCenter({ enabled: () => !isStandalone.value })
 const suggestedProxmoxLinksCount = computed(
   () => attentionItems.value.find((i) => i.key === 'proxmox-links')?.count ?? 0
 )

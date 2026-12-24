@@ -17,6 +17,7 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:browser:coverage": "vitest run --config vitest.browser.config.ts --coverage"
   },
   "dependencies": {

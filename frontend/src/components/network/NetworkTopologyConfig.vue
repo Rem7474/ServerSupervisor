@@ -40,6 +40,7 @@
         id="network-config-root-host-id"
         v-model="rootHostId"
         class="form-select form-select-sm"
+        @change="rootPortId = ''"
       >
         <option value="">
           {{ t('network.configAbstractNodeOption') }}
@@ -285,6 +286,7 @@
           id="network-config-authelia-host-id"
           v-model="autheliaHostId"
           class="form-select form-select-sm"
+          @change="autheliaPortId = ''"
         >
           <option value="">
             {{ t('network.configAbstractNodeOption') }}
@@ -639,10 +641,6 @@ const autheliaHostPorts = computed(() => {
   if (!autheliaHostId.value) return []
   return (discoveredPortsByHost.value[autheliaHostId.value] || []).filter(p => !p.internal)
 })
-
-// Reset port selection when the linked host changes
-watch(rootHostId, () => { rootPortId.value = '' })
-watch(autheliaHostId, () => { autheliaPortId.value = '' })
 
 watch(
   [() => props.hosts, discoveredPortsByHost],

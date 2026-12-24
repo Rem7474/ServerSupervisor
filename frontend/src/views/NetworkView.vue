@@ -169,6 +169,21 @@
       <!-- Card body -->
       <div class="network-card-body">
         <!-- ── GRAPH MODE ── -->
+        <div
+          v-if="topologyConfigError"
+          class="alert alert-warning d-flex align-items-center justify-content-between gap-2 flex-wrap"
+          role="alert"
+        >
+          <span>{{ t('network.configLoadError') }}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-warning"
+            @click="loadTopologyConfig"
+          >
+            {{ t('common.retry') }}
+          </button>
+        </div>
+
         <EntityTabShell
           v-if="viewMode === 'graph'"
           v-model="networkTab"
@@ -352,6 +367,8 @@ const {
   hostPortConfig,
   nodePositions,
   topologyConfigLoaded,
+  topologyConfigError,
+  loadTopologyConfig,
   saveStatus,
   selectedNode,
   rootHostId,
