@@ -8,6 +8,8 @@ import {
   IconAdjustments, IconListDetails, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
 import type { Action } from '../shared/auth'
+import type { NavSectionKey } from '../shared/module'
+import { moduleNav, placed } from '../app/registry'
 
 export interface NavItem {
   label: string
@@ -32,7 +34,7 @@ interface NavItemDef {
 }
 
 interface NavSectionDef {
-  key: string
+  key: NavSectionKey
   icon: Component
   items: NavItemDef[]
 }
@@ -41,6 +43,7 @@ interface NavSectionDef {
 // alphabetically — replaces the previous flat navbar + "Plus"/"Admin"
 // dropdown split. Every route below already existed; this only changes how
 // they're grouped for navigation. An item's action is the one of its route.
+// Entries of a module come from its manifest and are placed among these.
 //
 // Labels are i18n keys resolved by visibleNavSections (locales/{fr,en}/nav.json,
 // under `sections.<section.key>.label` / `.items.<item.key>`), not literal text —
@@ -134,14 +137,14 @@ export function visibleNavSections(
       key: section.key,
       label: t(`nav.sections.${section.key}.label`),
       icon: section.icon,
-      items: section.items
-        .filter((item) => !item.action || can(item.action))
-        .map((item) => ({
-          label: t(`nav.sections.${section.key}.items.${item.key}`),
-          to: item.to,
-          icon: item.icon,
-          action: item.action,
+      items: placed([
+        ...section.items.map(({ key, ...item }, i) => ({
+          order: (i + 1) * 10,
+          entry: { ...item, label: t(`nav.sections.${section.key}.items.${key}`) },
         })),
+        ...moduleNav.filter((item) => item.section === section.key)
+          .map(({ order, to, icon, action, label }) => ({ order, entry: { to, icon, action, label: t(label) } })),
+      ]).filter((item) => !item.action || can(item.action)),
     }))
     .filter((section) => section.items.length > 0)
 }

@@ -1,3 +1,5 @@
+import { moduleBoundaries } from './module-boundaries.js'
+
 // Local ESLint rules enforcing the small subset of frontend/CLAUDE.md's
 // "Design system" section that's mechanically checkable without semantic
 // ambiguity (a literal forbidden class string, a native dialog call) — see
@@ -180,5 +182,6 @@ export default {
     'no-native-confirm': noNativeConfirm,
     'icon-button-needs-label': iconButtonNeedsLabel,
     'no-role-check': noRoleCheck,
+    'module-boundaries': moduleBoundaries,
   },
 }

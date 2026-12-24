@@ -3,6 +3,7 @@ import { createRouter, createWebHistory, RouteRecordRaw, NavigationGuardNext, Ro
 import { useAuthStore } from '../stores/auth'
 import { can, ensureAccess, type Action } from '../shared/auth'
 import { i18n } from '../i18n'
+import { moduleRoutes } from '../app/registry'
 import { returnQuery, safeReturnPath } from '../utils/loginReturn'
 
 interface RouteMeta {
@@ -22,6 +23,7 @@ const trafficThreatsRoute = {
 }
 
 const routes: RouteRecordRaw[] = [
+  ...moduleRoutes,
   {
     path: '/login',
     name: 'Login',

@@ -350,6 +350,17 @@
             <InventoryTargetPanel :target-id="hostId" />
           </template>
 
+          <template
+            v-for="tab in moduleHostTabs"
+            :key="tab.key"
+            #[tab.key]
+          >
+            <component
+              :is="tab.component"
+              :host-id="hostId"
+            />
+          </template>
+
           <template #logs>
             <LogViewer :host-id="hostId" />
           </template>
@@ -578,6 +589,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
 import { can } from '../shared/auth'
+import { moduleHostTabs } from '../app/registry'
 
 const { t } = useI18n()
 
@@ -716,7 +728,7 @@ const capabilitiesAlertCount = computed(() => {
   return diagCount + updatePending
 })
 
-const topTab = ref<TopTab>('overview')
+const topTab = ref<string>('overview')
 const servicesSubTab = ref<ServicesSubTab>('docker')
 const maintenanceSubTab = ref<MaintenanceSubTab>('apt')
 const networkSubTab = ref<NetworkSubTab>('reseau-flux')
@@ -746,6 +758,10 @@ function firstVisibleNetworkSubTab(): NetworkSubTab {
 }
 
 function applyTabSelection(tab: string): void {
+  if (moduleHostTabs.some((x) => x.key === tab)) {
+    topTab.value = tab
+    return
+  }
   const mapped = TAB_MAPPING[tab]
   if (!mapped) return
   const vis = tabVisibility.value

@@ -131,7 +131,7 @@
 import { computed, nextTick, onMounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconSearch, IconX } from '@tabler/icons-vue'
-import { useCommandPalette, PALETTE_GROUP_LABEL_KEYS, type PaletteResult } from '../composables/useCommandPalette'
+import { useCommandPalette, paletteGroupLabel, type PaletteResult } from '../composables/useCommandPalette'
 import { useModalChrome } from '../composables/useModalChrome'
 import { highlightParts } from '../utils/highlightMatch'
 import EmptyState from './EmptyState.vue'
@@ -218,7 +218,7 @@ const groupedResults = computed(() => {
   results.value.forEach((result, globalIndex) => {
     let group = groups.find((g) => g.key === result.group)
     if (!group) {
-      group = { key: result.group, label: t(PALETTE_GROUP_LABEL_KEYS[result.group]), items: [] }
+      group = { key: result.group, label: t(paletteGroupLabel(result)), items: [] }
       groups.push(group)
     }
     group.items.push({ ...result, globalIndex })
