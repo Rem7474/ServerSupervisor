@@ -25,6 +25,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/auth"
+	"github.com/serversupervisor/server/internal/authz"
 	"github.com/serversupervisor/server/internal/config"
 	"github.com/serversupervisor/server/internal/cookies"
 	"github.com/serversupervisor/server/internal/logging"
@@ -40,6 +41,7 @@ const (
 type Repository interface {
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
 	GetUserByID(ctx context.Context, id int64) (*models.User, error)
+	ListUserHostPermissions(ctx context.Context, username string) ([]models.HostPermission, error)
 	CreateLoginEvent(ctx context.Context, username, ipAddress, userAgent string, success bool) error
 	CountRecentFailedLoginsAfterUnblock(ctx context.Context, ipAddress string, since time.Time) (int, error)
 	ConsumeMFABackupCode(ctx context.Context, username, usedCode string) error
@@ -366,6 +368,15 @@ func (s *Service) User(ctx context.Context, username string) (*models.User, erro
 		return nil, apperr.Unauthorized("unauthorized")
 	}
 	return user, nil
+}
+
+// Access returns what the user may do, for the interface.
+func (s *Service) Access(ctx context.Context, user *models.User) (models.AccountAccess, error) {
+	perms, err := s.repo.ListUserHostPermissions(ctx, user.Username)
+	if err != nil {
+		return models.AccountAccess{}, err
+	}
+	return authz.Access(user.Role, perms), nil
 }
 
 // ===== security / login events =====

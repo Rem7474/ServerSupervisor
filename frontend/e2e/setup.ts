@@ -10,6 +10,7 @@ declare module 'vitest' {
   export interface ProvidedContext {
     baseURL: string
     sessions: Record<Role, StorageState>
+    account: { username: string; password: string }
     entities: Record<'hosts' | 'nodes' | 'guests' | 'probes' | 'certificates' | 'targets', Named[]>
   }
 }
@@ -54,6 +55,7 @@ export default async function setup({ provide }: TestProject): Promise<void> {
 
     const [operator, viewer] = await Promise.all([signIn(ACCOUNTS.operator), signIn(ACCOUNTS.viewer)])
     provide('baseURL', baseURL)
+    provide('account', { username: ACCOUNTS.viewer, password: PASSWORD })
     provide('sessions', {
       admin: await admin.storageState(),
       operator: await operator.storageState(),

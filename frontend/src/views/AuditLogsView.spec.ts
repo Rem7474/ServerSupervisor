@@ -3,7 +3,6 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
 
 const { getCommandsHistory, getLoginEventsAdmin, getSecuritySummary, getAuditLogs } = vi.hoisted(() => ({
   getCommandsHistory: vi.fn(),
@@ -28,6 +27,7 @@ vi.mock('vue-router', () => ({
 }))
 
 import AuditLogsView from './AuditLogsView.vue'
+import { signIn } from '../shared/auth/testing'
 
 const mountOpts = {
   global: {
@@ -52,7 +52,7 @@ describe('AuditLogsView', () => {
     setLocale('fr')
     route.query = {}
     setActivePinia(createPinia())
-    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    signIn('admin')
     getCommandsHistory.mockResolvedValue({ data: { commands: [], total: 0 } })
     getLoginEventsAdmin.mockResolvedValue({ data: { events: [], total: 0 } })
     getSecuritySummary.mockResolvedValue({ data: { stats: null, blocked_ips: [], top_failed_ips: [] } })
@@ -168,7 +168,7 @@ describe('AuditLogsView', () => {
   })
 
   it('restricts operators to the commandes tab even if ?tab=audit-log is requested', async () => {
-    useAuthStore().setAuth({ role: 'operator', username: 'op' } as never, 'op')
+    signIn('operator')
     route.query = { tab: 'audit-log' }
     const wrapper = mountAuditView()
     await flushPromises()

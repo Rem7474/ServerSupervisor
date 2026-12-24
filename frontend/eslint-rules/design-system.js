@@ -146,10 +146,39 @@ export const iconButtonNeedsLabel = {
   },
 }
 
+const ROLE_GETTERS = new Set(['isAdmin', 'isOperator', 'isViewer', 'canManage'])
+
+const isAuthStore = (node) =>
+  (node.type === 'Identifier' && node.name === 'auth') ||
+  (node.type === 'CallExpression' && node.callee.name === 'useAuthStore')
+
+export const noRoleCheck = {
+  meta: {
+    type: 'problem',
+    docs: { description: "Rights come from the server, through can() — never from the account's role" },
+    schema: [],
+  },
+  create(context) {
+    const report = (node) =>
+      context.report({ node, message: "Don't test the role: ask can('<action>', { hostId }) from shared/auth, which follows the rights sent by the server." })
+    return defineVisitor(context, {
+      MemberExpression(node) {
+        if (isAuthStore(node.object) && ROLE_GETTERS.has(node.property.name)) report(node)
+      },
+      BinaryExpression(node) {
+        for (const side of [node.left, node.right]) {
+          if (side.type === 'MemberExpression' && isAuthStore(side.object) && side.property.name === 'role') report(node)
+        }
+      },
+    })
+  },
+}
+
 export default {
   rules: {
     'no-forbidden-tabler-class': noForbiddenTablerClass,
     'no-native-confirm': noNativeConfirm,
     'icon-button-needs-label': iconButtonNeedsLabel,
+    'no-role-check': noRoleCheck,
   },
 }

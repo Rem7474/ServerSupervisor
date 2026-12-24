@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed, Ref, ComputedRef } from 'vue'
+import type { AccountAccess } from '../types/generated'
 
 interface User {
   username: string
@@ -11,23 +12,6 @@ interface AuthData {
   username?: string
   must_change_password?: boolean
   csrf_token?: string
-}
-
-interface RolePermissions {
-  [key: string]: string[]
-}
-
-const ROLE_PERMISSIONS: RolePermissions = {
-  admin: ['*'],
-  operator: [
-    'view:audit:commands',
-    'manage:hosts',
-    'manage:tasks',
-    'manage:docker',
-    'manage:apt',
-    'view:alerts',
-  ],
-  viewer: ['view:dashboard', 'view:hosts', 'view:alerts', 'view:network'],
 }
 
 /**
@@ -52,6 +36,23 @@ export function readCookie(name: string): string {
 
 const CSRF_COOKIE = 'ss_csrf'
 
+function readStoredAccess(): AccountAccess | null {
+  try {
+    return JSON.parse(localStorage.getItem('access') || 'null')
+  } catch {
+    return null
+  }
+}
+
+// The service worker keeps API answers for offline use: the next account on
+// this device must not find them.
+function clearRuntimeCaches(): void {
+  if (!('caches' in window)) return
+  void caches.keys().then((names) =>
+    Promise.all(names.filter((name) => name.includes('-runtime')).map((name) => caches.delete(name)))
+  )
+}
+
 export const useAuthStore = defineStore('auth', () => {
   let persistedUser: User | null
   try {
@@ -71,14 +72,15 @@ export const useAuthStore = defineStore('auth', () => {
   })
   const mustChangePassword: Ref<boolean> = ref(localStorage.getItem('mustChangePassword') === 'true')
 
+  // What the server lets this account do. Read it through can() (shared/auth).
+  const access: Ref<AccountAccess | null> = ref(readStoredAccess())
+
   const isAuthenticated: ComputedRef<boolean> = computed(() => !!role.value)
-  const isAdmin: ComputedRef<boolean> = computed(() => role.value === 'admin')
-  const isOperator: ComputedRef<boolean> = computed(() => role.value === 'operator')
-  const isViewer: ComputedRef<boolean> = computed(() => role.value === 'viewer')
-  const canManage: ComputedRef<boolean> = computed(() => role.value === 'admin' || role.value === 'operator')
   const csrfToken: ComputedRef<string> = computed(() => readCookie(CSRF_COOKIE))
 
   function setAuth(data: AuthData, usernameValue: string): void {
+    access.value = null
+    localStorage.removeItem('access')
     role.value = data.role
     username.value = data.username || usernameValue
     const nextUser: User = { username: username.value, role: data.role }
@@ -90,12 +92,13 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('mustChangePassword', data.must_change_password ? 'true' : 'false')
   }
 
-  /**
-   * Check if the current user has a specific permission.
-   */
-  function hasPermission(permission: string): boolean {
-    const permissions = ROLE_PERMISSIONS[role.value] || []
-    return permissions.includes('*') || permissions.includes(permission)
+  function setAccess(nextRole: string, nextAccess: AccountAccess): void {
+    role.value = nextRole
+    user.value = { ...user.value, role: nextRole }
+    access.value = nextAccess
+    localStorage.setItem('role', nextRole)
+    localStorage.setItem('user', JSON.stringify(user.value))
+    localStorage.setItem('access', JSON.stringify(nextAccess))
   }
 
   function clearMustChangePassword(): void {
@@ -108,10 +111,13 @@ export const useAuthStore = defineStore('auth', () => {
     username.value = ''
     user.value = { username: '', role: '' }
     mustChangePassword.value = false
+    access.value = null
+    localStorage.removeItem('access')
     localStorage.removeItem('role')
     localStorage.removeItem('username')
     localStorage.removeItem('user')
     localStorage.removeItem('mustChangePassword')
+    clearRuntimeCaches()
   }
 
   return {
@@ -120,12 +126,9 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     mustChangePassword,
     isAuthenticated,
-    isAdmin,
-    isOperator,
-    isViewer,
-    canManage,
     csrfToken,
-    hasPermission,
+    access,
+    setAccess,
     setAuth,
     clearMustChangePassword,
     logout,

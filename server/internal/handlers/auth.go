@@ -227,6 +227,11 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 		respondError(c, err)
 		return
 	}
+	access, err := h.svc.Access(c.Request.Context(), user)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"id":                   user.ID,
 		"username":             user.Username,
@@ -234,6 +239,7 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 		"mfa_enabled":          user.MFAEnabled,
 		"must_change_password": user.MustChangePassword,
 		"created_at":           user.CreatedAt,
+		"access":               access,
 	})
 }
 

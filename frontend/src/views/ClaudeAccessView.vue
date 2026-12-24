@@ -74,7 +74,7 @@
               {{ t('claudeAccess.openAccount') }}
             </router-link>
             <router-link
-              v-else-if="auth.isAdmin"
+              v-else-if="can('users.manage')"
               to="/users"
             >
               {{ t('claudeAccess.openUsers') }}
@@ -156,13 +156,12 @@ import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { useClaudeAccess } from '../composables/useClaudeAccess'
 import { formatRelativeTime } from '../composables/useDateFormatter'
-import { useAuthStore } from '../stores/auth'
 import type { OAuthGrant } from '../types/generated'
+import { can } from '../shared/auth'
 
 const SOON_MS = 30 * 24 * 3600 * 1000
 
 const { t, locale } = useI18n()
-const auth = useAuthStore()
 const { access, loading, error, success, load, revoke } = useClaudeAccess()
 
 const day = (iso: string): string => new Date(iso).toLocaleDateString(locale.value, { dateStyle: 'long' })

@@ -32,6 +32,7 @@ Never start a bare `go func(){...}()`. Use `internal/safego` (`safego.Go`, `.Rec
 
 - Any user-controlled value passed to `slog` (path, query, client IP, usernames, names…) goes through `logging.Sanitize` — CodeQL's `go/log-injection` gate is blocking.
 - Per-host access checks go through `requireHostAccess` (handlers) / `HostPermissionMiddleware` (router). With no `host_permissions` row for the host, a mutation (`operator` level) still requires the global `operator` or `admin` role — never treat "unrestricted" as "anyone authenticated". Proxmox mutations and `PUT /network/config` write an `audit_logs` entry.
+- A route that refuses a role or a host level is listed under one action of `internal/authz/actions.go`, which is what `GET /auth/profile` sends to the interface (`access`). It describes, it does not enforce. `TestAuthzMatchesRoutes` calls every route with four accounts and fails when the list and the real answers disagree.
 - Configurable parameters live in `internal/config/registry.go` (single catalog behind `/settings` → Advanced configuration and `docs/admin-configuration.md`). Adding or removing one means updating that doc's table and `total_params`.
 
 ## Migrations

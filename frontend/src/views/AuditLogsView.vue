@@ -445,12 +445,12 @@ import SortableHeader from '../components/common/SortableHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import AuditSecurityPanel from '../components/security/AuditSecurityPanel.vue'
 import ConnectionsTable from '../components/common/ConnectionsTable.vue'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const { formatLocaleDateTime: formatDate } = useDateFormatter()
 
 const {
-  auth,
   canViewCommands,
   activeTab,
   switchToCommandes,
@@ -513,7 +513,7 @@ const auditTabs = computed<EntityTab[]>(() => {
   if (canViewCommands.value) {
     tabs.push({ key: 'commands', label: t('account.commandsTab') })
   }
-  if (auth.role === 'admin') {
+  if (can('audit.read')) {
     tabs.push(
       { key: 'logins', label: t('account.connectionsTab') },
       { key: 'audit-log', label: t('account.journalTab') },

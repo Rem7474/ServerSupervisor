@@ -41,9 +41,11 @@ vi.mock('../api', () => ({
 import { useApt } from './useApt'
 import { useConfirmDialog } from './useConfirmDialog'
 import { useGlobalToast } from './useGlobalToast'
-import { useAuthStore } from '../stores/auth'
 import { setLocale } from '../i18n'
 import type { Host } from '../types/host'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const HOST: Host = { id: 'h1', name: 'web-01' } as Host
 const HOST2: Host = { id: 'h2', name: 'db-01' } as Host
@@ -281,11 +283,11 @@ describe('useApt — host filter options', () => {
 
 describe('useApt — runAptCmdForHost', () => {
   beforeEach(() => {
-    useAuthStore().role = 'admin'
+    signIn('admin')
   })
 
   it('is a no-op for a caller without run permission', async () => {
-    useAuthStore().role = 'viewer'
+    signIn('viewer')
     sendAptCommand.mockResolvedValue({ data: { commands: [] } })
     const { api } = mountUseApt()
 

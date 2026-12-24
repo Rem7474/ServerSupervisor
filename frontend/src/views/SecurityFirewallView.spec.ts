@@ -17,6 +17,9 @@ vi.mock('../api', () => ({
 }))
 
 import SecurityFirewallView from './SecurityFirewallView.vue'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('viewer') })
 
 const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr } })
 const overview = [{

@@ -605,15 +605,14 @@ import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { useNetworkPolicy, type PolicyTab } from '../composables/useNetworkPolicy'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
-import { useAuthStore } from '../stores/auth'
 import { formatDateTimeSeconds } from '../utils/formatters'
 import type { FindingSeverity, NetworkPolicyFinding } from '../types/netpolicy'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const uid = useId()
-const auth = useAuthStore()
 const { confirm } = useConfirmDialog()
-const isAdmin = auth.isAdmin
+const isAdmin = can('network.policy')
 
 const {
   zones, flows, compliance, lastNPMSync, loading, fetched, error, busy, pendingFlows, hosts,

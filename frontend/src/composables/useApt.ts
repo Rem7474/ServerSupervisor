@@ -11,6 +11,7 @@ import { addToast } from './useGlobalToast'
 import { useCommandStream } from './useCommandStream'
 import { usePendingCommand } from './usePendingCommand'
 import type { Host } from '../types/host'
+import { can } from '../shared/auth'
 
 // API-facing shapes (the server transforms the Go AptStatus.cve_list JSON
 // string into a parsed array, so the generated model doesn't apply here).
@@ -120,7 +121,7 @@ export function useApt() {
 
   const auth = useAuthStore()
   const dialog = useConfirmDialog()
-  const canRunApt = computed(() => auth.role === 'admin' || auth.role === 'operator')
+  const canRunApt = computed(() => can('apt.run'))
 
   const selectAll = computed({
     get() {

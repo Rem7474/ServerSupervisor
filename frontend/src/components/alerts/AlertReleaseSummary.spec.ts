@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import AlertReleaseSummary from './AlertReleaseSummary.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const mountOpts = { global: { stubs: { 'router-link': { template: '<a><slot /></a>' } } } }
 

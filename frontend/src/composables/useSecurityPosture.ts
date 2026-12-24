@@ -4,6 +4,7 @@ import type { ExposureSummary } from '../types/generated'
 import type { NetworkPolicyCompliance, NetworkPolicyOverview } from '../types/netpolicy'
 import type { PveFirewallConnection, PveFirewallSeverity } from '../types/pveFirewall'
 import { pendingThreats, type ThreatIP } from '../utils/threats'
+import { can } from '../shared/auth'
 
 /** One posture source: `null` while loading or when it could not be read. */
 export interface PostureFirewall {
@@ -77,6 +78,7 @@ export function useSecurityPosture() {
   }
 
   async function loadThreats(): Promise<void> {
+    if (!can('weblogs.read')) return
     try {
       const { data } = await api.getWebLogsSummary('24h', undefined, undefined, 'threats')
       const pending = pendingThreats(data?.threats?.top_ips ?? [])

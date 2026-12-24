@@ -588,6 +588,15 @@ export interface MFARequirement {
 export const RoleAdmin = "admin"; // Full access
 export const RoleOperator = "operator"; // Can launch APT commands + read all
 export const RoleViewer = "viewer"; // Read-only
+/**
+ * AccountAccess is what the interface may show to the signed-in account. The
+ * actions are listed in internal/authz; every route still enforces its rights.
+ */
+export interface AccountAccess {
+  actions: string[]; // Granted whatever the host
+  restricted: boolean; // Limited to the hosts below
+  hosts: { [key: string]: string[]}; // Visible hosts and the actions granted on each, when restricted
+}
 
 //////////
 // source: backup.go

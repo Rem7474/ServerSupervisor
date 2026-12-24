@@ -1,7 +1,6 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useAuthStore } from '../stores/auth'
 import { useConfirmDialog } from './useConfirmDialog'
 import apiClient from '../api'
 import { addToast } from './useGlobalToast'
@@ -15,6 +14,7 @@ import type { AuditLog, LoginEvent } from '../types/generated'
 import { AuditCategoryAlert, AuditCategoryAuth, AuditCategoryCommand, AuditCategorySettings } from '../types/generated'
 import type { SecurityData } from '../components/security/AuditSecurityPanel.vue'
 import { i18n } from '../i18n'
+import { can } from '../shared/auth'
 
 // Values imported from the generated Go consts so they can't drift from
 // server/internal/models/audit.go's category keys. A function (not a static
@@ -44,15 +44,14 @@ export function useAuditLogs() {
 
   const route = useRoute()
   const router = useRouter()
-  const auth = useAuthStore()
-  const canViewCommands = computed(() => auth.role === 'admin' || auth.role === 'operator')
+  const canViewCommands = computed(() => can('commands.read'))
   const moduleFilterOptions = computed(() => remoteCommandModuleOptions())
   const journalCategoryFilterOptions = computed(() => journalCategoryOptions())
 
   function resolveTab(raw: unknown): 'commands' | 'logins' | 'audit-log' {
     const val = Array.isArray(raw) ? raw[0] : raw
-    if (val === 'logins' && auth.role === 'admin') return 'logins'
-    if (val === 'audit-log' && auth.role === 'admin') return 'audit-log'
+    if (val === 'logins' && can('audit.read')) return 'logins'
+    if (val === 'audit-log' && can('audit.read')) return 'audit-log'
     return 'commands'
   }
 
@@ -313,7 +312,7 @@ export function useAuditLogs() {
   }
 
   async function switchToConnexions(): Promise<void> {
-    if (auth.role !== 'admin') {
+    if (!can('audit.read')) {
       await switchToCommandes()
       return
     }
@@ -355,7 +354,7 @@ export function useAuditLogs() {
   }
 
   async function switchToJournal(): Promise<void> {
-    if (auth.role !== 'admin') {
+    if (!can('audit.read')) {
       await switchToCommandes()
       return
     }
@@ -470,7 +469,7 @@ export function useAuditLogs() {
         if (now - lastCmdFetchAt.value >= refreshMs) {
           void fetchCmds()
         }
-      } else if (activeTab.value === 'logins' && auth.role === 'admin') {
+      } else if (activeTab.value === 'logins' && can('audit.read')) {
         const now = Date.now()
         if (now - lastConnFetchAt.value >= 30000) {
           void fetchConnexions()
@@ -488,7 +487,6 @@ export function useAuditLogs() {
   })
 
   return {
-    auth,
     canViewCommands,
     activeTab,
     switchToCommandes,

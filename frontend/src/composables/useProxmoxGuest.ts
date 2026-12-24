@@ -10,6 +10,7 @@ import { useProxmoxGuestActions, type GuestPowerAction } from './useProxmoxGuest
 import { getApexChartPalette } from '../utils/apexChartTheme'
 import { breakLargeGaps, formatChartTimestamp } from '../utils/chartTimeAxis'
 import type { ProxmoxGuestLink } from '../types/generated'
+import { can } from '../shared/auth'
 
 export type { GuestPowerAction }
 
@@ -302,7 +303,7 @@ export function useProxmoxGuest() {
 
   watch(guest, (g) => {
     consoleConfigured.value = null
-    if (!g) return
+    if (!g || !can('proxmox.connections')) return
     api.getProxmoxInstance(g.connection_id)
       .then((res) => { consoleConfigured.value = res.data.console_configured })
       .catch(() => { consoleConfigured.value = null })

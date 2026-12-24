@@ -33,6 +33,7 @@ import { useAuthStore } from './stores/auth'
 import { useHostsStore } from './stores/hosts'
 import { emitHttpError, emitNetworkOk } from './utils/httpErrorBus'
 import { setLocale } from './i18n'
+import { signIn } from './shared/auth/testing'
 
 function mountApp() {
   // This suite's assertions are written against French copy (this app's
@@ -41,7 +42,7 @@ function mountApp() {
   setLocale('fr')
   setActivePinia(createPinia())
   const auth = useAuthStore()
-  auth.setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+  signIn('admin')
   const hostsStore = useHostsStore()
 
   const router = createRouter({

@@ -3,7 +3,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import ProxmoxNodeGuestsTab from './ProxmoxNodeGuestsTab.vue'
-import { useAuthStore } from '../../stores/auth'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const stubs = { 'router-link': { props: ['to'], template: '<a :href="to"><slot /></a>' } }
 
@@ -46,8 +48,7 @@ describe('ProxmoxNodeGuestsTab', () => {
   })
 
   it('shows admin power-action buttons with translated tooltips for an admin', () => {
-    const auth = useAuthStore()
-    auth.role = 'admin'
+    signIn('admin')
     const wrapper = mount(ProxmoxNodeGuestsTab, {
       props: baseProps({ guests: [{ id: 'g1', vmid: 100, name: 'web-01', status: 'running', cpu_usage: 0.1 }] }),
       global: { stubs },

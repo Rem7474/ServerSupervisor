@@ -39,3 +39,11 @@ const (
 	RoleOperator = "operator" // Can launch APT commands + read all
 	RoleViewer   = "viewer"   // Read-only
 )
+
+// AccountAccess is what the interface may show to the signed-in account. The
+// actions are listed in internal/authz; every route still enforces its rights.
+type AccountAccess struct {
+	Actions    []string            `json:"actions"`    // Granted whatever the host
+	Restricted bool                `json:"restricted"` // Limited to the hosts below
+	Hosts      map[string][]string `json:"hosts"`      // Visible hosts and the actions granted on each, when restricted
+}

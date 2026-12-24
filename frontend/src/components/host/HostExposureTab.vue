@@ -40,7 +40,7 @@
       <div class="card">
         <ExposureFindingsTable
           :findings="findings"
-          :can-ack="auth.canManage"
+          :can-ack="can('exposure.ack', { hostId })"
           :busy="busy"
           @ack="acknowledge"
           @unack="unacknowledge"
@@ -101,18 +101,17 @@ import ExposureDomainsPanel from '../security/ExposureDomainsPanel.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import ExposureFindingsTable from '../security/ExposureFindingsTable.vue'
 import ExposureSurfacePanel from '../security/ExposureSurfacePanel.vue'
-import { useAuthStore } from '../../stores/auth'
 import { useExposureFindings } from '../../composables/useExposureFindings'
 import { useExposureSurface } from '../../composables/useExposureSurface'
 import type { HostExposure } from '../../types/host'
 import { getApiErrorMessage } from '../../api/client'
+import { can } from '../../shared/auth'
 
 const props = defineProps<{ hostId: string }>()
 
 const emit = defineEmits<{ (e: 'loaded', domainCount: number): void }>()
 
 const { t } = useI18n()
-const auth = useAuthStore()
 
 const SECTIONS = ['findings', 'surface', 'domains'] as const
 const section = ref<(typeof SECTIONS)[number]>('findings')

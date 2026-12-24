@@ -169,7 +169,10 @@
         </div>
       </div>
 
-      <div class="col-md-6 col-xl-3">
+      <div
+        v-if="can('weblogs.read')"
+        class="col-md-6 col-xl-3"
+      >
         <div
           class="card h-100"
           data-test="card-threats"
@@ -232,6 +235,7 @@ import { useAutoRefresh } from '../composables/useAutoRefresh'
 import { PVE_FIREWALL_SEVERITIES } from '../composables/usePveFirewall'
 import { useSecurityPosture } from '../composables/useSecurityPosture'
 import { EXPOSURE_SEVERITIES, severityBadgeClass } from '../utils/exposure'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const { exposure, firewall, policy, threats, loading, exposureTotal, load } = useSecurityPosture()

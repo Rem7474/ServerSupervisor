@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 
 const { resolveAlertIncident, markNotificationsRead, getNotifications } = vi.hoisted(() => ({
   resolveAlertIncident: vi.fn(),
@@ -42,8 +42,7 @@ describe('NotificationBell', () => {
     vi.clearAllMocks()
     setLocale('fr')
     setActivePinia(createPinia())
-    const auth = useAuthStore()
-    auth.setAuth({ role: 'admin', username: 'u' } as never, 'admin')
+    signIn('admin')
     getNotifications.mockResolvedValue({ data: { notifications: [], read_at: null } })
   })
 

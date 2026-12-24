@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 import type { InventoryAgent, InventoryChange, InventoryTarget } from '../types/generated'
 
@@ -29,7 +29,7 @@ const agent = (o: Partial<InventoryAgent>): InventoryAgent =>
 
 async function mountView(url = '/inventory', role = 'admin') {
   setActivePinia(createPinia())
-  useAuthStore().role = role
+  signIn(role)
   const stub = { template: '<div />' }
   const router = createRouter({
     history: createMemoryHistory(),

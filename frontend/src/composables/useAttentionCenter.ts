@@ -3,6 +3,7 @@ import apiClient from '../api'
 import { useAuthStore } from '../stores/auth'
 import { i18n } from '../i18n'
 import type { AttentionItem } from '../types/generated'
+import { can, type Action } from '../shared/auth'
 
 export type { AttentionItem }
 
@@ -29,8 +30,16 @@ const loading = ref(true)
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 let watcherReady = false
 
+// An item that asks for a decision is only shown to those who can take it.
+const ACTION_BY_KEY: Record<string, Action> = {
+  'proxmox-links': 'proxmox.links',
+  'npm-monitoring': 'npm.manage',
+  trackers: 'webhooks.manage',
+  'tracker-drift': 'webhooks.manage',
+}
+
 const items = computed<AttentionItem[]>(() =>
-  rawItems.value.map((item) => {
+  rawItems.value.filter(({ key }) => !ACTION_BY_KEY[key] || can(ACTION_BY_KEY[key])).map((item) => {
     const i18nKey = ATTENTION_I18N_KEYS[item.key]
     if (!i18nKey) return item
     return {

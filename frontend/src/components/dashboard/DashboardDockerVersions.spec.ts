@@ -11,8 +11,8 @@ vi.mock('../../api', () => ({
 }))
 
 import DashboardDockerVersions from './DashboardDockerVersions.vue'
-import { useAuthStore } from '../../stores/auth'
 import { setLocale } from '../../i18n'
+import { signIn } from '../../shared/auth/testing'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -43,7 +43,7 @@ describe('DashboardDockerVersions', () => {
   })
 
   it('disables the trigger button for a non-admin/operator with an explanatory tooltip', () => {
-    useAuthStore().setAuth({ role: 'viewer', username: 'u' } as never, 'viewer')
+    signIn('viewer')
     const wrapper = mount(DashboardDockerVersions, {
       props: { versions: [{ docker_image: 'nginx', host_id: 'h1', tracker_id: 't1', latest_version: '1.1' }] },
     })
@@ -53,7 +53,7 @@ describe('DashboardDockerVersions', () => {
   })
 
   it('triggers the tracker and shows a translated success message for an admin', async () => {
-    useAuthStore().setAuth({ role: 'admin', username: 'u' } as never, 'admin')
+    signIn('admin')
     runReleaseTracker.mockResolvedValue({ data: {} })
     const wrapper = mount(DashboardDockerVersions, {
       props: { versions: [{ docker_image: 'nginx', host_id: 'h1', tracker_id: 't1', latest_version: '1.1' }] },
@@ -67,7 +67,7 @@ describe('DashboardDockerVersions', () => {
   })
 
   it('shows a translated error message when triggering the tracker fails', async () => {
-    useAuthStore().setAuth({ role: 'admin', username: 'u' } as never, 'admin')
+    signIn('admin')
     runReleaseTracker.mockRejectedValue({ response: { data: {} } })
     const wrapper = mount(DashboardDockerVersions, {
       props: { versions: [{ docker_image: 'nginx', host_id: 'h1', tracker_id: 't1', latest_version: '1.1' }] },

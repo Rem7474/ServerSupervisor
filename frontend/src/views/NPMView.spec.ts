@@ -9,6 +9,9 @@ vi.mock('../api/npm', () => ({
 }))
 
 import NPMView from './NPMView.vue'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const mountOpts = {
   global: {

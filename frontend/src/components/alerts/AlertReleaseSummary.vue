@@ -5,6 +5,7 @@
         {{ t('alerts.versionTrackingTitle') }}
       </h3>
       <router-link
+        v-if="can('webhooks.manage')"
         to="/git-webhooks"
         class="btn btn-sm btn-ghost-secondary"
       >
@@ -37,7 +38,7 @@
       <EmptyState
         :icon="IconActivity"
         :title="t('alerts.noTrackersTitle')"
-        :cta-label="t('alerts.createTrackerCta')"
+        :cta-label="can('webhooks.manage') ? t('alerts.createTrackerCta') : ''"
         cta-to="/git-webhooks"
       />
     </div>
@@ -209,6 +210,7 @@ import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
+import { can } from '../../shared/auth'
 
 interface TrackerExecution {
   status: string

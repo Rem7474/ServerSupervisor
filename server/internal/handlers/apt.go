@@ -33,13 +33,13 @@ func aptActor(c *gin.Context) string {
 
 // SendCommand sends an apt command to one or more hosts.
 func (h *AptHandler) SendCommand(c *gin.Context) {
+	if role := c.GetString("role"); role != models.RoleAdmin && role != models.RoleOperator {
+		respondError(c, apperr.Forbidden("insufficient permissions"))
+		return
+	}
 	var req models.AptCommandRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, apperr.Validation(err.Error()))
-		return
-	}
-	if role := c.GetString("role"); role != models.RoleAdmin && role != models.RoleOperator {
-		respondError(c, apperr.Forbidden("insufficient permissions"))
 		return
 	}
 	username := aptActor(c)

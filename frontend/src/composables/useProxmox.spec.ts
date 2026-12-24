@@ -14,6 +14,9 @@ vi.mock('../api', () => ({
 }))
 
 import { useProxmox } from './useProxmox'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 function mountUseProxmox() {
   let api!: ReturnType<typeof useProxmox>
