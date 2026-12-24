@@ -187,7 +187,7 @@
           />
         </button>
         <button
-          v-if="version?.tracker_id && can('releases.run')"
+          v-if="version?.tracker_id && can('releases.run', { hostId: container.host_id })"
           type="button"
           :disabled="trackerRunDisabled"
           class="btn btn-icon btn-sm btn-ghost-success"

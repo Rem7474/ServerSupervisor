@@ -9,7 +9,8 @@ export type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>
 declare module 'vitest' {
   export interface ProvidedContext {
     baseURL: string
-    sessions: Record<Role, StorageState>
+    /** `limited` is an operator who only holds the first host of `entities`. */
+    sessions: Record<Role | 'limited', StorageState>
     account: { username: string; password: string }
     entities: Record<'hosts' | 'nodes' | 'guests' | 'probes' | 'certificates' | 'targets', Named[]>
   }
@@ -21,6 +22,7 @@ const ACCOUNTS: Record<Role, string> = {
   operator: 'e2e-operator',
   viewer: 'e2e-viewer',
 }
+const LIMITED = 'e2e-limited'
 
 /** Signs each role in once, and lists the seeded entities the tests open. */
 export default async function setup({ provide }: TestProject): Promise<void> {
@@ -44,22 +46,30 @@ export default async function setup({ provide }: TestProject): Promise<void> {
     const get = async (path: string) => (await admin.request.get(`/api/v1${path}`)).json()
     const csrf = (await admin.cookies()).find((c) => c.name === 'ss_csrf')?.value ?? ''
     const known = JSON.stringify(await get('/users'))
-    for (const role of ['operator', 'viewer'] as const) {
-      if (known.includes(`"${ACCOUNTS[role]}"`)) continue
+    for (const [username, role] of [[ACCOUNTS.operator, 'operator'], [ACCOUNTS.viewer, 'viewer'], [LIMITED, 'operator']] as const) {
+      if (known.includes(`"${username}"`)) continue
       const res = await admin.request.post('/api/v1/users', {
         headers: { 'X-CSRF-Token': csrf },
-        data: { username: ACCOUNTS[role], password: PASSWORD, role },
+        data: { username, password: PASSWORD, role },
       })
-      if (!res.ok()) throw new Error(`creating ${ACCOUNTS[role]}: ${res.status()} ${await res.text()}`)
+      if (!res.ok()) throw new Error(`creating ${username}: ${res.status()} ${await res.text()}`)
     }
 
-    const [operator, viewer] = await Promise.all([signIn(ACCOUNTS.operator), signIn(ACCOUNTS.viewer)])
+    const [firstHost] = await get('/hosts') as Named[]
+    const granted = await admin.request.put(`/api/v1/hosts/${firstHost!.id}/permissions/${LIMITED}`, {
+      headers: { 'X-CSRF-Token': csrf },
+      data: { level: 'operator' },
+    })
+    if (!granted.ok()) throw new Error(`limiting ${LIMITED}: ${granted.status()} ${await granted.text()}`)
+
+    const [operator, viewer, limited] = await Promise.all([ACCOUNTS.operator, ACCOUNTS.viewer, LIMITED].map(signIn)) as [BrowserContext, BrowserContext, BrowserContext]
     provide('baseURL', baseURL)
     provide('account', { username: ACCOUNTS.viewer, password: PASSWORD })
     provide('sessions', {
       admin: await admin.storageState(),
       operator: await operator.storageState(),
       viewer: await viewer.storageState(),
+      limited: await limited.storageState(),
     })
 
     // Every list endpoint answers either an array or an object wrapping one.

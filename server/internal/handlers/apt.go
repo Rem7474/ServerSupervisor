@@ -44,12 +44,15 @@ func (h *AptHandler) SendCommand(c *gin.Context) {
 	}
 	username := aptActor(c)
 
-	var results []gin.H
+	// Checked before anything is sent: one forbidden host refuses the request.
 	for _, hostID := range req.HostIDs {
 		if !requireHostAccess(c, h.db, hostID, "operator") {
-			results = append(results, gin.H{"host_id": hostID, "error": "host access denied"})
-			continue
+			return
 		}
+	}
+
+	var results []gin.H
+	for _, hostID := range req.HostIDs {
 		id, err := h.svc.Command(c.Request.Context(), hostID, req.Command, username, c.ClientIP())
 		if err != nil {
 			results = append(results, gin.H{"host_id": hostID, "error": err.Error()})
@@ -62,7 +65,11 @@ func (h *AptHandler) SendCommand(c *gin.Context) {
 
 // GetCVESummary returns aggregated CVE severity counts across all hosts.
 func (h *AptHandler) GetCVESummary(c *gin.Context) {
-	summary, err := h.svc.CVESummary(c.Request.Context())
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
+	summary, err := h.svc.CVESummary(c.Request.Context(), scope.IDs())
 	if err != nil {
 		respondError(c, err)
 		return

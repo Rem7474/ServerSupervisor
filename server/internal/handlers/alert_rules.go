@@ -9,7 +9,7 @@ import (
 // validation, capability discovery and the engine-preview test endpoints all
 // go through the service. Like the docker/apt/system handlers, it also holds
 // db directly — here solely to resolve the caller's hostperm scope
-// (resolveAlertHostScope in host_authz.go) for the two hostperm-filtered list
+// (callerScope in host_authz.go) for the two hostperm-filtered list
 // endpoints, ListAlertRules and ListIncidents (alert_rules_incidents.go).
 type AlertRulesHandler struct {
 	svc *alertrulesvc.Service

@@ -77,3 +77,24 @@ it('leaves no API answer in the browser after signing out', async () => {
     await expect.poll(cached).toBe(0)
   }, { serviceWorkers: 'allow' })
 })
+
+it('shows an account limited to one host nothing of the others, without a refusal', { timeout: 90_000 }, async ({ expect }) => {
+  const [shown, ...others] = inject('entities').hosts
+  await withPage('limited', async ({ page, failures, errors }) => {
+    // A container of the shown host may carry the name of another host.
+    const own = await (await page.request.get(`/api/v1/hosts/${shown!.id}/containers`)).text()
+    const hidden = others.map(({ name }) => name).filter((name) => !own.includes(name))
+    expect(hidden.length).toBeGreaterThan(0)
+    for (const path of ['/', '/docker', '/network', '/apt', '/alerts', '/scheduled-tasks', '/inventory', '/audit', '/logs', '/security/exposure', `/hosts/${shown!.id}`]) {
+      await page.goto(path)
+      await page.locator('main').waitFor()
+      await page.waitForTimeout(800)
+      const text = await page.locator('body').innerText()
+      expect.soft(hidden.filter((name) => text.includes(name)), path).toEqual([])
+      expect.soft(failures.splice(0).filter((f) => f.startsWith('403')), path).toEqual([])
+      expect.soft(errors.splice(0), path).toEqual([])
+    }
+    await page.goto(`/hosts/${shown!.id}`)
+    await page.getByRole('heading', { name: shown!.name }).first().waitFor()
+  })
+})

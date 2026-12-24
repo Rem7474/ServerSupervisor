@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
+import { accessFor, signIn } from '../../shared/auth/testing'
 
 const { runReleaseTracker } = vi.hoisted(() => ({
   runReleaseTracker: vi.fn(),
@@ -26,6 +27,7 @@ const runningContainer = {
 
 beforeEach(() => {
   setLocale('fr')
+  signIn('admin')
   vi.clearAllMocks()
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
@@ -195,21 +197,24 @@ describe('ComposeProjectsTab', () => {
     expect(wrapper.find('.alert-danger').exists()).toBe(true)
   })
 
-  it('disables the tracker button and shows the not-admin tooltip when canRunDocker is false', () => {
-    const wrapper = mount(ComposeProjectsTab, {
+  it('offers the tracker only on the hosts the account operates, and its page only to those who can open it', () => {
+    signIn('operator').setAccess('operator', { ...accessFor('viewer'), restricted: true, hosts: { h1: ['releases.run'] } })
+    const tracker = (hostId: string) => mount(ComposeProjectsTab, {
       props: {
-        composeProjects: [project],
-        containers: [runningContainer],
+        composeProjects: [{ ...project, host_id: hostId }],
+        containers: [{ ...runningContainer, host_id: hostId }],
         versionComparisons: [{
-          tracker_id: 't1', host_id: 'h1', docker_image: 'nginx',
+          tracker_id: 't1', host_id: hostId, docker_image: 'nginx',
           status: 'update_available', latest_version: '1.27.0',
         }],
-        canRunDocker: false,
       },
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
-    const btn = wrapper.find('[aria-label="Déclencher le tracker"]')
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.attributes('title')).toBe('Action réservée admin/opérateur')
+    expect(tracker('h1').find('[aria-label="Déclencher le tracker"]').exists()).toBe(true)
+    const other = tracker('h2')
+    expect(other.text()).toContain('nginx')
+    expect(other.find('[aria-label="Déclencher le tracker"]').exists()).toBe(false)
+    expect(other.find('[title="Voir le suivi"]').exists()).toBe(false)
   })
 
   it('shows the "wait for check" tooltip when the tracker has no manual version data yet', () => {

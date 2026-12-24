@@ -7,6 +7,7 @@ import type { NetworkHost, NetworkContainer } from '../types/generated'
 import type { NetworkGuestNode, NetworkService } from '../components/network/buildNetworkElements'
 import { formatBytes as formatBytesShared } from '../utils/formatters'
 import { buildDiscoveredPortsByHost, ensureHostPortConfig, type HostPortEntry, type PortSetting } from '../utils/networkPorts'
+import { can } from '../shared/auth'
 
 /** A host's ports as consumed by the graph: discovered from container port mappings. */
 interface GraphPort { port: number; protocol: string; containers: string[] }
@@ -163,7 +164,8 @@ export function useNetwork() {
   async function saveTopologyConfig(): Promise<void> {
     // savedConfig stays null while the config was never read: saving then would
     // overwrite the real one with defaults.
-    if (!hasUnsavedChanges()) return
+    // Moving a node is free for everyone; only some accounts keep it.
+    if (!can('network.layout') || !hasUnsavedChanges()) return
     const config = buildConfig()
     try {
       saveStatus.value = 'saving'

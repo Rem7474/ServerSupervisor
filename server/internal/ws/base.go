@@ -19,6 +19,7 @@ import (
 	"github.com/serversupervisor/server/internal/cookies"
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/events"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/logging"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/safego"
@@ -228,20 +229,6 @@ func isAllowedOrigin(origin string, baseURL string, extraOrigins []string) bool 
 	return false
 }
 
-func (h *WSHandler) authenticateWS(c *gin.Context, conn *websocket.Conn) bool {
-	ok, _ := h.authenticateWSWithRole(c, conn)
-	return ok
-}
-
-func (h *WSHandler) authenticateWSWithRole(c *gin.Context, conn *websocket.Conn) (bool, string) {
-	claims, ok := h.authenticateWSClaims(c, conn)
-	if !ok {
-		return false, ""
-	}
-	role, _ := claims["role"].(string)
-	return true, role
-}
-
 // authenticateWSClaims authorises the connection. It prefers the session
 // cookie (sent automatically by the browser on the upgrade request) and falls
 // back to the in-band {"type":"auth","token":"…"} handshake for clients that
@@ -272,6 +259,14 @@ func (h *WSHandler) authenticateWSClaims(c *gin.Context, conn *websocket.Conn) (
 	}
 	_ = conn.SetReadDeadline(time.Time{})
 	return claims, true
+}
+
+// scopeOf resolves the hosts the account of a connection may see. It is read
+// again for every snapshot: a connection outlives a change of rights.
+func (h *WSHandler) scopeOf(ctx context.Context, claims jwt.MapClaims) (hostscope.Scope, error) {
+	role, _ := claims["role"].(string)
+	username, _ := claims["sub"].(string)
+	return hostscope.Resolve(ctx, h.db, role, username)
 }
 
 func (h *WSHandler) parseTokenClaims(tokenString string) (jwt.MapClaims, bool) {

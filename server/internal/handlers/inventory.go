@@ -21,7 +21,7 @@ import (
 const InventoryTargetKey = "inventory_target_id"
 
 // InventoryHandler translates HTTP to the inventory service. The db reference
-// is only for host authorization (resolveAlertHostScope).
+// is only for host authorization (callerScope).
 type InventoryHandler struct {
 	svc *inventorysvc.Service
 	db  *database.DB
@@ -133,18 +133,11 @@ func (h *InventoryHandler) DeleteAgent(c *gin.Context) {
 
 // viewer resolves what the caller may see; it has answered when ok is false.
 func (h *InventoryHandler) viewer(c *gin.Context) (v inventorysvc.Viewer, ok bool) {
-	scope, err := resolveAlertHostScope(c, h.db)
-	if err != nil {
-		respondError(c, apperr.Failed("failed to resolve host permissions"))
+	scope, ok := callerScope(c)
+	if !ok {
 		return v, false
 	}
-	if scope.unrestricted {
-		return inventorysvc.Viewer{All: true}, true
-	}
-	for id := range scope.hosts {
-		v.HostIDs = append(v.HostIDs, id)
-	}
-	return v, true
+	return inventorysvc.Viewer{All: !scope.Limited(), HostIDs: scope.IDs()}, true
 }
 
 func respondRead[T any](c *gin.Context, v T, err error) {

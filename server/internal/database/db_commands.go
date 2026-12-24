@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/lib/pq"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -238,6 +239,8 @@ type CommandFilter struct {
 	Search string // matches host_name, action, target, triggered_by
 	Module string
 	Status string
+	// HostIDs limits the result to these hosts; nil = every host.
+	HostIDs []string
 }
 
 // buildCommandFilterWhere builds a WHERE+ORDER+LIMIT clause and its args slice.
@@ -246,6 +249,10 @@ func buildCommandFilterWhere(f CommandFilter, limit, offset int) (string, []any)
 	var conds []string
 	var args []any
 
+	if f.HostIDs != nil {
+		args = append(args, pq.Array(f.HostIDs))
+		conds = append(conds, fmt.Sprintf("rc.host_id = ANY($%d)", len(args)))
+	}
 	if f.Module != "" {
 		args = append(args, f.Module)
 		conds = append(conds, fmt.Sprintf("rc.module = $%d", len(args)))
@@ -279,6 +286,10 @@ func buildCommandCountWhere(f CommandFilter) (string, []any) {
 	var conds []string
 	var args []any
 
+	if f.HostIDs != nil {
+		args = append(args, pq.Array(f.HostIDs))
+		conds = append(conds, fmt.Sprintf("rc.host_id = ANY($%d)", len(args)))
+	}
 	if f.Module != "" {
 		args = append(args, f.Module)
 		conds = append(conds, fmt.Sprintf("rc.module = $%d", len(args)))

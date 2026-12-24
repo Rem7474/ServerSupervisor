@@ -133,7 +133,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		return networkview.BuildSnapshot(ctx, db)
 	}, bus)
 	networkH := handlers.NewNetworkHandler(networkSvc)
-	auditH := handlers.NewAuditHandler(auditsvc.NewService(db))
+	auditH := handlers.NewAuditHandler(auditsvc.NewService(db), db)
 	userH := handlers.NewUserHandler(usersvc.NewService(db))
 	pushSvc := pushsvc.NewService(db)
 	alertRulesH := handlers.NewAlertRulesHandler(alertrulesvc.NewService(db, func(rule models.AlertRule) {
@@ -165,7 +165,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	scheduledTaskH := handlers.NewScheduledTaskHandler(scheduledtasksvc.NewService(db, sched, dispatcher), db)
 	maintenanceH := handlers.NewMaintenanceWindowHandler(maintenancesvc.NewService(db), db)
 	gitWebhookH := handlers.NewGitWebhookHandler(gitwebhooksvc.NewService(db, cfg, dispatcher, notifHub, pushSvc))
-	releaseTrackerH := handlers.NewReleaseTrackerHandler(releasetrackersvc.NewService(db, cfg, dispatcher, notifHub, pushSvc))
+	releaseTrackerH := handlers.NewReleaseTrackerHandler(releasetrackersvc.NewService(db, cfg, dispatcher, notifHub, pushSvc), db)
 	runbookH := handlers.NewRunbooksHandler(runbooksvc.NewService(db, dispatcher))
 	backupH := handlers.NewBackupHandler(backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc), db)
 	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
@@ -239,15 +239,16 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	v1 := r.Group("/api/v1")
 	v1.Use(SessionOrAPIKeyMiddleware(cfg, apiKeyService, apiKeyRateLimiter))
 	v1.Use(cookies.CSRFMiddleware())
+	v1.Use(handlers.HostScopeMiddleware(db, HostPermissionMiddleware(db, "viewer")))
 	registerAuthRoutes(v1, authH)
 	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
-	registerExposureRoutes(v1, exposureH, db)
+	registerExposureRoutes(v1, exposureH)
 	registerInventoryRoutes(v1, inventoryH)
 	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter)
 	registerMCPRoute(r, cfg, inventoryH.Service(), oauthSvc, mcpRateLimiter)
 	if logsH != nil {
-		registerLogsRoutes(v1, logsH, db)
+		registerLogsRoutes(v1, logsH)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
 	}
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
@@ -403,9 +404,8 @@ func registerAPIKeyRoutes(g *gin.RouterGroup, h *handlers.APIKeyHandler) {
 // registerExposureRoutes: the per-host surface/findings are viewer-level like the
 // other host tabs; acknowledging is Operator+ on the finding's host (checked in
 // the handler, since :id there is the finding id, not the host id).
-func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db *database.DB) {
+func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler) {
 	hostViewer := g.Group("/hosts/:id/exposure")
-	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
 	hostViewer.GET("/surface", h.GetHostSurface)
 	hostViewer.GET("/findings", h.GetHostFindings)
 
@@ -440,9 +440,8 @@ func registerInventoryRoutes(g *gin.RouterGroup, h *handlers.InventoryHandler) {
 	admin.DELETE("/:id/token", h.RevokeToken)
 }
 
-func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *database.DB) {
+func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler) {
 	hostViewer := g.Group("/hosts/:id/logs")
-	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
 	hostViewer.GET("", h.HostLogs)
 
 	g.GET("/logs/search", h.SearchLogs)
@@ -485,9 +484,8 @@ func registerHostRoutes(g *gin.RouterGroup, h *handlers.HostHandler, agentH *han
 	g.POST("/discovery/jobs/:id/cancel", discoveryH.CancelJob)
 	g.GET("/metrics/summary", agentH.GetMetricsSummary)
 
-	// Per-host routes protected by HostPermissionMiddleware (viewer level).
+	// Per-host reads (viewer level: handlers.HostScopeMiddleware).
 	hostViewer := g.Group("/hosts/:id")
-	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
 	hostViewer.GET("", h.GetHost)
 	hostViewer.GET("/dashboard", h.GetHostDashboard)
 	hostViewer.GET("/metrics/history", agentH.GetMetricsHistory)
@@ -577,7 +575,7 @@ func registerPushRoutes(g *gin.RouterGroup, h *handlers.PushHandler) {
 
 func registerAlertRoutes(g *gin.RouterGroup, rulesH *handlers.AlertRulesHandler) {
 	// Hostperm-filtered reads: any authenticated user. Each handler resolves
-	// the caller's scope itself (resolveAlertHostScope, host_authz.go) —
+	// the caller's scope itself (callerScope, host_authz.go) —
 	// admins and users with no host_permissions rows see everything,
 	// restricted users only see items scoped to their granted hosts.
 	g.GET("/alerts/incidents", rulesH.ListIncidents)

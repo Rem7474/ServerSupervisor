@@ -13,10 +13,11 @@ import (
 type ReleaseTrackerHandler struct {
 	svc       *releasetrackersvc.Service
 	pollerCtx context.Context
+	access    hostAccessReader
 }
 
-func NewReleaseTrackerHandler(svc *releasetrackersvc.Service) *ReleaseTrackerHandler {
-	return &ReleaseTrackerHandler{svc: svc, pollerCtx: context.Background()}
+func NewReleaseTrackerHandler(svc *releasetrackersvc.Service, access hostAccessReader) *ReleaseTrackerHandler {
+	return &ReleaseTrackerHandler{svc: svc, pollerCtx: context.Background(), access: access}
 }
 
 // PollInterval returns the configured poll cadence (default 15m).

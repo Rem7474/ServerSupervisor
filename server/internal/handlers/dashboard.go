@@ -19,6 +19,10 @@ func NewDashboardHandler(svc *dashboardsvc.Service) *DashboardHandler {
 // Attention returns the aggregated "needs attention" feed (see
 // internal/services/dashboard for what it aggregates and why).
 func (h *DashboardHandler) Attention(c *gin.Context) {
-	items := h.svc.Attention(c.Request.Context())
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
+	items := h.svc.Attention(c.Request.Context(), scope)
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }

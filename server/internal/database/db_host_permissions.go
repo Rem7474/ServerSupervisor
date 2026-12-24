@@ -64,6 +64,7 @@ func (db *DB) ListHostPermissions(ctx context.Context, hostID string) ([]models.
 }
 
 // ListUserHostPermissions returns all host permission entries for a given username.
+// It never returns a partial list: no entry means an account without limit.
 func (db *DB) ListUserHostPermissions(ctx context.Context, username string) ([]models.HostPermission, error) {
 	rows, err := db.conn.QueryContext(ctx, `
 		SELECT username, host_id, level, created_at
@@ -79,11 +80,11 @@ func (db *DB) ListUserHostPermissions(ctx context.Context, username string) ([]m
 	for rows.Next() {
 		var p models.HostPermission
 		if err := rows.Scan(&p.Username, &p.HostID, &p.Level, &p.CreatedAt); err != nil {
-			continue
+			return nil, err
 		}
 		out = append(out, p)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // SetHostPermission upserts an access entry for username+hostID.

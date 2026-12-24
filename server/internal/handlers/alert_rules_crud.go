@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/serversupervisor/server/internal/apperr"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -66,9 +67,8 @@ func parseAlertRuleID(c *gin.Context) (int64, bool) {
 // so they stay admin-only-visible in this MVP). Rule CRUD/test/capabilities
 // endpoints are unaffected — still admin-only via the router group.
 func (h *AlertRulesHandler) ListAlertRules(c *gin.Context) {
-	scope, err := resolveAlertHostScope(c, h.db)
-	if err != nil {
-		respondError(c, apperr.Failed("failed to validate host permissions"))
+	scope, ok := callerScope(c)
+	if !ok {
 		return
 	}
 	rules, err := h.svc.List(c.Request.Context())
@@ -79,15 +79,15 @@ func (h *AlertRulesHandler) ListAlertRules(c *gin.Context) {
 	c.JSON(http.StatusOK, filterAlertRulesByScope(rules, scope))
 }
 
-// filterAlertRulesByScope keeps only the rules an alertHostScope-restricted
+// filterAlertRulesByScope keeps only the rules a host-restricted
 // caller is allowed to see.
-func filterAlertRulesByScope(rules []models.AlertRule, scope alertHostScope) []models.AlertRule {
-	if scope.unrestricted {
+func filterAlertRulesByScope(rules []models.AlertRule, scope hostscope.Scope) []models.AlertRule {
+	if !scope.Limited() {
 		return rules
 	}
 	out := make([]models.AlertRule, 0, len(rules))
 	for _, r := range rules {
-		if scope.allowsHost(ruleHostID(r)) {
+		if scope.Allows(ruleHostID(r)) {
 			out = append(out, r)
 		}
 	}

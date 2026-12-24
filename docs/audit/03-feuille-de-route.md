@@ -116,6 +116,8 @@ Deux parties indépendantes. **1A précède le pilote**, car tous les modules ut
 
 **Fini quand** : un test serveur parcourt toutes les routes et tous les canaux avec un compte limité à un hôte, et aucun ne renvoie les données d'un autre. Une nouvelle route non classée le fait échouer, comme le test existant sur les clés d'API.
 
+**Limite retenue** : un compte limité à certains hôtes garde l'accès aux données communes de l'infrastructure, qui ne sont pas rattachées à un hôte supervisé : cluster Proxmox, NPM, sondes, certificats, politique réseau. Les fermer est un choix de produit, pas une fuite. Le plan du réseau décrit tout le parc et s'enregistre d'un bloc : ces comptes le lisent filtré et ne peuvent pas l'enregistrer.
+
 ## Lot 2. Pilote : socle et module Inventaire
 
 **Pourquoi Inventaire ?** Il est récent, petit et peu risqué, surtout en lecture. Il couvre pourtant presque tout le modèle : liste, fiche, onglet d'hôte, onglet réservé à l'administrateur, traductions. **Il ne couvre ni le temps réel ni la recherche**, où il n'a que son entrée de menu : le lot 4 essaie le premier, le pilote ajoute la seconde. On dispose aussi d'une mesure de départ : 20 fichiers modifiés.

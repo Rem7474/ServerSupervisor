@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/lib/pq"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -14,7 +15,7 @@ import (
 
 func (db *DB) InsertMetrics(ctx context.Context, m *models.SystemMetrics) (int64, error) {
 	var id int64
-	err := db.conn.QueryRowContext(ctx, 
+	err := db.conn.QueryRowContext(ctx,
 		`INSERT INTO system_metrics (host_id, timestamp, cpu_usage_percent, cpu_cores, cpu_model,
 		 cpu_temperature, fan_rpm, load_avg_1, load_avg_5, load_avg_15, memory_total, memory_used, memory_free, memory_percent,
 		 swap_total, swap_used, network_rx_bytes, network_tx_bytes, uptime, hostname)
@@ -33,7 +34,7 @@ func (db *DB) InsertMetrics(ctx context.Context, m *models.SystemMetrics) (int64
 }
 
 func (db *DB) InsertUptimeMetrics(ctx context.Context, hostID string, uptime uint64, hostname string) error {
-	_, err := db.conn.ExecContext(ctx, 
+	_, err := db.conn.ExecContext(ctx,
 		`INSERT INTO system_metrics (host_id, timestamp, uptime, hostname)
 		 VALUES ($1, NOW(), $2, $3)`,
 		hostID, uptime, hostname,
@@ -179,7 +180,7 @@ func (db *DB) GetRootDiskPercentAll(ctx context.Context) map[string]float64 {
 }
 
 func (db *DB) GetMetricsHistory(ctx context.Context, hostID string, hours int) ([]models.SystemMetrics, error) {
-	rows, err := db.conn.QueryContext(ctx, 
+	rows, err := db.conn.QueryContext(ctx,
 		`SELECT id, host_id, timestamp, cpu_usage_percent, cpu_cores, cpu_temperature, fan_rpm, load_avg_1, load_avg_5, load_avg_15,
 		 memory_total, memory_used, memory_free, memory_percent, swap_total, swap_used,
 		 network_rx_bytes, network_tx_bytes, uptime
@@ -440,19 +441,20 @@ func (db *DB) GetBandwidthRateBytesPerSec(ctx context.Context, hostID string, wi
 	return float64(rxDelta+txDelta) / elapsed, true
 }
 
-// GetMetricsSummary returns the global CPU/RAM history used by the dashboard chart.
+// GetMetricsSummary returns the CPU/RAM history of the dashboard chart, over
+// hostIDs (nil = every host).
 // For buckets ≥ 5 minutes it reads the system_metrics_5min continuous aggregate
 // (materialized by TimescaleDB) instead of scanning raw rows across all hosts;
 // finer buckets (≤6h ranges) fall back to the raw table. If the aggregate is
 // unavailable (e.g. non-Timescale dev/test DB) it also falls back to raw so the
 // chart is never empty.
-func (db *DB) GetMetricsSummary(ctx context.Context, hours int, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
+func (db *DB) GetMetricsSummary(ctx context.Context, hostIDs []string, hours int, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
 	if bucketMinutes <= 0 {
 		bucketMinutes = 5
 	}
 
 	if bucketMinutes >= 5 {
-		summary, err := db.metricsSummaryFromCAGG(ctx, hours, bucketMinutes)
+		summary, err := db.metricsSummaryFromCAGG(ctx, hostIDs, hours, bucketMinutes)
 		switch {
 		case err == nil && len(summary) > 0:
 			return summary, nil
@@ -465,11 +467,11 @@ func (db *DB) GetMetricsSummary(ctx context.Context, hours int, bucketMinutes in
 		}
 	}
 
-	return db.metricsSummaryFromRaw(ctx, hours, bucketMinutes)
+	return db.metricsSummaryFromRaw(ctx, hostIDs, hours, bucketMinutes)
 }
 
 // metricsSummaryFromRaw aggregates the raw system_metrics table into time buckets.
-func (db *DB) metricsSummaryFromRaw(ctx context.Context, hours int, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
+func (db *DB) metricsSummaryFromRaw(ctx context.Context, hostIDs []string, hours int, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
 	const bucketExpr = `time_bucket($2 * '1 minute'::interval, timestamp)`
 	rows, err := db.conn.QueryContext(ctx,
 		`SELECT `+bucketExpr+` AS ts,
@@ -478,9 +480,10 @@ func (db *DB) metricsSummaryFromRaw(ctx context.Context, hours int, bucketMinute
 			COUNT(*) AS sample_count
 		 FROM system_metrics
 		 WHERE timestamp > NOW() - INTERVAL '1 hour' * $1
+		   AND ($3::text[] IS NULL OR host_id = ANY($3))
 		 GROUP BY ts
 		 ORDER BY ts ASC`,
-		hours, bucketMinutes,
+		hours, bucketMinutes, pq.Array(hostIDs),
 	)
 	if err != nil {
 		return nil, err
@@ -493,7 +496,7 @@ func (db *DB) metricsSummaryFromRaw(ctx context.Context, hours int, bucketMinute
 // metricsSummaryFromCAGG re-buckets the system_metrics_5min continuous aggregate
 // into the requested bucket size and averages across hosts. The aggregate stores
 // one row per (5-minute bucket, host_id); coarser dashboard ranges roll those up.
-func (db *DB) metricsSummaryFromCAGG(ctx context.Context, hours int, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
+func (db *DB) metricsSummaryFromCAGG(ctx context.Context, hostIDs []string, hours int, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
 	rows, err := db.conn.QueryContext(ctx,
 		`SELECT time_bucket($2 * '1 minute'::interval, bucket) AS ts,
 			AVG(cpu_avg) AS cpu_avg,
@@ -501,9 +504,10 @@ func (db *DB) metricsSummaryFromCAGG(ctx context.Context, hours int, bucketMinut
 			SUM(sample_count) AS sample_count
 		 FROM system_metrics_5min
 		 WHERE bucket > NOW() - INTERVAL '1 hour' * $1
+		   AND ($3::text[] IS NULL OR host_id = ANY($3))
 		 GROUP BY ts
 		 ORDER BY ts ASC`,
-		hours, bucketMinutes,
+		hours, bucketMinutes, pq.Array(hostIDs),
 	)
 	if err != nil {
 		return nil, err

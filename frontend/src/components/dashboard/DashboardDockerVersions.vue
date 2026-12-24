@@ -251,7 +251,7 @@ const outdatedCount = computed(() =>
   props.versions.filter(v => !v.is_up_to_date && (v.running_version || v.update_confirmed)).length
 )
 
-const canRunTracker = computed(() => can('releases.run'))
+const canRunTracker = (v: DockerVersion) => can('releases.run', { hostId: v.host_id })
 
 function toggle() {
   isOpen.value = !isOpen.value
@@ -262,14 +262,14 @@ function hasManualData(v: DockerVersion): boolean {
 }
 
 function isRunDisabled(v: DockerVersion): boolean {
-  if (!canRunTracker.value) return true
+  if (!canRunTracker(v)) return true
   if (!v?.tracker_id) return true
   if (!hasManualData(v)) return true
   return !!runningIds.value[v.tracker_id]
 }
 
 function runTooltip(v: DockerVersion): string {
-  if (!canRunTracker.value) return t('dashboard.adminOperatorOnly')
+  if (!canRunTracker(v)) return t('dashboard.adminOperatorOnly')
   if (!hasManualData(v)) return t('dashboard.waitForFirstCheck')
   return t('dashboard.triggerNow')
 }
