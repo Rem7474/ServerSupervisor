@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/config"
 	"github.com/serversupervisor/server/internal/handlers"
+	"github.com/serversupervisor/server/internal/mcpserver"
 	authnsvc "github.com/serversupervisor/server/internal/services/authn"
 	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
 )
@@ -43,4 +45,20 @@ func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, 
 	r.GET("/.well-known/oauth-protected-resource", resource)
 	r.GET("/.well-known/oauth-protected-resource"+oauthsvc.ResourcePath, resource)
 	r.GET("/.well-known/oauth-authorization-server", func(c *gin.Context) { c.JSON(http.StatusOK, svc.Metadata()) })
+}
+
+// registerMCPRoute exposes the inventory to Claude. The endpoint has its own
+// authentication: sessions, API keys and agent tokens open nothing here.
+func registerMCPRoute(r *gin.Engine, cfg *config.Config, inv mcpserver.Inventory, svc *oauthsvc.Service, rl *IPRateLimiter) {
+	if !cfg.MCPEnabled {
+		return
+	}
+	type ipKey struct{}
+	h := mcpserver.NewHandler(inv, svc, func(r *http.Request) string {
+		ip, _ := r.Context().Value(ipKey{}).(string)
+		return ip
+	})
+	r.Any(oauthsvc.ResourcePath, RateLimiterMiddleware(rl), func(c *gin.Context) {
+		h.ServeHTTP(c.Writer, c.Request.WithContext(context.WithValue(c.Request.Context(), ipKey{}, c.ClientIP())))
+	})
 }

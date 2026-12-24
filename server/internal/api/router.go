@@ -177,6 +177,8 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	inventoryRateLimiter := newInventoryRateLimiter()
 	// Authorization and token requests: a client sends a handful an hour.
 	oauthRateLimiter := NewIPRateLimiter(2, 20)
+	// Reading a whole inventory takes a few dozen calls in a row.
+	mcpRateLimiter := NewIPRateLimiter(5, 60)
 	oauthSvc := oauthsvc.NewService(db, cfg, authnService, oauthsvc.NewChannelNotifier(cfg, pushSvc))
 	var logsH *handlers.LogsHandler
 	if cfg.LogsEnabled {
@@ -243,6 +245,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerExposureRoutes(v1, exposureH, db)
 	registerInventoryRoutes(v1, inventoryH)
 	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter)
+	registerMCPRoute(r, cfg, inventoryH.Service(), oauthSvc, mcpRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH, db)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
@@ -281,6 +284,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		agentRateLimiter.Stop()
 		inventoryRateLimiter.Stop()
 		oauthRateLimiter.Stop()
+		mcpRateLimiter.Stop()
 		apiKeyRateLimiter.Stop()
 		webhookRateLimiter.Stop()
 		statusPageRateLimiter.Stop()

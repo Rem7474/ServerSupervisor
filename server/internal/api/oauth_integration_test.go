@@ -25,7 +25,7 @@ import (
 
 func oauthRouter(t *testing.T, enabled bool) (*gin.Engine, *database.DB, *config.Config) {
 	db, cfg := testutil.NewPostgresDBWithConfig(t)
-	cfg.RateLimitRPS, cfg.RateLimitBurst = 1000, 1000
+	cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst = 1000, 1000, 1000, 1000
 	cfg.BaseURL = "https://ss.example.org"
 	cfg.MCPEnabled, cfg.OAuthTokenKey = enabled, strings.Repeat("k", 32)
 	cfg.MCPClientIDs = strings.Split(config.DefaultMCPClientIDs, ",")

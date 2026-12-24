@@ -9,10 +9,10 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 - **Lot 2, collecte** : `agent/internal/inventory` (système, noyau, paquets, mises à jour de sécurité, Docker, conteneurs, NPM, Nextcloud), mode `inventory_only`, paquets des nœuds Proxmox par l'API. Vérifié dans Ubuntu 22.04 et 24.04 avec Docker : mêmes nombres que `apt` et `dpkg`, aucune variable d'environnement en base.
 - **Lot 3, interface** : page `/inventory` (onglets Machines, Changements, Agents), page d'une machine sans fiche hôte `/inventory/:id`, onglet Inventaire de la fiche hôte. Captures ordinateur et téléphone vérifiées ; un nom contenant du HTML s'affiche en texte.
 - **Lot 4, OAuth** : migration 114, `internal/services/oauth` (métadonnées, `/oauth/authorize`, `/oauth/token`, documents des clients, rotation), droit par compte (`PUT /users/:id/mcp-access`), page de consentement `/oauth/consent`, page `/claude-access`, colonne « Claude » des utilisateurs. Vérifié dans un navigateur avec le document publié par Claude Code : connexion, second facteur, consentement, échange du code (74 ms).
+- **Lot 5, MCP** : `internal/mcpserver`, `/mcp` sans état avec le SDK officiel v1.9.1 et quatre outils en lecture seule. Tous les jetons qui ne sont pas ceux de Claude y sont refusés, et le sien n'ouvre rien d'autre. Relevés réels d'Ubuntu 22.04 et 24.04 lus par les outils.
 
 ## Reste
 
-- Lot 5 : `/mcp` et ses quatre outils.
 - Lot 6 : essais de bout en bout et README.
 
 ## Décisions
@@ -33,6 +33,10 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 | Fin d'un accès | Droit retiré, mot de passe changé, sessions révoquées ou compte supprimé : les accès sont coupés. |
 | Second facteur | Redemandé au consentement. Un refus donne 400 ou 429, pas 401, qui déconnecterait l'interface. |
 | Retour après connexion | Seule la page de consentement est acceptée comme destination. |
+| Serveur MCP | Un serveur par requête, construit avec les hôtes visibles du compte : aucun outil ne peut répondre avec les droits d'un autre. |
+| Réponses MCP | JSON compact, donné une seule fois (pas de `structuredContent`). Au-delà de 40 000 caractères, la page est raccourcie et le curseur reprend où elle s'arrête. |
+| Lots JSON-RPC | Refusés : un seul appel contournerait la limite de débit. |
+| nginx de NPM | Listé sous son vrai nom, `openresty` ; la description de l'outil dit de chercher les deux. |
 | Activation | `/mcp` et `/oauth` désactivés par défaut. |
 
 ## Signalé, non corrigé
