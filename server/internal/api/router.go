@@ -173,6 +173,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	exposureH.Service().SetDockerMinMajor(func() int { return cfg.ExposureDockerMinMajor })
 	agentH.SetExposureIngestor(exposureH.Service())
 	inventoryH := handlers.NewInventoryHandler(inventorysvc.NewService(db, bus), db)
+	proxmoxService.SetInventorySink(inventoryH.Service())
 	inventoryRateLimiter := newInventoryRateLimiter()
 	var logsH *handlers.LogsHandler
 	if cfg.LogsEnabled {

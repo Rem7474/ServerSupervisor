@@ -6,10 +6,10 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 
 - **Lot 0, sécurité** : proxys de confiance réellement appliqués (`TRUSTED_PROXIES`), corps des requêtes borné (413), variables des tâches limitées à `SS_*` côté serveur et agent, projet et dossier compose contrôlés par l'agent, sorties de commandes bornées, identifiants masqués dans les URL et arguments déjà collectés.
 - **Lot 1, réception** : migration 113, jetons `ssi_` (hachés, un actif par machine, blocage après révocation), `POST /api/agent/inventory` et `/token`, historique des changements (400 jours), états, lecture sous `/api/v1/inventory` limitée aux hôtes visibles et fermée aux clés API personnelles.
+- **Lot 2, collecte** : `agent/internal/inventory` (système, noyau, paquets, mises à jour de sécurité, Docker, conteneurs, NPM, Nextcloud), mode `inventory_only`, paquets des nœuds Proxmox par l'API. Vérifié dans Ubuntu 22.04 et 24.04 avec Docker : mêmes nombres que `apt` et `dpkg`, aucune variable d'environnement en base.
 
 ## Reste
 
-- Lot 2 : collecte par l'agent, mode inventaire seul, NPM, Nextcloud, paquets Proxmox.
 - Lot 3 : pages Inventaire, Changements, Agents, onglet hôte.
 - Lot 4 : OAuth (prototype zitadel/oidc d'abord, migration 114).
 - Lot 5 : `/mcp` et ses quatre outils.
@@ -23,6 +23,9 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 | Cibles | Table `inventory_targets` plutôt qu'une colonne `hosts.inventory_only` : une machine qui n'envoie que son inventaire (PBS) ne déclenche pas d'alerte « hors ligne ». |
 | Jetons de rafraîchissement | 45 jours glissants, 12 mois au plus, tolérance de 30 s si le jeton suivant n'a pas servi. |
 | Restriction réseau | Gérée par le proxy de l'exploitant ; le README la décrit. |
+| Label OCI hérité | Une image construite sur `ubuntu` hérite de son label de version : dans ce cas la version est « inconnue », pas celle d'Ubuntu. |
+| Redémarrage requis | Sans outil qui crée `/run/reboot-required`, la section est « sans objet », pas « non ». |
+| Clés API personnelles | L'inventaire leur est fermé, comme les règles de pare-feu. |
 | Activation | `/mcp` et `/oauth` désactivés par défaut. |
 
 ## Signalé, non corrigé

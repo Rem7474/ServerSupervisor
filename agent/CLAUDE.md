@@ -58,6 +58,15 @@ The agent and server share no code — the wire format is guarded by a golden-fi
 - `build.sh` mirrors `.github/workflows/release.yml`'s 4-target matrix exactly (amd64, arm64, armv7 `GOARM=7`, armv6 `GOARM=6`). If you change one, change the other — they drifted before and it was a real source of confusion.
 - Release binaries are sha256-checksummed and signed keylessly with cosign/Sigstore (GitHub OIDC, no key to manage) — verification commands are in each release's body.
 
+## Inventory (`internal/inventory`)
+
+Separate from the periodic report: own loop (every six hours), own token (`ssi_`, exchanged once for the agent key and kept in `inventory_token_file`), own route whose answer carries nothing to do. `inventory_only: true` runs that loop alone, without `api_key`.
+
+- Commands are constants of the package, run without a shell, with an empty environment, 20 s and 4 MiB at most. A truncated or unparsed output is an error, never a partial list.
+- A reader returns an error when it cannot tell (section `unknown`), `notApplicable` when the section makes no sense on the machine. An empty result means "read, and there is none": only return it when that is what was observed (old or missing apt lists are an error, not zero updates).
+- Never add a field that could carry an environment variable, a compose file, a label other than the OCI version, or command output quoted in a reason.
+- Container probes (`docker exec`) stay behind `inventory_app_probes` and match on the image repository.
+
 ## Tests
 
 `go test -v -race -coverprofile=coverage.out ./...` from `agent/`. `golangci-lint run` (same v2.12.2 pin as `server/`, see `.golangci.yml`) is a separate, blocking CI gate — passing tests doesn't mean lint will pass too.

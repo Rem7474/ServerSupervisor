@@ -119,6 +119,10 @@ type Poller struct {
 
 	fwMu   sync.Mutex
 	fwLast map[string]time.Time // connection id -> last firewall read attempt
+
+	inventory InventorySink // nil = package versions are not read
+	invMu     sync.Mutex
+	invNext   map[string]time.Time // node id -> next package versions read
 }
 
 func NewPoller(db *database.DB, cfg *config.Config) *Poller {
@@ -184,6 +188,7 @@ func (s *Poller) PollOne(ctx context.Context, conn database.ProxmoxConnectionFul
 				if err := s.db.InsertProxmoxNodeMetric(ctx, nodeID, conn.ID, n.Node, n.CPU, n.MaxMem, n.Mem); err != nil {
 					slog.ErrorContext(ctx, fmt.Sprintf("proxmox poller [%s/%s]: insert node metric: %v", conn.Name, n.Node, err))
 				}
+				s.pollInventory(ctx, client, nodeID, n.Node)
 			}
 		}
 
