@@ -24,6 +24,7 @@
     "@novnc/novnc": "1.7.0",
     "@tabler/core": "^1.8.1",
     "@tabler/icons-vue": "^3.51.0",
+    "@tanstack/vue-query": "^5.108.9",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "apexcharts": "^8.10.0",

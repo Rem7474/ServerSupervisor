@@ -70,7 +70,8 @@ it('leaves no API answer in the browser after signing out', async () => {
     const cached = () => page.evaluate(async () => {
       const urls: string[] = []
       for (const name of await caches.keys()) for (const r of await (await caches.open(name)).keys()) urls.push(new URL(r.url).pathname)
-      return urls.filter((u) => u.startsWith('/api/')).length
+      // Outside of v1, the sign-in page reads whether single sign-on is offered.
+      return urls.filter((u) => u.startsWith('/api/v1/')).length
     })
     await page.goto('/docker')
     await expect.poll(cached, { timeout: 10_000 }).toBeGreaterThan(0)

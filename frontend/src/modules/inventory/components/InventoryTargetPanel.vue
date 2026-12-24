@@ -98,7 +98,7 @@
               {{ t('inventory.allKinds') }}
             </option>
             <option
-              v-for="k in KINDS"
+              v-for="k in COMPONENT_KINDS"
               :key="k"
               :value="k"
             >
@@ -190,7 +190,7 @@
           </table>
         </div>
         <div
-          v-if="nextCursor"
+          v-if="hasMore"
           class="card-footer text-center"
         >
           <button
@@ -209,26 +209,24 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, toRef, type Component } from 'vue'
+import { toRef, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconCircleCheck, IconExclamationCircle, IconMinus } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import InventoryStatusBadge from './InventoryStatusBadge.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
-import { useInventoryTarget } from '../lib/useInventoryTarget'
+import { COMPONENT_KINDS, useInventoryTarget } from '../lib/useInventoryTarget'
 import { useInventoryText } from '../lib/useInventoryText'
 import type { InventorySection } from '../../../types/generated'
 import { formatDateTime } from '../../../utils/formatters'
 import { imageReference, sortSections } from '../lib/inventory'
 
-const KINDS = ['package', 'security_update', 'container', 'app', 'runtime', 'os', 'kernel']
-
 const props = defineProps<{ targetId: string }>()
 const emit = defineEmits<{ loaded: [name: string] }>()
 const { t } = useI18n()
 const { sectionLabel, kindLabel, reason } = useInventoryText()
-const { target, loading, error, components, nextCursor, componentsLoading, kind, name, load, loadMore } =
+const { target, loading, error, components, hasMore, componentsLoading, kind, name, loadMore } =
   useInventoryTarget(toRef(props, 'targetId'))
 
 // Read correctly, but announcing something to do: no reassuring check mark.
@@ -257,8 +255,5 @@ function sectionValue(s: InventorySection): string {
   return s.unknown > 0 ? `${total}, ${t('inventory.elementsUnknown', s.unknown)}` : total
 }
 
-onMounted(async () => {
-  await load()
-  if (target.value) emit('loaded', target.value.name)
-})
+watch(() => target.value?.name, (loaded) => { if (loaded) emit('loaded', loaded) }, { immediate: true })
 </script>

@@ -1,36 +1,22 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { inventoryApi as api } from '../api'
-import { getApiErrorMessage, isApiAbort } from '../../../api/client'
-import type { InventoryTarget } from '../../../types/generated'
+import { getApiErrorMessage } from '../../../api/client'
+import { useQueryParam } from '../../../shared/lib/useQueryParam'
+import { useTargets } from '../queries'
 import { INVENTORY_STATUSES, asInventoryStatus, sortTargets, type InventoryStatus } from './inventory'
-import { useAbortSignal } from '../../../composables/useAbortSignal'
-import { useAutoRefresh } from '../../../composables/useAutoRefresh'
 
 export const INVENTORY_REFRESH_SEC = 60
 
 /** Overview of every machine: state of its reading, pending security updates, reboot. */
 export function useInventory() {
   const { t } = useI18n()
-  const signal = useAbortSignal()
-  const targets = ref<InventoryTarget[]>([])
-  const loading = ref(true)
-  const error = ref('')
-  const statusFilter = ref<InventoryStatus | ''>('')
-
-  async function load(): Promise<void> {
-    try {
-      targets.value = (await api.getInventoryTargets(signal)).data ?? []
-      error.value = ''
-      lastUpdatedAt.value = new Date()
-    } catch (e: unknown) {
-      if (isApiAbort(e)) return
-      error.value = getApiErrorMessage(e, t('inventory.loadError'))
-    } finally {
-      loading.value = false
-    }
-  }
-  const { autoRefresh, lastUpdatedAt } = useAutoRefresh(load, { intervalSec: INVENTORY_REFRESH_SEC })
+  const autoRefresh = ref(true)
+  const query = useTargets(() => (autoRefresh.value ? INVENTORY_REFRESH_SEC : 0))
+  const targets = computed(() => query.data.value ?? [])
+  const loading = query.isPending
+  const error = computed(() => (query.error.value ? getApiErrorMessage(query.error.value, t('inventory.loadError')) : ''))
+  const lastUpdatedAt = computed(() => (query.dataUpdatedAt.value ? new Date(query.dataUpdatedAt.value) : null))
+  const statusFilter = useQueryParam<InventoryStatus | ''>('status', '', INVENTORY_STATUSES)
 
   const segments = computed(() =>
     INVENTORY_STATUSES
@@ -59,6 +45,6 @@ export function useInventory() {
 
   return {
     targets, loading, error, statusFilter, segments, currentCount, security, rebootCount, visibleTargets,
-    autoRefresh, lastUpdatedAt, load, toggleStatus,
+    autoRefresh, lastUpdatedAt, toggleStatus,
   }
 }

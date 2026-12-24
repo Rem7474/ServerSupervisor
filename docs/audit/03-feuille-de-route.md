@@ -141,6 +141,12 @@ Deux parties indépendantes. **1A précède le pilote**, car tous les modules ut
 - `/inventory`, sa fiche et son onglet d'hôte gardent le même contenu et les mêmes actions que les captures de référence. La PR de déplacement seule n'y change rien.
 - Naviguer entre liste et fiche ne refait pas une requête encore récente. Changer de compte ne montre aucune donnée du précédent.
 - Les deux tests Go qui lisent les traductions s'exécutent, sans être sautés.
+- **Mesures du pilote.**
+  - Cache commun : +8,7 Ko compressés au démarrage (207,9 → 216,6 Ko), TanStack Query compris. Registre et traductions assemblées : +1 Ko.
+  - Aller-retour entre liste et fiche : aucune requête répétée. La recherche réutilise la liste déjà lue.
+  - Fichiers modifiés hors du dossier pour retirer ou ajouter Inventaire : aucun.
+  - La déconnexion recharge la page : les stores non migrés gardaient eux aussi les données du compte précédent.
+  - Restent dans `components/`, `composables/` et `utils/` : les composants génériques qu'Inventaire utilise. Ils rejoignent `shared/` au fil des lots.
 - **Point d'arrêt : vous jugez le pilote avant la suite.** Le modèle ou le cache peut encore être changé à faible coût.
 
 ## Lot 3. Menu, coquille et page Hôtes

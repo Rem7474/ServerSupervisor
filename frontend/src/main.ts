@@ -1,7 +1,9 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { VueQueryPlugin } from '@tanstack/vue-query'
 import App from './App.vue'
 import router from './router'
+import { queryClient } from './shared/data/queryClient'
 import { currentLocale, ensureLocaleMessages, i18n } from './i18n'
 import '@tabler/core/dist/css/tabler.min.css'
 import '@tabler/core/dist/css/tabler-flags.min.css'
@@ -185,6 +187,7 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(i18n)
 app.use(router)
+app.use(VueQueryPlugin, { queryClient })
 
 // The active locale's chunk must be registered before the first render, or the
 // UI paints in the fallback language and then swaps. French is the fallback and

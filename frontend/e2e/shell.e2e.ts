@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, inject, it } from 'vitest'
 import { withPage } from './helpers'
 
 describe('reading a page never writes', () => {
@@ -50,6 +50,45 @@ describe('scroll position', () => {
       await expect.poll(scrollTop).toBe(0)
       await page.goBack()
       await expect.poll(scrollTop).toBe(300)
+    })
+  })
+})
+
+describe('server data', () => {
+  const reads = (requests: string[]) => requests.splice(0).filter((r) => r === 'GET /api/v1/inventory/targets')
+
+  it('is not asked for again while it is recent', async () => {
+    await withPage('admin', async ({ page, requests }) => {
+      await page.goto('/inventory')
+      await page.locator('[data-test^="target-"]').first().waitFor()
+      expect(reads(requests)).toHaveLength(1)
+      await page.locator('aside a[href="/docker"]').click()
+      await page.waitForURL('**/docker')
+      await page.goBack()
+      await page.locator('[data-test^="target-"]').first().waitFor()
+      expect(reads(requests)).toHaveLength(0)
+    })
+  })
+
+  it('is forgotten at sign-out', async () => {
+    // Its own session: signing out would close the one the other tests share.
+    const { username, password } = inject('account')
+    await withPage(null, async ({ page, requests }) => {
+      const openInventory = async () => {
+        await page.fill('input[name="username"]', username)
+        await page.fill('input[name="password"]', password)
+        await page.click('button[type="submit"]')
+        await page.locator('aside a[href="/inventory"]').click()
+        await page.locator('[data-test^="target-"]').first().waitFor()
+      }
+      await page.goto('/login')
+      await openInventory()
+      expect(reads(requests)).toHaveLength(1)
+      await page.locator('.user-menu > .btn').click()
+      await page.locator('.dropdown-item.text-danger').click()
+      await page.waitForURL('**/login')
+      await openInventory()
+      expect(reads(requests)).toHaveLength(1)
     })
   })
 })

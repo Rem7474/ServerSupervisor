@@ -1,8 +1,10 @@
 // Global test setup. Stubs browser APIs that components touch on mount but that
 // happy-dom does not implement, so component tests can mount without throwing.
-import { vi } from 'vitest'
+import { beforeEach, vi } from 'vitest'
 import { config } from '@vue/test-utils'
+import { VueQueryPlugin } from '@tanstack/vue-query'
 import { i18n } from '../i18n'
+import { queryClient } from '../shared/data/queryClient'
 import en from '../locales/en'
 
 // Every component under test may call useI18n(); installing the plugin once
@@ -11,6 +13,10 @@ import en from '../locales/en'
 // should call setLocale(...) explicitly — this does not reset it between
 // tests, matching the singleton's real runtime behavior.
 config.global.plugins.push(i18n)
+
+// Same for the cache of server data, emptied so that no test reads another's.
+config.global.plugins.push([VueQueryPlugin, { queryClient }])
+beforeEach(() => queryClient.clear())
 
 // Only the fallback locale ships eagerly at runtime (see locales/index.ts).
 // Specs call setLocale() synchronously, so every locale is registered up front

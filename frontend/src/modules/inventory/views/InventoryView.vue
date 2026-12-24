@@ -1,13 +1,8 @@
 <template>
-  <div>
-    <div class="page-header d-print-none mb-4">
-      <h1 class="page-title">
-        {{ t('inventory.title') }}
-      </h1>
-      <div class="text-muted small mt-1">
-        {{ t('inventory.subtitle') }}
-      </div>
-    </div>
+  <PageLayout
+    :title="t('inventory.title')"
+    :subtitle="t('inventory.subtitle')"
+  >
     <EntityTabShell
       v-model="tab"
       :tabs="tabs"
@@ -54,13 +49,12 @@
         <InventoryAgentsPanel />
       </template>
     </EntityTabShell>
-  </div>
+  </PageLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
 import EntityTabShell, { type EntityTab } from '../../../components/EntityTabShell.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../../../components/PageRefreshBar.vue'
@@ -70,13 +64,13 @@ import InventoryOverviewCards from '../components/InventoryOverviewCards.vue'
 import InventoryTargetList from '../components/InventoryTargetList.vue'
 import { INVENTORY_REFRESH_SEC, useInventory } from '../lib/useInventory'
 import { can } from '../../../shared/auth'
+import { useQueryParam } from '../../../shared/lib/useQueryParam'
+import PageLayout from '../../../shared/ui/PageLayout.vue'
 
 const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
 const {
   targets, loading, error, statusFilter, segments, currentCount, security, rebootCount, visibleTargets,
-  autoRefresh, lastUpdatedAt, load, toggleStatus,
+  autoRefresh, lastUpdatedAt, toggleStatus,
 } = useInventory()
 
 const tabs = computed<EntityTab[]>(() => [
@@ -84,10 +78,9 @@ const tabs = computed<EntityTab[]>(() => [
   { key: 'changes', label: t('inventory.tabChanges'), lazy: true },
   ...(can('inventory.agents') ? [{ key: 'agents', label: t('inventory.tabAgents'), lazy: true }] : []),
 ])
+const requested = useQueryParam<string>('tab', 'machines')
 const tab = computed({
-  get: () => tabs.value.find((x) => x.key === route.query.tab)?.key ?? 'machines',
-  set: (key) => void router.replace({ query: { ...route.query, tab: key } }),
+  get: () => tabs.value.find((x) => x.key === requested.value)?.key ?? 'machines',
+  set: (key) => { requested.value = key },
 })
-
-onMounted(() => void load())
 </script>

@@ -172,7 +172,6 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconBan, IconKey, IconPlus, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
@@ -192,7 +191,7 @@ const ACCESS_CLASS: Record<InventoryAccess, string> = {
 const { t } = useI18n()
 const {
   agents, loading, error, success, showDialog, name, token, saving, dialogError,
-  load, openCreate, closeDialog, create, renew, revoke, remove,
+  openCreate, closeDialog, create, renew, revoke, remove,
 } = useInventoryAgents()
 const { sortKey, sortDir, toggleSort, sortedItems } = useTableSort(() => agents.value, 'name', {
   name: (a) => a.name,
@@ -200,6 +199,4 @@ const { sortKey, sortDir, toggleSort, sortedItems } = useTableSort(() => agents.
   last: (a) => a.last_used_at,
   version: (a) => a.agent_version,
 })
-
-onMounted(() => void load())
 </script>
