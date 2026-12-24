@@ -37,6 +37,7 @@ import (
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
+	inventorysvc "github.com/serversupervisor/server/internal/services/inventory"
 	"github.com/serversupervisor/server/internal/services/logdetect"
 	logssvc "github.com/serversupervisor/server/internal/services/logs"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
@@ -171,6 +172,8 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	exposureH.Service().SetFirewallResolver(exposuresvc.NewPVEFirewallResolver(db))
 	exposureH.Service().SetDockerMinMajor(func() int { return cfg.ExposureDockerMinMajor })
 	agentH.SetExposureIngestor(exposureH.Service())
+	inventoryH := handlers.NewInventoryHandler(inventorysvc.NewService(db, bus), db)
+	inventoryRateLimiter := newInventoryRateLimiter()
 	var logsH *handlers.LogsHandler
 	if cfg.LogsEnabled {
 		logsH = handlers.NewLogsHandler(logssvc.NewService(logstore.New(cfg.VictoriaLogsURL), cfg.LogsMaxBatchBytes, cfg.LogsHostRate), db)
@@ -224,6 +227,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerMetricsRoute(r, cfg, db, wsH, notifHub)
 	registerWSRoutes(r, wsH, cfg)
 	registerAgentRoutes(r, db, cfg, agentH, logsH, wsH, agentRateLimiter)
+	registerInventoryAgentRoutes(r, db, cfg, inventoryH, agentRateLimiter, inventoryRateLimiter)
 	registerOpenAPIRoute(r)
 
 	v1 := r.Group("/api/v1")
@@ -233,6 +237,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
 	registerExposureRoutes(v1, exposureH, db)
+	registerInventoryRoutes(v1, inventoryH)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH, db)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
@@ -269,6 +274,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	cleanup := func() {
 		ipRateLimiter.Stop()
 		agentRateLimiter.Stop()
+		inventoryRateLimiter.Stop()
 		apiKeyRateLimiter.Stop()
 		webhookRateLimiter.Stop()
 		statusPageRateLimiter.Stop()
@@ -397,6 +403,31 @@ func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db 
 	g.GET("/exposure/summary", h.GetSummary)
 	g.POST("/exposure/findings/:id/ack", h.Acknowledge)
 	g.DELETE("/exposure/findings/:id/ack", h.Unacknowledge)
+}
+
+// registerInventoryAgentRoutes: an inventory token opens the first route and
+// nothing else; the second one trades a host's agent key for such a token.
+func registerInventoryAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *handlers.InventoryHandler, ipLimiter, targetLimiter *IPRateLimiter) {
+	r.POST("/api/agent/inventory", RateLimiterMiddleware(ipLimiter), InventoryTokenMiddleware(h.Service(), targetLimiter), h.Receive)
+	r.POST("/api/agent/inventory/token", RateLimiterMiddleware(ipLimiter), APIKeyMiddleware(db, cfg), h.Enroll)
+}
+
+// registerInventoryRoutes: reads are limited to the hosts the caller may see;
+// tokens and standalone machines are managed by administrators.
+func registerInventoryRoutes(g *gin.RouterGroup, h *handlers.InventoryHandler) {
+	g.GET("/inventory/targets", h.ListTargets)
+	g.GET("/inventory/targets/:id", h.GetTarget)
+	g.GET("/inventory/targets/:id/components", h.ListComponents)
+	g.GET("/inventory/search", h.Search)
+	g.GET("/inventory/changes", h.ListChanges)
+
+	admin := g.Group("/inventory/agents")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("", h.ListAgents)
+	admin.POST("", h.CreateAgent)
+	admin.DELETE("/:id", h.DeleteAgent)
+	admin.POST("/:id/token", h.RenewToken)
+	admin.DELETE("/:id/token", h.RevokeToken)
 }
 
 func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *database.DB) {

@@ -170,6 +170,14 @@ const (
 	// Network exposure (internal/services/exposure)
 	CodeExposureFindingNotFound  = "EXPOSURE_FINDING_NOT_FOUND"
 	CodeExposureAckReasonMissing = "EXPOSURE_ACK_REASON_MISSING"
+	CodeInventoryTargetNotFound  = "INVENTORY_TARGET_NOT_FOUND"
+	CodeInventoryEnrollBlocked   = "INVENTORY_ENROLL_BLOCKED"
+	CodeInventoryNameInvalid     = "INVENTORY_NAME_INVALID"
+	CodeInventoryCursorInvalid   = "INVENTORY_CURSOR_INVALID"
+	CodeInventoryKindInvalid     = "INVENTORY_KIND_INVALID"
+	CodeInventoryMatchInvalid    = "INVENTORY_MATCH_INVALID"
+	CodeInventorySearchTooShort  = "INVENTORY_SEARCH_TOO_SHORT"
+	CodeInventorySinceInvalid    = "INVENTORY_SINCE_INVALID"
 	CodeLogsUnavailable          = "LOGS_UNAVAILABLE"
 	CodeLogDetectionNotFound     = "LOG_DETECTION_NOT_FOUND"
 	CodeLogDetectionKeyTaken     = "LOG_DETECTION_KEY_TAKEN"
@@ -431,6 +439,14 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeLogDetectionInvalid:           {"en": "invalid detection rule (key: lowercase letters, digits, _ ; name and query required; window 60\u201386400 s)", "fr": "règle de détection invalide (clé : minuscules, chiffres, _ ; nom et requête requis ; fenêtre 60–86400 s)"},
 	CodeLogDetectionBuiltin:           {"en": "a built-in rule cannot be deleted, only disabled", "fr": "une règle intégrée ne peut pas être supprimée, seulement désactivée"},
 	CodeExposureAckReasonMissing:      {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
+	CodeInventoryTargetNotFound:       {"en": "machine not found", "fr": "machine introuvable"},
+	CodeInventoryEnrollBlocked:        {"en": "access revoked by an administrator", "fr": "accès révoqué par un administrateur"},
+	CodeInventoryNameInvalid:          {"en": "enter a name of 1 to 100 characters", "fr": "saisissez un nom de 1 à 100 caractères"},
+	CodeInventoryCursorInvalid:        {"en": "this page no longer exists: reload the list", "fr": "cette page n'existe plus : rechargez la liste"},
+	CodeInventoryKindInvalid:          {"en": "unknown component type", "fr": "type de composant inconnu"},
+	CodeInventoryMatchInvalid:         {"en": "unknown search mode", "fr": "mode de recherche inconnu"},
+	CodeInventorySearchTooShort:       {"en": "enter at least two characters", "fr": "saisissez au moins deux caractères"},
+	CodeInventorySinceInvalid:         {"en": "invalid start date", "fr": "date de début invalide"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 

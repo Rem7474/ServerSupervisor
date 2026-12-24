@@ -5,10 +5,10 @@ Branche `feat/inventory-mcp`, empilée sur la PR #592 (`feat/security-follow-ups
 ## Fait
 
 - **Lot 0, sécurité** : proxys de confiance réellement appliqués (`TRUSTED_PROXIES`), corps des requêtes borné (413), variables des tâches limitées à `SS_*` côté serveur et agent, projet et dossier compose contrôlés par l'agent, sorties de commandes bornées, identifiants masqués dans les URL et arguments déjà collectés.
+- **Lot 1, réception** : migration 113, jetons `ssi_` (hachés, un actif par machine, blocage après révocation), `POST /api/agent/inventory` et `/token`, historique des changements (400 jours), états, lecture sous `/api/v1/inventory` limitée aux hôtes visibles et fermée aux clés API personnelles.
 
 ## Reste
 
-- Lot 1 : réception (migration 113, jetons `ssi_`, `/api/agent/inventory`, historique, états).
 - Lot 2 : collecte par l'agent, mode inventaire seul, NPM, Nextcloud, paquets Proxmox.
 - Lot 3 : pages Inventaire, Changements, Agents, onglet hôte.
 - Lot 4 : OAuth (prototype zitadel/oidc d'abord, migration 114).

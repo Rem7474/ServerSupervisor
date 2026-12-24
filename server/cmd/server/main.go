@@ -146,6 +146,7 @@ func main() {
 	bg.Add(background.NewMetricsRetentionJob(db, cfg))
 	bg.Add(background.NewWebLogsRetentionJob(db, cfg))
 	bg.Add(background.NewWebLogsRollupJob(db))
+	bg.Add(background.NewInventoryRetentionJob(db))
 	bg.Add(background.NewNetworkFlowsRetentionJob(db, cfg))
 	if cfg.DemoMode {
 		slog.Info("demo mode: skipping uptime/SSL probe workers (no outbound network calls)")
