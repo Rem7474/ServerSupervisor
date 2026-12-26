@@ -57,7 +57,7 @@
                   v-for="preset in alertRulePresets"
                   :key="preset.key"
                   type="button"
-                  class="btn btn-outline-secondary btn-sm"
+                  class="btn btn-sm"
                   @click="applyPreset(preset)"
                 >
                   {{ preset.icon }} {{ t(preset.labelKey) }}
@@ -140,7 +140,7 @@
             <button
               v-if="step > 1"
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               :disabled="saving"
               @click="step -= 1"
             >
@@ -158,7 +158,7 @@
             <button
               v-if="step === 3"
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               :disabled="testing || saving"
               @click="testAlert"
             >

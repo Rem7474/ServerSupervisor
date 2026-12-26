@@ -126,7 +126,7 @@
                 </div>
                 <button
                   type="button"
-                  class="btn btn-outline-secondary w-100"
+                  class="btn w-100"
                   @click="activeTab = 'logins'"
                 >
                   {{ t('account.manageMfaButton') }}
@@ -268,7 +268,7 @@
                     <button
                       v-if="!auth.mustChangePassword"
                       type="button"
-                      class="btn btn-outline-secondary"
+                      class="btn"
                       @click="resetPwForm"
                     >
                       {{ t('common.cancel') }}
@@ -408,6 +408,7 @@ import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { useAccount } from '../composables/useAccount'
+import { can } from '../shared/auth'
 
 const uid = useId()
 
@@ -446,13 +447,13 @@ const {
 
 const accountTabs = computed<EntityTab[]>(() => [
   { key: 'profile', label: t('account.profileTab') },
-  {
+  ...(can('commands.read') ? [{
     key: 'history',
     label: t('account.historyTab'),
     badges: myCommands.value.length
       ? [{ value: myCommands.value.length, badgeClass: 'badge bg-azure-lt text-azure ms-1' }]
       : [],
-  },
+  }] : []),
   { key: 'logins', label: t('account.connectionsTab'), lazy: true },
   { key: 'apiKeys', label: t('account.apiKeysTab'), lazy: true },
 ])

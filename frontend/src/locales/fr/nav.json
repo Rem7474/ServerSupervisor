@@ -1,49 +1,57 @@
 {
-  "sidebar": {
-    "securityAdmin": "Sécurité & Admin"
-  },
   "sections": {
     "control": {
       "label": "Centre de contrôle",
       "items": {
         "dashboard": "Dashboard",
-        "alerts": "Alertes",
-        "commands": "Commandes"
+        "alerts": "Alertes"
       }
     },
-    "hosts": {
-      "label": "Hôtes",
+    "fleet": {
+      "label": "Parc",
       "items": {
+        "proxmox": "Proxmox",
         "docker": "Docker",
-        "updates": "Mises à jour",
-        "monitoring": "Monitoring"
+        "updates": "Mises à jour"
       }
     },
-    "automation": {
-      "label": "Automatisation",
+    "observe": {
+      "label": "Observer",
       "items": {
-        "scheduledTasks": "Tâches planifiées",
-        "runbooks": "Runbooks",
-        "gitAutomation": "Git / Automatisation"
+        "monitoring": "Monitoring",
+        "logs": "Logs",
+        "webStats": "Trafic web"
       }
     },
     "security": {
       "label": "Sécurité",
       "items": {
+        "posture": "Posture",
+        "exposure": "Exposition réseau",
+        "firewall": "Pare-feu Proxmox",
+        "netpolicy": "Politique réseau",
         "webThreats": "Menaces web",
-        "webStats": "Stats web"
+        "claudeAccess": "Accès de Claude"
       }
     },
-    "infrastructure": {
-      "label": "Infrastructure",
+    "network": {
+      "label": "Réseau",
       "items": {
-        "proxmox": "Proxmox",
-        "network": "Réseau",
+        "topology": "Topologie",
         "npm": "NPM"
       }
     },
-    "settings": {
-      "label": "Réglages",
+    "automation": {
+      "label": "Automatisation",
+      "items": {
+        "commands": "Commandes",
+        "scheduledTasks": "Tâches planifiées",
+        "runbooks": "Runbooks",
+        "gitAutomation": "Git / Automatisation"
+      }
+    },
+    "admin": {
+      "label": "Administration",
       "items": {
         "settings": "Paramètres",
         "users": "Utilisateurs",

@@ -19,7 +19,7 @@
         </div>
         <button
           type="button"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
           @click="$emit('close')"
         >
           {{ t('common.close') }}
@@ -266,7 +266,7 @@
                 <button
                   v-if="hasActiveFilters"
                   type="button"
-                  class="btn btn-sm btn-outline-secondary"
+                  class="btn btn-sm"
                   @click="$emit('clear-filters')"
                 >
                   {{ t('security.resetButton') }}

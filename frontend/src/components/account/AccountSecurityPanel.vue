@@ -132,7 +132,7 @@
               <pre class="bg-dark text-light rounded p-2 small">{{ setup.backup_codes.join('\n') }}</pre>
               <button
                 type="button"
-                class="btn btn-outline-secondary btn-sm"
+                class="btn btn-sm"
                 @click="copyBackupCodes"
               >
                 {{ copiedBackup ? t('account.copiedCheckLabel') : t('account.copyBackupCodesButton') }}
@@ -173,7 +173,7 @@
             </button>
             <button
               type="button"
-              class="btn btn-outline-secondary ms-2"
+              class="btn ms-2"
               :disabled="loading"
               @click="showDisable = false"
             >
@@ -309,7 +309,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-outline-secondary ms-2"
+            class="btn ms-2"
             :disabled="registeringPasskey"
             @click="cancelAddPasskey"
           >

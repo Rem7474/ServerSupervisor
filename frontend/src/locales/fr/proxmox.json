@@ -220,6 +220,7 @@
   "aptUpdateLaunchError": "Erreur lors du lancement de apt update.",
   "loadServicesError": "Erreur lors du chargement des services.",
   "loadBackupsError": "Erreur lors du chargement des sauvegardes.",
+  "serviceActionConfirmMessage": "systemctl {action} {name} sur le nœud {node} ?",
   "serviceActionLaunchedLogsMessage": "{action} {name} lancé — logs en cours…",
   "serviceActionLaunchedMessage": "{action} {name} lancé.",
   "serviceActionError": "Erreur lors de {action} {name}.",

@@ -31,7 +31,7 @@
           >
           <button
             type="button"
-            class="btn btn-outline-secondary"
+            class="btn"
             :disabled="!configured[provider] || testing[provider]"
             :aria-label="t('settings.chatWebhooks.testAria', { provider: t(`settings.chatWebhooks.${provider}`) })"
             @click="$emit('test', provider)"

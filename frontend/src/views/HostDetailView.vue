@@ -2,7 +2,6 @@
   <div class="host-detail-page">
     <HostDetailHeader
       :host="host"
-      :is-admin="auth.isAdmin"
       :can-update-agent="canUpdateAgent"
       :agent-update-loading="agentUpdateLoading"
       :is-agent-up-to-date="isAgentUpToDate"
@@ -80,6 +79,8 @@
               :alerts-link="hostAlertsLink"
               :effective-metrics="effectiveMetrics"
               :disk-metrics="(diskMetrics as DiskMetric[] | null)"
+              :show-apt="tabVisibility.apt"
+              :show-docker="tabVisibility.docker"
               @go-tab="navigateToTab"
               @go-commands="goToTimelineCommands"
             />
@@ -101,12 +102,23 @@
           </template>
 
           <template #services>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              v-if="servicesVisibleSubTabCount > 1"
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.servicesTabLabel')"
+            >
+              <li
+                v-if="tabVisibility.docker"
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: servicesSubTab === 'docker' }"
+                  :aria-selected="servicesSubTab === 'docker'"
                   @click="selectSubTab('services', 'docker')"
                 >
                   Docker
@@ -117,26 +129,32 @@
                 </button>
               </li>
               <li
-                v-if="canRunApt"
+                v-if="tabVisibility.systeme"
                 class="nav-item"
+                role="presentation"
               >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: servicesSubTab === 'systeme' }"
+                  :aria-selected="servicesSubTab === 'systeme'"
                   @click="selectSubTab('services', 'systeme')"
                 >
                   {{ t('host.systemTabLabel') }}
                 </button>
               </li>
               <li
-                v-if="canRunApt"
+                v-if="tabVisibility.processus"
                 class="nav-item"
+                role="presentation"
               >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: servicesSubTab === 'processus' }"
+                  :aria-selected="servicesSubTab === 'processus'"
                   @click="selectSubTab('services', 'processus')"
                 >
                   {{ t('host.processesTabLabel') }}
@@ -144,7 +162,10 @@
               </li>
             </ul>
 
-            <div v-show="servicesSubTab === 'docker'">
+            <div
+              v-if="tabVisibility.docker"
+              v-show="servicesSubTab === 'docker'"
+            >
               <HostDockerTab
                 :host-id="hostId"
                 :containers="(containers as any)"
@@ -155,7 +176,7 @@
               />
             </div>
             <div
-              v-if="canRunApt && visitedSubTabs.has('systeme')"
+              v-if="tabVisibility.systeme && visitedSubTabs.has('systeme')"
               v-show="servicesSubTab === 'systeme'"
             >
               <HostSystemTab
@@ -166,7 +187,7 @@
               />
             </div>
             <div
-              v-if="canRunApt && visitedSubTabs.has('processus')"
+              v-if="tabVisibility.processus && visitedSubTabs.has('processus')"
               v-show="servicesSubTab === 'processus'"
             >
               <HostProcessesPanel
@@ -178,12 +199,23 @@
           </template>
 
           <template #maintenance>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              v-if="maintenanceVisibleSubTabCount > 1"
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.maintenanceTabLabel')"
+            >
+              <li
+                v-if="tabVisibility.apt"
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: maintenanceSubTab === 'apt' }"
+                  :aria-selected="maintenanceSubTab === 'apt'"
                   @click="selectSubTab('maintenance', 'apt')"
                 >
                   APT
@@ -197,11 +229,17 @@
                   >{{ aptPendingPackages }}</span>
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                v-if="tabVisibility.backup"
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: maintenanceSubTab === 'backup' }"
+                  :aria-selected="maintenanceSubTab === 'backup'"
                   @click="selectSubTab('maintenance', 'backup')"
                 >
                   {{ t('host.backupTabLabel') }}
@@ -209,7 +247,10 @@
               </li>
             </ul>
 
-            <div v-show="maintenanceSubTab === 'apt'">
+            <div
+              v-if="tabVisibility.apt"
+              v-show="maintenanceSubTab === 'apt'"
+            >
               <HostAptTab
                 :apt-status="aptStatus"
                 :can-run-apt="canRunApt"
@@ -226,7 +267,7 @@
               />
             </div>
             <div
-              v-if="visitedSubTabs.has('backup')"
+              v-if="tabVisibility.backup && visitedSubTabs.has('backup')"
               v-show="maintenanceSubTab === 'backup'"
             >
               <HostBackupTab
@@ -238,22 +279,39 @@
           </template>
 
           <template #network>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              v-if="networkVisibleSubTabCount > 1"
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.networkExposureTabLabel')"
+            >
+              <li
+                v-if="tabVisibility.networkFlows"
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: networkSubTab === 'reseau-flux' }"
+                  :aria-selected="networkSubTab === 'reseau-flux'"
                   @click="selectSubTab('network', 'reseau-flux')"
                 >
                   {{ t('host.networkFlowsPillLabel') }}
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                v-if="tabVisibility.exposure"
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: networkSubTab === 'exposition' }"
+                  :aria-selected="networkSubTab === 'exposition'"
                   @click="selectSubTab('network', 'exposition')"
                 >
                   {{ t('host.exposureLabel') }}
@@ -266,7 +324,7 @@
             </ul>
 
             <div
-              v-if="visitedSubTabs.has('reseau-flux')"
+              v-if="tabVisibility.networkFlows && visitedSubTabs.has('reseau-flux')"
               v-show="networkSubTab === 'reseau-flux'"
             >
               <NetworkFlowsTable
@@ -277,7 +335,10 @@
                 :refresh-tick="metricsUpdatedAt"
               />
             </div>
-            <div v-show="networkSubTab === 'exposition'">
+            <div
+              v-if="tabVisibility.exposure"
+              v-show="networkSubTab === 'exposition'"
+            >
               <HostExposureTab
                 :host-id="hostId"
                 @loaded="exposureDomainCount = $event"
@@ -285,13 +346,37 @@
             </div>
           </template>
 
+          <template
+            v-for="tab in moduleHostTabs"
+            :key="tab.key"
+            #[tab.key]
+          >
+            <component
+              :is="tab.component"
+              :host-id="hostId"
+            />
+          </template>
+
+          <template #logs>
+            <LogViewer :host-id="hostId" />
+          </template>
+
           <template #automation>
-            <ul class="nav nav-pills mb-3">
-              <li class="nav-item">
+            <ul
+              class="nav nav-pills mb-3"
+              role="tablist"
+              :aria-label="t('host.automationTabLabel')"
+            >
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'planifiees' }"
+                  :aria-selected="automationSubTab === 'planifiees'"
                   @click="selectSubTab('automation', 'planifiees')"
                 >
                   {{ t('host.scheduledTasksTabLabel') }}
@@ -301,11 +386,16 @@
                   >{{ tasksCount }}</span>
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'taches-personnalisees' }"
+                  :aria-selected="automationSubTab === 'taches-personnalisees'"
                   @click="selectSubTab('automation', 'taches-personnalisees')"
                 >
                   {{ t('host.customTasksPillLabel') }}
@@ -315,24 +405,32 @@
                   >{{ customTasksCount }}</span>
                 </button>
               </li>
-              <li class="nav-item">
+              <li
+                class="nav-item"
+                role="presentation"
+              >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'timeline' }"
+                  :aria-selected="automationSubTab === 'timeline'"
                   @click="selectSubTab('automation', 'timeline')"
                 >
                   Timeline
                 </button>
               </li>
               <li
-                v-if="auth.isAdmin"
+                v-if="can('hosts.permissions')"
                 class="nav-item"
+                role="presentation"
               >
                 <button
                   type="button"
+                  role="tab"
                   class="nav-link"
                   :class="{ active: automationSubTab === 'securite' }"
+                  :aria-selected="automationSubTab === 'securite'"
                   @click="selectSubTab('automation', 'securite')"
                 >
                   {{ t('host.permissionsTabLabel') }}
@@ -372,7 +470,7 @@
               />
             </div>
             <div
-              v-if="auth.isAdmin"
+              v-if="can('hosts.permissions')"
               v-show="automationSubTab === 'securite'"
             >
               <HostSecurityTab
@@ -382,6 +480,20 @@
                 @add="openAddPermission"
               />
             </div>
+          </template>
+
+          <template #capabilities>
+            <HostCapabilitiesTab
+              :collectors="hostCollectors"
+              :diagnostics="hostDiagnostics"
+              :agent-version="hostAgentVersion"
+              :latest-agent-version="latestAgentVersion"
+              :is-up-to-date="isAgentUpToDate(hostAgentVersion)"
+              :can-update-agent="canUpdateAgent"
+              :agent-update-loading="agentUpdateLoading"
+              @go-tab="navigateToTab"
+              @update-agent="sendAgentUpdate"
+            />
           </template>
         </EntityTabShell>
       </div>
@@ -462,17 +574,21 @@ import HostSecurityTab from '../components/host/HostSecurityTab.vue'
 import HostPermissionModal from '../components/host/HostPermissionModal.vue'
 import HostEditForm from '../components/host/HostEditForm.vue'
 import HostExposureTab from '../components/host/HostExposureTab.vue'
+import LogViewer from '../components/logs/LogViewer.vue'
 import HostSystemTab from '../components/host/HostSystemTab.vue'
 import HostTasksTab from '../components/host/HostTasksTab.vue'
 import HostCustomTasksTab from '../components/host/HostCustomTasksTab.vue'
 import HostTimelineTab from '../components/host/HostTimelineTab.vue'
+import HostCapabilitiesTab from '../components/host/HostCapabilitiesTab.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
+import { resolveHostTabVisibility } from '../utils/hostCapabilities'
+import { can } from '../shared/auth'
+import { moduleHostTabs } from '../app/registry'
 
 const { t } = useI18n()
 
 const {
-  auth,
   hostId,
   canRunApt,
   activeTab,
@@ -509,6 +625,7 @@ const {
   openCommand,
   sendAptCmd,
   sendAgentUpdate,
+  latestAgentVersion,
   isAgentUpToDate,
   canUpdateAgent,
   agentUpdateLoading,
@@ -544,7 +661,7 @@ const {
   openUULog,
 } = useHostDetail()
 
-type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'automation'
+type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'automation' | 'capabilities'
 type ServicesSubTab = 'docker' | 'systeme' | 'processus'
 type MaintenanceSubTab = 'apt' | 'backup'
 type NetworkSubTab = 'reseau-flux' | 'exposition'
@@ -563,14 +680,49 @@ const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   network: { top: 'network' },
   'reseau-flux': { top: 'network', sub: 'reseau-flux' },
   exposition: { top: 'network', sub: 'exposition' },
+  logs: { top: 'logs' },
   automation: { top: 'automation' },
   planifiees: { top: 'automation', sub: 'planifiees' },
   'taches-personnalisees': { top: 'automation', sub: 'taches-personnalisees' },
   timeline: { top: 'automation', sub: 'timeline' },
   securite: { top: 'automation', sub: 'securite' },
+  capabilities: { top: 'capabilities' },
 }
 
-const topTab = ref<TopTab>('overview')
+const aptSecurityUpdates = computed(() => aptStatus.value?.security_updates || 0)
+const aptPendingPackages = computed(() => aptStatus.value?.pending_packages || 0)
+const exposureDomainCount = ref(0)
+const hostCollectors = computed(() => host.value?.collectors as Record<string, boolean> | undefined)
+const hostDiagnostics = computed(() => host.value?.diagnostics as DiagnosticIssue[] | undefined)
+const hostAgentVersion = computed(() => String(host.value?.agent_version || ''))
+
+const tabVisibility = computed(() =>
+  resolveHostTabVisibility({
+    collectors: hostCollectors.value,
+    canRunApt: canRunApt.value,
+    containersCount: containers.value.length,
+    aptPendingPackages: aptPendingPackages.value,
+    exposureDomainCount: exposureDomainCount.value,
+  }),
+)
+
+const servicesVisibleSubTabCount = computed(
+  () => Number(tabVisibility.value.docker) + Number(tabVisibility.value.systeme) + Number(tabVisibility.value.processus),
+)
+const maintenanceVisibleSubTabCount = computed(
+  () => Number(tabVisibility.value.apt) + Number(tabVisibility.value.backup),
+)
+const networkVisibleSubTabCount = computed(
+  () => Number(tabVisibility.value.networkFlows) + Number(tabVisibility.value.exposure),
+)
+
+const capabilitiesAlertCount = computed(() => {
+  const diagCount = hostDiagnostics.value?.length ?? 0
+  const updatePending = hostAgentVersion.value && latestAgentVersion?.value && !isAgentUpToDate(hostAgentVersion.value) ? 1 : 0
+  return diagCount + updatePending
+})
+
+const topTab = ref<string>('overview')
 const servicesSubTab = ref<ServicesSubTab>('docker')
 const maintenanceSubTab = ref<MaintenanceSubTab>('apt')
 const networkSubTab = ref<NetworkSubTab>('reseau-flux')
@@ -585,28 +737,63 @@ function markSubVisited(sub: string): void {
   }
 }
 
+function firstVisibleServicesSubTab(): ServicesSubTab {
+  if (tabVisibility.value.docker) return 'docker'
+  if (tabVisibility.value.systeme) return 'systeme'
+  return 'processus'
+}
+
+function firstVisibleMaintenanceSubTab(): MaintenanceSubTab {
+  return tabVisibility.value.apt ? 'apt' : 'backup'
+}
+
+function firstVisibleNetworkSubTab(): NetworkSubTab {
+  return tabVisibility.value.networkFlows ? 'reseau-flux' : 'exposition'
+}
+
 function applyTabSelection(tab: string): void {
+  if (moduleHostTabs.some((x) => x.key === tab)) {
+    topTab.value = tab
+    return
+  }
   const mapped = TAB_MAPPING[tab]
   if (!mapped) return
+  const vis = tabVisibility.value
+  if (
+    (mapped.top === 'services' && !vis.services) ||
+    (mapped.top === 'maintenance' && !vis.maintenance) ||
+    (mapped.top === 'network' && !vis.network) ||
+    (mapped.top === 'logs' && !vis.logs)
+  ) {
+    topTab.value = 'overview'
+    return
+  }
   topTab.value = mapped.top
   if (mapped.top === 'services') {
     const sub = (mapped.sub as ServicesSubTab | undefined) ?? servicesSubTab.value
-    const allowedSub: ServicesSubTab =
-      (sub === 'systeme' || sub === 'processus') && !canRunApt.value ? 'docker' : sub
+    const isSubAllowed =
+      (sub === 'docker' && vis.docker) ||
+      (sub === 'systeme' && vis.systeme) ||
+      (sub === 'processus' && vis.processus)
+    const allowedSub: ServicesSubTab = isSubAllowed ? sub : firstVisibleServicesSubTab()
     servicesSubTab.value = allowedSub
     markSubVisited(allowedSub)
   } else if (mapped.top === 'maintenance') {
     const sub = (mapped.sub as MaintenanceSubTab | undefined) ?? maintenanceSubTab.value
-    maintenanceSubTab.value = sub
-    markSubVisited(sub)
+    const isSubAllowed = (sub === 'apt' && vis.apt) || (sub === 'backup' && vis.backup)
+    const allowedSub: MaintenanceSubTab = isSubAllowed ? sub : firstVisibleMaintenanceSubTab()
+    maintenanceSubTab.value = allowedSub
+    markSubVisited(allowedSub)
   } else if (mapped.top === 'network') {
     const sub = (mapped.sub as NetworkSubTab | undefined) ?? networkSubTab.value
-    networkSubTab.value = sub
-    markSubVisited(sub)
+    const isSubAllowed = (sub === 'reseau-flux' && vis.networkFlows) || (sub === 'exposition' && vis.exposure)
+    const allowedSub: NetworkSubTab = isSubAllowed ? sub : firstVisibleNetworkSubTab()
+    networkSubTab.value = allowedSub
+    markSubVisited(allowedSub)
   } else if (mapped.top === 'automation') {
     const sub = (mapped.sub as AutomationSubTab | undefined) ?? automationSubTab.value
     const allowedSub: AutomationSubTab =
-      sub === 'securite' && !auth.isAdmin ? 'planifiees' : sub
+      sub === 'securite' && !can('hosts.permissions') ? 'planifiees' : sub
     automationSubTab.value = allowedSub
     markSubVisited(allowedSub)
   }
@@ -615,6 +802,12 @@ function applyTabSelection(tab: string): void {
 watch(activeTab, (tab) => {
   applyTabSelection(tab)
 }, { immediate: true })
+
+// Re-validate the active tab/sub-tab whenever agent collectors arrive or change
+// so the user never lands on a hidden tab or sub-tab.
+watch(tabVisibility, () => {
+  applyTabSelection(activeTab.value)
+})
 
 function selectTopTab(tab: string): void {
   activeTab.value = tab
@@ -658,9 +851,6 @@ function watchBackupRun(run: { command_id?: string; profile?: string; status?: s
   })
 }
 
-const aptSecurityUpdates = computed(() => aptStatus.value?.security_updates || 0)
-const aptPendingPackages = computed(() => aptStatus.value?.pending_packages || 0)
-
 // Local SMART is unreadable inside an LXC/VM. When the host has no local disk
 // health but is linked to Proxmox, we surface the hosting node's disk health
 // instead of an empty SMART card.
@@ -671,23 +861,6 @@ const dockerRunningCount = computed(() =>
 const hasLocalSmart = computed(() => ((diskHealth.value as unknown[] | null)?.length ?? 0) > 0)
 const isProxmoxLinked = computed(() => !!proxmoxLink.value && proxmoxLink.value.status !== 'ignored')
 
-// Fed by HostExposureTab's @loaded emit. The tab is one of the few that stay
-// eager precisely because of this: the count is its own tab's badge, and a
-// lazy tab would leave the badge empty until the user clicked it — which is
-// the one thing the badge exists to save them from.
-const exposureDomainCount = ref(0)
-
-// Incidents' `host_name` is `hosts.name` (see db_notifications.go), so this
-// pre-fills AlertIncidentList's search box to this host instead of landing on
-// the undifferentiated full incidents list.
-// Narrows the "Scheduled tasks" tab's module picker to what this host's
-// agent actually reports collecting (see HostTasksTab's `collectors` prop).
-const hostCollectors = computed(() => host.value?.collectors as Record<string, boolean> | undefined)
-
-// The agent's own last self-check of its config against reality (e.g.
-// collect_restic: true but resticconf missing) — see HostDiagnosticsBanner.
-const hostDiagnostics = computed(() => host.value?.diagnostics as DiagnosticIssue[] | undefined)
-
 const hostAlertsLink = computed(() => ({
   path: '/alerts',
   query: { tab: 'incidents', host: host.value?.name || host.value?.hostname || '' },
@@ -697,7 +870,7 @@ const {
   hasLxcConsole, hasVncConsole, hasGuestConsole, ProxmoxConsoleLazy, ProxmoxVncConsoleLazy, showLxcConsole, hasOpenedLxcConsole,
   showVncConsole, hasOpenedVncConsole, consoleKind, openLxcConsole, openVncConsole, reopenConsole, closeActiveConsole,
 } = useHostLxcConsole({
-  isAdmin: () => !!auth.isAdmin, proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
+  isAdmin: () => can('proxmox.guests'), proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
 })
 
 function handleOpenConsole(): void {
@@ -712,6 +885,8 @@ const hostTabs = useHostTabs({
   exposureDomainCount,
   customTasksCount,
   tasksCount,
+  visibility: tabVisibility,
+  capabilitiesAlertCount,
 })
 </script>
 

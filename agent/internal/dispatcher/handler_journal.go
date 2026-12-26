@@ -11,9 +11,7 @@ import (
 func handleJournal(ctx context.Context, _ *Dispatcher, s *sender.Sender, cmd sender.PendingCommand) {
 	reportRunning(ctx, s, cmd)
 
-	output, err := collector.ExecuteJournalctl(cmd.Target, func(chunk string) {
-		streamChunk(ctx, s, cmd.ID, chunk)
-	})
+	output, err := collector.ExecuteJournalctl(cmd.Target, boundedStream(ctx, s, cmd.ID))
 	status := "completed"
 	if err != nil {
 		status = "failed"

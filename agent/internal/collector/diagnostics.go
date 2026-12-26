@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/serversupervisor/agent/internal/config"
+	"github.com/serversupervisor/agent/internal/logship"
 )
 
 // DiagnosticSeverity distinguishes a collector that will produce zero data
@@ -62,6 +63,31 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 		}
 	}
 
+	// Docker log shipping (on by default). A host without Docker is covered by
+	// the collect_docker check above and flags nothing more here; this only
+	// reports a daemon that is present but refuses the log source's API calls.
+	if cfg.CollectDocker && cfg.CollectDockerLogs {
+		if msg := logship.DockerError(); msg != "" && dockerEndpointPresent() {
+			issues = append(issues, DiagnosticIssue{
+				Collector: "docker_logs", Severity: DiagnosticWarning,
+				Message: "collect_docker_logs est activé mais le démon Docker ne répond pas à la lecture des logs (permissions sur le socket, démon arrêté ?) : " + msg,
+			})
+		}
+	}
+
+	if cfg.CollectExposure {
+		if msg := sshdLastError(); msg != "" {
+			issues = append(issues, DiagnosticIssue{
+				Collector: "exposure", Severity: DiagnosticWarning,
+				Message: "sshd est installé mais « sshd -T » échoue — la politique SSH n'est pas remontée : " + msg,
+			})
+		}
+	}
+
+	if cfg.CollectJournalStream {
+		issues = append(issues, checkJournalStream(cfg)...)
+	}
+
 	if cfg.CollectSMART {
 		if ok, detail := CheckSMARTAvailability(); !ok {
 			issues = append(issues, DiagnosticIssue{Collector: "smart", Severity: DiagnosticWarning, Message: detail})
@@ -115,6 +141,17 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 	}
 
 	return issues
+}
+
+// dockerEndpointPresent reports whether a Docker endpoint is configured or its
+// default socket exists, i.e. whether a connection failure is a problem rather
+// than the absence of Docker on the host.
+func dockerEndpointPresent() bool {
+	if os.Getenv("DOCKER_HOST") != "" {
+		return true
+	}
+	_, err := os.Stat("/var/run/docker.sock")
+	return err == nil
 }
 
 func checkWebLogsConfig(cfg *config.Config) []DiagnosticIssue {

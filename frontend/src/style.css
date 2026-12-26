@@ -550,25 +550,6 @@ select:-webkit-autofill:focus {
 
 /* ── Buttons ── */
 
-/* Tabler's own --tblr-secondary (#6b7280, a mid gray) isn't dark-theme-aware
-   — it resolves to the exact same value in light and dark mode, unlike
-   --tblr-bg-surface-secondary (which the app already relies on for
-   .clickable-row:hover below). .btn-outline-secondary/.btn-outline.btn-
-   secondary use --tblr-secondary for their own --tblr-btn-hover-bg/--tblr-
-   btn-active-bg, so every outline-secondary button — the app's standard
-   "Secondary action" per frontend/CLAUDE.md — filled with a washed-out
-   mid-gray on hover/active against this dark-only app's near-black
-   surfaces. Overriding just these two component-scoped variables (not the
-   global --tblr-secondary, which text-secondary/border-secondary/badges
-   also depend on) swaps the fill for the same dark surface token
-   .clickable-row already uses, without touching anything else that reads
-   --tblr-secondary. */
-.btn-outline-secondary,
-.btn-outline.btn-secondary {
-  --tblr-btn-hover-bg: var(--tblr-bg-surface-secondary);
-  --tblr-btn-active-bg: var(--tblr-bg-surface-secondary);
-}
-
 /* Shared "this whole row opens a detail view" affordance — one hover/focus
    color used everywhere a full row (or a full-width row-shaped button, e.g.
    Traffic's "Top IPs suspectes" list) is clickable, so the interaction reads
@@ -590,6 +571,90 @@ select:-webkit-autofill:focus {
 .btn.clickable-row:focus-visible {
   outline: 2px solid var(--tblr-primary);
   outline-offset: -2px;
+}
+
+/* ── Navigation tabs & pills ──
+ * Tabler 1.6 ships `.nav-tabs` with a 4-sided active border whose bottom edge
+ * stays `--tblr-border-color` instead of blending into the page, AND sets a
+ * 4-sided box border + brighter `--tblr-hover-bg` fill on `:hover`. Combined
+ * with `overflow-y: hidden` on horizontally scrollable tab strips
+ * (`.ui-entity-tabs`), the `-1px` bottom margin gets clipped so the bottom
+ * divider cuts straight through the active tab, while hovering an adjacent
+ * inactive tab draws a double vertical seam that visually overpowers the
+ * active tab.
+ *
+ * Replace the boxed folder-tab look with clean underline tabs:
+ * - Zero dimension changes on hover/active (no border/padding/weight shift).
+ * - Selected state uses a 2px `border-block-end` on `::after` (WCAG 1.4.1 /
+ *   forced-colors safe) that sits cleanly inside the tab box and is never
+ *   clipped by `overflow-y: hidden`.
+ * - Inactive tabs/pills use muted secondary text so the active tab is always
+ *   unmistakably the primary focal point.
+ *
+ * Selectors carry `ul.nav.nav-tabs` / `ul.nav.nav-pills` specificity so they
+ * reliably beat Tabler's own `.nav-tabs` / `.nav-pills` rules even when Vite
+ * loads the `vendor-tabler-*.css` chunk after app CSS in production. */
+ul.nav.nav-tabs {
+  gap: 0.25rem;
+}
+
+ul.nav.nav-tabs:not(.card-header-tabs) {
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+
+ul.nav.nav-tabs .nav-link {
+  position: relative;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: var(--tblr-border-radius) var(--tblr-border-radius) 0 0;
+  color: var(--tblr-secondary);
+  background-color: transparent;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+ul.nav.nav-tabs .nav-link:hover,
+ul.nav.nav-tabs .nav-link:focus-visible {
+  color: var(--tblr-body-color);
+  background-color: var(--tblr-hover-bg);
+  border-color: transparent;
+}
+
+ul.nav.nav-tabs .nav-link.active,
+ul.nav.nav-tabs .nav-link[aria-selected="true"] {
+  color: var(--tblr-body-color);
+  background-color: transparent;
+  border-color: transparent;
+}
+
+ul.nav.nav-tabs .nav-link.active::after,
+ul.nav.nav-tabs .nav-link[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  border-block-end: 2px solid var(--tblr-primary);
+  pointer-events: none;
+}
+
+ul.nav.nav-pills {
+  gap: 0.25rem;
+}
+
+ul.nav.nav-pills .nav-link {
+  color: var(--tblr-secondary);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+ul.nav.nav-pills .nav-link:hover,
+ul.nav.nav-pills .nav-link:focus-visible {
+  color: var(--tblr-body-color);
+  background-color: var(--tblr-hover-bg);
+}
+
+ul.nav.nav-pills .nav-link.active,
+ul.nav.nav-pills .nav-link[aria-selected="true"] {
+  color: var(--tblr-nav-pills-link-active-color);
+  background-color: var(--tblr-nav-pills-link-active-bg);
 }
 
 /* ── Responsive icons ── */

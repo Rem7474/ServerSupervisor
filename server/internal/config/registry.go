@@ -106,6 +106,14 @@ var AllParams = []ConfigParamDef{
 	boolParam("DEMO_MODE", "demo_mode", "server", "false", "Mode démonstration", "Désactive tout appel réseau sortant (probes, git, proxmox). Modifiable uniquement via ENV.", true, false),
 	boolParam("METRICS_ENABLED", "metrics_enabled", "server", "false", "Endpoint Prometheus /metrics", "Expose GET /metrics (auto-observabilité du serveur, format Prometheus). Exige METRICS_TOKEN. Modifiable uniquement via ENV.", true, false),
 	readOnlyParam("METRICS_TOKEN", "metrics_token", "server", "", "Jeton d'accès /metrics", "Jeton Bearer exigé pour scraper /metrics. Sans jeton, l'endpoint reste désactivé. Modifiable uniquement via ENV.", true, true),
+	boolParam("LOGS_ENABLED", "logs_enabled", "logging", "false", "Logs centralisés", "Active la réception des logs des agents (POST /api/agent/logs) et leur consultation. Exige un service VictoriaLogs joignable. Modifiable uniquement via ENV.", true, false),
+	defParam("VICTORIALOGS_URL", "victorialogs_url", "logging", TypeString, "http://victorialogs:9428", "URL de VictoriaLogs", "Adresse interne de VictoriaLogs, jamais exposée aux navigateurs ni aux agents. Modifiable uniquement via ENV.", false, false, true, validateURL),
+	defParam("LOGS_MAX_BATCH_BYTES", "logs_max_batch_bytes", "logging", TypeInt, "5242880", "Taille maximale d'un lot de logs", "Octets décompressés acceptés par envoi d'agent ; au-delà le serveur répond 413. Modifiable uniquement via ENV.", false, false, true, nil),
+	defParam("LOGS_HOST_RATE", "logs_host_rate", "logging", TypeInt, "500", "Débit de logs par hôte", "Lignes par seconde acceptées en continu par hôte ; au-delà le serveur répond 429 et l'agent réessaie. Modifiable uniquement via ENV.", false, false, true, nil),
+	boolParam("MCP_ENABLED", "mcp_enabled", "server", "false", "Accès de Claude à l'inventaire", "Active /mcp et le parcours d'autorisation. Exige OAUTH_TOKEN_KEY et une BASE_URL en HTTPS. Modifiable uniquement via ENV.", true, false),
+	readOnlyParam("OAUTH_TOKEN_KEY", "oauth_token_key", "server", "", "Clé des jetons d'accès", "Clé (32 caractères au moins) des empreintes de codes et de jetons donnés à Claude. Modifiable uniquement via ENV.", true, true),
+	readOnlyParam("OAUTH_TOKEN_KEY_PREVIOUS", "oauth_token_key_previous", "server", "", "Clé précédente des jetons d'accès", "Clé encore acceptée pendant un remplacement de OAUTH_TOKEN_KEY. Modifiable uniquement via ENV.", true, true),
+	readOnlyParam("MCP_CLIENT_IDS", "mcp_client_ids", "server", DefaultMCPClientIDs, "Clients acceptés", "Adresses des documents décrivant les seuls clients autorisables, séparées par des virgules. Modifiable uniquement via ENV.", true, false),
 	strParam("TZ", "tz", "server", "UTC", "Fuseau horaire (Timezone)", "Fuseau horaire utilisé pour les plannings cron et l'affichage des dates.", false, true),
 
 	// ==================== Logging ====================
@@ -114,6 +122,7 @@ var AllParams = []ConfigParamDef{
 
 	// ==================== Network & Proxies ====================
 	csvParam("TRUSTED_PROXIES", "trusted_proxies", "network", "", "Proxies de confiance (CIDRs)", "Liste séparée par virgules des plages IP / reverse proxies autorisés à relayer les en-têtes X-Forwarded-For.", false),
+	intParam("EXPOSURE_DOCKER_MIN_MAJOR", "exposure_docker_min_major", "network", strconv.Itoa(DefaultDockerMinMajor), "Version majeure minimale de Docker", "Un hôte dont le moteur Docker est d'une version majeure inférieure reçoit un constat d'exposition. 0 désactive la règle.", false, validateNonNegativeInt),
 	csvParam("ALLOWED_ORIGINS", "allowed_origins", "network", "", "Origines WebSocket autorisées (CORS)", "Liste des origines web autorisées pour la connexion au flux WebSocket en direct.", false),
 	defParam("DISCOVERY_ALLOWED_SUBNETS", "discovery_allowed_subnets", "network", TypeCSV, "", "Sous-réseaux autorisés pour la découverte active", "Liste séparée par virgules des plages IPv4 privées (CIDR) que les scans de ports et sondes SNMP lancés depuis un agent peuvent cibler. Vide : toute plage privée RFC 1918.", false, true, false, validatePrivateCIDRList),
 	intParam("DISCOVERY_PORT_SCAN_MAX_PORTS", "discovery_port_scan_max_ports", "network", "1024", "Ports maximum par scan", "Nombre maximal de ports qu'un scan de ports peut cibler (1 à 4096).", false, validatePortScanMaxPorts),
@@ -313,6 +322,14 @@ func validatePositiveFloat(val string) error {
 	f, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
 	if err != nil || f <= 0 {
 		return fmt.Errorf("positive number expected, got '%s'", val)
+	}
+	return nil
+}
+
+func validateNonNegativeInt(val string) error {
+	i, err := strconv.Atoi(strings.TrimSpace(val))
+	if err != nil || i < 0 {
+		return fmt.Errorf("non-negative integer expected, got '%s'", val)
 	}
 	return nil
 }

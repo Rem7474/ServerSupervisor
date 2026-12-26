@@ -10,22 +10,30 @@ import (
 
 // ListNodes returns all nodes, optionally filtered by ?connection_id.
 func (h *ProxmoxHandler) ListNodes(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	nodes, err := h.svc.ListNodes(c.Request.Context(), c.Query("connection_id"))
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, nodes)
+	c.JSON(http.StatusOK, scope.ProxmoxNodes(nodes))
 }
 
 // GetNode returns a single node.
 func (h *ProxmoxHandler) GetNode(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	node, err := h.svc.GetNode(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		renderProxmoxErr(c, err, true) // localized CodeNodeNotFound on 404
 		return
 	}
-	c.JSON(http.StatusOK, node)
+	c.JSON(http.StatusOK, scope.ProxmoxNode(*node))
 }
 
 // GetNodeMetricsSummary returns time-bucketed avg CPU%/RAM% across all Proxmox nodes.
@@ -41,32 +49,44 @@ func (h *ProxmoxHandler) GetNodeMetricsSummary(c *gin.Context) {
 
 // GetNodeCPUTemperatureHistory returns the source host's CPU temperature history.
 func (h *ProxmoxHandler) GetNodeCPUTemperatureHistory(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	history, err := h.svc.NodeCPUTemperatureHistory(c.Request.Context(), c.Param("id"), proxmoxHours(c))
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, history)
+	c.JSON(http.StatusOK, scope.SensorHistory(history))
 }
 
 // GetNodeFanRPMHistory returns the source host's fan RPM history.
 func (h *ProxmoxHandler) GetNodeFanRPMHistory(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	history, err := h.svc.NodeFanRPMHistory(c.Request.Context(), c.Param("id"), proxmoxHours(c))
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, history)
+	c.JSON(http.StatusOK, scope.SensorHistory(history))
 }
 
 // ListNodeSensorSourceCandidates returns candidate hosts for node sensors.
 func (h *ProxmoxHandler) ListNodeSensorSourceCandidates(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	hosts, err := h.svc.NodeSensorSourceCandidates(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, hosts)
+	c.JSON(http.StatusOK, scope.Hosts(hosts))
 }
 
 // UpdateNodeSensorSource sets or clears a shared source host for node sensors.

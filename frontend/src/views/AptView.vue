@@ -16,8 +16,9 @@
           {{ t('apt.pageTitle') }}
         </h1>
         <router-link
+          v-if="can('commands.read')"
           to="/audit?module=apt"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
         >
           <IconList
             :size="16"
@@ -205,6 +206,7 @@ import AptHostCard from '../components/apt/AptHostCard.vue'
 import AptScheduleModal from '../components/apt/AptScheduleModal.vue'
 import { useApt } from '../composables/useApt'
 import { addToast } from '../composables/useGlobalToast'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 

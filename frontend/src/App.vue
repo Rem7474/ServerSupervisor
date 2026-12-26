@@ -265,7 +265,12 @@
         >
           <div class="container-xl">
             <ErrorBoundary>
-              <router-view />
+              <router-view v-slot="{ Component }">
+                <component
+                  :is="Component"
+                  :key="entityKey"
+                />
+              </router-view>
             </ErrorBoundary>
           </div>
         </main>
@@ -290,6 +295,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from './stores/auth'
+import { can } from './shared/auth'
 import { useHostsStore } from './stores/hosts'
 import { useRouter, useRoute } from 'vue-router'
 import ConfirmDialog from './components/ConfirmDialog.vue'
@@ -312,7 +318,16 @@ const hostsStore = useHostsStore()
 const router = useRouter()
 const route = useRoute()
 // Pages such as the public status page render without the app shell.
-const isStandalone = computed(() => route.meta.standalone === true)
+// Until the first navigation resolves, `route` carries no meta: read it from the
+// address, or the shell would mount (and call private endpoints) for a moment.
+const isStandalone = computed(() => {
+  const current = route.matched.length > 0 ? route : router.resolve(window.location.pathname)
+  return current.meta.standalone === true
+})
+
+// Moving from one entity to another of the same type rebuilds the page: detail
+// pages read their id once. Query changes (tabs, filters) keep it mounted.
+const entityKey = computed(() => Object.values(route.params).flat().join('/'))
 
 const { isOpen: paletteOpen, toggle: paletteToggle } = useCommandPalette()
 const navbarOpen = ref(false)
@@ -337,7 +352,7 @@ const hostsDownCount = computed(() => {
 // state (and its own auth-gated poll/watch — see that composable) rather
 // than fetching independently, so this badge and DashboardView's "Attention
 // requise" card can no longer disagree about the count.
-const { items: attentionItems } = useAttentionCenter()
+const { items: attentionItems } = useAttentionCenter({ enabled: () => !isStandalone.value })
 const suggestedProxmoxLinksCount = computed(
   () => attentionItems.value.find((i) => i.key === 'proxmox-links')?.count ?? 0
 )
@@ -371,12 +386,17 @@ function handlePageShow(event: PageTransitionEvent): void {
   }
 }
 
-const sidebarNav = computed(() => visibleSidebarNav(auth, t))
+const sidebarNav = computed(() => visibleSidebarNav(can, t))
+
+function isPathPrefix(base: string, path: string): boolean {
+  return path === base || path.startsWith(base + '/')
+}
 
 function isItemActive(to: string): boolean {
-  if (to === '/') return route.path === '/'
+  // Landing pages that parent other entries' paths match exactly, or they would stay lit on every child page.
+  if (to === '/' || to === '/security') return route.path === to
   const qIndex = to.indexOf('?')
-  if (qIndex === -1) return route.path.startsWith(to)
+  if (qIndex === -1) return isPathPrefix(to, route.path)
 
   const targetPath = to.slice(0, qIndex)
   if (route.path !== targetPath) return false
@@ -399,8 +419,9 @@ async function handleLogout(): Promise<void> {
   // Remove push subscription before clearing auth token so the DELETE /push/subscribe call succeeds
   if ('serviceWorker' in navigator && 'PushManager' in window) {
     try {
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.getSubscription()
+      // Not `ready`: without a worker (untrusted certificate) it never settles.
+      const reg = await navigator.serviceWorker.getRegistration()
+      const sub = await reg?.pushManager.getSubscription()
       if (sub) {
         await apiClient.unsubscribePush(sub.endpoint).catch(() => {})
         await sub.unsubscribe()
@@ -416,8 +437,9 @@ async function handleLogout(): Promise<void> {
   } catch {
     // Server might be unreachable; we still purge local state.
   }
-  auth.logout()
-  router.push('/login')
+  await auth.logout()
+  // A full load: what the stores and the cache hold belongs to this account.
+  window.location.assign('/login')
 }
 
 function toggleUserMenu(): void {
@@ -638,13 +660,14 @@ onUnmounted(() => {
   --tblr-btn-active-color: var(--ss-text-strong);
   min-height: 36px;
   height: 36px;
-  padding: 0 0.625rem 0 0.375rem;
+  padding: 0 0.625rem 0 0.5rem;
   font-size: 0.875rem;
 }
 
-.topbar-user-avatar {
+.btn.topbar-user-btn .topbar-user-avatar {
   width: 24px;
   height: 24px;
+  margin: 0;
   font-size: 0.6875rem;
   line-height: 24px;
 }
@@ -654,12 +677,16 @@ onUnmounted(() => {
   line-height: 1;
 }
 
-.topbar-user-chevron {
+.btn.topbar-user-btn .topbar-user-chevron {
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  margin: 0;
   color: var(--ss-text-muted-on-dark);
   transition: transform 0.15s ease;
 }
 
-.topbar-user-chevron.is-open {
+.btn.topbar-user-btn .topbar-user-chevron.is-open {
   transform: rotate(180deg);
 }
 

@@ -58,3 +58,23 @@ func TestAlertRuleValidate_TargetErrorCodes(t *testing.T) {
 		})
 	}
 }
+
+func TestProxmoxScopeValidate_FirewallMetricsGlobalOrConnectionOnly(t *testing.T) {
+	for _, metric := range []string{"pve_firewall_findings_open", "pve_firewall_max_severity"} {
+		if !IsProxmoxMetric(metric) {
+			t.Fatalf("%s must be a Proxmox metric", metric)
+		}
+		for _, mode := range []string{"node", "storage", "guest", "disk"} {
+			ps := &ProxmoxMetricScope{ScopeMode: mode, NodeID: "n", StorageID: "s", GuestID: "g", DiskID: "d"}
+			if err := ps.Validate(metric); err == nil {
+				t.Errorf("%s with scope %s must be refused", metric, mode)
+			}
+		}
+		if err := (&ProxmoxMetricScope{ScopeMode: "global"}).Validate(metric); err != nil {
+			t.Errorf("%s global: %v", metric, err)
+		}
+		if err := (&ProxmoxMetricScope{ScopeMode: "connection", ConnectionID: "c"}).Validate(metric); err != nil {
+			t.Errorf("%s connection: %v", metric, err)
+		}
+	}
+}

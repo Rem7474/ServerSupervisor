@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { getApiErrorMessage } from '../api/client'
 import { useProxmoxGuestActions, type GuestPowerAction } from './useProxmoxGuestActions'
+import { useConfirmDialog } from './useConfirmDialog'
 import type { ProxmoxBackupJob, ProxmoxBackupRun, ProxmoxNode, ProxmoxGuest, ProxmoxTask } from '../types/proxmox'
-import { getApexChartPalette } from '../utils/apexChartTheme'
+import { getApexChartPalette, resolveApexChartColor } from '../utils/apexChartTheme'
 import type { RRDChartSeries } from '../components/proxmox/RRDChartCard.vue'
 
 interface RRDPoint { x: number; y: number }
@@ -46,7 +47,11 @@ export function useProxmoxNode() {
   const { t } = useI18n()
   const route = useRoute()
   const router = useRouter()
+  // Read once: an action confirmed or polled after leaving the page must keep
+  // targeting the node it was started from.
+  const nodeId = String(route.params.id)
   const guestActions = useProxmoxGuestActions()
+  const dialog = useConfirmDialog()
   const node = ref<ProxmoxNode | null>(null)
   const loading = ref(true)
   const error = ref('')
@@ -129,7 +134,7 @@ export function useProxmoxNode() {
     if (guestNetworksLoading.value || Object.keys(guestNetworks.value).length > 0) return
     guestNetworksLoading.value = true
     try {
-      const res = await api.getProxmoxNodeGuestNetworks(String(route.params.id))
+      const res = await api.getProxmoxNodeGuestNetworks(nodeId)
       guestNetworks.value = res.data ?? {}
     } catch { /* non-bloquant */ }
     finally { guestNetworksLoading.value = false }
@@ -144,7 +149,7 @@ export function useProxmoxNode() {
     if (guestExposureLoading.value || Object.keys(guestExposure.value).length > 0) return
     guestExposureLoading.value = true
     try {
-      const res = await api.getProxmoxNodeGuestExposure(String(route.params.id))
+      const res = await api.getProxmoxNodeGuestExposure(nodeId)
       guestExposure.value = res.data ?? {}
     } catch { /* non-bloquant */ }
     finally { guestExposureLoading.value = false }
@@ -180,7 +185,7 @@ export function useProxmoxNode() {
   // "did this one guest's status change".
   async function refreshGuests(): Promise<void> {
     try {
-      const res = await api.getProxmoxNode(String(route.params.id))
+      const res = await api.getProxmoxNode(nodeId)
       if (node.value) node.value.guests = res.data?.guests ?? node.value.guests
     } catch {
       // best-effort; the next manual/periodic refresh will retry
@@ -198,11 +203,11 @@ export function useProxmoxNode() {
     error.value = ''
     try {
       const requestedTab = String(route.query.tab || '')
-      const validTabs = ['vms', 'lxc', 'storage', 'disks', 'tasks', 'backups', 'updates', 'services', 'security']
+      const validTabs = ['vms', 'lxc', 'storage', 'disks', 'tasks', 'backups', 'updates', 'services', 'security', 'firewall']
       if (validTabs.includes(requestedTab)) {
         tab.value = requestedTab
       }
-      const res = await api.getProxmoxNode(String(route.params.id))
+      const res = await api.getProxmoxNode(nodeId)
       node.value = res.data
       sensorSourceHostId.value = node.value?.cpu_temp_source_host_id || node.value?.fan_rpm_source_host_id || ''
       await loadSensorSourceCandidates()
@@ -239,7 +244,7 @@ export function useProxmoxNode() {
         return
       }
 
-      const res = await api.getProxmoxNodeCpuTempHistory(String(route.params.id), hours)
+      const res = await api.getProxmoxNodeCpuTempHistory(nodeId, hours)
       const points = (Array.isArray(res.data) ? res.data : []).filter((p: TempPoint) => Number(p?.cpu_temperature) > 0)
       if (!points.length) {
         return
@@ -247,7 +252,7 @@ export function useProxmoxNode() {
 
       const data: RRDPoint[] = points.map((p: TempPoint) => ({ x: new Date(p.timestamp).getTime(), y: Number(p.cpu_temperature) }))
       nodeCpuTempCurrent.value = data[data.length - 1]?.y || 0
-      nodeTempChart.value = [{ name: t('proxmox.temperatureSeriesLabel'), data, color: cssVar('--tblr-red') }]
+      nodeTempChart.value = [{ name: t('proxmox.temperatureSeriesLabel'), data, color: resolveApexChartColor('--tblr-red', '#d63939') }]
     } catch (e: unknown) {
       nodeTempError.value = getApiErrorMessage(e, t('proxmox.loadCpuTempError'))
     } finally {
@@ -267,7 +272,7 @@ export function useProxmoxNode() {
         return
       }
 
-      const res = await api.getProxmoxNodeFanRPMHistory(String(route.params.id), hours)
+      const res = await api.getProxmoxNodeFanRPMHistory(nodeId, hours)
       const points = (Array.isArray(res.data) ? res.data : []).filter((p: TempPoint) => Number(p?.fan_rpm) > 0)
       if (!points.length) {
         return
@@ -275,7 +280,7 @@ export function useProxmoxNode() {
 
       const data: RRDPoint[] = points.map((p: TempPoint) => ({ x: new Date(p.timestamp).getTime(), y: Number(p.fan_rpm) }))
       nodeFanRPMCurrent.value = data[data.length - 1]?.y || 0
-      nodeFanChart.value = [{ name: 'RPM', data, color: cssVar('--tblr-azure') }]
+      nodeFanChart.value = [{ name: 'RPM', data, color: resolveApexChartColor('--tblr-azure', '#4299e1') }]
     } catch (e: unknown) {
       nodeFanError.value = getApiErrorMessage(e, t('proxmox.loadFanRpmError'))
     } finally {
@@ -286,7 +291,7 @@ export function useProxmoxNode() {
   async function loadSensorSourceCandidates(): Promise<void> {
     sensorSourceLoading.value = true
     try {
-      const res = await api.getProxmoxNodeSensorSourceCandidates(String(route.params.id))
+      const res = await api.getProxmoxNodeSensorSourceCandidates(nodeId)
       sensorSourceCandidates.value = Array.isArray(res.data) ? res.data : []
     } catch {
       sensorSourceCandidates.value = []
@@ -300,7 +305,7 @@ export function useProxmoxNode() {
     sensorSourceMsg.value = ''
     try {
       const target = sensorSourceHostId.value || null
-      const res = await api.setProxmoxNodeSensorSource(String(route.params.id), target)
+      const res = await api.setProxmoxNodeSensorSource(nodeId, target)
       if (node.value) {
         node.value.cpu_temp_source_host_id = res.data?.cpu_temp_source_host_id || ''
         node.value.cpu_temp_source_host_name = res.data?.cpu_temp_source_host_name || ''
@@ -329,7 +334,7 @@ export function useProxmoxNode() {
     rrdLoading.value = true
     rrdError.value = ''
     try {
-      const res = await api.getProxmoxNodeRRD(String(route.params.id), timeframe)
+      const res = await api.getProxmoxNodeRRD(nodeId, timeframe)
       buildRRDCharts(res.data ?? [])
     } catch (e: unknown) {
       rrdError.value = getApiErrorMessage(e, t('proxmox.loadMetricsError'))
@@ -340,10 +345,6 @@ export function useProxmoxNode() {
     } finally {
       rrdLoading.value = false
     }
-  }
-
-  function cssVar(name: string): string {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   }
 
   function buildRRDCharts(points: NodeRRDPoint[]): void {
@@ -363,7 +364,7 @@ export function useProxmoxNode() {
     const iowaitData: RRDPoint[] = points
       .filter((p) => p.iowait != null)
       .map((p) => ({ x: p.time * 1000, y: (p.iowait as number) * 100 }))
-    rrdIowaitChart.value = iowaitData.length ? [{ name: 'IO Wait', data: iowaitData, color: cssVar('--tblr-yellow') }] : null
+    rrdIowaitChart.value = iowaitData.length ? [{ name: 'IO Wait', data: iowaitData, color: palette.disk }] : null
 
     const rxData: RRDPoint[] = points
       .filter((p) => p.netin != null)
@@ -372,8 +373,8 @@ export function useProxmoxNode() {
       .filter((p) => p.netout != null)
       .map((p) => ({ x: p.time * 1000, y: p.netout as number }))
     rrdNetChart.value = (rxData.length || txData.length) ? [
-      { name: t('proxmox.netInLabel'), data: rxData, color: cssVar('--tblr-indigo') },
-      { name: t('proxmox.netOutLabel'), data: txData, color: cssVar('--tblr-pink') },
+      { name: t('proxmox.netInLabel'), data: rxData, color: resolveApexChartColor('--tblr-indigo', '#4263eb') },
+      { name: t('proxmox.netOutLabel'), data: txData, color: resolveApexChartColor('--tblr-pink', '#d6336c') },
     ] : null
   }
 
@@ -381,7 +382,7 @@ export function useProxmoxNode() {
     liveStatusLoading.value = true
     liveStatusError.value = ''
     try {
-      const res = await api.getProxmoxNodeStatus(String(route.params.id))
+      const res = await api.getProxmoxNodeStatus(nodeId)
       liveStatus.value = res.data
       lastUpdatedAt.value = new Date()
     } catch (e: unknown) {
@@ -437,7 +438,7 @@ export function useProxmoxNode() {
       pollResolve = resolve
       const poll = async (): Promise<void> => {
         try {
-          const res = await api.getProxmoxTaskLog(String(route.params.id), upid)
+          const res = await api.getProxmoxTaskLog(nodeId, upid)
           const log = res.data
           // The server reports PVE's own task state. Inferring it from a
           // "TASK OK"/"TASK ERROR" marker in the log does not work: PVE
@@ -470,7 +471,7 @@ export function useProxmoxNode() {
     aptRefreshing.value = true
     aptRefreshMsg.value = ''
     try {
-      const res = await api.refreshProxmoxNodeApt(String(route.params.id))
+      const res = await api.refreshProxmoxNodeApt(nodeId)
       const upid = res.data?.upid
       aptRefreshMsg.value = upid ? t('proxmox.taskLaunchedLogsMessage') : (res.data?.message || t('proxmox.taskLaunchedMessage'))
       aptRefreshOk.value = true
@@ -489,7 +490,7 @@ export function useProxmoxNode() {
     servicesLoading.value = true
     servicesError.value = ''
     try {
-      const res = await api.getProxmoxNodeServices(String(route.params.id))
+      const res = await api.getProxmoxNodeServices(nodeId)
       services.value = res.data ?? []
     } catch (e: unknown) {
       servicesError.value = getApiErrorMessage(e, t('proxmox.loadServicesError'))
@@ -518,10 +519,23 @@ export function useProxmoxNode() {
   }
 
   async function svcAction(name: string, action: string): Promise<void> {
+    if (action !== 'start') {
+      const titles: Record<string, string> = {
+        stop: t('proxmox.stopAriaLabel'),
+        restart: t('proxmox.restartAriaLabel'),
+        reload: t('proxmox.reloadAriaLabel'),
+      }
+      const ok = await dialog.confirm({
+        title: titles[action] ?? action,
+        message: t('proxmox.serviceActionConfirmMessage', { action, name, node: node.value?.node_name ?? nodeId }),
+        variant: action === 'stop' ? 'danger' : 'warning',
+      })
+      if (!ok) return
+    }
     svcActionMsg.value = ''
     svcActionLoading.value[name] = action
     try {
-      const res = await api.proxmoxNodeServiceAction(String(route.params.id), name, action)
+      const res = await api.proxmoxNodeServiceAction(nodeId, name, action)
       const upid = res.data?.upid
       svcActionMsg.value = upid
         ? t('proxmox.serviceActionLaunchedLogsMessage', { action, name })
@@ -566,7 +580,7 @@ export function useProxmoxNode() {
     m.loading = true
     m.error = ''
     try {
-      const res = await api.migrateProxmoxGuest(String(route.params.id), m.guest.vmid, {
+      const res = await api.migrateProxmoxGuest(nodeId, m.guest.vmid, {
         target: m.target,
         guest_type: m.guestType,
         online: m.online,

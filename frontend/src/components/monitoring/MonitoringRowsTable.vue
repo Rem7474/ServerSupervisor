@@ -151,7 +151,7 @@
                 <button
                   v-if="isAdmin"
                   type="button"
-                  class="btn btn-sm btn-outline-secondary"
+                  class="btn btn-sm"
                   :disabled="checkingProbeId === row.probe?.id || checkingCertId === row.cert?.id"
                   @click="emit('check', row)"
                 >

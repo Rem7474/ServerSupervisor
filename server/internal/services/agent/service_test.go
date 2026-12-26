@@ -138,7 +138,7 @@ func (f *fakeRepo) GetMetricsAggregatesByType(_ context.Context, _ string, _ int
 	f.aggType = agg
 	return nil, nil
 }
-func (f *fakeRepo) GetMetricsSummary(context.Context, int, int) ([]models.SystemMetricsSummary, error) {
+func (f *fakeRepo) GetMetricsSummary(context.Context, []string, int, int) ([]models.SystemMetricsSummary, error) {
 	return nil, nil
 }
 func (f *fakeRepo) CreateAuditLog(_ context.Context, _, action, _, _, _, _ string) (int64, error) {

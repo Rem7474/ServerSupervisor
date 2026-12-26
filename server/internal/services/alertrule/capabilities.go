@@ -7,12 +7,36 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 )
 
 // ===== static metric catalogs =====
 
 // AgentCapabilities returns the agent (per-host) metric catalog.
-func (s *Service) AgentCapabilities() []models.AlertMetricCapability {
+func (s *Service) AgentCapabilities(ctx context.Context) []models.AlertMetricCapability {
+	return append(agentMetrics(), s.logDetectionMetrics(ctx)...)
+}
+
+// logDetectionMetrics offers one "matches in window" metric per enabled log
+// detection rule.
+func (s *Service) logDetectionMetrics(ctx context.Context) []models.AlertMetricCapability {
+	if s.engine.LogDetectionRules == nil {
+		return nil
+	}
+	out := []models.AlertMetricCapability{{
+		Metric: logdetect.SilenceMetric, Label: "Logs — hôte silencieux", Unit: "s", Icon: "\U0001f910",
+		BadgeClass: "bg-purple-lt text-purple", SupportsThreshold: true, SupportsHostFilter: true,
+	}}
+	for _, r := range s.engine.LogDetectionRules(ctx) {
+		out = append(out, models.AlertMetricCapability{
+			Metric: logdetect.MetricPrefix + r.Key, Label: "Logs — " + r.Name, Unit: "", Icon: "\U0001f4dc",
+			BadgeClass: "bg-purple-lt text-purple", SupportsThreshold: true, SupportsHostFilter: true,
+		})
+	}
+	return out
+}
+
+func agentMetrics() []models.AlertMetricCapability {
 	return []models.AlertMetricCapability{
 		{Metric: "cpu", Label: "CPU", Unit: "%", Icon: "⚡", BadgeClass: "bg-red-lt text-red", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: true},
 		{Metric: "cpu_temperature", Label: "Temp. CPU", Unit: "°C", Icon: "\U0001f321", BadgeClass: "bg-orange-lt text-orange", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: true},
@@ -25,6 +49,8 @@ func (s *Service) AgentCapabilities() []models.AlertMetricCapability {
 		{Metric: "disk_smart_status", Label: "SMART disque", Unit: "", Icon: "\U0001f6e1", BadgeClass: "bg-yellow-lt text-yellow", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
 		{Metric: "disk_temperature", Label: "Temp. disque", Unit: "°C", Icon: "\U0001f321", BadgeClass: "bg-orange-lt text-orange", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: true},
 		{Metric: "restic_backup_age_hours", Label: "Ancienneté backup Restic", Unit: "h", Icon: "\U0001f4be", BadgeClass: "bg-lime-lt text-lime", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
+		{Metric: "exposure_max_severity", Label: "Exposition réseau — gravité max", Unit: "", Icon: "\U0001f6e1", BadgeClass: "bg-red-lt text-red", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
+		{Metric: "exposure_new_listener", Label: "Exposition réseau — nouveaux ports ouverts", Unit: "", Icon: "\U0001f50c", BadgeClass: "bg-yellow-lt text-yellow", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
 		{Metric: "restic_repo_size_bytes", Label: "Taille dépôt Restic", Unit: " o", Icon: "\U0001f5c4", BadgeClass: "bg-lime-lt text-lime", SupportsThreshold: true, SupportsDuration: false, SupportsHostFilter: true},
 	}
 }
@@ -41,6 +67,8 @@ func proxmoxMetrics() []models.AlertMetricCapability {
 		{Metric: "proxmox_guest_memory_percent", Label: "RAM VM/LXC Proxmox", Unit: "%", Icon: "\U0001f4ca", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
 		{Metric: "proxmox_node_pending_updates", Label: "Paquets APT en attente", Unit: "", Icon: "\U0001f504", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
 		{Metric: "proxmox_recent_failed_tasks_24h", Label: "Tâches Proxmox échouées (24h)", Unit: "", Icon: "\U0001f552", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
+		{Metric: "pve_firewall_findings_open", Label: "Pare-feu Proxmox — constats ouverts", Unit: "", Icon: "\U0001f6e1", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
+		{Metric: "pve_firewall_max_severity", Label: "Pare-feu Proxmox — gravité max", Unit: "", Icon: "\U0001f6e1", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
 		{Metric: "proxmox_auth_failures_recent", Label: "Echecs auth Proxmox (logs)", Unit: "", Icon: "\U0001f512", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
 		{Metric: "proxmox_disk_failed_count", Label: "Disques physiques en échec", Unit: "", Icon: "\U0001f4a5", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
 		{Metric: "proxmox_disk_min_wearout_percent", Label: "Usure disque min", Unit: "%", Icon: "\U0001f6e0", BadgeClass: "bg-cyan-lt text-cyan", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},
@@ -122,7 +150,7 @@ func (s *Service) HostMetrics(ctx context.Context, hostID string) (models.AlertH
 	return models.AlertHostCapabilities{
 		HostID:   host.ID,
 		HostName: host.Name,
-		Metrics:  filterMetricsByCollectors(s.AgentCapabilities(), host.Collectors),
+		Metrics:  filterMetricsByCollectors(s.AgentCapabilities(ctx), host.Collectors),
 	}, nil
 }
 
@@ -143,7 +171,7 @@ func filterMetricsByCollectors(all []models.AlertMetricCapability, collectors ma
 	}
 	var filtered []models.AlertMetricCapability
 	for _, metric := range all {
-		if alwaysAvailable[metric.Metric] {
+		if _, isLog := logdetect.MetricKey(metric.Metric); isLog || metric.Metric == logdetect.SilenceMetric || alwaysAvailable[metric.Metric] {
 			filtered = append(filtered, metric)
 			continue
 		}

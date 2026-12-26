@@ -444,6 +444,21 @@ export const AlertTargetGroup = "group";
  * Agent rule target types — see AlertRule.TargetType.
  */
 export const AlertTargetTag = "tag";
+/**
+ * LogDetectionRule is a LogsQL filter counted per host over a trailing
+ * window. Alert rules consume it through the metric "log_detection:<Key>".
+ */
+export interface LogDetectionRule {
+  key: string;
+  name: string;
+  description: string;
+  query: string;
+  window_seconds: number /* int */;
+  enabled: boolean;
+  builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
 
 //////////
 // source: apikey.go
@@ -573,6 +588,15 @@ export interface MFARequirement {
 export const RoleAdmin = "admin"; // Full access
 export const RoleOperator = "operator"; // Can launch APT commands + read all
 export const RoleViewer = "viewer"; // Read-only
+/**
+ * AccountAccess is what the interface may show to the signed-in account. The
+ * actions are listed in internal/authz; every route still enforces its rights.
+ */
+export interface AccountAccess {
+  actions: string[]; // Granted whatever the host
+  restricted: boolean; // Limited to the hosts below
+  hosts: { [key: string]: string[]}; // Visible hosts and the actions granted on each, when restricted
+}
 
 //////////
 // source: backup.go
@@ -1127,6 +1151,140 @@ export interface UnattendedUpgradesConfigureRequest {
 }
 
 //////////
+// source: exposure.go
+
+/**
+ * ExposureReport mirrors agent/internal/collector.ExposureReport: the host's
+ * passive network-attack-surface snapshot (listening sockets, Docker daemon
+ * TCP exposure, effective sshd policy). The agent only reports facts; findings
+ * are derived server-side (internal/services/exposure). Distinct from
+ * HostExposure (host_exposure.go), which correlates NPM domains to a host.
+ */
+export interface ExposureReport {
+  listeners: HostListener[];
+  truncated?: boolean;
+  docker_daemon?: DockerDaemonExposure;
+  sshd?: SSHDExposure;
+  host_firewall?: HostFirewall;
+  collected_at: string;
+}
+/**
+ * HostListener is one listening socket. Scope is loopback | any | specific.
+ */
+export interface HostListener {
+  proto: string; // tcp | udp
+  bind_ip: string;
+  port: number /* int */;
+  pid?: number /* int */;
+  process?: string;
+  scope: string;
+  /**
+   * FirstSeen/LastSeen are server-side (never sent by the agent): when this
+   * socket was first observed / last confirmed open.
+   */
+  first_seen?: string;
+  last_seen?: string;
+}
+/**
+ * DockerDaemonExposure describes how dockerd listens beyond its unix socket.
+ */
+export interface DockerDaemonExposure {
+  tcp_hosts: string[];
+  tls_verify: boolean;
+  version?: string; // engine version reported by the daemon
+}
+/**
+ * HostFirewall summarises the input filtering of the host itself (nftables or
+ * iptables): default policy and rule count, without evaluating the rules.
+ */
+export interface HostFirewall {
+  backend: string; // nftables | iptables
+  input_policy: string; // drop | accept
+  input_rules: number /* int */;
+}
+/**
+ * SSHDExposure is the effective sshd policy reported by `sshd -T`.
+ */
+export interface SSHDExposure {
+  password_auth: boolean;
+  permit_root_login: string;
+  x11_forwarding: boolean;
+  allow_tcp_forwarding: string;
+}
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityCritical = "critical";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityHigh = "high";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityMedium = "medium";
+/**
+ * Exposure finding severities, most to least severe.
+ */
+export const ExposureSeverityLow = "low";
+/**
+ * ExposureFinding is one derived posture issue on a host (see
+ * internal/services/exposure for the rule catalog). Subject disambiguates
+ * several findings of the same rule on one host (e.g. "tcp/5432").
+ */
+export interface ExposureFinding {
+  id: number /* int64 */;
+  host_id: string;
+  host_name?: string;
+  rule_key: string;
+  subject: string;
+  severity: string;
+  evidence: any;
+  first_seen: string;
+  last_seen: string;
+  resolved_at?: string;
+  acknowledged_by?: string;
+  acknowledged_at?: string;
+  ack_reason?: string;
+}
+/**
+ * ExposureFindingFilter narrows ListExposureFindings. HostIDs nil = every host.
+ */
+export interface ExposureFindingFilter {
+  HostIDs: string[];
+  HostID: string;
+  Severity: string; // exact severity, "" = any
+  Status: string; // open (default) | resolved | all
+}
+/**
+ * ExposureAckRequest is the body of the acknowledge endpoint; Reason is mandatory.
+ */
+export interface ExposureAckRequest {
+  reason: string;
+}
+/**
+ * ExposureSummary counts open, unacknowledged findings by severity.
+ */
+export interface ExposureSummary {
+  critical: number /* int */;
+  high: number /* int */;
+  medium: number /* int */;
+  low: number /* int */;
+}
+/**
+ * HostExposureSurface is the per-host posture read by the host "Exposition"
+ * tab: current listeners plus the non-listener state of the last report.
+ */
+export interface HostExposureSurface {
+  listeners: HostListener[];
+  truncated: boolean;
+  docker_daemon?: DockerDaemonExposure;
+  sshd?: SSHDExposure;
+  host_firewall?: HostFirewall;
+  collected_at?: string;
+}
+
+//////////
 // source: host.go
 
 /**
@@ -1357,6 +1515,323 @@ export interface HostGroupRequest {
   match_mode: string;
   tags: string[];
   os_contains: string;
+}
+
+//////////
+// source: inventory.go
+
+/**
+ * Kinds of inventory target.
+ */
+export const InventoryTargetHost = "host";
+/**
+ * Kinds of inventory target.
+ */
+export const InventoryTargetStandalone = "standalone";
+/**
+ * Kinds of inventory target.
+ */
+export const InventoryTargetProxmox = "proxmox_node";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionOS = "os";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionKernel = "kernel";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionReboot = "reboot";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionSecurityUpdates = "security_updates";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionPackages = "packages";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionDocker = "docker";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionContainers = "containers";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionApps = "apps";
+/**
+ * State of a section reading.
+ */
+export const InventoryOK = "ok";
+/**
+ * State of a section reading.
+ */
+export const InventoryUnknown = "unknown";
+/**
+ * State of a section reading.
+ */
+export const InventoryNotApplicable = "not_applicable";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindOS = "os";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindKernel = "kernel";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindPackage = "package";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindSecurityUpdate = "security_update";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindRuntime = "runtime";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindContainer = "container";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindApp = "app";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusCurrent = "current";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusIncomplete = "incomplete";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusStale = "stale";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusSilent = "silent";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusNever = "never";
+/**
+ * InventoryReport is the body of POST /api/agent/inventory. Contract pinned by
+ * protocol/agent_inventory.golden.json.
+ */
+export interface InventoryReport {
+  schema: number /* int */;
+  agent_version: string;
+  sections: InventorySectionReport[];
+}
+/**
+ * InventorySectionReport is one section as read by the agent.
+ */
+export interface InventorySectionReport {
+  name: string;
+  status: string;
+  reason?: string;
+  source: string;
+  collected_at: string;
+  details: InventorySectionDetails;
+  components?: InventoryComponentReport[];
+}
+/**
+ * InventorySectionDetails holds the facts of a section that are not versions.
+ */
+export interface InventorySectionDetails {
+  reboot_required?: boolean;
+  reboot_packages?: string[];
+  /**
+   * ListsUpdatedAt is when the package lists were last refreshed: the pending
+   * updates are only as fresh as they are.
+   */
+  lists_updated_at?: string;
+  /**
+   * SharedKernel is set in a container, whose kernel is its host's.
+   */
+  shared_kernel?: boolean;
+}
+/**
+ * InventoryComponentReport is one installed thing. An empty Version means
+ * unknown and comes with UnknownReason.
+ */
+export interface InventoryComponentReport {
+  kind: string;
+  scope?: string; // container name for an app
+  name: string;
+  arch?: string;
+  version?: string;
+  unknown_reason?: string;
+  installed_version?: string;
+  image?: string;
+  tag?: string;
+  digest?: string;
+}
+/**
+ * InventoryComponent is a stored component. Version is nil when it is unknown;
+ * LastKnownVersion then says what it was, and LastKnownAt when.
+ */
+export interface InventoryComponent {
+  id: number /* int64 */;
+  target_id: string;
+  target_name?: string;
+  section: string;
+  kind: string;
+  scope?: string;
+  name: string;
+  arch?: string;
+  version?: string;
+  unknown_reason?: string;
+  installed_version?: string;
+  image?: string;
+  tag?: string;
+  digest?: string;
+  last_known_version?: string;
+  last_known_at?: string;
+  source: string;
+  collected_at: string;
+  first_seen_at: string;
+  changed_at: string;
+}
+/**
+ * InventorySection is the stored state of a section.
+ */
+export interface InventorySection {
+  name: string;
+  status: string;
+  reason?: string;
+  source: string;
+  details: InventorySectionDetails;
+  collected_at: string;
+  received_at: string;
+  last_ok_at?: string;
+  components: number /* int */;
+  unknown: number /* int */;
+}
+/**
+ * InventoryIssue says why a target is not "current": a section, or a component
+ * of it, that could not be read or is too old.
+ */
+export interface InventoryIssue {
+  section: string;
+  name?: string;
+  problem: string; // unknown | stale | missing
+  reason?: string;
+}
+/**
+ * InventoryTarget is the overview of one target.
+ */
+export interface InventoryTarget {
+  id: string;
+  kind: string;
+  name: string;
+  status: string;
+  issues: InventoryIssue[];
+  os?: string;
+  kernel?: string;
+  shared_kernel: boolean;
+  reboot_required?: boolean;
+  security_updates?: number /* int */;
+  packages: number /* int */;
+  containers: number /* int */;
+  agent_version?: string;
+  collected_at?: string; // oldest section
+  last_contact_at?: string;
+  sections?: InventorySection[];
+}
+/**
+ * InventoryChange is one recorded difference between two readings.
+ */
+export interface InventoryChange {
+  id: number /* int64 */;
+  target_id: string;
+  target_name: string;
+  change: string; // added | removed | updated | unknown | known
+  kind: string;
+  scope?: string;
+  name: string;
+  old_version?: string;
+  new_version?: string;
+  old_tag?: string;
+  new_tag?: string;
+  old_digest?: string;
+  new_digest?: string;
+  reason?: string;
+  detected_at: string;
+}
+/**
+ * InventoryAgent is the enrolment state of a target that receives pushes.
+ */
+export interface InventoryAgent {
+  target_id: string;
+  kind: string;
+  name: string;
+  agent_version?: string;
+  token_prefix?: string; // empty = no active token
+  token_created_at?: string;
+  last_used_at?: string;
+  last_used_ip?: string;
+  enroll_blocked: boolean;
+}
+/**
+ * InventoryAgentCreate registers a machine whose agent only sends its inventory.
+ */
+export interface InventoryAgentCreate {
+  name: string;
+}
+/**
+ * InventoryTokenCreated carries a new token, shown once.
+ */
+export interface InventoryTokenCreated {
+  target_id: string;
+  token: string;
+}
+/**
+ * InventoryPage is one page of components. NextCursor is empty on the last one.
+ */
+export interface InventoryPage {
+  items: InventoryComponent[];
+  next_cursor?: string;
+}
+/**
+ * InventoryChangePage is one page of changes, newest first.
+ */
+export interface InventoryChangePage {
+  items: InventoryChange[];
+  next_cursor?: string;
+}
+/**
+ * InventoryUncovered names a target where the absence of a component cannot be
+ * asserted, because the sections that would list it are missing or unreadable.
+ */
+export interface InventoryUncovered {
+  target_id: string;
+  name: string;
+  status: string;
+  reason: string;
+}
+/**
+ * InventorySearchResult separates "not found" from "not read".
+ */
+export interface InventorySearchResult {
+  items: InventoryComponent[];
+  next_cursor?: string;
+  uncovered: InventoryUncovered[];
 }
 
 //////////
@@ -1694,6 +2169,67 @@ export interface NPMProxyHostPreview {
   already_imported: boolean;
   uptime_probe_id?: string;
   ssl_certificate_id?: string;
+}
+
+//////////
+// source: oauth.go
+
+/**
+ * OAuthConsentRequest is what the consent page shows before an account lets a
+ * client read the inventory.
+ */
+export interface OAuthConsentRequest {
+  id: string;
+  client_name: string;
+  client_id: string;
+  redirect_host: string;
+  /**
+   * Loopback is true when the answer goes to a program on the user's own
+   * computer rather than to a website.
+   */
+  loopback: boolean;
+  scope: string;
+  expires_at: string;
+  /**
+   * Allowed is the account's right to authorize a client.
+   */
+  allowed: boolean;
+  mfa: MFARequirement;
+  /**
+   * AllHosts is true when the account sees every host; otherwise HostNames
+   * lists the ones it sees.
+   */
+  all_hosts: boolean;
+  host_names: string[];
+}
+/**
+ * OAuthGrant is one authorization given to a client.
+ */
+export interface OAuthGrant {
+  id: string;
+  username: string;
+  client_name: string;
+  client_id: string;
+  redirect_host: string;
+  scope: string;
+  created_at: string;
+  expires_at: string;
+  last_used_at?: string;
+  last_used_ip: string;
+  /**
+   * IdleExpiresAt is when the access ends if the client does not use it.
+   */
+  idle_expires_at: string;
+}
+/**
+ * OAuthAccess is the state of the "Claude access" page.
+ */
+export interface OAuthAccess {
+  enabled: boolean;
+  connector_url: string;
+  can_authorize: boolean;
+  has_mfa: boolean;
+  grants: OAuthGrant[];
 }
 
 //////////
@@ -2094,6 +2630,10 @@ export interface AgentCapabilities {
    */
   network_flows: boolean;
   /**
+   * Exposure: the agent collects listening sockets / Docker daemon / sshd posture.
+   */
+  exposure: boolean;
+  /**
    * NetworkDiscovery: the agent ships the discovery module (ARP read).
    * NetworkScan: the agent's allow_network_scan opt-in for active probes
    * (port scan, SNMP).
@@ -2159,6 +2699,7 @@ export interface AgentReport {
   restic_profiles?: string[];
   restic_groups?: string[];
   network_flows?: NetworkFlowsReport;
+  exposure?: ExposureReport;
   timestamp: string;
 }
 
@@ -2871,6 +3412,10 @@ export interface User {
   email?: string;
   mfa_enabled: boolean;
   must_change_password: boolean;
+  /**
+   * CanAuthorizeMCP is the right to let Claude read the inventory.
+   */
+  can_authorize_mcp: boolean;
   created_at: string;
 }
 /**

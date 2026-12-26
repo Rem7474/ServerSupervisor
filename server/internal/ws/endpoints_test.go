@@ -18,6 +18,7 @@ func TestDashboardInit(t *testing.T) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	c.Request, _ = http.NewRequest(http.MethodGet, "/api/v1/dashboard/init", nil)
+	c.Set("role", models.RoleAdmin)
 
 	handler := &WSHandler{
 		dashCache: &models.WSDashboardSnapshot{

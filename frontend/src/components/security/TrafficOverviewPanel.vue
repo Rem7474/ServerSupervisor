@@ -243,65 +243,12 @@
         </div>
       </div>
 
-      <div class="row row-cards mb-4 align-items-start">
-        <div class="col-xl-8">
-          <div class="card">
-            <div class="card-header d-flex align-items-center justify-content-between">
-              <h3 class="card-title mb-0">
-                {{ t('security.worldMapClientIpsTitle') }}
-              </h3>
-            </div>
-            <div class="card-body">
-              <TrafficWorldMap :country-distribution="countryDistribution" />
-            </div>
-          </div>
-        </div>
-
-        <div class="col-xl-4">
-          <div class="card">
-            <div class="card-header d-flex align-items-center justify-content-between">
-              <h3 class="card-title mb-0">
-                {{ t('security.mostActiveCountriesTitle') }}
-              </h3>
-              <span class="small text-secondary">{{ t('security.countriesCountLabel', { n: numberFormat(countryDistribution.length) }) }}</span>
-            </div>
-            <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
-                  <tr>
-                    <th>{{ t('security.countryColumn') }}</th>
-                    <th>{{ t('security.codeColumn') }}</th>
-                    <th class="text-end">
-                      Hits
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-if="!countryDistribution.length">
-                    <td colspan="3">
-                      <EmptyState :title="t('security.noCountryDataTitle')" />
-                    </td>
-                  </tr>
-                  <tr
-                    v-for="item in countryDistribution.slice(0, 20)"
-                    :key="`country-${item.country}`"
-                  >
-                    <td>
-                      <span class="small">{{ item.country || t('security.unknownCountryLabel') }}</span>
-                    </td>
-                    <td>
-                      <span class="badge bg-azure-lt text-azure">{{ item.country_code || '--' }}</span>
-                    </td>
-                    <td class="text-end">
-                      {{ numberFormat(Number(item.hits) || 0) }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+      <CountryMapRow
+        class="mb-4"
+        :country-distribution="countryDistribution"
+        :map-title="t('security.worldMapClientIpsTitle')"
+        :table-title="t('security.mostActiveCountriesTitle')"
+      />
 
       <div class="row row-cards mb-4">
         <div class="col-xl-6">
@@ -482,6 +429,7 @@
       </div>
 
       <DomainDetailsModal
+        v-if="domainModal.show.value"
         :show="domainModal.show.value"
         :domain="domainModal.domain.value"
         :loading="domainModal.loading.value"
@@ -504,6 +452,7 @@
       />
 
       <IPTimelineModal
+        v-if="showIPModal"
         :show="showIPModal"
         :ip="selectedIP"
         :timeline="ipTimeline"
@@ -516,19 +465,22 @@
 </template>
 
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
 import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
 import TrafficKpiCards from './TrafficKpiCards.vue'
-import TrafficWorldMap from './TrafficWorldMap.vue'
+import CountryMapRow from './CountryMapRow.vue'
 import TrafficRequestsChart from './TrafficRequestsChart.vue'
 import TrafficStatusChart from './TrafficStatusChart.vue'
 import { useTraffic } from '../../composables/useTraffic'
-import DomainDetailsModal from './DomainDetailsModal.vue'
-import IPTimelineModal from './IPTimelineModal.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
+
+// Loaded on first open: the drawers are large and rarely needed.
+const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsModal.vue'))
+const IPTimelineModal = defineAsyncComponent(() => import('./IPTimelineModal.vue'))
 
 const { t } = useI18n()
 

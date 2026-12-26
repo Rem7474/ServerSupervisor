@@ -39,9 +39,21 @@ export function useNPM() {
     }
   }
 
+  const search = ref('')
+
+  // Matches the domains, the forward target and the connection name.
+  const filteredHosts = computed(() => {
+    const q = search.value.trim().toLowerCase()
+    if (!q) return hosts.value
+    return hosts.value.filter((h) =>
+      [...h.domain_names, `${h.forward_host}:${h.forward_port}`, h.connection_name]
+        .some((v) => v.toLowerCase().includes(q)),
+    )
+  })
+
   const sortedHosts = computed(() => {
     const dir = sortDir.value === 'asc' ? 1 : -1
-    return [...hosts.value].sort((a, b) => {
+    return [...filteredHosts.value].sort((a, b) => {
       switch (sortKey.value) {
         case 'domain':
           return dir * compareStrings(a.domain_names[0] || '', b.domain_names[0] || '')
@@ -164,6 +176,7 @@ export function useNPM() {
   return {
     hosts,
     sortedHosts,
+    search,
     sortKey,
     sortDir,
     loading,

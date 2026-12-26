@@ -100,3 +100,39 @@ restic_progress_fps: 0.1
 # the agent kills it. Not an absolute run duration cap — a backup that keeps
 # progressing (large dataset) can run far longer than this.
 restic_backup_idle_timeout_minutes: 20
+
+# Network exposure: listening sockets (with owning process), Docker daemon TCP
+# exposure and the effective sshd policy. Passive reads only; the server
+# derives the findings.
+collect_exposure: true
+
+# Inventory of installed versions (system, packages, Docker, containers), sent
+# every six hours under a token that only allows that. No environment variable,
+# compose file or secret is read.
+# inventory_app_probes also runs "nginx -v" in Nginx Proxy Manager and "occ"
+# in Nextcloud, inside their containers.
+collect_inventory: true
+inventory_app_probes: false
+
+# A machine that only sends its inventory (a Proxmox Backup Server, for
+# instance): no report and no remote command. Create it under Inventory > Agents
+# in the interface and paste its token here; api_key is then not needed.
+inventory_only: false
+inventory_token: ""
+
+# Centralized logs, shipped to the server (needs LOGS_ENABLED on the server).
+# collect_journal_stream follows the systemd journal (opt-in: it sends system
+# logs off the host). journal_min_priority keeps lines at or above that
+# severity (0 emerg … 6 info, 7 debug); journal_units_exclude drops noisy units
+# (exact name or glob). collect_docker_logs ships the json-file logs of running
+# containers (requires collect_docker: true); containers using another log
+# driver are skipped. docker_logs_exclude lists container names to skip (exact
+# name or glob). While the server is unreachable lines wait in logs_spool_dir,
+# capped at journal_buffer_max_mb (oldest batches are dropped first).
+collect_journal_stream: false
+journal_min_priority: 6
+journal_units_exclude: []
+journal_buffer_max_mb: 64
+collect_docker_logs: true
+docker_logs_exclude: []
+logs_spool_dir: "/var/lib/serversupervisor/logs-spool"

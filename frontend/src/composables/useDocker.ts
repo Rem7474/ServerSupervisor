@@ -2,7 +2,6 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWebSocket } from './useWebSocket'
 import type { WSDockerSnapshot } from '../types/ws'
-import { useAuthStore } from '../stores/auth'
 import { useConfirmDialog } from './useConfirmDialog'
 import { addToast } from './useGlobalToast'
 import { useCommandStream } from './useCommandStream'
@@ -11,6 +10,7 @@ import apiClient from '../api'
 import type { DockerContainer, ComposeProject, VersionComparison } from '../types/docker'
 import { getApiErrorMessage } from '../api/client'
 import { confirmBulkAction } from '../utils/bulkActionHelpers'
+import { can } from '../shared/auth'
 
 interface DockerLiveCmd {
   id: string
@@ -24,14 +24,13 @@ interface DockerLiveCmd {
 
 export function useDocker() {
   const { t } = useI18n()
-  const auth = useAuthStore()
   const dialog = useConfirmDialog()
 
   const containers = ref<DockerContainer[]>([])
   const composeProjects = ref<ComposeProject[]>([])
   const versionComparisons = ref<VersionComparison[]>([])
 
-  const canRunDocker = computed(() => auth.role === 'admin' || auth.role === 'operator')
+  const canRunDocker = computed(() => can('docker.run'))
   const runningCount = computed(() => containers.value.filter((c) => c.state === 'running').length)
 
   const dockerActionLoading = ref<Record<string, string | null>>({})

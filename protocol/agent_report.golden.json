@@ -11,6 +11,7 @@
     "journal": true,
     "restic": true,
     "network_flows": true,
+    "exposure": true,
     "network_discovery": true,
     "network_scan": true
   },
@@ -270,6 +271,38 @@
       "tx_bytes": 7
     },
     "total_flows": 7,
+    "collected_at": "2024-01-02T03:04:05Z"
+  },
+  "exposure": {
+    "listeners": [
+      {
+        "proto": "contract",
+        "bind_ip": "contract",
+        "port": 7,
+        "pid": 7,
+        "process": "contract",
+        "scope": "contract"
+      }
+    ],
+    "truncated": true,
+    "docker_daemon": {
+      "tcp_hosts": [
+        "contract"
+      ],
+      "tls_verify": true,
+      "version": "contract"
+    },
+    "sshd": {
+      "password_auth": true,
+      "permit_root_login": "contract",
+      "x11_forwarding": true,
+      "allow_tcp_forwarding": "contract"
+    },
+    "host_firewall": {
+      "backend": "contract",
+      "input_policy": "contract",
+      "input_rules": 7
+    },
     "collected_at": "2024-01-02T03:04:05Z"
   },
   "timestamp": "2024-01-02T03:04:05Z"

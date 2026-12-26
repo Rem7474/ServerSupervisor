@@ -22,7 +22,7 @@
         </div>
         <router-link
           to="/"
-          class="btn btn-outline-secondary"
+          class="btn"
         >
           {{ t('host.backToDashboard') }}
         </router-link>
@@ -113,7 +113,7 @@
                   >
                   <button
                     type="button"
-                    class="btn btn-outline-secondary"
+                    class="btn"
                     :class="{ active: showGuestPicker }"
                     :title="t('host.choosePveHostTooltip')"
                     @click="toggleGuestPicker"
@@ -266,7 +266,7 @@
                   </div>
                   <button
                     type="button"
-                    class="btn btn-outline-secondary btn-sm"
+                    class="btn btn-sm"
                     @click="copyInstallCmd"
                   >
                     {{ copiedInstall ? t('host.copiedLabel') : t('host.copyLabel') }}
@@ -284,7 +284,7 @@
                     <code>{{ result.api_key }}</code>
                     <button
                       type="button"
-                      class="btn btn-outline-secondary btn-sm"
+                      class="btn btn-sm"
                       @click="copyApiKey"
                     >
                       {{ copiedApiKey ? t('host.copiedLabel') : t('host.copyLabel') }}
@@ -298,7 +298,7 @@
                     </div>
                     <button
                       type="button"
-                      class="btn btn-outline-secondary btn-sm"
+                      class="btn btn-sm"
                       @click="copyAgentConfig"
                     >
                       {{ copiedConfig ? t('host.copiedLabel') : t('host.copyLabel') }}

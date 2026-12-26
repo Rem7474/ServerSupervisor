@@ -137,3 +137,11 @@ Voir aussi la section [NPM (Nginx Proxy Manager)](https://github.com/Rem7474/Ser
 du README pour le tableau complet des routes API, et le host-exposure
 (`GET /api/v1/hosts/:id/exposure`, documenté dans le README principal du
 dépôt) qui corrèle les domaines NPM avec le trafic web observé sur un hôte.
+
+## Flux de la politique réseau
+
+Chaque proxy host actif déclare le flux « NPM vers `forward_host:forward_port` ». Un nom
+dans `forward_host` est résolu, dans l'ordre : hôte connu du serveur, invité Proxmox (sans
+agent compris, adresse IPv4 relevée en direct), puis DNS. Un nom porté par plusieurs invités
+d'adresses différentes n'est pas résolu par l'inventaire ; le proxy host est alors signalé
+comme non résolu si le DNS ne le connaît pas non plus.

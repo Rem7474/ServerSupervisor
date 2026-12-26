@@ -267,7 +267,7 @@
           </select>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             :disabled="loading"
             :title="t('proxmox.refreshNowTooltip')"
             @click="load"
@@ -376,7 +376,7 @@
               <td colspan="9">
                 <EmptyState
                   :title="t('proxmox.noNodesFoundTitle')"
-                  :cta-label="auth.isAdmin ? t('proxmox.configureConnectionCta') : ''"
+                  :cta-label="can('proxmox.connections') ? t('proxmox.configureConnectionCta') : ''"
                   cta-to="/settings"
                 />
               </td>
@@ -491,7 +491,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconRefresh } from '@tabler/icons-vue'
-import { useAuthStore } from '../stores/auth'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -500,8 +499,8 @@ import { useProxmox } from '../composables/useProxmox'
 import { getMetricColorClass } from '../utils/metricColor'
 import type { ProxmoxNode } from '../types/proxmox'
 import { formatDateTime, formatBytes as formatBytesShared } from '../utils/formatters'
+import { can } from '../shared/auth'
 
-const auth = useAuthStore()
 const { t } = useI18n()
 
 const {

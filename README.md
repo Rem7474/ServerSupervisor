@@ -14,6 +14,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 |---|---|
 | [Proxmox](https://github.com/Rem7474/ServerSupervisor/wiki/Proxmox) | Connecter un cluster Proxmox VE (token API, permissions, actions en écriture) |
 | [NPM](https://github.com/Rem7474/ServerSupervisor/wiki/NPM) | Connecter Nginx Proxy Manager (sync, monitoring auto par proxy host) |
+| [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude) | Inventaire des versions, connecteur Claude (OAuth), Nginx Proxy Manager et CrowdSec |
 | [Git-Webhooks-and-Releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
 | [Runbooks-and-Scheduled-Tasks](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks) | Runbooks multi-étapes vs tâches planifiées par hôte |
 | [Restic-Backups](https://github.com/Rem7474/ServerSupervisor/wiki/Restic-Backups) | Sauvegardes Restic (installation, resticprofile, déclenchement) |
@@ -103,7 +104,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 - **Fenêtres de maintenance** : suspend les notifications d'un hôte (ou de tous les hôtes) pendant une intervention planifiée, onglet Maintenance de `/alerts`
 - **Notifications** : centre de notifications in-app sur `/notifications` + push navigateur (Web Push/VAPID), en complément des canaux SMTP/ntfy des alertes — voir [Notifications](https://github.com/Rem7474/ServerSupervisor/wiki/Notifications)
 - **Compte → Sécurité** : gestion MFA/2FA du compte utilisateur dans l'onglet Connexions de `/account` (TOTP et/ou clés de sécurité/passkeys WebAuthn) — voir [Two-Factor-Authentication](https://github.com/Rem7474/ServerSupervisor/wiki/Two-Factor-Authentication)
-- **Sécurité (admin)** : analytics sécurité hôtes sur `/security` (connexions, IPs bloquées, corrélation CrowdSec si activée côté agent), stats trafic web sur `/traffic`, menaces web sur `/threats`
+- **Sécurité (admin)** : exposition réseau sur `/security/exposure`, politique réseau sur `/security/policy`, menaces web sur `/security/threats` (IPs bloquées, corrélation CrowdSec si activée côté agent), stats trafic web sur `/traffic`
 - **UI cohérente** : barres de recherche/filtres/tri harmonisées sur les vues principales (Docker, APT, Audit)
 - **Proxmox VE** : supervision de l'infrastructure de virtualisation via API Proxmox (sans agent sur l'hyperviseur) — nœuds, VMs QEMU, conteneurs LXC, stockage ; polling configurable par connexion
 - **NPM (Nginx Proxy Manager)** : connexion à une ou plusieurs instances NPM, tous les proxy hosts existants apparaissent après le premier sync, création automatique des sondes uptime/certificats SSL correspondants, activation du monitoring par host
@@ -190,6 +191,12 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - Streaming temps réel de la sortie des commandes longues (chunk par chunk)
 - Rapport de résultat des commandes autonomes au démarrage (ex: `apt update`)
 - Binaire unique sans dépendances, multi-architecture (amd64/arm64/armv7/armv6)
+
+### Inventaire des versions et accès de Claude
+- Versions réellement installées, datées et sourcées : système, noyau, paquets, Docker, conteneurs, nginx de Nginx Proxy Manager, applications Nextcloud, paquets des nœuds Proxmox. Une valeur illisible est « inconnue », jamais devinée
+- Vue d'ensemble des machines à jour, incomplètes, périmées ou muettes, et historique des changements de version (400 jours)
+- Un jeton par agent, haché, révocable, limité à l'envoi de son propre inventaire ; mode `inventory_only` pour une machine sans supervision (Proxmox Backup Server)
+- **Connecteur Claude** (optionnel, désactivé par défaut) : serveur MCP en lecture seule sur `/mcp`, protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude)
 
 ### Interface multilingue
 - **Français et anglais**, sélecteur disponible sur la page de connexion et dans le menu utilisateur — voir [Internationalisation](https://github.com/Rem7474/ServerSupervisor/wiki/Internationalization)
@@ -393,7 +400,7 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | `SERVER_PORT` | Port d'écoute | `8080` |
 | `BASE_URL` | URL publique (CORS + WebSocket) | `http://localhost:8080` |
 | `TZ` | Fuseau horaire d'interprétation des expressions cron des Tâches planifiées globales et de calcul de leur prochaine exécution — nom IANA/tzdata (ex: `Europe/Paris`). Laissé à `UTC`, une tâche créée pour "23h00" s'exécute réellement à 23h00 UTC, soit 01h00 le lendemain en UTC+2 | `UTC` |
-| `TRUSTED_PROXIES` | CIDRs des reverse proxies (ex: `172.18.0.0/16`) — utilisés pour la résolution de l'IP cliente | `` |
+| `TRUSTED_PROXIES` | Adresses ou CIDR des reverse proxies (ex : `172.18.0.0/16`). **Obligatoire derrière un proxy** : sans elle, tous les visiteurs partagent l'IP du proxy et cinq échecs de connexion bloquent tout le monde. `X-Forwarded-For` n'est lu que venant de ces adresses | `` |
 | `ALLOWED_ORIGINS` | Origins CORS supplémentaires autorisées (virgule) | `` |
 | `APP_ENV` | `dev`/`development` assouplit la validation stricte des secrets (JWT auto-généré) ; toute autre valeur = production stricte | `production` |
 | `LOG_LEVEL` | Niveau de log (`debug`/`info`/`warn`/`error`) | `info` |
@@ -417,6 +424,16 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | `REFRESH_TOKEN_EXPIRATION` | Durée de vie du refresh token | `168h` |
 | `ADMIN_USER` | Nom du compte admin initial | `admin` |
 | `ADMIN_PASSWORD` | Mot de passe admin initial (généré et affiché dans les logs au 1er boot si omis) | _Auto-généré_ |
+
+#### Accès de Claude (`/mcp`)
+| Variable | Description | Défaut |
+|---|---|---|
+| `MCP_ENABLED` | Active `/mcp` et le parcours d'autorisation. Exige `OAUTH_TOKEN_KEY` et une `BASE_URL` en HTTPS | `false` |
+| `OAUTH_TOKEN_KEY` | Clé des empreintes de codes et de jetons, 32 caractères au moins (`openssl rand -hex 32`) | `` |
+| `OAUTH_TOKEN_KEY_PREVIOUS` | Ancienne clé, encore acceptée pendant un remplacement | `` |
+| `MCP_CLIENT_IDS` | Seuls clients acceptés | Claude et Claude Code |
+
+Installation complète : [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude).
 
 #### Rate limiting
 | Variable | Description | Défaut |

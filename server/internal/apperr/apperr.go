@@ -39,6 +39,12 @@ func Validation(msg string) *Error { return &Error{Code: "validation", Message: 
 // Conflict — the request conflicts with current state, e.g. a duplicate (409).
 func Conflict(msg string) *Error { return &Error{Code: "conflict", Message: msg, HTTPStatus: 409} }
 
+// ConfirmationRequired — the request is valid but risky: repeating it with an
+// explicit confirmation is accepted (409, its own code).
+func ConfirmationRequired(msg string) *Error {
+	return &Error{Code: "confirmation_required", Message: msg, HTTPStatus: 409}
+}
+
 // Forbidden — authenticated but not allowed (403).
 func Forbidden(msg string) *Error { return &Error{Code: "forbidden", Message: msg, HTTPStatus: 403} }
 

@@ -150,6 +150,62 @@ describe('service-worker.js fetch handling', () => {
     expect(cached).toBeDefined()
   })
 
+  describe('at sign-out', () => {
+    const url = 'http://localhost:3000/api/v1/hosts'
+    const signOut = () => sw.dispatch('message', { data: { type: 'SIGN_OUT' } } as unknown as FakeFetchEvent)
+
+    it('drops the copies already kept', async () => {
+      sw.fetch.mockResolvedValueOnce(new Response('[]', { status: 200 }))
+      const { event, getResponse } = makeFetchEvent({ url })
+      sw.dispatch('fetch', event)
+      await getResponse()
+      await flushMicrotasks()
+      signOut()
+      await flushMicrotasks()
+      expect(await sw.caches.match({ url })).toBeUndefined()
+    })
+
+    it('does not keep an answer that arrives afterwards, but still hands it over', async () => {
+      let answer!: (r: Response) => void
+      sw.fetch.mockReturnValueOnce(new Promise<Response>((resolve) => { answer = resolve }))
+      const { event, getResponse } = makeFetchEvent({ url })
+      sw.dispatch('fetch', event)
+      signOut()
+      answer(new Response('[]', { status: 200 }))
+      expect((await getResponse())!.status).toBe(200)
+      await flushMicrotasks()
+      expect(await sw.caches.match({ url })).toBeUndefined()
+    })
+
+    it('removes an answer whose copy was being written', async () => {
+      const store = new Map<string, Response>()
+      let written!: () => void
+      sw.caches.open.mockResolvedValueOnce({
+        put: async (req: { url: string }, res: Response) => { await new Promise<void>((resolve) => { written = resolve }); store.set(req.url, res) },
+        delete: async (req: { url: string }) => store.delete(req.url),
+      } as never)
+      sw.fetch.mockResolvedValueOnce(new Response('[]', { status: 200 }))
+      const { event, getResponse } = makeFetchEvent({ url })
+      sw.dispatch('fetch', event)
+      await getResponse()
+      await flushMicrotasks()
+      signOut()
+      written()
+      await flushMicrotasks()
+      expect(store.size).toBe(0)
+    })
+
+    it('keeps the answers asked for by the next account', async () => {
+      signOut()
+      sw.fetch.mockResolvedValueOnce(new Response('[]', { status: 200 }))
+      const { event, getResponse } = makeFetchEvent({ url })
+      sw.dispatch('fetch', event)
+      await getResponse()
+      await flushMicrotasks()
+      expect(await sw.caches.match({ url })).toBeDefined()
+    })
+  })
+
   it('does not cache a non-200 GET /api/ response', async () => {
     sw.fetch.mockResolvedValueOnce(new Response('not found', { status: 404 }))
 

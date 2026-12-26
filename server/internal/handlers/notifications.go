@@ -6,12 +6,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/database"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	notifssvc "github.com/serversupervisor/server/internal/services/notifications"
 )
 
 // NotificationsHandler also holds db directly, like AlertRulesHandler, solely
-// to resolve the caller's hostperm scope (resolveAlertHostScope in
+// to resolve the caller's hostperm scope (callerScope in
 // host_authz.go) for GetNotifications.
 type NotificationsHandler struct {
 	svc *notifssvc.Service
@@ -38,9 +39,8 @@ func NewNotificationsHandler(svc *notifssvc.Service, db *database.DB) *Notificat
 //   - type: "alert_incident" | "release_tracker"
 //   - status: "active" | "resolved"
 func (h *NotificationsHandler) GetNotifications(c *gin.Context) {
-	scope, err := resolveAlertHostScope(c, h.db)
-	if err != nil {
-		respondError(c, apperr.Failed("failed to validate host permissions"))
+	scope, ok := callerScope(c)
+	if !ok {
 		return
 	}
 	limit := clampQueryInt(c, "limit", 30, 200)
@@ -87,15 +87,15 @@ func (h *NotificationsHandler) GetNotifications(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"notifications": items, "total": len(items), "read_at": readAt})
 }
 
-// filterNotificationsByScope keeps only the notifications an alertHostScope-
+// filterNotificationsByScope keeps only the notifications a host-
 // restricted caller is allowed to see.
-func filterNotificationsByScope(items []models.NotificationItem, scope alertHostScope) []models.NotificationItem {
-	if scope.unrestricted {
+func filterNotificationsByScope(items []models.NotificationItem, scope hostscope.Scope) []models.NotificationItem {
+	if !scope.Limited() {
 		return items
 	}
 	out := make([]models.NotificationItem, 0, len(items))
 	for _, it := range items {
-		if scope.allowsHost(resolvableHostID(it.HostID, it.LinkHostID)) {
+		if scope.Allows(resolvableHostID(it.HostID, it.LinkHostID)) {
 			out = append(out, it)
 		}
 	}

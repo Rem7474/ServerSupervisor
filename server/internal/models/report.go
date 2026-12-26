@@ -17,6 +17,8 @@ type AgentCapabilities struct {
 	// NetworkFlows only reflects whether the collector ran, not whether the
 	// kernel could actually provide byte counters — see NetworkFlowsReport.Available.
 	NetworkFlows bool `json:"network_flows"`
+	// Exposure: the agent collects listening sockets / Docker daemon / sshd posture.
+	Exposure bool `json:"exposure"`
 	// NetworkDiscovery: the agent ships the discovery module (ARP read).
 	// NetworkScan: the agent's allow_network_scan opt-in for active probes
 	// (port scan, SNMP).
@@ -78,5 +80,6 @@ type AgentReport struct {
 	ResticProfiles  []string            `json:"restic_profiles,omitempty"`
 	ResticGroups    []string            `json:"restic_groups,omitempty"`
 	NetworkFlows    *NetworkFlowsReport `json:"network_flows,omitempty"`
+	Exposure        *ExposureReport     `json:"exposure,omitempty"`
 	Timestamp       time.Time           `json:"timestamp"`
 }

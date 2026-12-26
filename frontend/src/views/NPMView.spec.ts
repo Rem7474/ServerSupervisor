@@ -9,6 +9,9 @@ vi.mock('../api/npm', () => ({
 }))
 
 import NPMView from './NPMView.vue'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const mountOpts = {
   global: {
@@ -42,6 +45,16 @@ describe('NPMView', () => {
     expect(wrapper.text()).toContain('Tous les proxy hosts')
     expect(wrapper.text()).toContain('Aucun proxy host trouvé')
     expect(wrapper.text()).toContain('Paramètres → Intégrations')
+  })
+
+  it('does not send an account to settings it cannot open', async () => {
+    signIn('viewer')
+    const wrapper = mount(NPMView, mountOpts)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucun proxy host trouvé')
+    expect(wrapper.text()).not.toContain('Configurez une connexion NPM')
+    expect(wrapper.find('a[href^="/settings"]').exists()).toBe(false)
   })
 
   it('renders the translated table headers and expiring-certificate banner', async () => {
@@ -80,5 +93,33 @@ describe('NPMView', () => {
     expect(wrapper.text()).toContain('NPM Proxy Hosts')
     expect(wrapper.text()).toContain('All proxy hosts')
     expect(wrapper.text()).toContain('No proxy host found')
+  })
+
+  it('filters the table by domain, forward target or connection, and says when nothing matches', async () => {
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [
+      host({ id: 'a', domain_names: ['coder.example.com'], forward_host: '10.0.0.5', forward_port: 8080 }),
+      host({ id: 'b', domain_names: ['wiki.example.com'], forward_host: '10.0.0.6', forward_port: 3000, connection_name: 'edge' }),
+    ] } })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+    expect(w.findAll('tbody tr')).toHaveLength(2)
+    const input = w.find('input[type="text"]')
+    await input.setValue('CODER')
+    expect(w.findAll('tbody tr')).toHaveLength(1)
+    expect(w.text()).toContain('coder.example.com')
+    await input.setValue('10.0.0.6:3000')
+    expect(w.findAll('tbody tr')).toHaveLength(1)
+    expect(w.text()).toContain('wiki.example.com')
+    await input.setValue('edge')
+    expect(w.findAll('tbody tr')).toHaveLength(1)
+    await input.setValue('nothing-here')
+    expect(w.findAll('tbody tr')).toHaveLength(0)
+    expect(w.text()).toContain('Aucun proxy host ne correspond')
+  })
+
+  it('shows no search bar while there is no proxy host at all', async () => {
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+    expect(w.find('input[type="text"]').exists()).toBe(false)
   })
 })

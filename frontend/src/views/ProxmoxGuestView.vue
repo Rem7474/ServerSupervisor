@@ -73,7 +73,7 @@
           </div>
         </div>
         <div
-          v-if="auth.isAdmin"
+          v-if="can('proxmox.guests')"
           class="d-flex gap-2"
         >
           <span
@@ -88,7 +88,7 @@
           </span>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             :title="consoleButtonTitle"
             @click="guest.guest_type === 'vm' ? openVncConsole() : openConsole()"
           >
@@ -301,6 +301,12 @@
             :guest-id="guest.id"
             class="mb-4"
           />
+          <PveFirewallScopeCard
+            :connection-id="guest.connection_id"
+            :kind="guest.guest_type === 'lxc' ? 'lxc' : 'qemu'"
+            :scope-ref="`${guest.node_name}/${guest.vmid}`"
+            class="mb-4"
+          />
 
           <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap">
@@ -316,7 +322,7 @@
                   v-for="h in [1, 6, 24, 168, 720]"
                   :key="h"
                   type="button"
-                  :class="hours === h ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+                  :class="hours === h ? 'btn btn-primary' : 'btn'"
                   @click="changeRange(h)"
                 >
                   {{ h >= 24 ? (h / 24) + t('proxmox.daySuffix') : h + 'h' }}
@@ -375,17 +381,17 @@ import { IconAlertTriangle, IconDeviceDesktop, IconPlayerPlay, IconPlayerStop, I
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import PveFirewallScopeCard from '../components/security/firewall/PveFirewallScopeCard.vue'
 import GuestExposureCard from '../components/proxmox/GuestExposureCard.vue'
 import GuestLinkCell from '../components/proxmox/GuestLinkCell.vue'
-import { useAuthStore } from '../stores/auth'
 import { useProxmoxGuest } from '../composables/useProxmoxGuest'
 import { getEntityStateClass, getEntityStateLabel } from '../utils/statusClasses'
 import { getMetricColorClass } from '../utils/metricColor'
 import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
 import { formatUptime, formatBytes as formatBytesShared } from '../utils/formatters'
+import { can } from '../shared/auth'
 
 const router = useRouter()
-const auth = useAuthStore()
 const { t } = useI18n()
 
 const {

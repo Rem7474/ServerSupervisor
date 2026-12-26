@@ -90,7 +90,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline-secondary"
+          class="btn"
           @click="cancelForm"
         >
           {{ t('settings.cancel') }}

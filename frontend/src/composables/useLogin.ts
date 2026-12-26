@@ -6,6 +6,7 @@ import api from '../api'
 import { getApiErrorMessage } from '../api/client'
 import type { MFAMethods } from '../types/webauthn'
 import type { OIDCStatusResponse } from '../types/generated'
+import { safeReturnPath } from '../utils/loginReturn'
 import { getWebAuthnAssertion, isConditionalMediationAvailable, isWebAuthnSupported } from '../utils/webauthn'
 
 // Deliberately does not own the username/TOTP template refs or their focus
@@ -45,7 +46,7 @@ export function useLogin() {
       if (data.must_change_password) {
         router.push('/account')
       } else {
-        router.push('/')
+        router.push(safeReturnPath(route.query.redirect) ?? '/')
       }
     } else {
       error.value = t('auth.invalidLoginResponse')

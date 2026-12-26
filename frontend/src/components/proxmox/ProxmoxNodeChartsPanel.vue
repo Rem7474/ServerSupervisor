@@ -12,7 +12,7 @@
           v-for="opt in timeframeOptions"
           :key="opt.value"
           type="button"
-          :class="timeframe === opt.value ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+          :class="timeframe === opt.value ? 'btn btn-primary' : 'btn'"
           @click="$emit('timeframe-changed', opt.value)"
         >
           {{ t(opt.labelKey) }}
@@ -141,12 +141,12 @@ function baseChartOptions(palette: ReturnType<typeof getApexChartPalette>): Apex
   return {
     chart: { type: 'area', background: 'transparent', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false }, parentHeightOffset: 0 },
     theme: { mode: 'dark' },
-    fill: { type: 'solid', opacity: 0.1 },
+    fill: { type: 'solid', opacity: 0.12 },
     stroke: { curve: 'smooth', width: 2 },
     markers: { size: 0, hover: { size: 4 } },
     dataLabels: { enabled: false },
     legend: { show: false },
-    grid: { borderColor: palette.grid },
+    grid: { borderColor: palette.grid, strokeDashArray: 0 },
     xaxis: {
       type: 'datetime',
       labels: { style: { colors: palette.tickText }, formatter: formatAxisTime },
@@ -173,7 +173,6 @@ const netOptions = computed((): ApexOptions => {
   const palette = getApexChartPalette()
   return {
     ...baseChartOptions(palette),
-    fill: { type: 'solid', opacity: [0.15, 0] },
     legend: { show: true, position: 'top', labels: { colors: palette.legendText }, markers: { size: 5 } },
     yaxis: { min: 0, labels: { style: { colors: palette.tickText }, formatter: (v: number) => formatBytesPerSec(v) } },
     tooltip: {

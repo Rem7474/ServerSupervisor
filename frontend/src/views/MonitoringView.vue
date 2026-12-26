@@ -21,7 +21,7 @@
           </div>
         </div>
         <div
-          v-if="auth.role === 'admin'"
+          v-if="can('monitoring.manage')"
           class="d-flex gap-2"
         >
           <!-- One entry point into the shared create modal (see
@@ -30,7 +30,7 @@
                just pre-select a type the modal's own toggle already covers. -->
           <button
             type="button"
-            class="btn btn-outline-secondary btn-sm"
+            class="btn btn-sm"
             @click="statusPageOpen = true"
           >
             <IconWorld
@@ -69,12 +69,11 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPlus, IconWorld } from '@tabler/icons-vue'
-import { useAuthStore } from '../stores/auth'
 import MonitoringOverviewPanel from '../components/monitoring/MonitoringOverviewPanel.vue'
 import MonitoringSlaPanel from '../components/monitoring/MonitoringSlaPanel.vue'
 import StatusPageSettingsModal from '../components/monitoring/StatusPageSettingsModal.vue'
+import { can } from '../shared/auth'
 
-const auth = useAuthStore()
 const { t } = useI18n()
 
 const panelRef = ref<InstanceType<typeof MonitoringOverviewPanel> | null>(null)

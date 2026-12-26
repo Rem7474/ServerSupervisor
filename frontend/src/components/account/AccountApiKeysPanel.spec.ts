@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
-import { useAuthStore } from '../../stores/auth'
+import { signIn } from '../../shared/auth/testing'
 import type { APIKey } from '../../types/generated'
 
 const { listMyApiKeys, createApiKey, revokeApiKey } = vi.hoisted(() => ({
@@ -59,6 +59,14 @@ describe('AccountApiKeysPanel', () => {
     // Revoked keys offer no revoke button; the others name the key in their label.
     expect(rows[3].find('button').exists()).toBe(false)
     expect(rows[0].find('button').attributes('aria-label')).toContain('grafana')
+
+    // Sorting by name puts 'ci' before 'grafana'; clicking all sortable headers works cleanly
+    const headers = wrapper.findAll('thead th button')
+    for (const btn of headers) {
+      await btn.trigger('click')
+    }
+    await headers[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('ci')
     wrapper.unmount()
   })
 
@@ -121,7 +129,7 @@ describe('AccountApiKeysPanel', () => {
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.find('.card-header button').trigger('click')
-    await wrapper.find('[role="dialog"] .modal-footer .btn-outline-secondary').trigger('click')
+    await wrapper.find('[role="dialog"] .modal-footer button[type="button"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 
     await wrapper.find('.card-header button').trigger('click')
@@ -149,13 +157,13 @@ describe('AccountApiKeysPanel', () => {
     const scope = wrapper.find('[role="dialog"] select')
     const warning = () => wrapper.find('[role="dialog"] .alert-warning')
 
-    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    signIn('admin')
     await wrapper.vm.$nextTick()
     expect(warning().exists()).toBe(false)
     await scope.setValue('write')
     expect(warning().text()).toContain('pilote toute la flotte')
 
-    useAuthStore().setAuth({ role: 'operator', username: 'op' } as never, 'operator')
+    signIn('operator')
     await wrapper.vm.$nextTick()
     expect(warning().exists()).toBe(false)
     wrapper.unmount()

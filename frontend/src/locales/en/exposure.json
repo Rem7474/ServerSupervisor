@@ -1,0 +1,78 @@
+{
+  "title": "Network exposure",
+  "subtitle": "Passive attack surface of hosts: listening sockets, Docker daemon, SSH policy.",
+  "findingsTitle": "Exposure findings",
+  "loadError": "Failed to load exposure findings",
+  "noFindings": "No exposure findings.",
+  "noSurface": "The agent has not reported any exposure data for this host.",
+  "notDetected": "Not detected",
+  "socketOnly": "Unix socket only",
+  "tcpWithTls": "TCP + TLS",
+  "tcpNoTls": "TCP without TLS",
+  "dockerDaemon": "Docker daemon",
+  "sshd": "SSH server",
+  "sshPasswordAuth": "Password authentication",
+  "hostFirewall": "Host firewall",
+  "hostFirewallUnknown": "Not readable or not reported by the agent",
+  "inputDrop": "Input dropped by default",
+  "inputAccept": "Input accepted by default",
+  "inputRules": "{count} input rule | {count} input rules",
+  "hostFirewallHint": "Rules are not evaluated port by port. Ports published by Docker bypass this filtering.",
+  "listeners": "Listening sockets",
+  "onlyPublic": "Exposed only",
+  "noListeners": "No socket to display",
+  "truncated": "List truncated: only the most exposed sockets are shown.",
+  "yes": "yes",
+  "no": "no",
+  "colSeverity": "Severity",
+  "colHost": "Host",
+  "colFinding": "Finding",
+  "colSince": "Since",
+  "colStatus": "Status",
+  "colPort": "Port",
+  "colBind": "Address",
+  "colScope": "Scope",
+  "colProcess": "Process",
+  "colFirstSeen": "First seen",
+  "acknowledge": "Acknowledge",
+  "unacknowledge": "Re-arm",
+  "confirmAck": "Confirm",
+  "acknowledged": "Acknowledged",
+  "resolved": "Resolved",
+  "reasonPlaceholder": "Reason for acknowledging (required)",
+  "severity": {
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "status": {
+    "open": "Open",
+    "resolved": "Resolved",
+    "all": "All"
+  },
+  "scope": {
+    "any": "All interfaces",
+    "specific": "Specific interface",
+    "loopback": "Local only"
+  },
+  "sections": {
+    "findings": "Findings",
+    "surface": "Surface",
+    "domains": "Public domains"
+  },
+  "rules": {
+    "docker_api_plain_tcp": "Docker API exposed over plain TCP",
+    "sensitive_port_exposed": "Sensitive port exposed",
+    "admin_ui_exposed": "Admin interface exposed",
+    "ssh_password_auth": "SSH: password authentication enabled",
+    "ssh_root_password": "SSH: root login with password allowed",
+    "new_listener": "New listening socket",
+    "docker_engine_eol": "Docker Engine version no longer maintained"
+  },
+  "pveFirewall": {
+    "denied": "Filtered by the Proxmox firewall (severity lowered)",
+    "allowed": "Allowed by the Proxmox firewall"
+  },
+  "viewLogs": "View logs"
+}

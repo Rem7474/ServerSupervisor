@@ -10,6 +10,8 @@ import (
 	"time"
 
 	docker "github.com/fsouza/go-dockerclient"
+
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 )
 
 // ResolveComposeProject finds a discovered compose project by name. Returns nil
@@ -30,6 +32,38 @@ func ResolveComposeProject(name string) (*ComposeProject, error) {
 	return nil, nil
 }
 
+// knownComposeDirs remembers the working directory of every project seen since
+// the agent started: `compose down` removes the containers whose labels hold
+// it, and a later `compose up` still needs it.
+var (
+	knownComposeMu   sync.Mutex
+	knownComposeDirs = make(map[string]string)
+)
+
+func rememberComposeDir(project, dir string) {
+	knownComposeMu.Lock()
+	defer knownComposeMu.Unlock()
+	knownComposeDirs[project] = dir
+}
+
+// composeWorkingDir returns the directory of a project of this host, or an
+// error when the host has never run it.
+func composeWorkingDir(project string) (string, error) {
+	p, err := ResolveComposeProject(project)
+	if err != nil {
+		return "", err
+	}
+	if p != nil {
+		return p.WorkingDir, nil
+	}
+	knownComposeMu.Lock()
+	defer knownComposeMu.Unlock()
+	if dir, ok := knownComposeDirs[project]; ok {
+		return dir, nil
+	}
+	return "", fmt.Errorf("compose project %q not found on this host", project)
+}
+
 // streamExec runs a command streaming combined stdout+stderr to chunkCB and
 // returns the full captured output. argv is exec'd directly (no shell).
 func streamExec(ctx context.Context, chunkCB func(string), name string, args ...string) (string, error) {
@@ -46,7 +80,7 @@ func streamExec(ctx context.Context, chunkCB func(string), name string, args ...
 		return "", err
 	}
 
-	var b strings.Builder
+	var b boundedbuf.Buffer
 	var mu sync.Mutex
 	pump := func(r io.Reader) {
 		bufPtr := readBufPool.Get().(*[]byte)
@@ -57,7 +91,7 @@ func streamExec(ctx context.Context, chunkCB func(string), name string, args ...
 			if n > 0 {
 				chunk := string(buf[:n])
 				mu.Lock()
-				b.WriteString(chunk)
+				_, _ = b.WriteString(chunk)
 				mu.Unlock()
 				if chunkCB != nil {
 					chunkCB(chunk)

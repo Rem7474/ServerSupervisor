@@ -17,7 +17,7 @@
       </div>
       <router-link
         to="/proxmox"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
       >
         {{ t('proxmox.detailsButton') }}
       </router-link>

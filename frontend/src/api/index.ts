@@ -26,6 +26,10 @@ import { statusPageApi } from './statusPage'
 import { apiKeysApi } from './apiKeys'
 import { hostGroupsApi } from './hostGroups'
 import { discoveryApi } from './discovery'
+import { exposureApi } from './exposure'
+import { logsApi } from './logs'
+import { netPolicyApi } from './netpolicy'
+import { claudeAccessApi } from './claudeAccess'
 
 // Re-export shared helpers/types so `import api, { getApiErrorMessage } from '../api'`
 // and type imports keep resolving.
@@ -60,4 +64,8 @@ export default {
   ...apiKeysApi,
   ...hostGroupsApi,
   ...discoveryApi,
+  ...exposureApi,
+  ...logsApi,
+  ...netPolicyApi,
+  ...claudeAccessApi,
 }

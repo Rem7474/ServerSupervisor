@@ -3,6 +3,7 @@
 **Intégrations**
 - [Proxmox](Proxmox.md)
 - [NPM](NPM.md)
+- [Inventory-and-Claude](Inventory-and-Claude.md)
 - [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md)
 
 **Automatisation**
@@ -18,6 +19,7 @@
 - [Alerting](Alerting.md)
 - [Monitoring](Monitoring.md)
 - [Prometheus-Metrics](Prometheus-Metrics.md)
+- [Logs](Logs.md)
 - [Notifications](Notifications.md)
 
 **Compte & Sécurité**
@@ -27,6 +29,7 @@
 
 **Hôtes**
 - [Host-Discovery](Host-Discovery.md)
+- [Exposure](Exposure.md)
 
 **Interface**
 - [Internationalization](Internationalization.md)

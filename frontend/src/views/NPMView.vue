@@ -42,7 +42,7 @@
         <router-link
           v-for="c in expiringCerts"
           :key="c.id"
-          :to="`/monitoring/host/${c.id}`"
+          :to="`/monitoring/ssl/${c.ssl_certificate_id}`"
           class="badge text-decoration-none"
           :class="sslBadge(c.ssl_days_remaining)"
         >
@@ -50,6 +50,14 @@
         </router-link>
       </div>
     </div>
+
+    <DataToolbar
+      v-if="hosts.length"
+      searchable
+      :search="search"
+      :search-placeholder="t('npm.searchPlaceholder')"
+      @update:search="search = $event"
+    />
 
     <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
@@ -80,10 +88,17 @@
       >
         <EmptyState
           :title="t('npm.noProxyHostFoundTitle')"
-          :subtitle="t('npm.configureNpmConnectionHint')"
-          :cta-label="t('npm.settingsIntegrationsLink')"
+          :subtitle="can('settings.manage') ? t('npm.configureNpmConnectionHint') : ''"
+          :cta-label="can('settings.manage') ? t('npm.settingsIntegrationsLink') : ''"
           cta-to="/settings?tab=integrations"
         />
+      </div>
+
+      <div
+        v-else-if="sortedHosts.length === 0"
+        class="card-body text-muted"
+      >
+        {{ t('npm.noSearchResult') }}
       </div>
 
       <div
@@ -201,7 +216,7 @@
                     class="form-check-input"
                     type="checkbox"
                     :checked="h.npm_enabled"
-                    :disabled="togglingNPM[h.id]"
+                    :disabled="!can('npm.manage') || togglingNPM[h.id]"
                     :title="t('npm.toggleNpmInputTooltip')"
                     @change="toggleNPM(h, ($event.target as HTMLInputElement).checked)"
                   >
@@ -223,14 +238,14 @@
                         class="form-check-input"
                         type="checkbox"
                         :checked="h.uptime_monitoring_enabled"
-                        :disabled="toggling[h.id] || !h.npm_enabled"
+                        :disabled="!can('npm.manage') || toggling[h.id] || !h.npm_enabled"
                         :title="t('npm.enableUptimeMonitoringTooltip')"
                         @change="toggle(h, 'uptime_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
                       >
                     </label>
                     <router-link
                       v-if="h.uptime_probe_id && h.uptime_status"
-                      :to="`/monitoring/host/${h.id}`"
+                      :to="`/monitoring/ssl/${h.ssl_certificate_id}`"
                       class="badge small text-decoration-none"
                       :class="uptimeBadge(h.uptime_status)"
                       :title="t('npm.viewUptimeProbeTooltip')"
@@ -252,14 +267,14 @@
                         class="form-check-input"
                         type="checkbox"
                         :checked="h.ssl_monitoring_enabled"
-                        :disabled="toggling[h.id] || !h.ssl_enabled || !h.npm_enabled"
+                        :disabled="!can('npm.manage') || toggling[h.id] || !h.ssl_enabled || !h.npm_enabled"
                         :title="!h.ssl_enabled ? t('npm.noSslUsedTooltip') : t('npm.enableSslMonitoringTooltip')"
                         @change="toggle(h, 'ssl_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
                       >
                     </label>
                     <router-link
                       v-if="h.ssl_certificate_id && h.ssl_days_remaining !== null && h.ssl_days_remaining !== undefined"
-                      :to="`/monitoring/host/${h.id}`"
+                      :to="`/monitoring/ssl/${h.ssl_certificate_id}`"
                       class="badge small text-decoration-none"
                       :class="sslBadge(h.ssl_days_remaining)"
                       :title="t('npm.viewSslCertificateTooltip')"
@@ -296,18 +311,21 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLock, IconAlertTriangle } from '@tabler/icons-vue'
+import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useNPM } from '../composables/useNPM'
 import { probeStatusClass, sslDaysClass } from '../utils/statusClasses'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 
 const {
   hosts,
   sortedHosts,
+  search,
   sortKey,
   sortDir,
   loading,
@@ -325,11 +343,12 @@ const {
 } = useNPM()
 
 // Surfaces certificates about to expire in a banner instead of requiring a
-// full table scan — sorted most-urgent first.
+// full table scan — sorted most-urgent first. Hosts disabled in NPM are
+// skipped: their certificate is not served, so its expiry is not actionable.
 const expiringCerts = computed(() =>
   hosts.value
     .filter((h): h is typeof h & { ssl_days_remaining: number } =>
-      !!h.ssl_certificate_id && h.ssl_days_remaining != null && h.ssl_days_remaining <= 30)
+      h.npm_enabled && !!h.ssl_certificate_id && h.ssl_days_remaining != null && h.ssl_days_remaining <= 30)
     .sort((a, b) => a.ssl_days_remaining - b.ssl_days_remaining)
 )
 

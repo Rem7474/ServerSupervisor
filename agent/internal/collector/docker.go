@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"os/exec"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 
 	docker "github.com/fsouza/go-dockerclient"
 
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 	"github.com/serversupervisor/agent/internal/security"
 )
 
@@ -101,6 +101,10 @@ func newDockerClient() (*docker.Client, error) {
 	return dockerSingle, nil
 }
 
+// SharedDockerClient returns the process-wide Docker client (used by the log
+// shipper so it reuses the connection and the retry-on-failure behavior).
+func SharedDockerClient() (*docker.Client, error) { return newDockerClient() }
+
 // CollectDocker gathers Docker container information using the Docker API.
 func CollectDocker() ([]DockerContainer, error) {
 	client, err := newDockerClient()
@@ -176,7 +180,7 @@ func CollectDocker() ([]DockerContainer, error) {
 					k := envLine[:idx]
 					v := envLine[idx+1:]
 					if !security.IsEnvKeySensitive(k) {
-						envVars[k] = v
+						envVars[k] = security.MaskText(v)
 					}
 				}
 			}
@@ -538,6 +542,7 @@ func CollectComposeProjects() ([]ComposeProject, error) {
 			}
 		}
 		result = append(result, *p)
+		rememberComposeDir(p.Name, p.WorkingDir)
 	}
 
 	slog.Debug("docker compose projects collected", "count", len(result))
@@ -613,7 +618,7 @@ func streamContainerLogs(client *docker.Client, containerName string, chunkCB fu
 	defer cancel()
 
 	pr, pw := io.Pipe()
-	var fullOutput strings.Builder
+	var fullOutput boundedbuf.Buffer
 
 	go func() {
 		err := client.Logs(docker.LogsOptions{
@@ -636,7 +641,7 @@ func streamContainerLogs(client *docker.Client, containerName string, chunkCB fu
 		n, readErr := pr.Read(buf)
 		if n > 0 {
 			chunk := string(buf[:n])
-			fullOutput.WriteString(chunk)
+			_, _ = fullOutput.WriteString(chunk)
 			if chunkCB != nil {
 				chunkCB(chunk)
 			}
@@ -654,7 +659,9 @@ func streamContainerLogs(client *docker.Client, containerName string, chunkCB fu
 // ExecuteComposeCommand runs a docker compose action on a project and streams output.
 // action must be one of: compose_up, compose_down, compose_restart, compose_logs.
 // Docker Compose operations have no Docker API equivalent so the CLI is used.
-func ExecuteComposeCommand(action, projectName, workingDir string, chunkCB func(string)) (string, error) {
+// The working directory comes from this host's own Docker labels, never from the
+// server.
+func ExecuteComposeCommand(action, projectName string, chunkCB func(string)) (string, error) {
 	var args []string
 	var timeout time.Duration
 
@@ -675,16 +682,16 @@ func ExecuteComposeCommand(action, projectName, workingDir string, chunkCB func(
 		return "", fmt.Errorf("unknown compose action: %s", action)
 	}
 
+	workingDir, err := composeWorkingDir(projectName)
+	if err != nil {
+		return "", err
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "docker", args...)
-	if workingDir != "" {
-		if !filepath.IsAbs(workingDir) {
-			return "", fmt.Errorf("invalid working directory: must be an absolute path")
-		}
-		cmd.Dir = workingDir
-	}
+	cmd.Dir = workingDir
 
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -699,7 +706,7 @@ func ExecuteComposeCommand(action, projectName, workingDir string, chunkCB func(
 		return "", fmt.Errorf("failed to start docker %s %s: %w", action, projectName, err)
 	}
 
-	var fullOutput strings.Builder
+	var fullOutput boundedbuf.Buffer
 	var outMu sync.Mutex
 	streamPipe := func(r io.Reader) {
 		bufPtr := readBufPool.Get().(*[]byte)
@@ -710,7 +717,7 @@ func ExecuteComposeCommand(action, projectName, workingDir string, chunkCB func(
 			if n > 0 {
 				chunk := string(buf[:n])
 				outMu.Lock()
-				fullOutput.WriteString(chunk)
+				_, _ = fullOutput.WriteString(chunk)
 				outMu.Unlock()
 				if chunkCB != nil {
 					chunkCB(chunk)

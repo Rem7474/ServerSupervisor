@@ -166,12 +166,16 @@ describe('CommandLogPanel', () => {
       props: { show: true, mode: 'custom' },
       slots: { default: '<div class="hosted-terminal" />' },
     })
+    const customContainer = wrapper.find('.console-custom')
+    // Must not use Bootstrap's .d-flex (`display: flex !important`), which overrides v-show's inline `display: none`.
+    expect(customContainer.classes()).not.toContain('d-flex')
+
     const terminal = wrapper.find('.hosted-terminal').element
     await wrapper.setProps({ mode: 'log' })
     expect(wrapper.find('.hosted-terminal').element).toBe(terminal)
-    expect(wrapper.find('.console-custom').attributes('style')).toContain('display: none')
+    expect(customContainer.attributes('style')).toContain('display: none')
     await wrapper.setProps({ mode: 'custom' })
-    expect(wrapper.find('.console-custom').attributes('style') ?? '').not.toContain('display: none')
+    expect(customContainer.attributes('style') ?? '').not.toContain('display: none')
   })
 
 })

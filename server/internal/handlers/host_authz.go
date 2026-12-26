@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/apperr"
-	"github.com/serversupervisor/server/internal/database"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -62,42 +62,61 @@ func requireHostAccess(c *gin.Context, db hostAccessReader, hostID string, requi
 	return true
 }
 
-// alertHostScope describes which hosts a user's alert-rule/incident/
-// notification reads are limited to. It is the list-filtering counterpart to
-// requireHostAccess's single allow/deny decision: admins and users with no
-// host_permissions rows at all are unrestricted (same backward-compatibility
-// rule as requireHostAccess); restricted users only see items resolvable to
-// one of their granted hosts.
-type alertHostScope struct {
-	unrestricted bool
-	hosts        map[string]bool
+// hostAccessKey holds the hostscope.Reader installed by HostScopeMiddleware.
+const hostAccessKey = "host_access"
+
+// HostScopeMiddleware gives the handlers of a route group what callerScope
+// needs, and closes every "/hosts/:id" route to accounts limited to other
+// hosts. A new route below it is covered without having to ask for it; a
+// mutation still states its own level (requireHostAccess, or
+// HostPermissionMiddleware "operator").
+func HostScopeMiddleware(db hostscope.Reader, viewer gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(hostAccessKey, db)
+		if path := c.FullPath(); strings.Contains(path, "/hosts/:id/") || strings.HasSuffix(path, "/hosts/:id") {
+			viewer(c)
+			return
+		}
+		c.Next()
+	}
 }
 
-func (s alertHostScope) allowsHost(hostID string) bool {
-	return s.unrestricted || (hostID != "" && s.hosts[hostID])
-}
-
-// resolveAlertHostScope computes the caller's alertHostScope for the
-// hostperm-filtered read endpoints (alert rules, incidents, notifications).
-func resolveAlertHostScope(c *gin.Context, db *database.DB) (alertHostScope, error) {
+// callerScope returns the hosts the caller may see: the list-filtering
+// counterpart to requireHostAccess. It has answered when ok is false.
+func callerScope(c *gin.Context) (scope hostscope.Scope, ok bool) {
 	if c.GetString("role") == models.RoleAdmin {
-		return alertHostScope{unrestricted: true}, nil
+		return hostscope.All(), true
 	}
-	perms, err := db.ListUserHostPermissions(c.Request.Context(), c.GetString("username"))
+	access, _ := c.Get(hostAccessKey)
+	db, found := access.(hostscope.Reader)
+	if !found {
+		respondError(c, apperr.Failed("failed to validate host permissions"))
+		return scope, false
+	}
+	scope, err := hostscope.Resolve(c.Request.Context(), db, c.GetString("role"), c.GetString("username"))
 	if err != nil {
-		return alertHostScope{}, err
+		respondError(c, apperr.Failed("failed to validate host permissions"))
+		return scope, false
 	}
-	if len(perms) == 0 {
-		return alertHostScope{unrestricted: true}, nil
-	}
-	hosts := make(map[string]bool, len(perms))
-	for _, p := range perms {
-		hosts[p.HostID] = true
-	}
-	return alertHostScope{hosts: hosts}, nil
+	return scope, true
 }
 
-// resolvableHostID picks the host an alertHostScope check applies to: the
+// callerSees reports whether the caller may see an object of hostID; it has
+// answered "not found", as for an object that does not exist, when false. An
+// object without a host is visible.
+func callerSees(c *gin.Context, hostID string) bool {
+	scope, ok := callerScope(c)
+	if !ok {
+		return false
+	}
+	if !scope.AllowsOptional(hostID) {
+		respondError(c, apperr.NotFound("not found"))
+		return false
+	}
+	return true
+}
+
+// resolvableHostID picks the host a host scope check applies to: the
 // enrichment-resolved LinkHostID when present, else the raw HostID — unless
 // that's a synthetic (Proxmox/Docker/synthetic-probe) identifier this MVP
 // doesn't resolve to a real host, in which case it's treated as unscopable

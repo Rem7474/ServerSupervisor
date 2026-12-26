@@ -39,4 +39,24 @@ describe('ProxmoxNodeStorageTab', () => {
     })
     expect(wrapper.text()).toContain('Inactif')
   })
+
+  it('sorts storages across all sortable columns', async () => {
+    const wrapper = mount(ProxmoxNodeStorageTab, {
+      props: {
+        storages: [
+          { id: 's1', connection_id: 'c1', node_name: 'pve1', last_seen_at: '2026-01-01T00:00:00Z', storage_name: 'zfs-pool', storage_type: 'zfspool', total: 200, used: 150, avail: 50, shared: false, active: true, enabled: true },
+          { id: 's2', connection_id: 'c1', node_name: 'pve1', last_seen_at: '2026-01-01T00:00:00Z', storage_name: 'backup-nfs', storage_type: 'nfs', total: 100, used: 10, avail: 90, shared: true, active: false, enabled: false },
+        ],
+      },
+    })
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('backup-nfs')
+    for (const btn of wrapper.findAll('thead th button')) {
+      await btn.trigger('click')
+    }
+    // After clicking Status header last (asc: inactive=0 before active=1), backup-nfs is first
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('backup-nfs')
+    await wrapper.findAll('thead th button')[0].trigger('click')
+    await wrapper.findAll('thead th button')[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('zfs-pool')
+  })
 })

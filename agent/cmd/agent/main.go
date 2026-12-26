@@ -17,7 +17,9 @@ import (
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/dispatcher"
+	"github.com/serversupervisor/agent/internal/inventory"
 	"github.com/serversupervisor/agent/internal/logging"
+	"github.com/serversupervisor/agent/internal/logship"
 	"github.com/serversupervisor/agent/internal/reporter"
 	"github.com/serversupervisor/agent/internal/sender"
 )
@@ -133,6 +135,14 @@ func main() {
 	}
 	logging.Init(logLevel, cfg.LogFormat)
 
+	if cfg.InventoryOnly {
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer stop()
+		slog.Info("agent starting, inventory only", "version", Version, "server", cfg.ServerURL)
+		inventory.NewPusher(cfg, Version, collector.SharedDockerClient).Run(ctx)
+		return
+	}
+
 	if cfg.MaxReportBodyBytes <= 0 {
 		cfg.MaxReportBodyBytes = 3 * 1024 * 1024
 	}
@@ -202,6 +212,10 @@ func main() {
 		}
 	}
 	go agentws.Run(ctx, cfg, pollNow)
+	logship.Start(ctx, cfg, s, collector.SharedDockerClient)
+	if cfg.CollectInventory {
+		go inventory.NewPusher(cfg, Version, collector.SharedDockerClient).Run(ctx)
+	}
 
 	rep.Send(ctx, s, commandQueue)
 

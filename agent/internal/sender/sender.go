@@ -9,10 +9,12 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
+	"github.com/serversupervisor/agent/internal/logship"
 )
 
 type Sender struct {
@@ -34,6 +36,7 @@ type Capabilities struct {
 	Journal      bool `json:"journal"`
 	Restic       bool `json:"restic"`
 	NetworkFlows bool `json:"network_flows"`
+	Exposure     bool `json:"exposure"`
 	// NetworkDiscovery is always true on agents that ship the discovery
 	// module (ARP table read); NetworkScan mirrors allow_network_scan (port
 	// scan and SNMP probes).
@@ -79,6 +82,7 @@ type Report struct {
 	ResticProfiles  []string                      `json:"restic_profiles,omitempty"` // Profile names from resticprofile.yaml
 	ResticGroups    []string                      `json:"restic_groups,omitempty"`   // Group names from resticprofile.yaml's "groups" section
 	NetworkFlows    *collector.NetworkFlowsReport `json:"network_flows,omitempty"`   // Per-cycle "top talkers" (conntrack-derived), see collector.CollectNetworkFlows
+	Exposure        *collector.ExposureReport     `json:"exposure,omitempty"`        // Listening sockets, Docker daemon + sshd posture, see collector.CollectExposure
 	Timestamp       time.Time                     `json:"timestamp"`
 }
 
@@ -135,6 +139,9 @@ func New(cfg *config.Config) *Sender {
 	}
 }
 
+// maxResponseBytes bounds what the agent reads back from the server.
+const maxResponseBytes = 16 << 20
+
 // SendReport sends a full report to the server and returns any pending commands
 func (s *Sender) SendReport(ctx context.Context, report *Report) (*ReportResponse, error) {
 	data, err := json.Marshal(report)
@@ -156,7 +163,7 @@ func (s *Sender) SendReport(ctx context.Context, report *Report) (*ReportRespons
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, _ := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("server returned status %d: %s", resp.StatusCode, string(body))
@@ -168,6 +175,35 @@ func (s *Sender) SendReport(ctx context.Context, report *Report) (*ReportRespons
 	}
 
 	return &response, nil
+}
+
+// PostLogs uploads one gzip NDJSON batch to /api/agent/logs. The returned
+// status is the server's answer (204 = stored); err is non-nil only when no
+// HTTP answer was obtained.
+func (s *Sender) PostLogs(ctx context.Context, gz []byte) (logship.PostResult, error) {
+	req, err := http.NewRequestWithContext(ctx, "POST", s.cfg.ServerURL+"/api/agent/logs", bytes.NewReader(gz))
+	if err != nil {
+		return logship.PostResult{}, err
+	}
+	req.Header.Set("Content-Type", "application/x-ndjson")
+	req.Header.Set("Content-Encoding", "gzip")
+	req.Header.Set("X-API-Key", s.cfg.APIKey)
+	resp, err := s.reportClient.Do(req)
+	if err != nil {
+		return logship.PostResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	res := logship.PostResult{
+		Status:       resp.StatusCode,
+		LogsDisabled: resp.StatusCode == http.StatusNotFound && resp.Header.Get("X-Logs-Disabled") == "1",
+	}
+	if v := resp.Header.Get("Retry-After"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 3600 {
+			res.RetryAfter = time.Duration(n) * time.Second
+		}
+	}
+	return res, nil
 }
 
 // SendReportWithRetry wraps SendReport with exponential backoff (3 attempts).
@@ -222,7 +258,7 @@ func (s *Sender) ReportCommandResult(ctx context.Context, result *CommandResult)
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 		return fmt.Errorf("server returned status %d: %s", resp.StatusCode, string(body))
 	}
 

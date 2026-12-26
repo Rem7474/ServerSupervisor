@@ -117,7 +117,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-outline-secondary"
+            class="btn"
             @click="showForm = false"
           >
             {{ t('alerts.cancelButton') }}
@@ -144,14 +144,49 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('alerts.scopeColumn') }}</th>
-            <th>{{ t('alerts.reasonLabel') }}</th>
-            <th>{{ t('alerts.startsAtLabel') }}</th>
-            <th>{{ t('alerts.endsAtLabel') }}</th>
-            <th>{{ t('alerts.createdByColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.scopeColumn')"
+                :active="sortKey === 'scope'"
+                :direction="sortDir"
+                @toggle="toggleSort('scope')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.reasonLabel')"
+                :active="sortKey === 'reason'"
+                :direction="sortDir"
+                @toggle="toggleSort('reason')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.startsAtLabel')"
+                :active="sortKey === 'starts_at'"
+                :direction="sortDir"
+                @toggle="toggleSort('starts_at')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.endsAtLabel')"
+                :active="sortKey === 'ends_at'"
+                :direction="sortDir"
+                @toggle="toggleSort('ends_at')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.createdByColumn')"
+                :active="sortKey === 'created_by'"
+                :direction="sortDir"
+                @toggle="toggleSort('created_by')"
+              />
+            </th>
             <th class="text-end">
               {{ t('alerts.actionsColumn') }}
             </th>
@@ -167,7 +202,7 @@
             </td>
           </tr>
           <tr
-            v-for="w in windows"
+            v-for="w in sortedWindows"
             :key="w.id"
           >
             <td>
@@ -207,6 +242,8 @@ import { useI18n } from 'vue-i18n'
 import { IconPlus, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { useMaintenanceWindows } from '../../composables/useMaintenanceWindows'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useHostsStore } from '../../stores/hosts'
@@ -222,6 +259,19 @@ const hostsStore = useHostsStore()
 const { hosts } = storeToRefs(hostsStore)
 
 const { windows, loading, fetched, error, saving, saveError, load, create, remove } = useMaintenanceWindows()
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedWindows } = useTableSort(
+  () => windows.value,
+  'starts_at',
+  {
+    scope: (w) => (w.host_id ? (w.host_name || w.host_id) : ''),
+    reason: (w) => w.reason,
+    starts_at: (w) => w.starts_at,
+    ends_at: (w) => w.ends_at,
+    created_by: (w) => w.created_by ?? '',
+  },
+  'desc',
+)
 
 const showForm = ref(false)
 const form = reactive({ hostId: '', reason: '', startsAt: '', endsAt: '' })

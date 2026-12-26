@@ -6,6 +6,7 @@ package proxmoxclient
 import (
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -121,7 +122,7 @@ func (c *Client) getWithTotal(path string, result interface{}) (int, error) {
 		if len(snippet) > 300 {
 			snippet = snippet[:300]
 		}
-		return 0, fmt.Errorf("API %s returned HTTP %d: %s", path, resp.StatusCode, snippet)
+		return 0, &APIError{Path: path, Status: resp.StatusCode, Body: snippet}
 	}
 
 	var envelope struct {
@@ -135,6 +136,28 @@ func (c *Client) getWithTotal(path string, result interface{}) (int, error) {
 		return 0, fmt.Errorf("parse data from %s: %w", path, err)
 	}
 	return envelope.Total, nil
+}
+
+// APIError is a non-200 answer from the PVE API. Its message is the same
+// "API <path> returned HTTP <status>: <body>" text callers have always seen;
+// the type exists so a caller can tell a missing privilege (403) from a real
+// failure without parsing that text.
+type APIError struct {
+	Path   string
+	Status int
+	Body   string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("API %s returned HTTP %d: %s", e.Path, e.Status, e.Body)
+}
+
+// IsPermissionDenied reports whether err is a PVE 401/403 — the token lacks a
+// privilege on the requested path. Callers use it to surface "insufficient
+// rights" instead of reporting an empty or disabled result.
+func IsPermissionDenied(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && (apiErr.Status == http.StatusForbidden || apiErr.Status == http.StatusUnauthorized)
 }
 
 // ─── Proxmox API response structs ────────────────────────────────────────────
@@ -393,6 +416,24 @@ func (p *PVEAptPackage) UnmarshalJSON(data []byte) error {
 	p.Description = pick("description", "Description")
 
 	return nil
+}
+
+// PVEInstalledPackage is an element of GET /nodes/{node}/apt/versions. PVE names
+// the installed version OldVersion and leaves it out for a package that is not
+// installed; its Version is the one an upgrade would bring.
+type PVEInstalledPackage struct {
+	Package          string `json:"Package"`
+	InstalledVersion string `json:"OldVersion"`
+	Arch             string `json:"Arch"`
+	RunningKernel    string `json:"RunningKernel"` // on "proxmox-ve" only
+}
+
+// GetNodePackageVersions lists the packages PVE considers important on a node.
+// Requires Sys.Audit on the node.
+func (c *Client) GetNodePackageVersions(node string) ([]PVEInstalledPackage, error) {
+	var pkgs []PVEInstalledPackage
+	err := c.get(fmt.Sprintf("/nodes/%s/apt/versions", node), &pkgs)
+	return pkgs, err
 }
 
 // PVEDisk is an element returned by GET /nodes/{node}/disks/list.

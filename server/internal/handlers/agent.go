@@ -26,6 +26,11 @@ func NewAgentHandler(db *database.DB, cfg *config.Config, streamHub *ws.CommandS
 	return &AgentHandler{svc: agentsvc.NewService(db, cfg, streamHub, notifPusher, bus)}
 }
 
+// SetExposureIngestor wires the exposure domain into the report path.
+func (h *AgentHandler) SetExposureIngestor(i agentsvc.ExposureIngestor) {
+	h.svc.SetExposureIngestor(i)
+}
+
 // AddCompletionListener registers a listener notified on terminal command states.
 func (h *AgentHandler) AddCompletionListener(listener agentsvc.CommandCompletionListener) {
 	h.svc.AddCompletionListener(listener)
@@ -221,13 +226,17 @@ func (h *AgentHandler) GetMetricsAggregated(c *gin.Context) {
 
 // GetMetricsSummary returns the global metrics summary for dashboard charts.
 func (h *AgentHandler) GetMetricsSummary(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	hours := clampHours(c.DefaultQuery("hours", "24"))
 	bucketMinutes, _ := strconv.Atoi(c.DefaultQuery("bucket_minutes", "5"))
 	if bucketMinutes <= 0 {
 		bucketMinutes = 5
 	}
 
-	summary, err := h.svc.MetricsSummary(c.Request.Context(), hours, bucketMinutes)
+	summary, err := h.svc.MetricsSummary(c.Request.Context(), scope.IDs(), hours, bucketMinutes)
 	if err != nil {
 		respondError(c, apperr.Failed("failed to fetch metrics summary"))
 		return

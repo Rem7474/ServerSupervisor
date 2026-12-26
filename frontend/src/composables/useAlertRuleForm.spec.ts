@@ -100,3 +100,26 @@ describe('useAlertRuleForm — agent target', () => {
     expect(payload.target_tags).toBeUndefined()
   })
 })
+
+describe('useAlertRuleForm — Proxmox firewall metrics', () => {
+  it('moves a node scope back to global because the firewall metrics are cluster-level', () => {
+    const { form, onMetricChange } = useAlertRuleForm()
+    form.value.metric = 'proxmox_node_cpu_percent'
+    onMetricChange()
+    form.value.proxmox_scope.scope_mode = 'node'
+    form.value.metric = 'pve_firewall_findings_open'
+    onMetricChange()
+    expect(form.value.source_type).toBe('proxmox')
+    expect(form.value.proxmox_scope.scope_mode).toBe('global')
+  })
+
+  it('keeps a node scope for a regular Proxmox metric', () => {
+    const { form, onMetricChange } = useAlertRuleForm()
+    form.value.metric = 'proxmox_node_cpu_percent'
+    onMetricChange()
+    form.value.proxmox_scope.scope_mode = 'node'
+    form.value.metric = 'proxmox_node_memory_percent'
+    onMetricChange()
+    expect(form.value.proxmox_scope.scope_mode).toBe('node')
+  })
+})

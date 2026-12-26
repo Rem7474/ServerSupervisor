@@ -172,7 +172,7 @@
                   </router-link>
                   <button
                     type="button"
-                    class="btn btn-sm btn-outline-secondary"
+                    class="btn btn-sm"
                     @click="openEditWebhook(webhook)"
                   >
                     {{ t('webhooks.editButton') }}
@@ -415,7 +415,7 @@
                   </router-link>
                   <button
                     type="button"
-                    class="btn btn-sm btn-outline-secondary"
+                    class="btn btn-sm"
                     @click="openEditTracker(tracker)"
                   >
                     {{ t('webhooks.editButton') }}

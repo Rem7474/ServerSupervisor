@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/apperr"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -63,9 +64,8 @@ func (h *AlertRulesHandler) AcknowledgeIncident(c *gin.Context) {
 // items — an accepted trade-off for this opt-in, niche RBAC case rather than
 // pushing host resolution into SQL.
 func (h *AlertRulesHandler) ListIncidents(c *gin.Context) {
-	scope, err := resolveAlertHostScope(c, h.db)
-	if err != nil {
-		respondError(c, apperr.Failed("failed to validate host permissions"))
+	scope, ok := callerScope(c)
+	if !ok {
 		return
 	}
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -84,15 +84,15 @@ func (h *AlertRulesHandler) ListIncidents(c *gin.Context) {
 	c.JSON(http.StatusOK, filterAlertIncidentsByScope(incidents, scope))
 }
 
-// filterAlertIncidentsByScope keeps only the incidents an alertHostScope-
+// filterAlertIncidentsByScope keeps only the incidents a host-
 // restricted caller is allowed to see.
-func filterAlertIncidentsByScope(incidents []models.AlertIncident, scope alertHostScope) []models.AlertIncident {
-	if scope.unrestricted {
+func filterAlertIncidentsByScope(incidents []models.AlertIncident, scope hostscope.Scope) []models.AlertIncident {
+	if !scope.Limited() {
 		return incidents
 	}
 	out := make([]models.AlertIncident, 0, len(incidents))
 	for _, inc := range incidents {
-		if scope.allowsHost(resolvableHostID(inc.HostID, inc.LinkHostID)) {
+		if scope.Allows(resolvableHostID(inc.HostID, inc.LinkHostID)) {
 			out = append(out, inc)
 		}
 	}

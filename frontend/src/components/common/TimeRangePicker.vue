@@ -5,7 +5,7 @@
         v-for="p in presets"
         :key="p.value"
         type="button"
-        :class="isActivePreset(p.value) ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+        :class="isActivePreset(p.value) ? 'btn btn-primary' : 'btn'"
         :disabled="loading"
         @click="selectPreset(p.value)"
       >
@@ -13,7 +13,7 @@
       </button>
       <button
         type="button"
-        :class="modelValue.mode === 'custom' ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+        :class="modelValue.mode === 'custom' ? 'btn btn-primary' : 'btn'"
         :disabled="loading"
         @click="showCustomFields = !showCustomFields"
       >

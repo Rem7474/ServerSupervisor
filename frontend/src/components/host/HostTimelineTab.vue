@@ -13,7 +13,7 @@
           :key="f.value"
           type="button"
           class="btn btn-sm"
-          :class="typeFilter === f.value ? 'btn-primary' : 'btn-outline-secondary'"
+          :class="typeFilter === f.value ? 'btn-primary' : ''"
           @click="typeFilter = f.value"
         >
           {{ f.label }}

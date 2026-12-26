@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
 
 const { getProfile, getCommandsHistory, changePassword, getMFAStatus, getLoginEvents, listWebAuthnCredentials, listMyApiKeys } = vi.hoisted(() => ({
   listMyApiKeys: vi.fn(),
@@ -21,6 +20,7 @@ vi.mock('../api', () => ({
 }))
 
 import AccountView from './AccountView.vue'
+import { signIn } from '../shared/auth/testing'
 
 const mountOpts = {
   global: {
@@ -33,7 +33,7 @@ describe('AccountView', () => {
     vi.clearAllMocks()
     setLocale('fr')
     setActivePinia(createPinia())
-    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    signIn('admin')
     getProfile.mockResolvedValue({ data: { username: 'admin', role: 'admin', mfa_enabled: false, created_at: '2026-01-01T00:00:00Z' } })
     getCommandsHistory.mockResolvedValue({ data: { commands: [] } })
     getMFAStatus.mockResolvedValue({ data: { mfa_enabled: false } })
@@ -151,7 +151,7 @@ describe('AccountView', () => {
     const wrapper = mount(AccountView, mountOpts)
     await flushPromises()
 
-    await wrapper.findAll('button.btn-outline-secondary').find((b) => b.text() === 'Gérer le MFA du compte')!.trigger('click')
+    await wrapper.findAll('button.btn').find((b) => b.text() === 'Gérer le MFA du compte')!.trigger('click')
     await flushPromises()
 
     expect(wrapper.findAll('button.nav-link')[2].classes()).toContain('active')

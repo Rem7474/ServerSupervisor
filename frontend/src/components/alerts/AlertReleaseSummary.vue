@@ -5,6 +5,7 @@
         {{ t('alerts.versionTrackingTitle') }}
       </h3>
       <router-link
+        v-if="can('webhooks.manage')"
         to="/git-webhooks"
         class="btn btn-sm btn-ghost-secondary"
       >
@@ -37,7 +38,7 @@
       <EmptyState
         :icon="IconActivity"
         :title="t('alerts.noTrackersTitle')"
-        :cta-label="t('alerts.createTrackerCta')"
+        :cta-label="can('webhooks.manage') ? t('alerts.createTrackerCta') : ''"
         cta-to="/git-webhooks"
       />
     </div>
@@ -46,20 +47,55 @@
       v-else
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('alerts.trackerColumn') }}</th>
-            <th>{{ t('alerts.typeColumn') }}</th>
-            <th>{{ t('alerts.lastVersionColumn') }}</th>
-            <th>{{ t('alerts.lastExecutionColumn') }}</th>
-            <th>{{ t('alerts.checkedColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.trackerColumn')"
+                :active="sortKey === 'name'"
+                :direction="sortDir"
+                @toggle="toggleSort('name')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.typeColumn')"
+                :active="sortKey === 'tracker_type'"
+                :direction="sortDir"
+                @toggle="toggleSort('tracker_type')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.lastVersionColumn')"
+                :active="sortKey === 'last_release_tag'"
+                :direction="sortDir"
+                @toggle="toggleSort('last_release_tag')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.lastExecutionColumn')"
+                :active="sortKey === 'execution_status'"
+                :direction="sortDir"
+                @toggle="toggleSort('execution_status')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('alerts.checkedColumn')"
+                :active="sortKey === 'last_checked_at'"
+                :direction="sortDir"
+                @toggle="toggleSort('last_checked_at')"
+              />
+            </th>
             <th class="w-1" />
           </tr>
         </thead>
         <tbody>
           <tr
-            v-for="tracker in trackers"
+            v-for="tracker in sortedTrackers"
             :key="tracker.id"
           >
             <td>
@@ -172,6 +208,9 @@ import { useDateFormatter } from '../../composables/useDateFormatter'
 import { IconActivity, IconAlertTriangle, IconChevronRight, IconCopy } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
+import { can } from '../../shared/auth'
 
 interface TrackerExecution {
   status: string
@@ -193,7 +232,7 @@ interface Tracker {
   drift_detected?: boolean
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   trackers?: Tracker[]
   loading?: boolean
   error?: string
@@ -202,6 +241,18 @@ withDefaults(defineProps<{
   loading: false,
   error: '',
 })
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedTrackers } = useTableSort(
+  () => props.trackers,
+  'name',
+  {
+    name: (tr) => tr.name,
+    tracker_type: (tr) => tr.tracker_type ?? '',
+    last_release_tag: (tr) => tr.last_release_tag ?? '',
+    execution_status: (tr) => tr.last_execution?.status ?? '',
+    last_checked_at: (tr) => tr.last_checked_at ?? null,
+  },
+)
 
 const { t, te } = useI18n()
 const { formatLocaleDateTime } = useDateFormatter()

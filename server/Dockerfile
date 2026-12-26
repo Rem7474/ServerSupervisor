@@ -18,8 +18,10 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --prefer-offline --no-audit --no-fund
 
 COPY frontend/ .
+# Product version shown in the footer (release.yml passes the tag, without the v).
+ARG VERSION=dev
 RUN --mount=type=cache,target=/app/frontend/node_modules/.vite \
-    npm run build
+    APP_VERSION="$VERSION" npm run build
 
 # ==== Stage 2: Build Go Server ====
 # Same --platform=$BUILDPLATFORM reasoning as above: Go cross-compiles
@@ -27,7 +29,7 @@ RUN --mount=type=cache,target=/app/frontend/node_modules/.vite \
 # emulation — only GOARCH needs to change, not the machine executing `go
 # build`. TARGETOS/TARGETARCH are populated automatically by buildx from
 # whatever --platform the image is being built for.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS server-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS server-builder
 RUN apk add --no-cache git
 WORKDIR /app
 ARG TARGETOS
@@ -51,7 +53,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 # ==== Stage 3: Final Image ====
 FROM alpine:3.25
-RUN apk add --no-cache --upgrade ca-certificates tzdata libcap && \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache ca-certificates tzdata libcap && \
     addgroup -g 1000 supervisor && \
     adduser -D -u 1000 -G supervisor supervisor
 WORKDIR /app

@@ -65,7 +65,7 @@ vi.mock('../components/proxmox/GuestExposureCard.vue', () => ({
 }))
 
 import ProxmoxGuestView from './ProxmoxGuestView.vue'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 
 // ProxmoxConsoleLazy is defineAsyncComponent(() => import('.../ProxmoxConsole.vue'))
 // — vi.mock-ing that module confuses @vue/test-utils' Teleport introspection
@@ -73,8 +73,7 @@ import { useAuthStore } from '../stores/auth'
 // instead avoids ever resolving the real (xterm.js-pulling) component.
 function mountView() {
   setActivePinia(createPinia())
-  const auth = useAuthStore()
-  auth.setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+  signIn('admin')
   return mount(ProxmoxGuestView, {
     global: {
       stubs: {

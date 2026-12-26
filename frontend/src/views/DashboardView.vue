@@ -17,6 +17,7 @@
         </div>
       </div>
       <router-link
+        v-if="can('hosts.manage')"
         to="/hosts/new"
         class="btn btn-primary btn-sm"
       >
@@ -105,16 +106,29 @@
       @filter-status="statusFilter = $event"
     />
 
-    <!-- ─── Cluster Proxmox (conditionnel) ──────────────────────────────────── -->
-    <LoadingSkeleton
-      v-if="loading && hasProxmox"
-      variant="proxmox-cluster"
-      :lines="3"
-    />
-    <ProxmoxClusterCard
-      v-else-if="hasProxmox && proxmoxNodes.length"
-      :nodes="(proxmoxNodes as any)"
-    />
+    <!-- ─── Posture + cluster Proxmox ───────────────────────────────────────── -->
+    <div class="row g-3 mb-4">
+      <div
+        v-if="loading && hasProxmox"
+        class="col-lg-8"
+      >
+        <LoadingSkeleton
+          variant="proxmox-cluster"
+          :lines="3"
+        />
+      </div>
+      <div
+        v-else-if="hasProxmox && proxmoxNodes.length"
+        class="col-lg-8"
+      >
+        <ProxmoxClusterCard :nodes="(proxmoxNodes as any)" />
+      </div>
+      <div
+        :class="hasProxmox ? 'col-lg-4' : 'col-12'"
+      >
+        <DashboardPosture />
+      </div>
+    </div>
 
     <!-- ─── Hosts table ──────────────────────────────────────────────────── -->
     <div class="card mb-4">
@@ -409,7 +423,7 @@
         <EmptyState
           :title="t('dashboard.noHostsRegistered')"
           :subtitle="t('dashboard.noHostsSubtitle')"
-          :cta-label="t('dashboard.addHost')"
+          :cta-label="can('hosts.manage') ? t('dashboard.addHost') : ''"
           cta-to="/hosts/new"
         />
       </div>
@@ -452,7 +466,7 @@
                   v-for="src in chartSources"
                   :key="src.key"
                   type="button"
-                  :class="chartSource === src.key ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary'"
+                  :class="chartSource === src.key ? 'btn btn-sm btn-primary' : 'btn btn-sm'"
                   :aria-pressed="chartSource === src.key"
                   @click="chartSource = src.key; fetchSummary()"
                 >
@@ -469,7 +483,7 @@
               v-for="h in [1, 6, 24, 168, 720]"
               :key="h"
               type="button"
-              :class="summaryHours === h ? 'btn btn-primary' : 'btn btn-outline-secondary'"
+              :class="summaryHours === h ? 'btn btn-primary' : 'btn'"
               @click="changeSummaryRange(h)"
             >
               {{ h >= 24 ? t('dashboard.rangeDays', { n: h / 24 }) : t('dashboard.rangeHours', { n: h }) }}
@@ -512,7 +526,7 @@
     >
       <button
         type="button"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
         :disabled="aptLoading !== ''"
         @click="sendBulkApt('update')"
       >
@@ -553,6 +567,7 @@ import WsStatusBar from '../components/WsStatusBar.vue'
 import ProxmoxClusterCard from '../components/proxmox/ProxmoxClusterCard.vue'
 import DashboardKPIs from '../components/dashboard/DashboardKPIs.vue'
 import DashboardDockerVersions from '../components/dashboard/DashboardDockerVersions.vue'
+import DashboardPosture from '../components/dashboard/DashboardPosture.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
@@ -564,6 +579,7 @@ import { isNeverConnectedHost } from '../utils/hosts'
 import { useDashboard, type DashboardProxmoxLinkRecord } from '../composables/useDashboard'
 import { useAttentionCenter } from '../composables/useAttentionCenter'
 import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const route = useRoute()

@@ -1,16 +1,72 @@
 <template>
   <div class="table-responsive">
-    <table class="table table-vcenter card-table">
+    <table class="table table-vcenter table-striped card-table">
       <thead>
         <tr>
-          <th>{{ t('proxmox.storageColumn') }}</th>
-          <th>{{ t('proxmox.typeColumn') }}</th>
-          <th>{{ t('proxmox.totalColumn') }}</th>
-          <th>{{ t('proxmox.usedColumn') }}</th>
-          <th>{{ t('proxmox.availableColumn') }}</th>
-          <th>{{ t('proxmox.usageColumn') }}</th>
-          <th>{{ t('proxmox.sharedColumn') }}</th>
-          <th>{{ t('proxmox.statusColumn') }}</th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.storageColumn')"
+              :active="sortKey === 'storage_name'"
+              :direction="sortDir"
+              @toggle="toggleSort('storage_name')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.typeColumn')"
+              :active="sortKey === 'storage_type'"
+              :direction="sortDir"
+              @toggle="toggleSort('storage_type')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.totalColumn')"
+              :active="sortKey === 'total'"
+              :direction="sortDir"
+              @toggle="toggleSort('total')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.usedColumn')"
+              :active="sortKey === 'used'"
+              :direction="sortDir"
+              @toggle="toggleSort('used')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.availableColumn')"
+              :active="sortKey === 'avail'"
+              :direction="sortDir"
+              @toggle="toggleSort('avail')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.usageColumn')"
+              :active="sortKey === 'usage'"
+              :direction="sortDir"
+              @toggle="toggleSort('usage')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.sharedColumn')"
+              :active="sortKey === 'shared'"
+              :direction="sortDir"
+              @toggle="toggleSort('shared')"
+            />
+          </th>
+          <th>
+            <SortableHeader
+              :label="t('proxmox.statusColumn')"
+              :active="sortKey === 'status'"
+              :direction="sortDir"
+              @toggle="toggleSort('status')"
+            />
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -20,7 +76,7 @@
           </td>
         </tr>
         <tr
-          v-for="s in storages"
+          v-for="s in sortedStorages"
           :key="s.id"
         >
           <td class="fw-medium">
@@ -72,12 +128,29 @@
 import { useI18n } from 'vue-i18n'
 import type { ProxmoxStorage } from '../../types/proxmox'
 import EmptyState from '../EmptyState.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { getMetricColorClass } from '../../utils/metricColor'
 import { formatBytes as formatBytesShared } from '../../utils/formatters'
 
 const { t } = useI18n()
 
-defineProps<{ storages: ProxmoxStorage[] }>()
+const props = defineProps<{ storages: ProxmoxStorage[] }>()
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedStorages } = useTableSort(
+  () => props.storages,
+  'storage_name',
+  {
+    storage_name: (s) => s.storage_name,
+    storage_type: (s) => s.storage_type,
+    total: (s) => s.total || 0,
+    used: (s) => s.used || 0,
+    avail: (s) => s.avail || 0,
+    usage: (s) => (s.total ? s.used / s.total : 0),
+    shared: (s) => (s.shared ? 1 : 0),
+    status: (s) => (s.active && s.enabled ? 1 : 0),
+  },
+)
 
 function formatBytes(bytes: number): string {
   return formatBytesShared(bytes || 0)

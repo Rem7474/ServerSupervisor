@@ -67,6 +67,9 @@ func (d *Dispatcher) SetAgentPusher(pusher AgentPusher) {
 }
 
 func (d *Dispatcher) Create(ctx context.Context, req Request) (*Result, error) {
+	if err := ValidatePayload(req.Payload); err != nil {
+		return nil, err
+	}
 	var auditLogIDPtr *int64
 	if req.Audit != nil {
 		auditLogID, err := d.db.CreateAuditLog(ctx,

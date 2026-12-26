@@ -62,7 +62,7 @@
               autocomplete="new-password"
             >
             <button
-              class="btn btn-outline-secondary"
+              class="btn"
               type="button"
               @click="$emit('update:show-smtp-pass', !showSmtpPass)"
             >
@@ -125,7 +125,7 @@
       </button>
       <button
         type="button"
-        class="btn btn-outline-secondary"
+        class="btn"
         :disabled="testingSmtp || !form.smtpHost"
         @click="$emit('test')"
       >

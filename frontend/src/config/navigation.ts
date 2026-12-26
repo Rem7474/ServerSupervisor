@@ -1,22 +1,22 @@
 import type { Component } from 'vue'
 import {
-  IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
+  IconPlugConnected, IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
   IconServer, IconBrandDocker, IconRefresh, IconActivity,
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
-  IconShieldLock, IconShieldCheck, IconChartLine,
+  IconShield, IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
   IconStack2, IconServer2, IconTopologyStar3, IconBox,
   IconAdjustments, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
+import type { Action } from '../shared/auth'
+import type { NavSectionKey } from '../shared/module'
+import { moduleNav, placed } from '../app/registry'
 
 export interface NavItem {
   label: string
   to: string
   icon: Component
-  adminOnly?: boolean
-  // Permission string checked via auth.hasPermission (see stores/auth.ts's
-  // ROLE_PERMISSIONS) — for items visible to operator+admin but not viewer,
-  // where adminOnly's admin-vs-everyone-else split is too coarse.
-  requiresPermission?: string
+  /** Right needed to see the entry. */
+  action?: Action
 }
 
 export interface NavSection {
@@ -30,12 +30,11 @@ interface NavItemDef {
   key: string
   to: string
   icon: Component
-  adminOnly?: boolean
-  requiresPermission?: string
+  action?: Action
 }
 
 interface NavSectionDef {
-  key: string
+  key: NavSectionKey
   icon: Component
   items: NavItemDef[]
 }
@@ -43,9 +42,8 @@ interface NavSectionDef {
 // Grouped by intent (what the user is trying to do) rather than by role or
 // alphabetically — replaces the previous flat navbar + "Plus"/"Admin"
 // dropdown split. Every route below already existed; this only changes how
-// they're grouped for navigation. adminOnly mirrors each item's exact
-// pre-existing visibility (either the route's own requiresAdmin, or the
-// v-if the old navbar had on it) — not a new permission decision.
+// they're grouped for navigation. An item's action is the one of its route.
+// Entries of a module come from its manifest and are placed among these.
 //
 // Labels are i18n keys resolved by visibleNavSections (locales/{fr,en}/nav.json,
 // under `sections.<section.key>.label` / `.items.<item.key>`), not literal text —
@@ -57,51 +55,63 @@ const navigationSections: NavSectionDef[] = [
     items: [
       { key: 'dashboard', to: '/', icon: IconLayoutDashboard },
       { key: 'alerts', to: '/alerts', icon: IconBell },
-      { key: 'commands', to: '/audit?tab=commands', icon: IconTerminal2, requiresPermission: 'view:audit:commands' },
     ],
   },
   {
-    key: 'hosts',
+    key: 'fleet',
     icon: IconServer,
     items: [
+      { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
       { key: 'docker', to: '/docker', icon: IconBrandDocker },
       { key: 'updates', to: '/apt', icon: IconRefresh },
-      { key: 'monitoring', to: '/monitoring', icon: IconActivity },
     ],
   },
   {
-    key: 'automation',
-    icon: IconRobot,
+    key: 'observe',
+    icon: IconActivity,
     items: [
-      { key: 'scheduledTasks', to: '/scheduled-tasks', icon: IconClock },
-      { key: 'runbooks', to: '/runbooks', icon: IconPlayerPlay, adminOnly: true },
-      { key: 'gitAutomation', to: '/git-webhooks', icon: IconGitBranch, adminOnly: true },
+      { key: 'monitoring', to: '/monitoring', icon: IconActivity },
+      { key: 'logs', to: '/logs', icon: IconFileText },
+      { key: 'webStats', to: '/traffic', icon: IconChartLine, action: 'weblogs.read' },
     ],
   },
   {
     key: 'security',
     icon: IconShieldLock,
     items: [
-      { key: 'webThreats', to: '/threats', icon: IconShieldCheck, adminOnly: true },
-      { key: 'webStats', to: '/traffic', icon: IconChartLine, adminOnly: true },
+      { key: 'posture', to: '/security', icon: IconShield },
+      { key: 'exposure', to: '/security/exposure', icon: IconRadar },
+      { key: 'firewall', to: '/security/firewall', icon: IconFlame },
+      { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },
+      { key: 'webThreats', to: '/security/threats', icon: IconShieldCheck, action: 'weblogs.read' },
+      { key: 'claudeAccess', to: '/claude-access', icon: IconPlugConnected },
     ],
   },
   {
-    key: 'infrastructure',
+    key: 'network',
     icon: IconStack2,
     items: [
-      { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
-      { key: 'network', to: '/network', icon: IconTopologyStar3 },
+      { key: 'topology', to: '/network', icon: IconTopologyStar3 },
       { key: 'npm', to: '/npm', icon: IconBox },
     ],
   },
   {
-    key: 'settings',
+    key: 'automation',
+    icon: IconRobot,
+    items: [
+      { key: 'commands', to: '/audit?tab=commands', icon: IconTerminal2, action: 'commands.read' },
+      { key: 'scheduledTasks', to: '/scheduled-tasks', icon: IconClock },
+      { key: 'runbooks', to: '/runbooks', icon: IconPlayerPlay, action: 'runbooks.manage' },
+      { key: 'gitAutomation', to: '/git-webhooks', icon: IconGitBranch, action: 'webhooks.manage' },
+    ],
+  },
+  {
+    key: 'admin',
     icon: IconAdjustments,
     items: [
-      { key: 'settings', to: '/settings', icon: IconSettings, adminOnly: true },
-      { key: 'users', to: '/users', icon: IconUsers, adminOnly: true },
-      { key: 'audit', to: '/audit?tab=audit-log', icon: IconClipboardList, adminOnly: true },
+      { key: 'settings', to: '/settings', icon: IconSettings, action: 'settings.manage' },
+      { key: 'users', to: '/users', icon: IconUsers, action: 'users.manage' },
+      { key: 'audit', to: '/audit?tab=audit-log', icon: IconClipboardList, action: 'audit.read' },
     ],
   },
 ]
@@ -112,15 +122,13 @@ export interface SidebarNav {
 }
 
 // Shared by the navbar and the command palette so the two never disagree
-// about which destinations a given role can see. Returns only sections that
-// still have at least one visible item (Security/Settings are 100%
-// adminOnly today, so a viewer/operator gets 4 sections, not 6 with two
-// dead-ends). `t` is vue-i18n's translate function — passed in rather than
+// about which destinations an account can see. Returns only sections that
+// still have at least one visible item. `t` is vue-i18n's translate function — passed in rather than
 // imported so this stays a plain function callers can use inside their own
 // reactive computed (its locale-reactivity comes from that computed reading
 // t(), not from anything here).
 export function visibleNavSections(
-  auth: { isAdmin: boolean; hasPermission: (permission: string) => boolean },
+  can: (action: Action) => boolean,
   t: (key: string) => string
 ): NavSection[] {
   return navigationSections
@@ -128,74 +136,29 @@ export function visibleNavSections(
       key: section.key,
       label: t(`nav.sections.${section.key}.label`),
       icon: section.icon,
-      items: section.items
-        .filter((item) =>
-          (!item.adminOnly || auth.isAdmin) &&
-          (!item.requiresPermission || auth.hasPermission(item.requiresPermission))
-        )
-        .map((item) => ({
-          label: t(`nav.sections.${section.key}.items.${item.key}`),
-          to: item.to,
-          icon: item.icon,
-          adminOnly: item.adminOnly,
-          requiresPermission: item.requiresPermission,
+      items: placed([
+        ...section.items.map(({ key, ...item }, i) => ({
+          order: (i + 1) * 10,
+          entry: { ...item, label: t(`nav.sections.${section.key}.items.${key}`) },
         })),
+        ...moduleNav.filter((item) => item.section === section.key)
+          .map(({ order, to, icon, action, label }) => ({ order, entry: { to, icon, action, label: t(label) } })),
+      ]).filter((item) => !item.action || can(item.action)),
     }))
     .filter((section) => section.items.length > 0)
 }
 
 // Sidebar projection built from visibleNavSections so permissions and i18n
-// stay single-sourced with CommandPalette:
-// - Dashboard (/) and Alerts (/alerts) are promoted as direct 1-click primary links.
-// - Remaining routes are grouped into 4 clear intent sections (Hosts, Automation,
-//   Infrastructure, Security & Admin) so every destination is reachable in 1 click.
-const PRIMARY_DESTINATIONS = new Set(['/', '/alerts'])
-
+// stay single-sourced with CommandPalette: the "control" section (Dashboard,
+// Alerts) is promoted as direct 1-click primary links, every other section is
+// a group.
 export function visibleSidebarNav(
-  auth: { isAdmin: boolean; hasPermission: (permission: string) => boolean },
+  can: (action: Action) => boolean,
   t: (key: string) => string
 ): SidebarNav {
-  const sections = visibleNavSections(auth, t)
-  const byKey = new Map(sections.map((section) => [section.key, section]))
-
-  const control = byKey.get('control')
-  const primary = (control?.items ?? []).filter((item) => PRIMARY_DESTINATIONS.has(item.to))
-  const extraControlItems = (control?.items ?? []).filter((item) => !PRIMARY_DESTINATIONS.has(item.to))
-
-  const groups: NavSection[] = []
-
-  const hosts = byKey.get('hosts')
-  const hostItems = [...(hosts?.items ?? []), ...extraControlItems]
-  if (hostItems.length > 0) {
-    groups.push({
-      key: 'hosts',
-      label: hosts?.label ?? t('nav.sections.hosts.label'),
-      icon: hosts?.icon ?? IconServer,
-      items: hostItems,
-    })
+  const sections = visibleNavSections(can, t)
+  return {
+    primary: sections.find((section) => section.key === 'control')?.items ?? [],
+    groups: sections.filter((section) => section.key !== 'control'),
   }
-
-  const automation = byKey.get('automation')
-  if (automation) {
-    groups.push(automation)
-  }
-
-  const infrastructure = byKey.get('infrastructure')
-  if (infrastructure) {
-    groups.push(infrastructure)
-  }
-
-  const security = byKey.get('security')
-  const settings = byKey.get('settings')
-  const securityAdminItems = [...(security?.items ?? []), ...(settings?.items ?? [])]
-  if (securityAdminItems.length > 0) {
-    groups.push({
-      key: 'securityAdmin',
-      label: t('nav.sidebar.securityAdmin'),
-      icon: IconShieldLock,
-      items: securityAdminItems,
-    })
-  }
-
-  return { primary, groups }
 }

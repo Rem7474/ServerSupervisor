@@ -22,6 +22,7 @@ func newAlertRulesRouter(t *testing.T) (*gin.Engine, *database.DB) {
 	h := handlers.NewAlertRulesHandler(alertrulesvc.NewService(db, func(models.AlertRule) {}, alertrulesvc.EngineFuncs{}), db)
 
 	r := gin.New()
+	r.Use(handlers.HostScopeMiddleware(db, func(*gin.Context) {}))
 	r.GET("/alert-rules", h.ListAlertRules)
 	r.POST("/alert-rules", h.CreateAlertRule)
 	r.GET("/alert-rules/:id", h.GetAlertRule)

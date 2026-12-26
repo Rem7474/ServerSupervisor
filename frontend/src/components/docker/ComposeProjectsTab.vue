@@ -93,15 +93,19 @@
                   :key="vc.tracker_id || `${p.id}:${vc.docker_image}`"
                 >
                   <router-link
-                    v-if="vc.tracker_id"
+                    v-if="vc.tracker_id && can('releases.manage')"
                     :to="`/release-trackers/${vc.tracker_id}`"
-                    class="btn btn-sm btn-outline-secondary"
+                    class="btn btn-sm"
                     :title="t('docker.viewTracking')"
                   >
                     {{ vc.docker_image }}
                   </router-link>
+                  <span
+                    v-else-if="vc.tracker_id"
+                    class="small"
+                  >{{ vc.docker_image }}</span>
                   <button
-                    v-if="vc.tracker_id"
+                    v-if="vc.tracker_id && canRunTracker(vc)"
                     type="button"
                     class="btn btn-icon btn-sm btn-ghost-success"
                     :disabled="isTrackerRunDisabled(vc)"
@@ -369,6 +373,7 @@ import DataToolbar from '../common/DataToolbar.vue'
 import EmptyState from '../EmptyState.vue'
 import { getApiErrorMessage } from '../../api/client'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { can } from '../../shared/auth'
 
 interface ComposeProject {
   id: string | number
@@ -520,7 +525,7 @@ async function copyConfig(text: string | undefined): Promise<void> {
 }
 
 function canRunTracker(vc: VersionComparison | undefined): boolean {
-  return props.canRunDocker && !!vc?.tracker_id
+  return !!vc?.tracker_id && can('releases.run', { hostId: vc.host_id })
 }
 
 function hasManualTrackerData(vc: VersionComparison | undefined): boolean {
@@ -534,7 +539,6 @@ function isTrackerRunDisabled(vc: VersionComparison): boolean {
 }
 
 function trackerRunTooltip(vc: VersionComparison): string {
-  if (!props.canRunDocker) return t('docker.adminOperatorOnly')
   if (!hasManualTrackerData(vc)) return t('docker.waitFirstCheck')
   return t('docker.triggerTrackerNow')
 }

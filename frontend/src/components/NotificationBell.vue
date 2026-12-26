@@ -53,7 +53,7 @@
         <span class="text-secondary">{{ t('alerts.notificationBellEnableHint') }}</span>
         <button
           type="button"
-          class="btn btn-sm btn-outline-secondary"
+          class="btn btn-sm"
           @click.stop="enableBrowserNotifications"
         >
           {{ t('alerts.notificationBellEnableButton') }}
@@ -116,7 +116,7 @@
                   compact
                 />
                 <button
-                  v-if="auth.isAdmin && item.type === 'alert_incident'"
+                  v-if="can('alerts.incidents') && item.type === 'alert_incident'"
                   type="button"
                   class="btn btn-icon btn-sm btn-ghost-success py-0 px-1 notification-resolve-btn"
                   :title="t('alerts.notificationBellResolveAction')"
@@ -191,16 +191,15 @@ import BadgePill from './common/BadgePill.vue'
 import EmptyState from './EmptyState.vue'
 import LoadingSkeleton from './LoadingSkeleton.vue'
 import RelativeTime from './RelativeTime.vue'
-import { useAuthStore } from '../stores/auth'
 import { useNotifications } from '../composables/useNotifications'
 import {
   notificationIconTone,
   notificationStateLabel,
   notificationStateTone,
 } from '../utils/notificationBadges'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
-const auth = useAuthStore()
 const bellRef = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
 

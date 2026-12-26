@@ -10,7 +10,7 @@
       >
         <button
           type="button"
-          class="btn btn-outline-secondary"
+          class="btn"
           :disabled="!!aptCmdLoading"
           @click="$emit('run-apt-command', 'update')"
         >
@@ -272,7 +272,7 @@
             </button>
             <button
               type="button"
-              class="btn btn-sm btn-outline-secondary"
+              class="btn btn-sm"
               :disabled="!!uuLoading"
               @click="$emit('uu-run-now')"
             >

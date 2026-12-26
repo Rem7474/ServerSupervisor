@@ -201,7 +201,7 @@
                           />
                         </button>
                         <button
-                          v-if="cmd.status === 'pending' || cmd.status === 'running'"
+                          v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
                           type="button"
                           class="btn btn-icon btn-sm btn-ghost-danger ms-1"
                           :disabled="cancellingId === cmd.id"
@@ -295,7 +295,7 @@
             </h3>
             <button
               type="button"
-              class="btn btn-sm btn-outline-secondary"
+              class="btn btn-sm"
               :disabled="journalExporting"
               @click="exportJournal"
             >
@@ -408,7 +408,7 @@
             <div class="d-flex gap-2">
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary"
+                class="btn btn-sm"
                 :disabled="journalPage <= 1"
                 @click="selectJournalPage(journalPage - 1)"
               >
@@ -416,7 +416,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary"
+                class="btn btn-sm"
                 :disabled="!journalHasMore"
                 @click="selectJournalPage(journalPage + 1)"
               >
@@ -445,12 +445,12 @@ import SortableHeader from '../components/common/SortableHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import AuditSecurityPanel from '../components/security/AuditSecurityPanel.vue'
 import ConnectionsTable from '../components/common/ConnectionsTable.vue'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const { formatLocaleDateTime: formatDate } = useDateFormatter()
 
 const {
-  auth,
   canViewCommands,
   activeTab,
   switchToCommandes,
@@ -513,7 +513,7 @@ const auditTabs = computed<EntityTab[]>(() => {
   if (canViewCommands.value) {
     tabs.push({ key: 'commands', label: t('account.commandsTab') })
   }
-  if (auth.role === 'admin') {
+  if (can('audit.read')) {
     tabs.push(
       { key: 'logins', label: t('account.connectionsTab') },
       { key: 'audit-log', label: t('account.journalTab') },

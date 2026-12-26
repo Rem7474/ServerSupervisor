@@ -16,12 +16,13 @@ function rejectWith(error: unknown): Promise<unknown> {
   return rejected(error).catch((e: unknown) => e)
 }
 
-function axiosErrorWithStatus(status: number | null): AxiosError {
+function axiosErrorWithStatus(status: number | null, method = 'post'): AxiosError {
   return {
     isAxiosError: true,
     name: 'AxiosError',
     message: 'boom',
     toJSON: () => ({}),
+    config: { method } as AxiosError['config'],
     response: status === null ? undefined : ({ status } as AxiosError['response']),
   } as AxiosError
 }
@@ -118,6 +119,11 @@ describe('api/client', () => {
       expect(events[0].status).toBe(status)
       expect(events[0].message).not.toMatch(/^common\./)
       expect(events[0].message.length).toBeGreaterThan(0)
+    })
+
+    it('stays silent on a refused read, which the user did not ask for', async () => {
+      await rejectWith(axiosErrorWithStatus(403, 'get'))
+      expect(events).toHaveLength(0)
     })
 
     it('reports a transport failure (no response) with a null status', async () => {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/logdetect"
 )
 
 // GetMetricValue retrieves the current value of a metric for a host according to a rule.
@@ -17,6 +18,26 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 
 	now := time.Now()
 	duration := time.Duration(rule.DurationSeconds) * time.Second
+
+	if key, ok := logdetect.MetricKey(rule.Metric); ok {
+		// Matches of a log detection rule on this host over the rule's window;
+		// unknown until the rule has been evaluated once.
+		n, evaluated, err := db.LogDetectionCount(ctx, key, host.ID)
+		if err != nil || !evaluated {
+			return 0, false
+		}
+		return float64(n), true
+	}
+
+	if rule.Metric == logdetect.SilenceMetric {
+		// Seconds since the host last had a log stored; unknown for a host
+		// that has never shipped logs.
+		secs, known, err := db.HostLogSilenceSeconds(ctx, host.ID)
+		if err != nil || !known {
+			return 0, false
+		}
+		return secs, true
+	}
 
 	switch rule.Metric {
 	case "status_offline":
@@ -138,6 +159,8 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 		return resolveProxmoxDiskFailedCount(ctx, db, rule), true
 	case "proxmox_disk_min_wearout_percent":
 		return resolveProxmoxDiskMinWearoutPercent(ctx, db, rule), true
+	case "pve_firewall_findings_open", "pve_firewall_max_severity":
+		return resolvePVEFirewallMetric(ctx, db, rule)
 	case "docker_container_state":
 		// host.ID is "docker:container:<db-uuid>".
 		// Returns 0 (running/ok), 1.0 (warn state), 2.0 (crit state).
@@ -200,6 +223,21 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 			return float64(*status.RepoSizeBytes), true
 		}
 		return 0, false
+	case "exposure_max_severity":
+		// Rank of the host's most severe open, unacknowledged exposure finding:
+		// 0 none, 1 low, 2 medium, 3 high, 4 critical. A host that has never
+		// reported exposure data yields 0, not "unknown" — no finding, no alert.
+		rank, err := db.ExposureMaxSeverityRank(ctx, host.ID)
+		if err != nil {
+			return 0, false
+		}
+		return float64(rank), true
+	case "exposure_new_listener":
+		n, err := db.CountOpenExposureFindings(ctx, host.ID, "new_listener")
+		if err != nil {
+			return 0, false
+		}
+		return float64(n), true
 	case "uptime_down_count":
 		// Global: how many enabled uptime probes are currently DOWN.
 		n, err := db.CountDownProbes(ctx)

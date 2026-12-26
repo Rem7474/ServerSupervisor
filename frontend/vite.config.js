@@ -1,18 +1,11 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { readFileSync } from 'fs'
-import { dirname, resolve } from 'path'
-import { fileURLToPath } from 'url'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
-
-const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'))
 
 export default defineConfig({
   plugins: [vue()],
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    // Set by the release build (server/Dockerfile); a local build has no version.
+    __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'dev'),
     // vue-i18n build flags: drop the Options-API path (this app is
     // `legacy: false`) and the devtools hooks from the production bundle.
     // Worth ~2.5 KB gzipped on vendor-vue.

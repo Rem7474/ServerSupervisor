@@ -3,6 +3,9 @@ import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import NetworkTopologyConfig from './NetworkTopologyConfig.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 beforeEach(() => {
   setLocale('fr')
@@ -67,7 +70,7 @@ describe('NetworkTopologyConfig (characterization)', () => {
     const wrapper = mountConfig()
     const initialRows = wrapper.findAll('tbody tr').length
 
-    await wrapper.find('button.btn-outline-secondary').trigger('click')
+    await wrapper.find('button.btn:not(.btn-primary):not(.btn-ghost-danger)').trigger('click')
     expect(wrapper.findAll('tbody tr').length).toBeGreaterThan(initialRows)
 
     const dialog = useConfirmDialog()

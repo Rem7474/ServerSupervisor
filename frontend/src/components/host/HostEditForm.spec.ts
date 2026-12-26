@@ -31,7 +31,7 @@ describe('HostEditForm', () => {
 
   it('emits close when cancel is clicked', async () => {
     const wrapper = mount(HostEditForm, { props: { hostId: 'h1', host } })
-    await wrapper.find('.btn-outline-secondary').trigger('click')
+    await wrapper.find('button[type="button"].btn').trigger('click')
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 

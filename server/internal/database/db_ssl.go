@@ -159,13 +159,15 @@ func (db *DB) UpdateSSLCertificateCheckResult(ctx context.Context, c models.SSLC
 }
 
 // GetMinSSLDaysRemaining returns the smallest "days until expiration" across all
-// enabled certificates with a known valid_to. Returns +Inf-equivalent (math.MaxInt32) when no certs.
+// enabled certificates with a known valid_to, ignoring certs whose NPM proxy host is disabled. Returns +Inf-equivalent (math.MaxInt32) when no certs.
 // Used by the alert engine for the global "ssl_min_days_remaining" metric.
 func (db *DB) GetMinSSLDaysRemaining(ctx context.Context) (int, bool, error) {
 	var validTo sql.NullTime
 	err := db.conn.QueryRowContext(ctx,
-		`SELECT MIN(valid_to) FROM ssl_certificates
-		 WHERE enabled = TRUE AND valid_to IS NOT NULL`,
+		`SELECT MIN(c.valid_to) FROM ssl_certificates c
+		 LEFT JOIN npm_proxy_hosts n ON n.ssl_certificate_id = c.id
+		 WHERE c.enabled = TRUE AND c.valid_to IS NOT NULL
+		   AND (n.id IS NULL OR n.npm_enabled = TRUE)`,
 	).Scan(&validTo)
 	if err != nil {
 		return 0, false, err

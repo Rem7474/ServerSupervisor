@@ -114,4 +114,23 @@ describe('UsersView', () => {
     expect(wrapper.text()).toContain('sso_user@example.com')
     expect(wrapper.text()).toContain('SSO')
   })
+
+  it('sorts users across username, role, and creation date columns', async () => {
+    getUsers.mockResolvedValue({
+      data: [
+        user({ id: 'u1', username: 'zoe', role: 'viewer', created_at: '2026-01-01T00:00:00Z' }),
+        user({ id: 'u2', username: 'alice', role: 'admin', created_at: '2026-02-01T00:00:00Z' }),
+      ],
+    })
+    const wrapper = mount(UsersView, mountOpts)
+    await flushPromises()
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('alice')
+    const headers = wrapper.findAll('thead th button')
+    for (const btn of headers) {
+      await btn.trigger('click')
+    }
+    await headers[0].trigger('click')
+    await headers[0].trigger('click')
+    expect(wrapper.findAll('tbody tr')[0].text()).toContain('zoe')
+  })
 })

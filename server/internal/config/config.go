@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -19,6 +20,9 @@ const DefaultJWTSecret = "change-me-in-production-please"
 // contains values unsafe for production (default JWT secret, default admin
 // password, default DB password) and APP_ENV is not "dev"/"development".
 var ErrInsecureConfig = errors.New("insecure configuration detected")
+
+// DefaultDockerMinMajor is the oldest Docker Engine major maintained upstream.
+const DefaultDockerMinMajor = 29
 
 type Config struct {
 	// Server
@@ -42,6 +46,24 @@ type Config struct {
 	// env-only (not stored in the settings table).
 	MetricsEnabled bool
 	MetricsToken   string
+
+	// Centralised logs (VictoriaLogs). Disabled by default: with LogsEnabled
+	// false, POST /api/agent/logs answers 503 and the read API is hidden.
+	// LogsMaxBatchBytes bounds one agent upload (decompressed); LogsHostRate is
+	// the sustained lines/second one host may send.
+	LogsEnabled       bool
+	VictoriaLogsURL   string
+	LogsMaxBatchBytes int
+	LogsHostRate      int
+
+	// MCP server and its OAuth authorization server. Disabled by default: /mcp,
+	// /oauth/* and their metadata then answer 404. OAuthTokenKey keys the hashes
+	// of the codes and tokens; OAuthTokenKeyPrevious stays accepted while the key
+	// is being replaced. MCPClientIDs lists the only accepted clients. Env-only.
+	MCPEnabled            bool
+	MCPClientIDs          []string
+	OAuthTokenKey         string
+	OAuthTokenKeyPrevious string
 
 	// Logging
 	LogLevel  string // debug|info|warn|error
@@ -129,6 +151,9 @@ type Config struct {
 	// short applicative-job retention (internal/background/network_flows.go)
 	// rather than a fixed TimescaleDB policy, same posture as WebLogsRetentionDays.
 	NetworkFlowsRetentionDays int
+	// ExposureDockerMinMajor is the oldest Docker Engine major version still
+	// considered maintained (finding docker_engine_eol); 0 disables it.
+	ExposureDockerMinMajor int
 	// DiscoveryAllowedSubnets restricts the agent-run port scans and SNMP
 	// probes to these declared IPv4 CIDRs (on top of the always-enforced
 	// RFC 1918 rule). Empty means any private range.
@@ -233,6 +258,16 @@ func Load() *Config {
 		MetricsEnabled: getBoolEnv("METRICS_ENABLED", false),
 		MetricsToken:   getEnv("METRICS_TOKEN", ""),
 
+		LogsEnabled:       getBoolEnv("LOGS_ENABLED", false),
+		VictoriaLogsURL:   getEnv("VICTORIALOGS_URL", "http://victorialogs:9428"),
+		LogsMaxBatchBytes: getIntEnv("LOGS_MAX_BATCH_BYTES", 5<<20),
+		LogsHostRate:      getIntEnv("LOGS_HOST_RATE", 500),
+
+		MCPEnabled:            getBoolEnv("MCP_ENABLED", false),
+		MCPClientIDs:          getCSVEnvOrDefault("MCP_CLIENT_IDS", strings.Split(DefaultMCPClientIDs, ",")),
+		OAuthTokenKey:         getEnv("OAUTH_TOKEN_KEY", ""),
+		OAuthTokenKeyPrevious: getEnv("OAUTH_TOKEN_KEY_PREVIOUS", ""),
+
 		LogLevel:  getEnv("LOG_LEVEL", "info"),
 		LogFormat: logFormatDefault(),
 
@@ -298,6 +333,7 @@ func Load() *Config {
 		MetricsRetentionDays:      getIntEnv("METRICS_RETENTION_DAYS", 30),
 		AuditRetentionDays:        getIntEnv("AUDIT_RETENTION_DAYS", 90),
 		WebLogsRetentionDays:      getIntEnv("WEB_LOGS_RETENTION_DAYS", 30),
+		ExposureDockerMinMajor:    getIntEnv("EXPOSURE_DOCKER_MIN_MAJOR", DefaultDockerMinMajor),
 		NetworkFlowsRetentionDays: getIntEnv("NETWORK_FLOWS_RETENTION_DAYS", 14),
 		DiscoveryAllowedSubnets:   getCSVEnv("DISCOVERY_ALLOWED_SUBNETS"),
 		DiscoveryPortScanMaxPorts: getIntEnv("DISCOVERY_PORT_SCAN_MAX_PORTS", 1024),
@@ -418,6 +454,12 @@ func (c *Config) OverrideFromDB(db DBSettingsLoader) map[string]bool {
 		if err := json.Unmarshal([]byte(v), &byCategory); err == nil {
 			c.AuditRetentionDaysByCategory = byCategory
 			applied["audit_retention_days_by_category"] = true
+		}
+	}
+	if v, ok := settings["exposure_docker_min_major"]; ok && v != "" {
+		if i, err := strconv.Atoi(v); err == nil && i >= 0 {
+			c.ExposureDockerMinMajor = i
+			applied["exposure_docker_min_major"] = true
 		}
 	}
 	if v, ok := settings["web_logs_retention_days"]; ok && v != "" {
@@ -652,6 +694,38 @@ func (c *Config) ValidateDiscovery() error {
 	if c.DiscoveryPortScanMaxPorts != 0 {
 		if err := validatePortScanMaxPorts(strconv.Itoa(c.DiscoveryPortScanMaxPorts)); err != nil {
 			return fmt.Errorf("DISCOVERY_PORT_SCAN_MAX_PORTS: %w", err)
+		}
+	}
+	return nil
+}
+
+// DefaultMCPClientIDs are the metadata documents of Claude (web, desktop,
+// mobile and scheduled tasks) and Claude Code.
+const DefaultMCPClientIDs = "https://claude.ai/oauth/mcp-oauth-client-metadata,https://claude.ai/oauth/claude-code-client-metadata"
+
+// ValidateMCP refuses to start the MCP server without what protects it: a key
+// for the token hashes, and a public address over HTTPS.
+func (c *Config) ValidateMCP() error {
+	if !c.MCPEnabled {
+		return nil
+	}
+	if len(c.OAuthTokenKey) < 32 {
+		return errors.New("OAUTH_TOKEN_KEY must be at least 32 characters when MCP_ENABLED is true")
+	}
+	if p := c.OAuthTokenKeyPrevious; p != "" && len(p) < 32 {
+		return errors.New("OAUTH_TOKEN_KEY_PREVIOUS must be at least 32 characters")
+	}
+	u, err := url.Parse(c.BaseURL)
+	if err != nil || u.Host == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("BASE_URL must be an origin without a path when MCP_ENABLED is true")
+	}
+	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
+		return errors.New("BASE_URL must use https when MCP_ENABLED is true")
+	}
+	for _, id := range c.MCPClientIDs {
+		if v, err := url.Parse(id); err != nil || v.Scheme != "https" || v.Host == "" {
+			return fmt.Errorf("MCP_CLIENT_IDS: %q is not an https address", id)
 		}
 	}
 	return nil

@@ -96,7 +96,7 @@
           <div class="btn-group btn-group-sm">
             <button
               type="button"
-              class="btn btn-outline-secondary"
+              class="btn"
               :disabled="isCmdLoading"
               @click="$emit('run-cmd', 'update')"
             >
@@ -136,7 +136,7 @@
           </div>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-outline-secondary"
+            class="btn btn-icon btn-sm"
             :title="t('apt.scheduleModalTitle')"
             :aria-label="t('apt.scheduleModalTitle')"
             @click="$emit('schedule')"
@@ -295,6 +295,7 @@
             <div class="d-flex align-items-center justify-content-between mb-1">
               <span class="small fw-semibold text-secondary">{{ t('apt.lastCommands') }}</span>
               <router-link
+                v-if="can('commands.read')"
                 to="/audit?module=apt"
                 class="small text-secondary text-decoration-none"
               >
@@ -344,6 +345,7 @@ import { getEntityStateLabel, getExecutionStateLabel } from '../../utils/statusC
 import AptPendingPackagesList from './AptPendingPackagesList.vue'
 import type { Host } from '../../types/host'
 import type { UnattendedUpgradesDB } from '../../types/ws'
+import { can } from '../../shared/auth'
 
 interface CveInfo { severity?: string; [key: string]: unknown }
 interface AptStatusView {

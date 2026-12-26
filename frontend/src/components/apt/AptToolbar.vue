@@ -12,7 +12,7 @@
           :key="f.value"
           type="button"
           class="btn btn-sm"
-          :class="quickFilter === f.value ? 'btn-primary' : 'btn-outline-secondary'"
+          :class="quickFilter === f.value ? 'btn-primary' : ''"
           @click="quickFilter = f.value"
         >
           {{ f.label }}
@@ -37,7 +37,7 @@
       </select>
       <button
         type="button"
-        class="btn btn-sm btn-outline-secondary"
+        class="btn btn-sm"
         :title="sortDir === 'asc' ? t('apt.sortAscTitle') : t('apt.sortDescTitle')"
         @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
       >
@@ -65,7 +65,7 @@
           <template v-if="canRunApt && selectedCount > 0">
             <button
               type="button"
-              class="btn btn-outline-secondary btn-sm"
+              class="btn btn-sm"
               :disabled="!!bulkLoading"
               @click="$emit('bulk-cmd', 'update')"
             >

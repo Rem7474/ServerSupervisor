@@ -75,6 +75,7 @@
             {{ t('proxmox.sensorSourceTitle') }}
           </div>
           <select
+            v-if="can('proxmox.nodes')"
             v-model="sensorSourceHostId"
             class="form-select form-select-sm proxmox-source-select"
           >
@@ -90,6 +91,7 @@
             </option>
           </select>
           <button
+            v-if="can('proxmox.nodes')"
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="sensorSourceSaving || sensorSourceLoading"
@@ -453,6 +455,14 @@
                 />
               </template>
 
+              <template #firewall>
+                <PveFirewallScopeCard
+                  :connection-id="node.connection_id"
+                  kind="node"
+                  :scope-ref="node.node_name"
+                />
+              </template>
+
               <template #storage>
                 <ProxmoxNodeStorageTab :storages="node.storages || []" />
               </template>
@@ -561,6 +571,7 @@
 </template>
 
 <script setup lang="ts">
+import PveFirewallScopeCard from '../components/security/firewall/PveFirewallScopeCard.vue'
 import { ref, computed, defineAsyncComponent, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -583,6 +594,7 @@ import { useProxmoxNode } from '../composables/useProxmoxNode'
 import { useModalChrome } from '../composables/useModalChrome'
 import { getMetricColorClass, getTemperatureColorClass } from '../utils/metricColor'
 import { formatDateTime, formatUptime, formatBytes as formatBytesShared } from '../utils/formatters'
+import { can } from '../shared/auth'
 
 const uid = useId()
 
@@ -707,6 +719,7 @@ const proxmoxTabs = computed<EntityTab[]>(() => [
   // HostDetailView's "Permissions" tab — same word previously used on both,
   // unrelated content (PVE syslog auth-failure search here vs. per-host RBAC there).
   { key: 'security', label: t('proxmox.securityLogsTabLabel'), badges: [{ value: securityEventsCount.value, badgeClass: azureBadge }], lazy: true },
+  { key: 'firewall', label: t('firewall.tabs.firewall'), lazy: true },
 ])
 
 // VMs/LXC and Services fetch their own supporting data lazily — on a real

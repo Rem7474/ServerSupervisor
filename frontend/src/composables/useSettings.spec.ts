@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
+import { signIn } from '../shared/auth/testing'
 
 const {
   getSettings,
@@ -86,14 +86,14 @@ describe('useSettings', () => {
   })
 
   it('does not call getSettings on mount when the user is not an admin', async () => {
-    useAuthStore().setAuth({ role: 'operator', username: 'carol' }, 'carol')
+    signIn('operator')
     mountComposable()
     await flushPromises()
     expect(getSettings).not.toHaveBeenCalled()
   })
 
   it('fetches settings on mount for admin and hydrates secret configured flags without secrets', async () => {
-    useAuthStore().setAuth({ role: 'admin', username: 'alice' }, 'alice')
+    signIn('admin')
     const api = mountComposable()
     await flushPromises()
 
@@ -105,7 +105,7 @@ describe('useSettings', () => {
   })
 
   it('saveSmtp omits smtp_pass when blank or masked sentinel and never sends github_token', async () => {
-    useAuthStore().setAuth({ role: 'admin', username: 'alice' }, 'alice')
+    signIn('admin')
     const api = mountComposable()
     await flushPromises()
 
@@ -130,7 +130,7 @@ describe('useSettings', () => {
   })
 
   it('saveNotifications omits github_token when blank or masked sentinel and never sends smtp fields', async () => {
-    useAuthStore().setAuth({ role: 'admin', username: 'alice' }, 'alice')
+    signIn('admin')
     const api = mountComposable()
     await flushPromises()
 

@@ -18,6 +18,13 @@
           </div>
         </div>
         <div class="d-flex gap-2 flex-wrap timeline-header-actions">
+          <router-link
+            :to="logsLink({ q: ip })"
+            class="btn btn-sm"
+            data-test="ip-logs-link"
+          >
+            {{ t('logs.viewLogs') }}
+          </router-link>
           <template v-if="!readOnly">
             <template v-if="!blocked">
               <select
@@ -67,7 +74,7 @@
           </template>
           <button
             type="button"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm"
             @click="$emit('close')"
           >
             {{ t('common.close') }}
@@ -99,7 +106,7 @@
                     :key="opt.value"
                     type="button"
                     class="timeline-interval-chip btn btn-sm"
-                    :class="selectedInterval === opt.value ? 'btn-primary' : 'btn-outline-secondary'"
+                    :class="selectedInterval === opt.value ? 'btn-primary' : ''"
                     @click="setTimelineInterval(opt.value)"
                   >
                     {{ opt.label }}
@@ -117,7 +124,7 @@
               </div>
               <button
                 type="button"
-                class="btn btn-sm btn-outline-secondary"
+                class="btn btn-sm"
                 @click="toggleBucketFilter"
               >
                 {{ bucketFilterEnabled ? t('security.focusModeButtonFocus') : t('security.focusModeButtonGlobal') }}
@@ -291,6 +298,7 @@ import { useI18n } from 'vue-i18n'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { useIpTimeline } from '../../composables/useIpTimeline'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { logsLink } from '../../utils/logs'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import type { WebLogIPTimelineRow } from '../../types/security'
 import EmptyState from '../EmptyState.vue'
@@ -701,11 +709,12 @@ async function handleBanClick() {
     padding-inline: 0.4rem;
   }
 
-  .timeline-header-actions .btn-outline-secondary {
+  .timeline-header-actions .btn-icon {
     flex: 0 0 auto;
   }
 
-  .timeline-header-actions .btn:not(.btn-outline-secondary) {
+  .timeline-header-actions .btn-danger,
+  .timeline-header-actions .btn-outline-danger {
     flex: 1 1 auto;
     font-size: 0.78rem;
     padding: 0.25rem 0.5rem;

@@ -80,7 +80,7 @@
         <div v-show="tab === 'notifications'">
           <SettingsSmtpCard
             :form="form"
-            :auth-is-admin="auth.isAdmin"
+            :auth-is-admin="can('settings.manage')"
             :show-smtp-pass="showSmtpPass"
             :smtp-pass-configured="settings.smtpPassConfigured"
             :saving-smtp="savingSmtp"
@@ -96,7 +96,7 @@
           <div class="mt-4">
             <SettingsNotificationsCard
               :form="form"
-              :auth-is-admin="auth.isAdmin"
+              :auth-is-admin="can('settings.manage')"
               :show-git-hub-token="showGitHubToken"
               :github-token-configured="settings.githubTokenConfigured"
               :saving-notif="savingNotif"
@@ -115,7 +115,7 @@
               :urls="chatWebhooks.urls"
               :configured="{ slack: settings.slackWebhookConfigured, teams: settings.teamsWebhookConfigured, discord: settings.discordWebhookConfigured }"
               :testing="chatWebhooks.testing"
-              :auth-is-admin="auth.isAdmin"
+              :auth-is-admin="can('settings.manage')"
               :saving="chatWebhooks.saving.value"
               :save-msg="chatWebhooks.saveMsg.value"
               :save-ok="chatWebhooks.saveOk.value"
@@ -130,14 +130,19 @@
 
         <!-- Integrations -->
         <div v-show="tab === 'integrations'">
-          <SettingsProxmoxCard :auth-is-admin="auth.isAdmin" />
-          <SettingsNPMCard :auth-is-admin="auth.isAdmin" />
-          <SettingsRegistryCredentialsCard :auth-is-admin="auth.isAdmin" />
+          <SettingsProxmoxCard :auth-is-admin="can('proxmox.connections')" />
+          <SettingsNPMCard :auth-is-admin="can('npm.manage')" />
+          <SettingsRegistryCredentialsCard :auth-is-admin="can('settings.manage')" />
         </div>
 
         <!-- Host groups -->
         <div v-show="tab === 'hostGroups'">
-          <SettingsHostGroupsCard :auth-is-admin="auth.isAdmin" />
+          <SettingsHostGroupsCard :auth-is-admin="can('hosts.groups')" />
+        </div>
+
+        <!-- Logs -->
+        <div v-show="tab === 'logs'">
+          <SettingsLogsCard :auth-is-admin="can('settings.manage')" />
         </div>
 
         <!-- Retention -->
@@ -145,7 +150,7 @@
           <SettingsRetentionCard
             :form="form"
             :audit-categories="settings.auditCategories"
-            :auth-is-admin="auth.isAdmin"
+            :auth-is-admin="can('settings.manage')"
             :saving-retention="savingRetention"
             :retention-save-msg="retentionSaveMsg"
             :retention-save-ok="retentionSaveOk"
@@ -157,7 +162,7 @@
         <div v-show="tab === 'threats'">
           <SettingsThreatDetectionCard
             v-model:form="form"
-            :auth-is-admin="auth.isAdmin"
+            :auth-is-admin="can('settings.manage')"
             :saving-threat-detection="savingThreatDetection"
             :threat-detection-save-msg="threatDetectionSaveMsg"
             :threat-detection-save-ok="threatDetectionSaveOk"
@@ -196,7 +201,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  IconAdjustments, IconAlertTriangle, IconBell, IconBrandDocker, IconDatabase, IconPlugConnected, IconShieldSearch, IconTags,
+  IconAdjustments, IconAlertTriangle, IconBell, IconBrandDocker, IconDatabase, IconFileText, IconPlugConnected, IconShieldSearch, IconTags,
 } from '@tabler/icons-vue'
 import SettingsAdvancedConfigCard from '../components/settings/SettingsAdvancedConfigCard.vue'
 import SettingsDatabaseCard from '../components/settings/SettingsDatabaseCard.vue'
@@ -209,10 +214,12 @@ import SettingsSystemInfoCard from '../components/settings/SettingsSystemInfoCar
 import SettingsProxmoxCard from '../components/settings/SettingsProxmoxCard.vue'
 import SettingsNPMCard from '../components/settings/SettingsNPMCard.vue'
 import SettingsRegistryCredentialsCard from '../components/settings/SettingsRegistryCredentialsCard.vue'
+import SettingsLogsCard from '../components/settings/SettingsLogsCard.vue'
 import SettingsHostGroupsCard from '../components/settings/SettingsHostGroupsCard.vue'
 import SettingsChatWebhooksCard from '../components/settings/SettingsChatWebhooksCard.vue'
 import { useSettings } from '../composables/useSettings'
 import { useChatWebhooks } from '../composables/useChatWebhooks'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 
@@ -221,13 +228,13 @@ const SETTINGS_TABS = computed(() => [
   { key: 'notifications', label: t('settings.tabs.notifications'), icon: IconBell },
   { key: 'integrations', label: t('settings.tabs.integrations'), icon: IconPlugConnected },
   { key: 'hostGroups', label: t('settings.tabs.hostGroups'), icon: IconTags },
+  { key: 'logs', label: t('settings.tabs.logs'), icon: IconFileText },
   { key: 'retention', label: t('settings.tabs.retention'), icon: IconDatabase },
   { key: 'threats', label: t('settings.tabs.threats'), icon: IconShieldSearch },
   { key: 'advanced', label: t('settings.tabs.advanced'), icon: IconBrandDocker },
 ])
 
 const {
-  auth,
   tab,
   settings,
   dbStatus,

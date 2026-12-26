@@ -18,7 +18,7 @@ import (
 const aptStatusRefreshTimeout = 5 * time.Minute
 
 func handleApt(ctx context.Context, _ *Dispatcher, s *sender.Sender, cmd sender.PendingCommand) {
-	stream := func(chunk string) { streamChunk(ctx, s, cmd.ID, chunk) }
+	stream := boundedStream(ctx, s, cmd.ID)
 
 	switch cmd.Action {
 	case "install_uu":

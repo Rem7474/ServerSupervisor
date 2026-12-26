@@ -95,7 +95,7 @@ type Repository interface {
 	GetRecentCommandsByHost(ctx context.Context, hostID string, limit int) ([]models.RemoteCommand, error)
 	GetMetricsHistory(ctx context.Context, hostID string, hours int) ([]models.SystemMetrics, error)
 	GetMetricsAggregatesByType(ctx context.Context, hostID string, hours int, aggregationType string) ([]models.SystemMetrics, error)
-	GetMetricsSummary(ctx context.Context, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error)
+	GetMetricsSummary(ctx context.Context, hostIDs []string, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error)
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
 	CreateCompletedRemoteCommand(ctx context.Context, hostID, module, action, target, output, triggeredBy string, status string, auditLogID *int64) error
 }
@@ -107,10 +107,21 @@ type Service struct {
 	streamHub           StreamHub
 	notifPusher         NotificationPusher
 	bus                 *events.Bus
+	exposure            ExposureIngestor
 	completionListeners []CommandCompletionListener
 	completionMu        sync.RWMutex
 	interceptors        []CommandInterceptor
 }
+
+// ExposureIngestor stores a host's passive network-exposure report and derives
+// its findings (satisfied by *exposure.Service). Optional: nil disables ingestion.
+type ExposureIngestor interface {
+	Ingest(ctx context.Context, hostID string, report *models.ExposureReport) error
+}
+
+// SetExposureIngestor wires the exposure domain after construction (it depends
+// on the same repository, but keeping it a port avoids an import cycle).
+func (s *Service) SetExposureIngestor(i ExposureIngestor) { s.exposure = i }
 
 func NewService(repo Repository, cfg *config.Config, streamHub StreamHub, notifPusher NotificationPusher, bus *events.Bus) *Service {
 	return &Service{repo: repo, cfg: cfg, streamHub: streamHub, notifPusher: notifPusher, bus: bus}
@@ -385,8 +396,8 @@ func (s *Service) MetricsAggregated(ctx context.Context, hostID string, hours in
 }
 
 // MetricsSummary returns the global metric summary (never nil).
-func (s *Service) MetricsSummary(ctx context.Context, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
-	summary, err := s.repo.GetMetricsSummary(ctx, hours, bucketMinutes)
+func (s *Service) MetricsSummary(ctx context.Context, hostIDs []string, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
+	summary, err := s.repo.GetMetricsSummary(ctx, hostIDs, hours, bucketMinutes)
 	if err != nil {
 		return nil, err
 	}
@@ -609,6 +620,12 @@ func (s *Service) storeDiskAndMetadata(ctx context.Context, hostID, safeHostID s
 	if report.NetworkFlows != nil && report.NetworkFlows.Available {
 		if err := s.repo.InsertNetworkFlowMetrics(ctx, hostID, report.NetworkFlows); err != nil {
 			slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to store network flow metrics for host %s: %v", safeHostID, err))
+		}
+	}
+
+	if report.Exposure != nil && s.exposure != nil {
+		if err := s.exposure.Ingest(ctx, hostID, report.Exposure); err != nil {
+			slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to store exposure for host %s: %v", safeHostID, err))
 		}
 	}
 

@@ -6,16 +6,51 @@
       </h3>
     </div>
     <div class="table-responsive scroll-table">
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter table-striped card-table">
         <thead>
           <tr>
-            <th>{{ t('host.nameColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('host.nameColumn')"
+                :active="sortKey === 'name'"
+                :direction="sortDir"
+                @toggle="toggleSort('name')"
+              />
+            </th>
             <th>{{ t('host.dockerComposeColumn') }}</th>
-            <th>{{ t('host.dockerImageColumn') }}</th>
-            <th>{{ t('host.dockerTagColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('host.dockerImageColumn')"
+                :active="sortKey === 'image'"
+                :direction="sortDir"
+                @toggle="toggleSort('image')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('host.dockerTagColumn')"
+                :active="sortKey === 'image_tag'"
+                :direction="sortDir"
+                @toggle="toggleSort('image_tag')"
+              />
+            </th>
             <th>{{ t('host.dockerRunningVersionColumn') }}</th>
-            <th>{{ t('host.dockerStateColumn') }}</th>
-            <th>{{ t('host.dockerRawStatusColumn') }}</th>
+            <th>
+              <SortableHeader
+                :label="t('host.dockerStateColumn')"
+                :active="sortKey === 'state'"
+                :direction="sortDir"
+                @toggle="toggleSort('state')"
+              />
+            </th>
+            <th>
+              <SortableHeader
+                :label="t('host.dockerRawStatusColumn')"
+                :active="sortKey === 'status'"
+                :direction="sortDir"
+                @toggle="toggleSort('status')"
+              />
+            </th>
             <th>{{ t('host.dockerInternalPortColumn') }}</th>
             <th>{{ t('host.dockerExposedPortColumn') }}</th>
             <th v-if="canRun" />
@@ -23,7 +58,7 @@
         </thead>
         <tbody>
           <tr
-            v-for="c in containers"
+            v-for="c in sortedContainers"
             :key="c.id"
           >
             <td class="fw-semibold">
@@ -183,6 +218,8 @@ import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconList } from '@tabler/i
 import DockerPortBadges from '../common/DockerPortBadges.vue'
 import DockerComposeBadge from '../docker/DockerComposeBadge.vue'
 import EmptyState from '../EmptyState.vue'
+import SortableHeader from '../common/SortableHeader.vue'
+import { useTableSort } from '../../composables/useTableSort'
 import { useDockerContainerPorts } from '../../composables/useDockerContainerPorts'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { addToast } from '../../composables/useGlobalToast'
@@ -235,6 +272,18 @@ const dialog = useConfirmDialog()
 const actionLoading = ref<Record<string, string | null>>({})
 
 const { normalizedPortsForContainer } = useDockerContainerPorts(toRef(props, 'containers'))
+
+const { sortKey, sortDir, toggleSort, sortedItems: sortedContainers } = useTableSort(
+  () => props.containers,
+  'name',
+  {
+    name: (c) => c.name ?? '',
+    image: (c) => c.image ?? '',
+    image_tag: (c) => c.image_tag ?? '',
+    state: (c) => c.state ?? '',
+    status: (c) => c.status ?? '',
+  },
+)
 
 // This tab is already host-scoped, so rows are keyed by image[+tag] only.
 // Ambient rows (one per image+tag group) carry image_tag and win over the

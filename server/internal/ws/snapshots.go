@@ -2,6 +2,8 @@ package ws
 
 import (
 	"context"
+	"errors"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"sync"
 	"time"
 
@@ -11,12 +13,15 @@ import (
 	"github.com/serversupervisor/server/internal/safego"
 )
 
-func (h *WSHandler) sendDashboardSnapshot(ctx context.Context, conn *websocket.Conn, lastHash *string) error {
+// errHostHidden ends a host channel whose account may not see the host.
+var errHostHidden = errors.New("host not visible to this account")
+
+func (h *WSHandler) sendDashboardSnapshot(ctx context.Context, conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
 	payload, err := h.dashboardPayload(ctx)
 	if err != nil {
 		return err
 	}
-	raw, changed := snapshotChanged(payload, lastHash)
+	raw, changed := snapshotChanged(scope.Dashboard(payload), lastHash)
 	if !changed {
 		return nil
 	}
@@ -170,7 +175,11 @@ func (h *WSHandler) buildDashboardPayload(ctx context.Context) (*models.WSDashbo
 	return payload, nil
 }
 
-func (h *WSHandler) sendHostSnapshot(ctx context.Context, conn *websocket.Conn, hostID string, lastHash *string) error {
+func (h *WSHandler) sendHostSnapshot(ctx context.Context, conn *websocket.Conn, scope hostscope.Scope, hostID string, lastHash *string) error {
+	if !scope.Allows(hostID) {
+		_ = safeWriteJSON(conn, map[string]string{"type": "auth_error", "error": "access denied"})
+		return errHostHidden
+	}
 	host, err := h.db.GetHost(ctx, hostID)
 	if err != nil {
 		return err
@@ -208,7 +217,7 @@ func (h *WSHandler) sendHostSnapshot(ctx context.Context, conn *websocket.Conn, 
 	return safeWriteRaw(conn, raw)
 }
 
-func (h *WSHandler) sendDockerSnapshot(ctx context.Context, conn *websocket.Conn, lastHash *string) error {
+func (h *WSHandler) sendDockerSnapshot(ctx context.Context, conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
 	containers, err := h.db.GetAllDockerContainers(ctx)
 	if err != nil {
 		return err
@@ -229,9 +238,9 @@ func (h *WSHandler) sendDockerSnapshot(ctx context.Context, conn *websocket.Conn
 
 	payload := &models.WSDockerSnapshot{
 		Type:               "docker",
-		Containers:         containers,
-		ComposeProjects:    composeProjects,
-		VersionComparisons: comparisons,
+		Containers:         scope.Containers(containers),
+		ComposeProjects:    scope.ComposeProjects(composeProjects),
+		VersionComparisons: scope.VersionComparisons(comparisons),
 	}
 	raw, changed := snapshotChanged(payload, lastHash)
 	if !changed {
@@ -240,19 +249,20 @@ func (h *WSHandler) sendDockerSnapshot(ctx context.Context, conn *websocket.Conn
 	return safeWriteRaw(conn, raw)
 }
 
-func (h *WSHandler) sendNetworkSnapshot(ctx context.Context, conn *websocket.Conn, lastHash *string) error {
+func (h *WSHandler) sendNetworkSnapshot(ctx context.Context, conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
 	snapshot, err := networkview.BuildSnapshot(ctx, h.db)
 	if err != nil {
 		return err
 	}
 
+	snapshot = scope.Network(snapshot)
 	config, _ := h.db.GetNetworkTopologyConfig(ctx)
 
 	payload := &models.WSNetworkSnapshot{
 		Type:       "network",
 		Hosts:      snapshot.Hosts,
 		Containers: snapshot.Containers,
-		Config:     config,
+		Config:     scope.TopologyConfig(config),
 		UpdatedAt:  snapshot.UpdatedAt,
 	}
 	raw, changed := snapshotChanged(payload, lastHash)
@@ -262,7 +272,7 @@ func (h *WSHandler) sendNetworkSnapshot(ctx context.Context, conn *websocket.Con
 	return safeWriteRaw(conn, raw)
 }
 
-func (h *WSHandler) sendAptSnapshot(ctx context.Context, conn *websocket.Conn, lastHash *string) error {
+func (h *WSHandler) sendAptSnapshot(ctx context.Context, conn *websocket.Conn, scope hostscope.Scope, lastHash *string) error {
 	hosts, err := h.db.GetAllHosts(ctx)
 	if err != nil {
 		return err
@@ -274,10 +284,10 @@ func (h *WSHandler) sendAptSnapshot(ctx context.Context, conn *websocket.Conn, l
 
 	payload := &models.WSAptSnapshot{
 		Type:               "apt",
-		Hosts:              hosts,
-		AptStatuses:        aptStatuses,
-		AptHistories:       aptHistories,
-		UUStatuses:         uuStatuses,
+		Hosts:              scope.Hosts(hosts),
+		AptStatuses:        hostscope.FilterMap(scope, aptStatuses),
+		AptHistories:       hostscope.FilterMap(scope, aptHistories),
+		UUStatuses:         hostscope.FilterMap(scope, uuStatuses),
 		LatestAgentVersion: h.latestAgentVersion(),
 	}
 	raw, changed := snapshotChanged(payload, lastHash)
