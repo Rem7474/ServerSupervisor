@@ -6,7 +6,7 @@ const { hosts, nodes, guests, probes, certificates, targets, ups } = inject('ent
 
 const EVERYONE = [
   '/', '/docker', '/network', '/security/policy', '/logs', '/security', '/security/exposure', '/security/firewall',
-  '/inventory', '/apt', '/alerts', '/account', '/scheduled-tasks', '/proxmox', '/monitoring', '/npm',
+  '/inventory', '/apt', '/alerts', '/account', '/scheduled-tasks', '/proxmox', '/monitoring', '/monitoring/board', '/npm',
   '/claude-access', '/status', '/oauth/consent',
   `/hosts/${hosts[0]!.id}`, `/proxmox/nodes/${nodes[0]!.id}`, `/proxmox/guests/${guests[0]!.id}`,
   `/monitoring/probes/${probes[0]!.id}`, `/monitoring/ssl/${certificates[0]!.id}`, '/monitoring/host/unknown',

@@ -3789,6 +3789,59 @@ export interface UPSVariableRequest {
 }
 
 //////////
+// source: uptime_board.go
+
+/**
+ * UptimeSlotCount is one probe's check counts for one fixed-width time slot.
+ */
+export interface UptimeSlotCount {
+}
+/**
+ * UptimeBoardProbe is one probe with everything the monitoring board shows
+ * of it. Percentages are nil where no check ran.
+ */
+export interface UptimeBoardProbe {
+  probe: UptimeProbe;
+  /**
+   * DownSince is the first failed check of the ongoing outage, nil when the
+   * probe is not down or its start is older than the kept results.
+   */
+  down_since?: string;
+  uptime_percent_24h?: number /* float64 */;
+  avg_latency_ms_24h?: number /* float64 */;
+  uptime_percent_30d?: number /* float64 */;
+  uptime_percent_90d?: number /* float64 */;
+  /**
+   * Slots is the last 24 hours and Days the last 90 UTC days, both oldest
+   * first and ending now.
+   */
+  slots: (number /* float64 */ | undefined)[];
+  days: (number /* float64 */ | undefined)[];
+}
+/**
+ * UptimeBoardOutage is a run of consecutive failed checks of one probe.
+ */
+export interface UptimeBoardOutage {
+  probe_id: string;
+  started_at: string;
+  resolved_at?: string;
+}
+/**
+ * UptimeBoard is the response of GET /uptime/board: every probe at once, for
+ * the signed-in counterpart of the public status page.
+ */
+export interface UptimeBoard {
+  generated_at: string;
+  slot_start: string; // start of the first slot
+  slot_minutes: number /* int */;
+  probes: UptimeBoardProbe[];
+  /**
+   * Outages of the last 7 days, newest first.
+   */
+  outages: UptimeBoardOutage[];
+}
+
+//////////
 // source: user.go
 
 export interface User {
