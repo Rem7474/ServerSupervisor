@@ -102,6 +102,29 @@ func (h *UPSHandler) Delete(c *gin.Context) {
 	respond(c, http.StatusOK, gin.H{"message": "UPS deleted"}, err)
 }
 
+func (h *UPSHandler) Controls(c *gin.Context) {
+	controls, err := h.svc.Controls(c.Request.Context(), c.Param("id"))
+	respond(c, http.StatusOK, controls, err)
+}
+
+func (h *UPSHandler) RunCommand(c *gin.Context) {
+	req, ok := bindBody[models.UPSCommandRequest](c)
+	if !ok {
+		return
+	}
+	err := h.svc.RunCommand(c.Request.Context(), upsActor(c), c.Param("id"), req)
+	respond(c, http.StatusAccepted, gin.H{"message": "command passed on to the UPS"}, err)
+}
+
+func (h *UPSHandler) SetVariable(c *gin.Context) {
+	req, ok := bindBody[models.UPSVariableRequest](c)
+	if !ok {
+		return
+	}
+	err := h.svc.SetVariable(c.Request.Context(), upsActor(c), c.Param("id"), req)
+	respond(c, http.StatusAccepted, gin.H{"message": "change passed on to the UPS"}, err)
+}
+
 func (h *UPSHandler) ListConnections(c *gin.Context) {
 	list, err := h.svc.ListConnections(c.Request.Context())
 	respond(c, http.StatusOK, list, err)

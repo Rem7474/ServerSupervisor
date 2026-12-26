@@ -3701,6 +3701,85 @@ export interface UPSHistory {
 export interface UPSHostsRequest {
   host_ids: string[];
 }
+/**
+ * How much harm a change can do to the machines a UPS feeds.
+ */
+export const UPSRiskLow = "low";
+/**
+ * How much harm a change can do to the machines a UPS feeds.
+ */
+export const UPSRiskMedium = "medium";
+/**
+ * How much harm a change can do to the machines a UPS feeds.
+ */
+export const UPSRiskHigh = "high";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueEnum = "enum";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueRange = "range";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueNumber = "number";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueText = "text";
+/**
+ * UPSControls is what an administrator can ask of a UPS.
+ */
+export interface UPSControls {
+  /**
+   * CanWrite is false while the connection has no NUT user.
+   */
+  can_write: boolean;
+  commands: UPSCommand[];
+  variables: UPSWritable[];
+  /**
+   * Blocked names what the UPS supports and ServerSupervisor never sends.
+   */
+  blocked: string[];
+}
+export interface UPSCommand {
+  name: string;
+  risk: string;
+}
+export interface UPSRange {
+  min: string;
+  max: string;
+}
+/**
+ * UPSWritable is a variable that can be changed, with the values it accepts.
+ */
+export interface UPSWritable {
+  name: string;
+  value: string;
+  description: string;
+  risk: string;
+  kind: string;
+  options: string[];
+  ranges: UPSRange[];
+  /**
+   * MaxLength is 0 when upsd gives none.
+   */
+  max_length: number /* int */;
+}
+export interface UPSCommandRequest {
+  command: string;
+  /**
+   * AcknowledgeRisk is required for anything above a low risk.
+   */
+  acknowledge_risk: boolean;
+}
+export interface UPSVariableRequest {
+  name: string;
+  value: string;
+  acknowledge_risk: boolean;
+}
 
 //////////
 // source: user.go

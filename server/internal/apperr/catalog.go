@@ -200,17 +200,30 @@ const (
 	CodeLogDetectionBuiltin  = "LOG_DETECTION_BUILTIN"
 
 	// UPS supervised through NUT (internal/services/ups)
-	CodeUPSConnectionNotFound = "UPS_CONNECTION_NOT_FOUND"
-	CodeUPSConnectionExists   = "UPS_CONNECTION_EXISTS"
-	CodeUPSNotFound           = "UPS_NOT_FOUND"
-	CodeUPSNameInvalid        = "UPS_NAME_INVALID"
-	CodeUPSAddressInvalid     = "UPS_ADDRESS_INVALID"
-	CodeUPSIntervalInvalid    = "UPS_INTERVAL_INVALID"
-	CodeUPSCredentialsInvalid = "UPS_CREDENTIALS_INVALID"
-	CodeUPSUsernameRequired   = "UPS_USERNAME_REQUIRED"
-	CodeUPSPasswordRequired   = "UPS_PASSWORD_REQUIRED"
-	CodeUPSUnknownHost        = "UPS_UNKNOWN_HOST"
-	CodeUPSStillDeclared      = "UPS_STILL_DECLARED"
+	CodeUPSConnectionNotFound  = "UPS_CONNECTION_NOT_FOUND"
+	CodeUPSConnectionExists    = "UPS_CONNECTION_EXISTS"
+	CodeUPSNotFound            = "UPS_NOT_FOUND"
+	CodeUPSNameInvalid         = "UPS_NAME_INVALID"
+	CodeUPSAddressInvalid      = "UPS_ADDRESS_INVALID"
+	CodeUPSIntervalInvalid     = "UPS_INTERVAL_INVALID"
+	CodeUPSCredentialsInvalid  = "UPS_CREDENTIALS_INVALID"
+	CodeUPSUsernameRequired    = "UPS_USERNAME_REQUIRED"
+	CodeUPSPasswordRequired    = "UPS_PASSWORD_REQUIRED"
+	CodeUPSUnknownHost         = "UPS_UNKNOWN_HOST"
+	CodeUPSStillDeclared       = "UPS_STILL_DECLARED"
+	CodeUPSConnectionDisabled  = "UPS_CONNECTION_DISABLED"
+	CodeUPSOutcomeUnknown      = "UPS_OUTCOME_UNKNOWN"
+	CodeUPSNoCredentials       = "UPS_NO_CREDENTIALS"
+	CodeUPSAccessDenied        = "UPS_ACCESS_DENIED"
+	CodeUPSRejected            = "UPS_REJECTED"
+	CodeUPSUnreachable         = "UPS_UNREACHABLE"
+	CodeUPSCommandBlocked      = "UPS_COMMAND_BLOCKED"
+	CodeUPSCommandUnsupported  = "UPS_COMMAND_UNSUPPORTED"
+	CodeUPSTestNotNow          = "UPS_TEST_NOT_NOW"
+	CodeUPSRiskNotAcknowledged = "UPS_RISK_NOT_ACKNOWLEDGED"
+	CodeUPSVariableBlocked     = "UPS_VARIABLE_BLOCKED"
+	CodeUPSVariableUnsupported = "UPS_VARIABLE_UNSUPPORTED"
+	CodeUPSValueInvalid        = "UPS_VALUE_INVALID"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -447,6 +460,19 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeUPSPasswordRequired:           {"en": "type the NUT password: none is stored for this user and address", "fr": "saisissez le mot de passe NUT : aucun n'est enregistré pour cet utilisateur et cette adresse"},
 	CodeUPSUnknownHost:                {"en": "one of the hosts does not exist", "fr": "l'un des hôtes n'existe pas"},
 	CodeUPSStillDeclared:              {"en": "upsd still declares this UPS: remove it from ups.conf first", "fr": "upsd déclare encore cet onduleur : retirez-le d'abord de ups.conf"},
+	CodeUPSConnectionDisabled:         {"en": "this NUT connection is disabled: enable it first", "fr": "cette connexion NUT est désactivée : réactivez-la d'abord"},
+	CodeUPSOutcomeUnknown:             {"en": "upsd did not answer after the request was sent: the UPS may have carried it out. Check its state before trying again.", "fr": "upsd n'a pas répondu après l'envoi : l'onduleur a peut-être exécuté la demande. Vérifiez son état avant de recommencer."},
+	CodeUPSNoCredentials:              {"en": "this connection has no NUT user: add one to send commands", "fr": "cette connexion n'a pas d'utilisateur NUT : ajoutez-en un pour envoyer des commandes"},
+	CodeUPSAccessDenied:               {"en": "upsd refused: wrong NUT user or password, or missing right in upsd.users", "fr": "upsd a refusé : utilisateur ou mot de passe NUT incorrect, ou droit manquant dans upsd.users"},
+	CodeUPSRejected:                   {"en": "upsd refused the request ({reason})", "fr": "upsd a refusé la demande ({reason})"},
+	CodeUPSUnreachable:                {"en": "the NUT server cannot be reached: nothing was sent", "fr": "le serveur NUT est injoignable : rien n'a été envoyé"},
+	CodeUPSCommandBlocked:             {"en": "ServerSupervisor never sends this command, it could cut the power of running machines", "fr": "ServerSupervisor n'envoie jamais cette commande : elle pourrait couper des machines en service"},
+	CodeUPSCommandUnsupported:         {"en": "this UPS does not support this command", "fr": "cet onduleur ne prend pas en charge cette commande"},
+	CodeUPSTestNotNow:                 {"en": "a battery test needs mains power and a charged battery: try again later", "fr": "un test de batterie demande le secteur et une batterie chargée : réessayez plus tard"},
+	CodeUPSRiskNotAcknowledged:        {"en": "this change can cut the power of the machines: confirm the risk", "fr": "ce changement peut couper les machines alimentées : confirmez le risque"},
+	CodeUPSVariableBlocked:            {"en": "ServerSupervisor never changes this variable, it could cut the power of running machines", "fr": "ServerSupervisor ne modifie jamais cette variable : elle pourrait couper des machines en service"},
+	CodeUPSVariableUnsupported:        {"en": "this UPS does not let this variable be changed", "fr": "cet onduleur ne permet pas de modifier cette variable"},
+	CodeUPSValueInvalid:               {"en": "the UPS does not accept this value", "fr": "l'onduleur n'accepte pas cette valeur"},
 	CodeTrackerComposeTargetRequired:  {"en": "compose mode: configure a target VM and a compose project to trigger manually", "fr": "mode compose : configurez une VM cible et un projet compose pour déclencher manuellement"},
 	CodeTrackerNoInitialCheck:         {"en": "no initial check has run yet: wait for the next polling cycle before triggering manually", "fr": "aucune vérification initiale effectuée — attendez le prochain cycle de polling avant de déclencher manuellement"},
 	CodeTrackerWatchOnly:              {"en": "tracker is watch-only: configure a target VM and a task to trigger manually", "fr": "tracker en mode surveillance seule — configurez une VM cible et une tâche pour déclencher manuellement"},

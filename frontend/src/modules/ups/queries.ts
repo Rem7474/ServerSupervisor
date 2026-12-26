@@ -2,7 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { queryOptions, useInfiniteQuery, useMutation, useQuery } from '@tanstack/vue-query'
 import { useWebSocket } from '../../composables/useWebSocket'
 import { queryClient } from '../../shared/data/queryClient'
-import type { UPSConnectionRequest, WSUPSSnapshot } from '../../types/generated'
+import type { UPSCommandRequest, UPSConnectionRequest, UPSVariableRequest, WSUPSSnapshot } from '../../types/generated'
 import { upsApi } from './api'
 
 const ALL = ['ups'] as const
@@ -90,6 +90,27 @@ export function useConnectionWrites() {
     test: useMutation({
       mutationFn: async (body: UPSConnectionRequest) => (await upsApi.testNewConnection(body)).data,
     }),
+  }
+}
+
+/** Read from upsd itself, so only on demand. */
+export function useUPSControls(id: MaybeRefOrGetter<string>) {
+  const upsId = computed(() => toValue(id))
+  return useQuery({
+    queryKey: [...ALL, 'controls', upsId],
+    queryFn: async ({ signal }) => (await upsApi.controls(upsId.value, signal)).data,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+}
+
+/** Neither is ever sent twice: a request without an answer may have been carried out. */
+export function useUPSControlWrites(id: MaybeRefOrGetter<string>) {
+  const onSettled = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ALL })
+  return {
+    command: useMutation({ mutationFn: (body: UPSCommandRequest) => upsApi.runCommand(toValue(id), body), retry: false, onSettled }),
+    variable: useMutation({ mutationFn: (body: UPSVariableRequest) => upsApi.setVariable(toValue(id), body), retry: false, onSettled }),
   }
 }
 

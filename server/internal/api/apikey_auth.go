@@ -55,6 +55,7 @@ var apiKeyForbiddenRoutes = map[string]bool{
 	// Agent-run network discovery: the actions that send traffic on a LAN (ARP
 	// read, port scan, SNMP probe with its credentials) and their cancellation.
 	// Reading the limits and a job's result stays open.
+	"/api/v1/ups/:id/controls":          true,
 	"/api/v1/discovery/arp":             true,
 	"/api/v1/discovery/port-scan":       true,
 	"/api/v1/discovery/snmp":            true,

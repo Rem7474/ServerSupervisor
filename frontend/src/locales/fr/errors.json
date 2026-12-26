@@ -185,5 +185,18 @@
   "UPS_USERNAME_REQUIRED": "un mot de passe demande un utilisateur NUT",
   "UPS_PASSWORD_REQUIRED": "saisissez le mot de passe NUT : aucun n'est enregistré pour cet utilisateur et cette adresse",
   "UPS_UNKNOWN_HOST": "l'un des hôtes n'existe pas",
-  "UPS_STILL_DECLARED": "upsd déclare encore cet onduleur : retirez-le d'abord de ups.conf"
+  "UPS_STILL_DECLARED": "upsd déclare encore cet onduleur : retirez-le d'abord de ups.conf",
+  "UPS_CONNECTION_DISABLED": "cette connexion NUT est désactivée : réactivez-la d'abord",
+  "UPS_OUTCOME_UNKNOWN": "upsd n'a pas répondu après l'envoi : l'onduleur a peut-être exécuté la demande. Vérifiez son état avant de recommencer.",
+  "UPS_NO_CREDENTIALS": "cette connexion n'a pas d'utilisateur NUT : ajoutez-en un pour envoyer des commandes",
+  "UPS_ACCESS_DENIED": "upsd a refusé : utilisateur ou mot de passe NUT incorrect, ou droit manquant dans upsd.users",
+  "UPS_REJECTED": "upsd a refusé la demande ({reason})",
+  "UPS_UNREACHABLE": "le serveur NUT est injoignable : rien n'a été envoyé",
+  "UPS_COMMAND_BLOCKED": "ServerSupervisor n'envoie jamais cette commande : elle pourrait couper des machines en service",
+  "UPS_COMMAND_UNSUPPORTED": "cet onduleur ne prend pas en charge cette commande",
+  "UPS_TEST_NOT_NOW": "un test de batterie demande le secteur et une batterie chargée : réessayez plus tard",
+  "UPS_RISK_NOT_ACKNOWLEDGED": "ce changement peut couper les machines alimentées : confirmez le risque",
+  "UPS_VARIABLE_BLOCKED": "ServerSupervisor ne modifie jamais cette variable : elle pourrait couper des machines en service",
+  "UPS_VARIABLE_UNSUPPORTED": "cet onduleur ne permet pas de modifier cette variable",
+  "UPS_VALUE_INVALID": "l'onduleur n'accepte pas cette valeur"
 }

@@ -172,3 +172,63 @@ type UPSHistory struct {
 type UPSHostsRequest struct {
 	HostIDs []string `json:"host_ids"`
 }
+
+// How much harm a change can do to the machines a UPS feeds.
+const (
+	UPSRiskLow    = "low"
+	UPSRiskMedium = "medium"
+	UPSRiskHigh   = "high"
+)
+
+// What a writable variable accepts.
+const (
+	UPSValueEnum   = "enum"
+	UPSValueRange  = "range"
+	UPSValueNumber = "number"
+	UPSValueText   = "text"
+)
+
+// UPSControls is what an administrator can ask of a UPS.
+type UPSControls struct {
+	// CanWrite is false while the connection has no NUT user.
+	CanWrite  bool          `json:"can_write"`
+	Commands  []UPSCommand  `json:"commands"`
+	Variables []UPSWritable `json:"variables"`
+	// Blocked names what the UPS supports and ServerSupervisor never sends.
+	Blocked []string `json:"blocked"`
+}
+
+type UPSCommand struct {
+	Name string `json:"name"`
+	Risk string `json:"risk"`
+}
+
+type UPSRange struct {
+	Min string `json:"min"`
+	Max string `json:"max"`
+}
+
+// UPSWritable is a variable that can be changed, with the values it accepts.
+type UPSWritable struct {
+	Name        string     `json:"name"`
+	Value       string     `json:"value"`
+	Description string     `json:"description"`
+	Risk        string     `json:"risk"`
+	Kind        string     `json:"kind"`
+	Options     []string   `json:"options"`
+	Ranges      []UPSRange `json:"ranges"`
+	// MaxLength is 0 when upsd gives none.
+	MaxLength int `json:"max_length"`
+}
+
+type UPSCommandRequest struct {
+	Command string `json:"command" binding:"required"`
+	// AcknowledgeRisk is required for anything above a low risk.
+	AcknowledgeRisk bool `json:"acknowledge_risk"`
+}
+
+type UPSVariableRequest struct {
+	Name            string `json:"name" binding:"required"`
+	Value           string `json:"value"`
+	AcknowledgeRisk bool   `json:"acknowledge_risk"`
+}

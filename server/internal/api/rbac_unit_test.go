@@ -218,6 +218,9 @@ func TestUPSChanges_AdminOnly(t *testing.T) {
 			{http.MethodPost, "/ups/connections/c1/poll-now", ``},
 			{http.MethodPut, "/ups/u1/hosts", `{}`},
 			{http.MethodDelete, "/ups/u1", ``},
+			{http.MethodGet, "/ups/u1/controls", ``},
+			{http.MethodPost, "/ups/u1/commands", `{}`},
+			{http.MethodPut, "/ups/u1/variables", `{}`},
 		} {
 			if got := do(r, rt.method, rt.path, rt.body); got != http.StatusForbidden {
 				t.Errorf("role %q %s %s = %d, want 403", role, rt.method, rt.path, got)

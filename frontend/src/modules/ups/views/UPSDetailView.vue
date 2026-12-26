@@ -48,6 +48,9 @@
         <template #variables>
           <UPSVariables :variables="ups.variables" />
         </template>
+        <template #controls>
+          <UPSControls :ups="ups" />
+        </template>
       </EntityTabShell>
     </template>
   </PageLayout>
@@ -64,6 +67,7 @@ import { can } from '../../../shared/auth'
 import { useQueryParam } from '../../../shared/lib/useQueryParam'
 import PageLayout from '../../../shared/ui/PageLayout.vue'
 import UPSCharts from '../components/UPSCharts.vue'
+import UPSControls from '../components/UPSControls.vue'
 import UPSEvents from '../components/UPSEvents.vue'
 import UPSOverview from '../components/UPSOverview.vue'
 import UPSVariables from '../components/UPSVariables.vue'
@@ -91,6 +95,7 @@ const tabs = computed<EntityTab[]>(() => [
   { key: 'charts', label: t('ups.tabCharts'), lazy: true },
   { key: 'events', label: t('ups.tabEvents'), lazy: true },
   { key: 'variables', label: t('ups.tabVariables'), lazy: true },
+  ...(can('ups.command') ? [{ key: 'controls', label: t('ups.tabControls'), lazy: true }] : []),
 ])
 const requested = useQueryParam<string>('tab', 'overview')
 const tab = computed({

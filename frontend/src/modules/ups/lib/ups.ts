@@ -82,7 +82,18 @@ const EVENT_CLASS: Record<string, string> = {
   bypass: 'bg-warning', bypass_cleared: 'bg-success',
   forced_shutdown: 'bg-danger',
   comm_lost: 'bg-danger', comm_restored: 'bg-success',
+  command: 'bg-info', variable_set: 'bg-info',
 }
 
 export const eventClass = (type: string): string => EVENT_CLASS[type] ?? 'bg-secondary'
 export const eventLabel = (type: string): string => (type in EVENT_CLASS ? i18n.global.t(`ups.event.${type}`) : type)
+
+const COMMANDS: Record<string, string> = {
+  'beeper.disable': 'beeperDisable', 'beeper.enable': 'beeperEnable', 'beeper.mute': 'beeperMute', 'beeper.toggle': 'beeperToggle',
+  'test.battery.start': 'testStart', 'test.battery.start.deep': 'testDeep', 'test.battery.start.low': 'testLow',
+  'test.battery.start.quick': 'testQuick', 'test.battery.stop': 'testStop',
+}
+
+export const commandLabel = (name: string): string => (name in COMMANDS ? i18n.global.t(`ups.command.${COMMANDS[name]}`) : name)
+/** What a command does; empty for one this version does not know. */
+export const commandHint = (name: string): string => (name in COMMANDS ? i18n.global.t(`ups.commandHint.${COMMANDS[name]}`) : '')

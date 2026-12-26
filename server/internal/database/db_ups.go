@@ -262,6 +262,11 @@ func insertUPSEvent(ctx context.Context, x execer, upsID string, e models.UPSEve
 	return err
 }
 
+// AddUPSEvent adds one line to the history of a UPS.
+func (db *DB) AddUPSEvent(ctx context.Context, upsID string, e models.UPSEvent) error {
+	return insertUPSEvent(ctx, db.conn, upsID, e)
+}
+
 // ListUPSEvents returns the latest events of a UPS, before the event beforeID
 // when it is not 0.
 func (db *DB) ListUPSEvents(ctx context.Context, upsID string, beforeID int64, limit int) ([]models.UPSEvent, error) {

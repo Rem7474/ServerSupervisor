@@ -56,10 +56,12 @@ type Repository interface {
 	DeleteUPS(ctx context.Context, id string) error
 	SaveUPS(ctx context.Context, u database.UPSRecord, events []models.UPSEvent, sample *models.UPSHistoryPoint) error
 	ListUPSEvents(ctx context.Context, upsID string, beforeID int64, limit int) ([]models.UPSEvent, error)
+	AddUPSEvent(ctx context.Context, upsID string, e models.UPSEvent) error
 	DeleteUPSEventsBefore(ctx context.Context, before time.Time) error
 	GetUPSHistory(ctx context.Context, upsID string, since time.Time, bucketSec int) ([]models.UPSHistoryPoint, error)
 	SetUPSHosts(ctx context.Context, upsID string, hostIDs []string) error
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
+	UpdateAuditLogStatus(ctx context.Context, id int64, status, details string) error
 }
 
 // Actor is who asks for a change, for the audit log.

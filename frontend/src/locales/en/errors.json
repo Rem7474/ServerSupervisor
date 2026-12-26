@@ -185,5 +185,18 @@
   "UPS_USERNAME_REQUIRED": "a password needs a NUT user",
   "UPS_PASSWORD_REQUIRED": "type the NUT password: none is stored for this user and address",
   "UPS_UNKNOWN_HOST": "one of the hosts does not exist",
-  "UPS_STILL_DECLARED": "upsd still declares this UPS: remove it from ups.conf first"
+  "UPS_STILL_DECLARED": "upsd still declares this UPS: remove it from ups.conf first",
+  "UPS_CONNECTION_DISABLED": "this NUT connection is disabled: enable it first",
+  "UPS_OUTCOME_UNKNOWN": "upsd did not answer after the request was sent: the UPS may have carried it out. Check its state before trying again.",
+  "UPS_NO_CREDENTIALS": "this connection has no NUT user: add one to send commands",
+  "UPS_ACCESS_DENIED": "upsd refused: wrong NUT user or password, or missing right in upsd.users",
+  "UPS_REJECTED": "upsd refused the request ({reason})",
+  "UPS_UNREACHABLE": "the NUT server cannot be reached: nothing was sent",
+  "UPS_COMMAND_BLOCKED": "ServerSupervisor never sends this command, it could cut the power of running machines",
+  "UPS_COMMAND_UNSUPPORTED": "this UPS does not support this command",
+  "UPS_TEST_NOT_NOW": "a battery test needs mains power and a charged battery: try again later",
+  "UPS_RISK_NOT_ACKNOWLEDGED": "this change can cut the power of the machines: confirm the risk",
+  "UPS_VARIABLE_BLOCKED": "ServerSupervisor never changes this variable, it could cut the power of running machines",
+  "UPS_VARIABLE_UNSUPPORTED": "this UPS does not let this variable be changed",
+  "UPS_VALUE_INVALID": "the UPS does not accept this value"
 }

@@ -7,12 +7,12 @@ import { setLocale } from '../../../i18n'
 import { useConfirmDialog } from '../../../composables/useConfirmDialog'
 import { signIn } from '../../../shared/auth/testing'
 import { queryClient } from '../../../shared/data/queryClient'
-import type { UPS, UPSConnection, UPSDetail, WSUPSSnapshot } from '../../../types/generated'
+import type { UPS, UPSConnection, UPSControls, UPSDetail, UPSWritable, WSUPSSnapshot } from '../../../types/generated'
 
 const api = vi.hoisted(() => ({
   list: vi.fn(), listByHost: vi.fn(), get: vi.fn(), events: vi.fn(), history: vi.fn(), setHosts: vi.fn(), remove: vi.fn(),
   connections: vi.fn(), createConnection: vi.fn(), updateConnection: vi.fn(), deleteConnection: vi.fn(),
-  testNewConnection: vi.fn(), pollNow: vi.fn(),
+  testNewConnection: vi.fn(), pollNow: vi.fn(), controls: vi.fn(), runCommand: vi.fn(), setVariable: vi.fn(),
 }))
 vi.mock('../api', () => ({ upsApi: api }))
 const socket = vi.hoisted(() => ({ push: (_: unknown): void => undefined }))
@@ -199,6 +199,93 @@ describe('one UPS', () => {
     await flushPromises()
     expect(api.remove).toHaveBeenCalledWith('u1')
     expect(router.currentRoute.value.path).toBe('/ups')
+  })
+})
+
+describe('commands and settings', () => {
+  const writable = (o: Partial<UPSWritable>): UPSWritable => ({
+    name: 'ups.id', value: 'rack', description: '', risk: 'low', kind: 'text', options: [], ranges: [], max_length: 8, ...o,
+  })
+  const controls = (o: Partial<UPSControls>): UPSControls => ({ can_write: true, commands: [], variables: [], blocked: [], ...o })
+  const dialog = useConfirmDialog()
+
+  async function open(o: Partial<UPSControls>, u: Partial<UPSDetail> = {}) {
+    api.get.mockResolvedValue({ data: detail({ hosts: [{ id: 'h1', name: 'web', status: 'online' }], ...u }) })
+    api.controls.mockResolvedValue({ data: controls(o) })
+    return (await mountAt(UPSDetailView, '/ups/u1?tab=controls')).w
+  }
+
+  it('stays out of reach of other accounts', async () => {
+    api.get.mockResolvedValue({ data: detail({}) })
+    const { w } = await mountAt(UPSDetailView, '/ups/u1?tab=controls', 'operator')
+    expect(w.text()).not.toContain('Commandes')
+    expect(api.controls).not.toHaveBeenCalled()
+  })
+
+  it('sends a deep test only once the name of the UPS is typed, saying what it feeds', async () => {
+    const w = await open({ commands: [{ name: 'test.battery.start.deep', risk: 'high' }] })
+    const send = w.find('[data-test="command-test.battery.start.deep"] button')
+    await send.trigger('click')
+    expect(dialog.requiredText.value).toBe('rack')
+    expect(dialog.message.value).toContain('Machines alimentées : web.')
+    dialog.onCancel()
+    await flushPromises()
+    expect(api.runCommand).not.toHaveBeenCalled()
+    await send.trigger('click')
+    dialog.onConfirm()
+    await flushPromises()
+    expect(api.runCommand).toHaveBeenCalledExactlyOnceWith('u1', { command: 'test.battery.start.deep', acknowledge_risk: true })
+    expect(w.find('[data-test="controls-sent"]').text()).toContain("NUT ne confirme pas l'exécution")
+  })
+
+  it('confirms the beeper without the warning kept for real risks', async () => {
+    const w = await open({ commands: [{ name: 'beeper.mute', risk: 'low' }] })
+    await w.find('[data-test="command-beeper.mute"] button').trigger('click')
+    expect(dialog.requiredText.value).toBe('')
+    expect(dialog.message.value).not.toContain('Machines')
+    dialog.onConfirm()
+    await flushPromises()
+    expect(api.runCommand).toHaveBeenCalledWith('u1', { command: 'beeper.mute', acknowledge_risk: false })
+  })
+
+  it('does not send again a command whose outcome is unknown', async () => {
+    const w = await open({ commands: [{ name: 'beeper.mute', risk: 'low' }] })
+    api.runCommand.mockRejectedValue({ response: { status: 502, data: { error: 'x', i18nKey: 'UPS_OUTCOME_UNKNOWN' } } })
+    await w.find('[data-test="command-beeper.mute"] button').trigger('click')
+    dialog.onConfirm()
+    await flushPromises()
+    expect(api.runCommand).toHaveBeenCalledTimes(1)
+    expect(w.find('[data-test="controls-error"]').text()).toContain('a peut-être exécuté la demande')
+    expect(w.find('[data-test="controls-sent"]').exists()).toBe(false)
+  })
+
+  it('changes a setting among what the UPS accepts', async () => {
+    const w = await open({ variables: [
+      writable({ name: 'battery.charge.low', value: '20', risk: 'high', kind: 'range', ranges: [{ min: '10', max: '50' }] }),
+      writable({ name: 'input.sensitivity', value: 'high', kind: 'enum', options: ['low', 'high'] }),
+    ] })
+    const low = w.find('[data-test="setting-battery.charge.low"]')
+    await low.find('button').trigger('click')
+    expect(low.text()).toContain('Accepte : de 10 à 50')
+    expect(low.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await low.find('input').setValue('30')
+    await low.find('form').trigger('submit')
+    expect(dialog.message.value).toContain('20 → 30')
+    expect(dialog.requiredText.value).toBe('rack')
+    dialog.onConfirm()
+    await flushPromises()
+    expect(api.setVariable).toHaveBeenCalledWith('u1', { name: 'battery.charge.low', value: '30', acknowledge_risk: true })
+    const sensitivity = w.find('[data-test="setting-input.sensitivity"]')
+    await sensitivity.find('button').trigger('click')
+    expect(sensitivity.findAll('option').map((x) => x.text())).toEqual(['low', 'high'])
+  })
+
+  it('says why nothing can be sent, and what is blocked', async () => {
+    const w = await open({ can_write: false, commands: [{ name: 'beeper.mute', risk: 'low' }], blocked: ['load.off', 'shutdown.return'] })
+    expect(w.text()).toContain("n'a pas d'utilisateur NUT")
+    expect(w.find('[data-test="command-beeper.mute"] button').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="blocked"]').text()).toMatch(/2 éléments bloqués.*load\.off, shutdown\.return/s)
+    expect(w.text()).toContain("n'a aucun réglage modifiable")
   })
 })
 

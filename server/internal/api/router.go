@@ -941,6 +941,9 @@ func registerUPSRoutes(g *gin.RouterGroup, h *handlers.UPSHandler) {
 	admin.POST("/connections/:id/poll-now", h.PollNow)
 	admin.PUT("/:id/hosts", h.SetHosts)
 	admin.DELETE("/:id", h.Delete)
+	admin.GET("/:id/controls", h.Controls)
+	admin.POST("/:id/commands", h.RunCommand)
+	admin.PUT("/:id/variables", h.SetVariable)
 }
 
 type assetCacheWriter struct {

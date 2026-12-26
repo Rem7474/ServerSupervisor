@@ -30,6 +30,7 @@ export const ACTIONS = [
   'proxmox.nodes',
   'proxmox.guests',
   'ups.manage',
+  'ups.command',
   'weblogs.read',
   'weblogs.ban',
   'commands.read',
