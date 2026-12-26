@@ -101,6 +101,17 @@ describe('composables/useLogin', () => {
     expect(login.error.value).toBe('')
   })
 
+  it('returns to the consent page that asked to sign in', async () => {
+    mockGetOIDCStatus.mockResolvedValue({ data: { enabled: false } })
+    mockQuery.value = { redirect: '/oauth/consent?request=abc' }
+    mockLogin.mockResolvedValue({ data: { user: { username: 'remy', role: 'admin' }, role: 'admin' } })
+    const { result: login } = withSetup(() => useLogin())
+    login.username.value = 'remy'
+    login.password.value = 'x'
+    await login.handleLogin()
+    expect(mockPush).toHaveBeenCalledWith('/oauth/consent?request=abc')
+  })
+
   it('handles MFA requirement response', async () => {
     mockGetOIDCStatus.mockResolvedValueOnce({ data: { enabled: false } })
     mockLogin.mockResolvedValueOnce({

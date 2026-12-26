@@ -18,8 +18,10 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --prefer-offline --no-audit --no-fund
 
 COPY frontend/ .
+# Product version shown in the footer (release.yml passes the tag, without the v).
+ARG VERSION=dev
 RUN --mount=type=cache,target=/app/frontend/node_modules/.vite \
-    npm run build
+    APP_VERSION="$VERSION" npm run build
 
 # ==== Stage 2: Build Go Server ====
 # Same --platform=$BUILDPLATFORM reasoning as above: Go cross-compiles

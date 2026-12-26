@@ -125,6 +125,8 @@ const (
 	CodeScheduledTaskModuleInvalid    = "SCHEDULED_TASK_MODULE_INVALID"
 	CodeScheduledTaskActionRequired   = "SCHEDULED_TASK_ACTION_REQUIRED"
 	CodeScheduledTaskCronInvalid      = "SCHEDULED_TASK_CRON_INVALID"
+	CodeCommandPayloadInvalid         = "COMMAND_PAYLOAD_INVALID"
+	CodeCommandEnvNameInvalid         = "COMMAND_ENV_NAME_INVALID"
 	CodeProxmoxLinkStatusInvalid      = "PROXMOX_LINK_STATUS_INVALID"
 	CodeProxmoxMetricsSourceInvalid   = "PROXMOX_METRICS_SOURCE_INVALID"
 	CodeProxmoxConsoleQemuUnsupported = "PROXMOX_CONSOLE_QEMU_UNSUPPORTED"
@@ -168,11 +170,29 @@ const (
 	// Network exposure (internal/services/exposure)
 	CodeExposureFindingNotFound  = "EXPOSURE_FINDING_NOT_FOUND"
 	CodeExposureAckReasonMissing = "EXPOSURE_ACK_REASON_MISSING"
-	CodeLogsUnavailable          = "LOGS_UNAVAILABLE"
-	CodeLogDetectionNotFound     = "LOG_DETECTION_NOT_FOUND"
-	CodeLogDetectionKeyTaken     = "LOG_DETECTION_KEY_TAKEN"
-	CodeLogDetectionInvalid      = "LOG_DETECTION_INVALID"
-	CodeLogDetectionBuiltin      = "LOG_DETECTION_BUILTIN"
+	CodeInventoryTargetNotFound  = "INVENTORY_TARGET_NOT_FOUND"
+	CodeInventoryEnrollBlocked   = "INVENTORY_ENROLL_BLOCKED"
+	CodeInventoryNameInvalid     = "INVENTORY_NAME_INVALID"
+	CodeInventoryCursorInvalid   = "INVENTORY_CURSOR_INVALID"
+	CodeInventoryKindInvalid     = "INVENTORY_KIND_INVALID"
+	CodeInventoryMatchInvalid    = "INVENTORY_MATCH_INVALID"
+	CodeInventorySearchTooShort  = "INVENTORY_SEARCH_TOO_SHORT"
+	CodeInventorySinceInvalid    = "INVENTORY_SINCE_INVALID"
+
+	// Claude access (internal/services/oauth) and the second factor it asks
+	CodeSecondFactorInvalid = "SECOND_FACTOR_INVALID"
+	CodeSecondFactorBlocked = "SECOND_FACTOR_BLOCKED"
+	CodeOAuthRequestGone    = "OAUTH_REQUEST_GONE"
+	CodeOAuthNotAllowed     = "OAUTH_NOT_ALLOWED"
+	CodeOAuthMFARequired    = "OAUTH_MFA_REQUIRED"
+	CodeOAuthGrantNotFound  = "OAUTH_GRANT_NOT_FOUND"
+	CodeUserNotFound        = "USER_NOT_FOUND"
+
+	CodeLogsUnavailable      = "LOGS_UNAVAILABLE"
+	CodeLogDetectionNotFound = "LOG_DETECTION_NOT_FOUND"
+	CodeLogDetectionKeyTaken = "LOG_DETECTION_KEY_TAKEN"
+	CodeLogDetectionInvalid  = "LOG_DETECTION_INVALID"
+	CodeLogDetectionBuiltin  = "LOG_DETECTION_BUILTIN"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -384,6 +404,8 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeScheduledTaskModuleInvalid:    {"en": "invalid module: {module}", "fr": "module invalide : {module}"},
 	CodeScheduledTaskActionRequired:   {"en": "action is required", "fr": "action requise"},
 	CodeScheduledTaskCronInvalid:      {"en": "invalid cron expression: {reason}", "fr": "expression cron invalide : {reason}"},
+	CodeCommandPayloadInvalid:         {"en": "invalid parameters: a JSON object is expected", "fr": "paramètres invalides : un objet JSON est attendu"},
+	CodeCommandEnvNameInvalid:         {"en": "variable names must start with SS_ and use only capitals, digits and underscores", "fr": "les noms de variables doivent commencer par SS_ et n'utiliser que des majuscules, des chiffres et des tirets bas"},
 	CodeProxmoxLinkStatusInvalid:      {"en": "invalid status: must be suggested, confirmed or ignored", "fr": "status invalide : doit être suggested, confirmed ou ignored"},
 	CodeProxmoxMetricsSourceInvalid:   {"en": "invalid metrics_source: must be auto, agent or proxmox", "fr": "metrics_source invalide : doit être auto, agent ou proxmox"},
 	CodeProxmoxConsoleQemuUnsupported: {"en": "the terminal console is for LXC containers: use the VNC console for QEMU VMs", "fr": "la console terminal est réservée aux conteneurs LXC : utilisez la console VNC pour les VM QEMU"},
@@ -427,6 +449,21 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeLogDetectionInvalid:           {"en": "invalid detection rule (key: lowercase letters, digits, _ ; name and query required; window 60\u201386400 s)", "fr": "règle de détection invalide (clé : minuscules, chiffres, _ ; nom et requête requis ; fenêtre 60–86400 s)"},
 	CodeLogDetectionBuiltin:           {"en": "a built-in rule cannot be deleted, only disabled", "fr": "une règle intégrée ne peut pas être supprimée, seulement désactivée"},
 	CodeExposureAckReasonMissing:      {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
+	CodeInventoryTargetNotFound:       {"en": "machine not found", "fr": "machine introuvable"},
+	CodeInventoryEnrollBlocked:        {"en": "access revoked by an administrator", "fr": "accès révoqué par un administrateur"},
+	CodeInventoryNameInvalid:          {"en": "enter a name of 1 to 100 characters", "fr": "saisissez un nom de 1 à 100 caractères"},
+	CodeInventoryCursorInvalid:        {"en": "this page no longer exists: reload the list", "fr": "cette page n'existe plus : rechargez la liste"},
+	CodeInventoryKindInvalid:          {"en": "unknown component type", "fr": "type de composant inconnu"},
+	CodeInventoryMatchInvalid:         {"en": "unknown search mode", "fr": "mode de recherche inconnu"},
+	CodeInventorySearchTooShort:       {"en": "enter at least two characters", "fr": "saisissez au moins deux caractères"},
+	CodeInventorySinceInvalid:         {"en": "invalid start date", "fr": "date de début invalide"},
+	CodeSecondFactorInvalid:           {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
+	CodeSecondFactorBlocked:           {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
+	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from Claude", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis Claude"},
+	CodeOAuthNotAllowed:               {"en": "your account may not authorize Claude: ask an administrator", "fr": "votre compte ne peut pas autoriser Claude : demandez à un administrateur"},
+	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
+	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
+	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 

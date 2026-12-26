@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => ({ default: api }))
 
 import SecurityPostureView from './SecurityPostureView.vue'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr } })
 const mountView = () =>

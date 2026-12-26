@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"errors"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func intPtr(n int) *int { return &n }
 
 func TestAttention_Empty(t *testing.T) {
 	svc := NewService(&fakeRepo{})
-	items := svc.Attention(context.Background())
+	items := svc.Attention(context.Background(), hostscope.All())
 	if items == nil {
 		t.Fatal("Attention() must never return nil")
 	}
@@ -58,9 +59,9 @@ func TestAttention_OrderAndContent(t *testing.T) {
 	repo := &fakeRepo{
 		certs: []models.SSLCertificate{
 			{Enabled: true, DaysRemaining: intPtr(3)},
-			{Enabled: true, DaysRemaining: intPtr(20)},   // not expiring soon — excluded
-			{Enabled: false, DaysRemaining: intPtr(1)},   // disabled — excluded
-			{Enabled: true, DaysRemaining: nil},           // never checked yet — excluded
+			{Enabled: true, DaysRemaining: intPtr(20)}, // not expiring soon — excluded
+			{Enabled: false, DaysRemaining: intPtr(1)}, // disabled — excluded
+			{Enabled: true, DaysRemaining: nil},        // never checked yet — excluded
 		},
 		hosts: []models.Host{
 			{Status: "offline", CreatedAt: now, LastSeen: now}, // never connected
@@ -69,18 +70,18 @@ func TestAttention_OrderAndContent(t *testing.T) {
 		links: []models.ProxmoxGuestLink{{}, {}},
 		npmHosts: []models.NPMProxyHostEnriched{
 			{NPMProxyHost: models.NPMProxyHost{NPMEnabled: true, MonitoringEnabled: false}},
-			{NPMProxyHost: models.NPMProxyHost{NPMEnabled: true, MonitoringEnabled: true}}, // monitoring on — excluded
+			{NPMProxyHost: models.NPMProxyHost{NPMEnabled: true, MonitoringEnabled: true}},   // monitoring on — excluded
 			{NPMProxyHost: models.NPMProxyHost{NPMEnabled: false, MonitoringEnabled: false}}, // npm off — excluded
 		},
 		trackers: []models.ReleaseTracker{
-			{ID: "t1", Enabled: true, TrackerType: "git", CustomTaskID: ""},                                   // monitor-only
-			{ID: "t2", Enabled: true, TrackerType: "docker", UpdateAction: "compose", ComposeProject: "web"},   // has a task, and will drift
-			{ID: "t3", Enabled: false, TrackerType: "git", CustomTaskID: ""},                                   // disabled — excluded entirely
+			{ID: "t1", Enabled: true, TrackerType: "git", CustomTaskID: ""},                                  // monitor-only
+			{ID: "t2", Enabled: true, TrackerType: "docker", UpdateAction: "compose", ComposeProject: "web"}, // has a task, and will drift
+			{ID: "t3", Enabled: false, TrackerType: "git", CustomTaskID: ""},                                 // disabled — excluded entirely
 		},
 		drift: map[string]bool{"t2": true},
 	}
 
-	items := NewService(repo).Attention(context.Background())
+	items := NewService(repo).Attention(context.Background(), hostscope.All())
 
 	wantKeys := []string{"ssl", "never-connected", "proxmox-links", "npm-monitoring", "trackers", "tracker-drift"}
 	if len(items) != len(wantKeys) {
@@ -135,7 +136,7 @@ func TestAttention_PluralForms(t *testing.T) {
 			{Enabled: true, DaysRemaining: intPtr(2)},
 		},
 	}
-	items := NewService(repo).Attention(context.Background())
+	items := NewService(repo).Attention(context.Background(), hostscope.All())
 	if len(items) != 1 {
 		t.Fatalf("expected exactly the ssl item, got %+v", items)
 	}
@@ -151,7 +152,7 @@ func TestAttention_SkipsFailedSource(t *testing.T) {
 			{Enabled: true, DaysRemaining: intPtr(1)},
 		},
 	}
-	items := NewService(repo).Attention(context.Background())
+	items := NewService(repo).Attention(context.Background(), hostscope.All())
 	if len(items) != 1 || items[0].Key != "ssl" {
 		t.Errorf("a failed source should be skipped, not fail the whole feed: got %+v", items)
 	}

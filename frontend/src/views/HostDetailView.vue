@@ -2,7 +2,6 @@
   <div class="host-detail-page">
     <HostDetailHeader
       :host="host"
-      :is-admin="auth.isAdmin"
       :can-update-agent="canUpdateAgent"
       :agent-update-loading="agentUpdateLoading"
       :is-agent-up-to-date="isAgentUpToDate"
@@ -347,6 +346,17 @@
             </div>
           </template>
 
+          <template
+            v-for="tab in moduleHostTabs"
+            :key="tab.key"
+            #[tab.key]
+          >
+            <component
+              :is="tab.component"
+              :host-id="hostId"
+            />
+          </template>
+
           <template #logs>
             <LogViewer :host-id="hostId" />
           </template>
@@ -411,7 +421,7 @@
                 </button>
               </li>
               <li
-                v-if="auth.isAdmin"
+                v-if="can('hosts.permissions')"
                 class="nav-item"
                 role="presentation"
               >
@@ -460,7 +470,7 @@
               />
             </div>
             <div
-              v-if="auth.isAdmin"
+              v-if="can('hosts.permissions')"
               v-show="automationSubTab === 'securite'"
             >
               <HostSecurityTab
@@ -573,11 +583,12 @@ import HostCapabilitiesTab from '../components/host/HostCapabilitiesTab.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
+import { can } from '../shared/auth'
+import { moduleHostTabs } from '../app/registry'
 
 const { t } = useI18n()
 
 const {
-  auth,
   hostId,
   canRunApt,
   activeTab,
@@ -711,7 +722,7 @@ const capabilitiesAlertCount = computed(() => {
   return diagCount + updatePending
 })
 
-const topTab = ref<TopTab>('overview')
+const topTab = ref<string>('overview')
 const servicesSubTab = ref<ServicesSubTab>('docker')
 const maintenanceSubTab = ref<MaintenanceSubTab>('apt')
 const networkSubTab = ref<NetworkSubTab>('reseau-flux')
@@ -741,6 +752,10 @@ function firstVisibleNetworkSubTab(): NetworkSubTab {
 }
 
 function applyTabSelection(tab: string): void {
+  if (moduleHostTabs.some((x) => x.key === tab)) {
+    topTab.value = tab
+    return
+  }
   const mapped = TAB_MAPPING[tab]
   if (!mapped) return
   const vis = tabVisibility.value
@@ -778,7 +793,7 @@ function applyTabSelection(tab: string): void {
   } else if (mapped.top === 'automation') {
     const sub = (mapped.sub as AutomationSubTab | undefined) ?? automationSubTab.value
     const allowedSub: AutomationSubTab =
-      sub === 'securite' && !auth.isAdmin ? 'planifiees' : sub
+      sub === 'securite' && !can('hosts.permissions') ? 'planifiees' : sub
     automationSubTab.value = allowedSub
     markSubVisited(allowedSub)
   }
@@ -855,7 +870,7 @@ const {
   hasLxcConsole, hasVncConsole, hasGuestConsole, ProxmoxConsoleLazy, ProxmoxVncConsoleLazy, showLxcConsole, hasOpenedLxcConsole,
   showVncConsole, hasOpenedVncConsole, consoleKind, openLxcConsole, openVncConsole, reopenConsole, closeActiveConsole,
 } = useHostLxcConsole({
-  isAdmin: () => !!auth.isAdmin, proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
+  isAdmin: () => can('proxmox.guests'), proxmoxLink, activeTab, showConsole, closeConsoleAndStream,
 })
 
 function handleOpenConsole(): void {

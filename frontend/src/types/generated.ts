@@ -588,6 +588,15 @@ export interface MFARequirement {
 export const RoleAdmin = "admin"; // Full access
 export const RoleOperator = "operator"; // Can launch APT commands + read all
 export const RoleViewer = "viewer"; // Read-only
+/**
+ * AccountAccess is what the interface may show to the signed-in account. The
+ * actions are listed in internal/authz; every route still enforces its rights.
+ */
+export interface AccountAccess {
+  actions: string[]; // Granted whatever the host
+  restricted: boolean; // Limited to the hosts below
+  hosts: { [key: string]: string[]}; // Visible hosts and the actions granted on each, when restricted
+}
 
 //////////
 // source: backup.go
@@ -1509,6 +1518,323 @@ export interface HostGroupRequest {
 }
 
 //////////
+// source: inventory.go
+
+/**
+ * Kinds of inventory target.
+ */
+export const InventoryTargetHost = "host";
+/**
+ * Kinds of inventory target.
+ */
+export const InventoryTargetStandalone = "standalone";
+/**
+ * Kinds of inventory target.
+ */
+export const InventoryTargetProxmox = "proxmox_node";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionOS = "os";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionKernel = "kernel";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionReboot = "reboot";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionSecurityUpdates = "security_updates";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionPackages = "packages";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionDocker = "docker";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionContainers = "containers";
+/**
+ * Sections of an inventory, each read and dated on its own.
+ */
+export const InventorySectionApps = "apps";
+/**
+ * State of a section reading.
+ */
+export const InventoryOK = "ok";
+/**
+ * State of a section reading.
+ */
+export const InventoryUnknown = "unknown";
+/**
+ * State of a section reading.
+ */
+export const InventoryNotApplicable = "not_applicable";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindOS = "os";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindKernel = "kernel";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindPackage = "package";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindSecurityUpdate = "security_update";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindRuntime = "runtime";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindContainer = "container";
+/**
+ * Kinds of component.
+ */
+export const InventoryKindApp = "app";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusCurrent = "current";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusIncomplete = "incomplete";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusStale = "stale";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusSilent = "silent";
+/**
+ * State of a target's inventory as a whole. "current" qualifies the reading,
+ * not the machine: pending security updates are reported separately.
+ */
+export const InventoryStatusNever = "never";
+/**
+ * InventoryReport is the body of POST /api/agent/inventory. Contract pinned by
+ * protocol/agent_inventory.golden.json.
+ */
+export interface InventoryReport {
+  schema: number /* int */;
+  agent_version: string;
+  sections: InventorySectionReport[];
+}
+/**
+ * InventorySectionReport is one section as read by the agent.
+ */
+export interface InventorySectionReport {
+  name: string;
+  status: string;
+  reason?: string;
+  source: string;
+  collected_at: string;
+  details: InventorySectionDetails;
+  components?: InventoryComponentReport[];
+}
+/**
+ * InventorySectionDetails holds the facts of a section that are not versions.
+ */
+export interface InventorySectionDetails {
+  reboot_required?: boolean;
+  reboot_packages?: string[];
+  /**
+   * ListsUpdatedAt is when the package lists were last refreshed: the pending
+   * updates are only as fresh as they are.
+   */
+  lists_updated_at?: string;
+  /**
+   * SharedKernel is set in a container, whose kernel is its host's.
+   */
+  shared_kernel?: boolean;
+}
+/**
+ * InventoryComponentReport is one installed thing. An empty Version means
+ * unknown and comes with UnknownReason.
+ */
+export interface InventoryComponentReport {
+  kind: string;
+  scope?: string; // container name for an app
+  name: string;
+  arch?: string;
+  version?: string;
+  unknown_reason?: string;
+  installed_version?: string;
+  image?: string;
+  tag?: string;
+  digest?: string;
+}
+/**
+ * InventoryComponent is a stored component. Version is nil when it is unknown;
+ * LastKnownVersion then says what it was, and LastKnownAt when.
+ */
+export interface InventoryComponent {
+  id: number /* int64 */;
+  target_id: string;
+  target_name?: string;
+  section: string;
+  kind: string;
+  scope?: string;
+  name: string;
+  arch?: string;
+  version?: string;
+  unknown_reason?: string;
+  installed_version?: string;
+  image?: string;
+  tag?: string;
+  digest?: string;
+  last_known_version?: string;
+  last_known_at?: string;
+  source: string;
+  collected_at: string;
+  first_seen_at: string;
+  changed_at: string;
+}
+/**
+ * InventorySection is the stored state of a section.
+ */
+export interface InventorySection {
+  name: string;
+  status: string;
+  reason?: string;
+  source: string;
+  details: InventorySectionDetails;
+  collected_at: string;
+  received_at: string;
+  last_ok_at?: string;
+  components: number /* int */;
+  unknown: number /* int */;
+}
+/**
+ * InventoryIssue says why a target is not "current": a section, or a component
+ * of it, that could not be read or is too old.
+ */
+export interface InventoryIssue {
+  section: string;
+  name?: string;
+  problem: string; // unknown | stale | missing
+  reason?: string;
+}
+/**
+ * InventoryTarget is the overview of one target.
+ */
+export interface InventoryTarget {
+  id: string;
+  kind: string;
+  name: string;
+  status: string;
+  issues: InventoryIssue[];
+  os?: string;
+  kernel?: string;
+  shared_kernel: boolean;
+  reboot_required?: boolean;
+  security_updates?: number /* int */;
+  packages: number /* int */;
+  containers: number /* int */;
+  agent_version?: string;
+  collected_at?: string; // oldest section
+  last_contact_at?: string;
+  sections?: InventorySection[];
+}
+/**
+ * InventoryChange is one recorded difference between two readings.
+ */
+export interface InventoryChange {
+  id: number /* int64 */;
+  target_id: string;
+  target_name: string;
+  change: string; // added | removed | updated | unknown | known
+  kind: string;
+  scope?: string;
+  name: string;
+  old_version?: string;
+  new_version?: string;
+  old_tag?: string;
+  new_tag?: string;
+  old_digest?: string;
+  new_digest?: string;
+  reason?: string;
+  detected_at: string;
+}
+/**
+ * InventoryAgent is the enrolment state of a target that receives pushes.
+ */
+export interface InventoryAgent {
+  target_id: string;
+  kind: string;
+  name: string;
+  agent_version?: string;
+  token_prefix?: string; // empty = no active token
+  token_created_at?: string;
+  last_used_at?: string;
+  last_used_ip?: string;
+  enroll_blocked: boolean;
+}
+/**
+ * InventoryAgentCreate registers a machine whose agent only sends its inventory.
+ */
+export interface InventoryAgentCreate {
+  name: string;
+}
+/**
+ * InventoryTokenCreated carries a new token, shown once.
+ */
+export interface InventoryTokenCreated {
+  target_id: string;
+  token: string;
+}
+/**
+ * InventoryPage is one page of components. NextCursor is empty on the last one.
+ */
+export interface InventoryPage {
+  items: InventoryComponent[];
+  next_cursor?: string;
+}
+/**
+ * InventoryChangePage is one page of changes, newest first.
+ */
+export interface InventoryChangePage {
+  items: InventoryChange[];
+  next_cursor?: string;
+}
+/**
+ * InventoryUncovered names a target where the absence of a component cannot be
+ * asserted, because the sections that would list it are missing or unreadable.
+ */
+export interface InventoryUncovered {
+  target_id: string;
+  name: string;
+  status: string;
+  reason: string;
+}
+/**
+ * InventorySearchResult separates "not found" from "not read".
+ */
+export interface InventorySearchResult {
+  items: InventoryComponent[];
+  next_cursor?: string;
+  uncovered: InventoryUncovered[];
+}
+
+//////////
 // source: maintenance.go
 
 /**
@@ -1843,6 +2169,67 @@ export interface NPMProxyHostPreview {
   already_imported: boolean;
   uptime_probe_id?: string;
   ssl_certificate_id?: string;
+}
+
+//////////
+// source: oauth.go
+
+/**
+ * OAuthConsentRequest is what the consent page shows before an account lets a
+ * client read the inventory.
+ */
+export interface OAuthConsentRequest {
+  id: string;
+  client_name: string;
+  client_id: string;
+  redirect_host: string;
+  /**
+   * Loopback is true when the answer goes to a program on the user's own
+   * computer rather than to a website.
+   */
+  loopback: boolean;
+  scope: string;
+  expires_at: string;
+  /**
+   * Allowed is the account's right to authorize a client.
+   */
+  allowed: boolean;
+  mfa: MFARequirement;
+  /**
+   * AllHosts is true when the account sees every host; otherwise HostNames
+   * lists the ones it sees.
+   */
+  all_hosts: boolean;
+  host_names: string[];
+}
+/**
+ * OAuthGrant is one authorization given to a client.
+ */
+export interface OAuthGrant {
+  id: string;
+  username: string;
+  client_name: string;
+  client_id: string;
+  redirect_host: string;
+  scope: string;
+  created_at: string;
+  expires_at: string;
+  last_used_at?: string;
+  last_used_ip: string;
+  /**
+   * IdleExpiresAt is when the access ends if the client does not use it.
+   */
+  idle_expires_at: string;
+}
+/**
+ * OAuthAccess is the state of the "Claude access" page.
+ */
+export interface OAuthAccess {
+  enabled: boolean;
+  connector_url: string;
+  can_authorize: boolean;
+  has_mfa: boolean;
+  grants: OAuthGrant[];
 }
 
 //////////
@@ -3025,6 +3412,10 @@ export interface User {
   email?: string;
   mfa_enabled: boolean;
   must_change_password: boolean;
+  /**
+   * CanAuthorizeMCP is the right to let Claude read the inventory.
+   */
+  can_authorize_mcp: boolean;
   created_at: string;
 }
 /**

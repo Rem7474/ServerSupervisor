@@ -306,3 +306,27 @@ func TestValidateDiscovery(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateMCP(t *testing.T) {
+	key := strings.Repeat("k", 32)
+	base := Config{MCPEnabled: true, OAuthTokenKey: key, BaseURL: "https://ss.example.org", MCPClientIDs: strings.Split(DefaultMCPClientIDs, ",")}
+	with := func(f func(*Config)) Config { c := base; f(&c); return c }
+	for name, tc := range map[string]struct {
+		cfg Config
+		ok  bool
+	}{
+		"complete":           {base, true},
+		"disabled":           {Config{BaseURL: "http://192.168.1.10"}, true},
+		"local development":  {with(func(c *Config) { c.BaseURL = "http://localhost:8080" }), true},
+		"no key":             {with(func(c *Config) { c.OAuthTokenKey = "" }), false},
+		"short key":          {with(func(c *Config) { c.OAuthTokenKey = "short" }), false},
+		"short previous key": {with(func(c *Config) { c.OAuthTokenKeyPrevious = "short" }), false},
+		"plain http":         {with(func(c *Config) { c.BaseURL = "http://ss.example.org" }), false},
+		"sub-path":           {with(func(c *Config) { c.BaseURL = "https://example.org/ss" }), false},
+		"client over http":   {with(func(c *Config) { c.MCPClientIDs = []string{"http://claude.ai/c"} }), false},
+	} {
+		if err := tc.cfg.ValidateMCP(); (err == nil) != tc.ok {
+			t.Errorf("%s: %v, want accepted = %t", name, err, tc.ok)
+		}
+	}
+}

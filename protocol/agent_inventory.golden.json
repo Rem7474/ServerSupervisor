@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "agent_version": "1.0.0",
+  "sections": [
+    {
+      "name": "reboot",
+      "status": "ok",
+      "source": "s",
+      "collected_at": "2026-01-02T03:04:05Z",
+      "details": {
+        "reboot_required": true,
+        "reboot_packages": [
+          "linux-image"
+        ],
+        "lists_updated_at": "2026-01-02T03:04:05Z",
+        "shared_kernel": true
+      }
+    },
+    {
+      "name": "containers",
+      "status": "ok",
+      "source": "s",
+      "collected_at": "2026-01-02T03:04:05Z",
+      "details": {},
+      "components": [
+        {
+          "kind": "container",
+          "name": "web",
+          "version": "1.2.3",
+          "image": "nginx",
+          "tag": "stable",
+          "digest": "sha256:abc"
+        }
+      ]
+    },
+    {
+      "name": "security_updates",
+      "status": "ok",
+      "source": "s",
+      "collected_at": "2026-01-02T03:04:05Z",
+      "details": {},
+      "components": [
+        {
+          "kind": "security_update",
+          "name": "openssl",
+          "arch": "amd64",
+          "version": "3.0.3",
+          "installed_version": "3.0.2"
+        }
+      ]
+    },
+    {
+      "name": "apps",
+      "status": "ok",
+      "source": "s",
+      "collected_at": "2026-01-02T03:04:05Z",
+      "details": {},
+      "components": [
+        {
+          "kind": "app",
+          "scope": "nextcloud",
+          "name": "mail",
+          "unknown_reason": "no version"
+        }
+      ]
+    },
+    {
+      "name": "packages",
+      "status": "unknown",
+      "reason": "dpkg-query timed out",
+      "source": "s",
+      "collected_at": "2026-01-02T03:04:05Z",
+      "details": {}
+    }
+  ]
+}

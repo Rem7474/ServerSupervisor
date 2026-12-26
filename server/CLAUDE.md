@@ -22,10 +22,18 @@ A user-facing error also carries a catalog key: `apperr.Validation("...").I18n(a
 
 Never start a bare `go func(){...}()`. Use `internal/safego` (`safego.Go`, `.Recover`, `.RecoverErr`) instead — Go has no way for one goroutine to recover another's panic, so an unprotected goroutine takes down the entire process, not just itself. Use `RecoverErr` specifically when the goroutine reports back over a channel another goroutine is blocked reading (e.g. a fan-out joined via `select` on N channels) — a bare `Recover` would just log and leave that reader blocked forever.
 
+## Request hardening
+
+- The client IP is `c.ClientIP()`, never a header read by hand: `configureTrustedProxies` ([client_ip.go](internal/api/client_ip.go)) is the only place that decides when `X-Forwarded-For` counts.
+- Every body is bounded by `BodyLimitMiddleware` (2 MiB). A route that needs more is listed in `bodyLimits`.
+- `dispatch.ValidatePayload` accepts only `SS_*` names in a command payload's `env`; the agent enforces the same rule.
+
 ## Logging and authorization
 
 - Any user-controlled value passed to `slog` (path, query, client IP, usernames, names…) goes through `logging.Sanitize` — CodeQL's `go/log-injection` gate is blocking.
 - Per-host access checks go through `requireHostAccess` (handlers) / `HostPermissionMiddleware` (router). With no `host_permissions` row for the host, a mutation (`operator` level) still requires the global `operator` or `admin` role — never treat "unrestricted" as "anyone authenticated". Proxmox mutations and `PUT /network/config` write an `audit_logs` entry.
+- A read never answers with the data of a host the account may not see. `handlers.HostScopeMiddleware` closes every `/hosts/:id…` route by itself. Elsewhere, `callerScope(c)` gives the `hostscope.Scope` of the caller: filter a list with it (`hostscope.Filter`, or `scope.IDs()` in the query when it is paged or aggregated) and answer an object of another host with `callerSees` (404). The WebSocket snapshots apply the same scope, read again at each push. `TestHostScopeReads` compares what an unlimited and a limited account receive on every read and channel; a new read fails it until it is seeded with host data or listed in `readsWithoutHostData`.
+- A route that refuses a role or a host level is listed under one action of `internal/authz/actions.go`, which is what `GET /auth/profile` sends to the interface (`access`). It describes, it does not enforce. `TestAuthzMatchesRoutes` calls every route with four accounts and fails when the list and the real answers disagree.
 - Configurable parameters live in `internal/config/registry.go` (single catalog behind `/settings` → Advanced configuration and `docs/admin-configuration.md`). Adding or removing one means updating that doc's table and `total_params`.
 
 ## Migrations

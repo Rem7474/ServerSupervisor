@@ -33,6 +33,9 @@ import type {
   UptimeProbe,
 } from '../types/generated'
 import { visibleNavSections } from '../config/navigation'
+import { moduleSearches } from '../app/registry'
+import type { SearchItem } from '../shared/module'
+import { can } from '../shared/auth'
 import { getAlertMetricMeta } from '../utils/alertMetrics'
 import { getEntityStateLabel } from '../utils/statusClasses'
 
@@ -42,22 +45,26 @@ export interface PaletteResult {
   sublabel: string
   icon: Component
   to: string
-  group:
-    | 'incidents'
-    | 'navigation'
-    | 'hosts'
-    | 'nodes'
-    | 'containers'
-    | 'guests'
-    | 'probes'
-    | 'alerts'
-    | 'tasks'
-    | 'trackers'
-    | 'domains'
-    | 'tags'
+  /** A group of this file, or the id of a module, which then names its heading. */
+  group: PaletteGroup | `module:${string}`
+  groupLabel?: string
 }
 
-export const PALETTE_GROUP_LABEL_KEYS: Record<PaletteResult['group'], string> = {
+type PaletteGroup =
+  | 'incidents'
+  | 'navigation'
+  | 'hosts'
+  | 'nodes'
+  | 'containers'
+  | 'guests'
+  | 'probes'
+  | 'alerts'
+  | 'tasks'
+  | 'trackers'
+  | 'domains'
+  | 'tags'
+
+const PALETTE_GROUP_LABEL_KEYS: Record<PaletteGroup, string> = {
   incidents: 'common.commandPaletteGroupIncidents',
   navigation: 'common.commandPaletteGroupNavigation',
   hosts: 'common.commandPaletteGroupHosts',
@@ -70,6 +77,11 @@ export const PALETTE_GROUP_LABEL_KEYS: Record<PaletteResult['group'], string> = 
   trackers: 'common.commandPaletteGroupTrackers',
   domains: 'common.commandPaletteGroupDomains',
   tags: 'common.commandPaletteGroupTags',
+}
+
+/** Translation key of the heading above a result. */
+export function paletteGroupLabel(result: PaletteResult): string {
+  return result.groupLabel ?? PALETTE_GROUP_LABEL_KEYS[result.group as PaletteGroup]
 }
 
 const MAX_RESULTS_PER_GROUP = 6
@@ -112,6 +124,7 @@ const trackersLoaded = ref(false)
 const trackersLoading = ref(false)
 const activeIncidents = ref<NotificationItem[]>([])
 const incidentsLoading = ref(false)
+const moduleItems = ref<Record<string, SearchItem[]>>({})
 let globalListenerReady = false
 
 export function resetCommandPaletteCacheForTests(): void {
@@ -132,6 +145,7 @@ export function resetCommandPaletteCacheForTests(): void {
   gitWebhooks.value = []
   trackersLoaded.value = false
   activeIncidents.value = []
+  moduleItems.value = {}
 }
 
 export function useCommandPalette() {
@@ -217,7 +231,7 @@ export function useCommandPalette() {
     try {
       const [tasksRes, runbooksRes] = await Promise.allSettled([
         apiClient.getAllScheduledTasks ? apiClient.getAllScheduledTasks() : Promise.resolve({ data: [] }),
-        auth.isAdmin && apiClient.getRunbooks ? apiClient.getRunbooks() : Promise.resolve({ data: [] }),
+        can('runbooks.manage') && apiClient.getRunbooks ? apiClient.getRunbooks() : Promise.resolve({ data: [] }),
       ])
       if (tasksRes.status === 'fulfilled') {
         scheduledTasks.value = Array.isArray(tasksRes.value.data) ? tasksRes.value.data : []
@@ -232,7 +246,7 @@ export function useCommandPalette() {
   }
 
   async function ensureTrackersLoaded(): Promise<void> {
-    if (!auth.isAdmin || trackersLoaded.value || trackersLoading.value) return
+    if (!can('releases.manage') || trackersLoaded.value || trackersLoading.value) return
     trackersLoading.value = true
     try {
       const [trackersRes, webhooksRes] = await Promise.allSettled([
@@ -267,6 +281,13 @@ export function useCommandPalette() {
     }
   }
 
+  // The cache of each module decides whether its items are read again.
+  async function loadModuleItems(): Promise<void> {
+    await Promise.allSettled(moduleSearches.map(async ({ id, items }) => {
+      moduleItems.value = { ...moduleItems.value, [id]: await items() }
+    }))
+  }
+
   function open(): void {
     // The Ctrl/Cmd+K listener is global (attached once from App.vue, whose
     // script setup runs regardless of the login-vs-authenticated template
@@ -286,6 +307,7 @@ export function useCommandPalette() {
     void ensureAutomationLoaded()
     void ensureTrackersLoaded()
     void refreshActiveIncidents()
+    void loadModuleItems()
   }
 
   function close(): void {
@@ -300,7 +322,7 @@ export function useCommandPalette() {
   const navResults = computed<PaletteResult[]>(() => {
     const q = query.value.trim().toLowerCase()
     const results: PaletteResult[] = []
-    for (const section of visibleNavSections(auth, t)) {
+    for (const section of visibleNavSections(can, t)) {
       for (const item of section.items) {
         if (!q || item.label.toLowerCase().includes(q) || section.label.toLowerCase().includes(q)) {
           results.push({
@@ -593,7 +615,7 @@ export function useCommandPalette() {
 
   const trackerAndWebhookResults = computed<PaletteResult[]>(() => {
     const q = query.value.trim().toLowerCase()
-    if (!q || !auth.isAdmin) return []
+    if (!q || !can('runbooks.manage')) return []
     const items: PaletteResult[] = []
     for (const tr of releaseTrackers.value) {
       const target = tr.docker_image || [tr.repo_owner, tr.repo_name].filter(Boolean).join('/')
@@ -649,6 +671,19 @@ export function useCommandPalette() {
       }))
   })
 
+  const moduleResults = computed<PaletteResult[]>(() => {
+    const q = query.value.trim().toLowerCase()
+    if (!q) return []
+    return moduleSearches.flatMap(({ id, label }) =>
+      (moduleItems.value[id] ?? [])
+        .filter((x) => [x.label, x.sublabel, ...(x.keywords ?? [])].some((text) => text?.toLowerCase().includes(q)))
+        .slice(0, MAX_RESULTS_PER_GROUP)
+        .map((x) => ({
+          key: `${id}:${x.key}`, label: x.label, sublabel: x.sublabel, icon: x.icon, to: x.to,
+          group: `module:${id}` as const, groupLabel: label,
+        })))
+  })
+
   const results = computed<PaletteResult[]>(() => [
     ...incidentResults.value,
     ...navResults.value,
@@ -661,6 +696,7 @@ export function useCommandPalette() {
     ...taskAndRunbookResults.value,
     ...trackerAndWebhookResults.value,
     ...domainResults.value,
+    ...moduleResults.value,
     ...tagResults.value,
   ])
 

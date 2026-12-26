@@ -393,6 +393,22 @@
     "LOGS_HOST_RATE": {
       "label": "Per-host log rate",
       "description": "Lines per second accepted continuously per host; the server answers 429 beyond it and the agent retries. ENV-only."
+    },
+    "MCP_ENABLED": {
+      "label": "Claude access to the inventory",
+      "description": "Turns on /mcp and the authorization flow. Requires OAUTH_TOKEN_KEY and an https BASE_URL. ENV-only."
+    },
+    "OAUTH_TOKEN_KEY": {
+      "label": "Access token key",
+      "description": "Key (32 characters or more) for the hashes of the codes and tokens given to Claude. ENV-only."
+    },
+    "OAUTH_TOKEN_KEY_PREVIOUS": {
+      "label": "Previous access token key",
+      "description": "Key still accepted while OAUTH_TOKEN_KEY is being replaced. ENV-only."
+    },
+    "MCP_CLIENT_IDS": {
+      "label": "Accepted clients",
+      "description": "Addresses of the documents describing the only clients that can be authorized, comma-separated. ENV-only."
     }
   }
 }

@@ -40,9 +40,7 @@ func handleSystemd(ctx context.Context, _ *Dispatcher, s *sender.Sender, cmd sen
 		return
 	}
 
-	output, err := collector.ExecuteSystemdCommand(cmd.Target, cmd.Action, func(chunk string) {
-		streamChunk(ctx, s, cmd.ID, chunk)
-	})
+	output, err := collector.ExecuteSystemdCommand(cmd.Target, cmd.Action, boundedStream(ctx, s, cmd.ID))
 	status := "completed"
 	if err != nil {
 		status = "failed"

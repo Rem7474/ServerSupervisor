@@ -9,6 +9,9 @@ vi.mock('../api/npm', () => ({
 }))
 
 import NPMView from './NPMView.vue'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const mountOpts = {
   global: {
@@ -42,6 +45,16 @@ describe('NPMView', () => {
     expect(wrapper.text()).toContain('Tous les proxy hosts')
     expect(wrapper.text()).toContain('Aucun proxy host trouvé')
     expect(wrapper.text()).toContain('Paramètres → Intégrations')
+  })
+
+  it('does not send an account to settings it cannot open', async () => {
+    signIn('viewer')
+    const wrapper = mount(NPMView, mountOpts)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucun proxy host trouvé')
+    expect(wrapper.text()).not.toContain('Configurez une connexion NPM')
+    expect(wrapper.find('a[href^="/settings"]').exists()).toBe(false)
   })
 
   it('renders the translated table headers and expiring-certificate banner', async () => {

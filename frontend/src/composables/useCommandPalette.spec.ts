@@ -45,17 +45,16 @@ vi.mock('../api', () => ({
   },
 }))
 
-import { useAuthStore } from '../stores/auth'
 import { useHostsStore } from '../stores/hosts'
 import { useAlertRulesStore } from '../stores/alertRules'
 import { useCommandPalette, resetCommandPaletteCacheForTests } from './useCommandPalette'
 import type { PaletteResult } from './useCommandPalette'
 import { setLocale } from '../i18n'
+import { signIn } from '../shared/auth/testing'
 
 function mountPalette(role: 'admin' | 'viewer') {
   setActivePinia(createPinia())
-  const auth = useAuthStore()
-  auth.setAuth({ role, username: 'u' } as never, role)
+  signIn(role)
 
   let api!: ReturnType<typeof useCommandPalette>
   mount({

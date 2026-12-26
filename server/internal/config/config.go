@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -54,6 +55,15 @@ type Config struct {
 	VictoriaLogsURL   string
 	LogsMaxBatchBytes int
 	LogsHostRate      int
+
+	// MCP server and its OAuth authorization server. Disabled by default: /mcp,
+	// /oauth/* and their metadata then answer 404. OAuthTokenKey keys the hashes
+	// of the codes and tokens; OAuthTokenKeyPrevious stays accepted while the key
+	// is being replaced. MCPClientIDs lists the only accepted clients. Env-only.
+	MCPEnabled            bool
+	MCPClientIDs          []string
+	OAuthTokenKey         string
+	OAuthTokenKeyPrevious string
 
 	// Logging
 	LogLevel  string // debug|info|warn|error
@@ -252,6 +262,11 @@ func Load() *Config {
 		VictoriaLogsURL:   getEnv("VICTORIALOGS_URL", "http://victorialogs:9428"),
 		LogsMaxBatchBytes: getIntEnv("LOGS_MAX_BATCH_BYTES", 5<<20),
 		LogsHostRate:      getIntEnv("LOGS_HOST_RATE", 500),
+
+		MCPEnabled:            getBoolEnv("MCP_ENABLED", false),
+		MCPClientIDs:          getCSVEnvOrDefault("MCP_CLIENT_IDS", strings.Split(DefaultMCPClientIDs, ",")),
+		OAuthTokenKey:         getEnv("OAUTH_TOKEN_KEY", ""),
+		OAuthTokenKeyPrevious: getEnv("OAUTH_TOKEN_KEY_PREVIOUS", ""),
 
 		LogLevel:  getEnv("LOG_LEVEL", "info"),
 		LogFormat: logFormatDefault(),
@@ -679,6 +694,38 @@ func (c *Config) ValidateDiscovery() error {
 	if c.DiscoveryPortScanMaxPorts != 0 {
 		if err := validatePortScanMaxPorts(strconv.Itoa(c.DiscoveryPortScanMaxPorts)); err != nil {
 			return fmt.Errorf("DISCOVERY_PORT_SCAN_MAX_PORTS: %w", err)
+		}
+	}
+	return nil
+}
+
+// DefaultMCPClientIDs are the metadata documents of Claude (web, desktop,
+// mobile and scheduled tasks) and Claude Code.
+const DefaultMCPClientIDs = "https://claude.ai/oauth/mcp-oauth-client-metadata,https://claude.ai/oauth/claude-code-client-metadata"
+
+// ValidateMCP refuses to start the MCP server without what protects it: a key
+// for the token hashes, and a public address over HTTPS.
+func (c *Config) ValidateMCP() error {
+	if !c.MCPEnabled {
+		return nil
+	}
+	if len(c.OAuthTokenKey) < 32 {
+		return errors.New("OAUTH_TOKEN_KEY must be at least 32 characters when MCP_ENABLED is true")
+	}
+	if p := c.OAuthTokenKeyPrevious; p != "" && len(p) < 32 {
+		return errors.New("OAUTH_TOKEN_KEY_PREVIOUS must be at least 32 characters")
+	}
+	u, err := url.Parse(c.BaseURL)
+	if err != nil || u.Host == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("BASE_URL must be an origin without a path when MCP_ENABLED is true")
+	}
+	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
+		return errors.New("BASE_URL must use https when MCP_ENABLED is true")
+	}
+	for _, id := range c.MCPClientIDs {
+		if v, err := url.Parse(id); err != nil || v.Scheme != "https" || v.Host == "" {
+			return fmt.Errorf("MCP_CLIENT_IDS: %q is not an https address", id)
 		}
 	}
 	return nil

@@ -64,6 +64,30 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
+// SetMCPAccess gives or removes a user's right to authorize Claude.
+func (h *UserHandler) SetMCPAccess(c *gin.Context) {
+	if !h.requireAdmin(c) {
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		respondError(c, apperr.Validation("invalid user id"))
+		return
+	}
+	var req struct {
+		Allowed *bool `json:"allowed" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, apperr.Validation("invalid request"))
+		return
+	}
+	if err := h.svc.SetMCPAccess(c.Request.Context(), c.GetString("username"), c.ClientIP(), id, *req.Allowed); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	if !h.requireAdmin(c) {
 		return

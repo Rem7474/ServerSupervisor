@@ -51,6 +51,9 @@ vi.mock('../api', () => ({
   },
 }))
 
+const confirm = vi.hoisted(() => vi.fn())
+vi.mock('./useConfirmDialog', () => ({ useConfirmDialog: () => ({ confirm }) }))
+
 import { useProxmoxNode } from './useProxmoxNode'
 
 function mountUseProxmoxNode() {
@@ -77,6 +80,7 @@ const node = {
 describe('useProxmoxNode — RRD/temperature/fan chart building', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    confirm.mockResolvedValue(true)
     setLocale('fr')
     routeQuery = {}
     getProxmoxNode.mockResolvedValue({ data: node })
@@ -435,6 +439,22 @@ describe('useProxmoxNode — RRD/temperature/fan chart building', () => {
 
     expect(api.liveTask.value?.output).toContain('1200')
     expect(api.liveTask.value?.output).toContain('INFO: still going')
+  })
+
+  it('asks before interrupting a service, naming it and its node, and does nothing when refused', async () => {
+    const { api } = mountUseProxmoxNode()
+    await flushPromises()
+    confirm.mockResolvedValue(false)
+    await api.svcAction('pveproxy', 'restart')
+    expect(confirm.mock.calls[0][0].message).toContain('pveproxy')
+    expect(confirm.mock.calls[0][0].message).toContain(api.node.value!.node_name)
+    expect(proxmoxNodeServiceAction).not.toHaveBeenCalled()
+
+    confirm.mockClear()
+    proxmoxNodeServiceAction.mockResolvedValue({ data: {} })
+    await api.svcAction('pveproxy', 'start')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(proxmoxNodeServiceAction).toHaveBeenCalledWith('node-1', 'pveproxy', 'start')
   })
 
   it('shows the translated "logs in progress" message when a service action dispatches with a upid', async () => {

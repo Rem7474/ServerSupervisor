@@ -3,6 +3,7 @@
 **Intégrations**
 - [Proxmox](Proxmox.md)
 - [NPM](NPM.md)
+- [Inventory-and-Claude](Inventory-and-Claude.md)
 - [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md)
 
 **Automatisation**

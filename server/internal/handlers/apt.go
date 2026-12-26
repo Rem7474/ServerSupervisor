@@ -33,23 +33,26 @@ func aptActor(c *gin.Context) string {
 
 // SendCommand sends an apt command to one or more hosts.
 func (h *AptHandler) SendCommand(c *gin.Context) {
+	if role := c.GetString("role"); role != models.RoleAdmin && role != models.RoleOperator {
+		respondError(c, apperr.Forbidden("insufficient permissions"))
+		return
+	}
 	var req models.AptCommandRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondError(c, apperr.Validation(err.Error()))
 		return
 	}
-	if role := c.GetString("role"); role != models.RoleAdmin && role != models.RoleOperator {
-		respondError(c, apperr.Forbidden("insufficient permissions"))
-		return
-	}
 	username := aptActor(c)
+
+	// Checked before anything is sent: one forbidden host refuses the request.
+	for _, hostID := range req.HostIDs {
+		if !requireHostAccess(c, h.db, hostID, "operator") {
+			return
+		}
+	}
 
 	var results []gin.H
 	for _, hostID := range req.HostIDs {
-		if !requireHostAccess(c, h.db, hostID, "operator") {
-			results = append(results, gin.H{"host_id": hostID, "error": "host access denied"})
-			continue
-		}
 		id, err := h.svc.Command(c.Request.Context(), hostID, req.Command, username, c.ClientIP())
 		if err != nil {
 			results = append(results, gin.H{"host_id": hostID, "error": err.Error()})
@@ -62,7 +65,11 @@ func (h *AptHandler) SendCommand(c *gin.Context) {
 
 // GetCVESummary returns aggregated CVE severity counts across all hosts.
 func (h *AptHandler) GetCVESummary(c *gin.Context) {
-	summary, err := h.svc.CVESummary(c.Request.Context())
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
+	summary, err := h.svc.CVESummary(c.Request.Context(), scope.IDs())
 	if err != nil {
 		respondError(c, err)
 		return

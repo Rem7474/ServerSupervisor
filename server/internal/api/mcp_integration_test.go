@@ -1,0 +1,195 @@
+package api
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/serversupervisor/server/internal/config"
+	"github.com/serversupervisor/server/internal/cookies"
+	"github.com/serversupervisor/server/internal/database"
+	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/opaquetoken"
+	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
+)
+
+// accessToken stores an authorization of an account and returns an access token
+// of it. Its columns can be overridden to build one that must be refused.
+func accessToken(t *testing.T, db *database.DB, cfg *config.Config, user string, over map[string]any) string {
+	t.Helper()
+	g := map[string]any{
+		"scope": oauthsvc.ScopeRead, "resource": cfg.BaseURL + "/mcp", "client_id": cfg.MCPClientIDs[0],
+		"token_expires": time.Now().Add(time.Minute), "revoked_at": nil,
+	}
+	for k, v := range over {
+		g[k] = v
+	}
+	token, lookup := opaquetoken.Generate(oauthsvc.AccessPrefix)
+	mac := hmac.New(sha256.New, []byte(cfg.OAuthTokenKey))
+	mac.Write([]byte(token))
+	id := uuid.NewString()
+	var got string
+	err := db.QueryRow(context.Background(), `
+		WITH g AS (
+			INSERT INTO oauth_grants (id, user_id, client_id, client_name, redirect_host, scope, resource, created_at, expires_at, revoked_at)
+			SELECT $1, id, $3, 'Claude', 'claude.ai', $4, $5, NOW(), NOW() + INTERVAL '1 day', $6 FROM users WHERE username = $2
+			RETURNING id
+		)
+		INSERT INTO oauth_access_tokens (grant_id, prefix, token_hash, created_at, expires_at)
+		SELECT id, $7, $8, NOW(), $9 FROM g RETURNING prefix`,
+		id, user, g["client_id"], g["scope"], g["resource"], g["revoked_at"], lookup, hex.EncodeToString(mac.Sum(nil)), g["token_expires"]).Scan(&got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+// TestMCP_EndToEnd drives the real router: which tokens open /mcp, what an
+// account sees through it, and that its token opens nothing else.
+func TestMCP_EndToEnd(t *testing.T) {
+	r, db, cfg := oauthRouter(t, true)
+	ctx := context.Background()
+	admin := map[string]string{"Authorization": "Bearer " + sessionFor(t, db, cfg, "remy", models.RoleAdmin)}
+	viewerSession := sessionFor(t, db, cfg, "paul", models.RoleViewer)
+	for _, name := range []string{"remy", "paul"} {
+		u, err := db.GetUserByUsername(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := sendTo(r, http.MethodPut, fmt.Sprintf("/api/v1/users/%d/mcp-access", u.ID), admin, `{"allowed":true}`); w.Code != 200 {
+			t.Fatalf("give the right: %d %s", w.Code, w.Body)
+		}
+	}
+
+	// Two hosts with a reading; the second one failed to list its packages.
+	ids, agentKey, inventoryToken := map[string]string{}, "", ""
+	now := time.Now().UTC().Format(time.RFC3339)
+	for name, section := range map[string]string{
+		"web": `"status":"ok","components":[{"kind":"package","name":"nginx","arch":"amd64","version":"1.24.0"},{"kind":"package","name":"openssl","arch":"amd64","version":"3.0.2"}]`,
+		"db":  `"status":"unknown","reason":"timeout"`,
+	} {
+		var host struct {
+			ID     string `json:"id"`
+			APIKey string `json:"api_key"`
+		}
+		w := sendTo(r, http.MethodPost, "/api/v1/hosts", admin, fmt.Sprintf(`{"name":%q,"ip_address":"10.0.0.%d"}`, name, len(ids)+5))
+		if err := json.Unmarshal(w.Body.Bytes(), &host); err != nil || host.APIKey == "" {
+			t.Fatalf("register host: %d %s", w.Code, w.Body)
+		}
+		var tok models.InventoryTokenCreated
+		w = sendTo(r, http.MethodPost, "/api/agent/inventory/token", map[string]string{cfg.APIKeyHeader: host.APIKey}, "")
+		if err := json.Unmarshal(w.Body.Bytes(), &tok); err != nil || tok.Token == "" {
+			t.Fatalf("enroll: %d %s", w.Code, w.Body)
+		}
+		body := fmt.Sprintf(`{"schema":1,"agent_version":"2","sections":[{"name":"packages","source":"dpkg","collected_at":%q,"details":{},%s}]}`, now, section)
+		if w := sendTo(r, http.MethodPost, "/api/agent/inventory", map[string]string{"Authorization": "Bearer " + tok.Token}, body); w.Code != 204 {
+			t.Fatalf("report: %d %s", w.Code, w.Body)
+		}
+		ids[name], agentKey, inventoryToken = host.ID, host.APIKey, tok.Token
+	}
+
+	call := func(token, tool, args string) (int, string) {
+		w := sendTo(r, http.MethodPost, "/mcp", map[string]string{
+			"Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+		}, fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, tool, args))
+		var out struct {
+			Result struct {
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"result"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &out) != nil || len(out.Result.Content) != 1 {
+			return w.Code, w.Body.String()
+		}
+		return w.Code, out.Result.Content[0].Text
+	}
+
+	good := accessToken(t, db, cfg, "remy", nil)
+	code, text := call(good, "search_component", `{"name":"nginx","match":"exact"}`)
+	if code != 200 || !strings.Contains(text, `"version":"1.24.0"`) || !strings.Contains(text, `"host":"web"`) || !strings.Contains(text, `"source":"dpkg"`) ||
+		!strings.Contains(text, `"host":"db","host_id":"`+ids["db"]) {
+		t.Fatalf("search: %d %s", code, text)
+	}
+	if _, text = call(good, "get_host_inventory", `{"host_id":"`+ids["db"]+`"}`); !strings.Contains(text, `"reason":"timeout"`) || !strings.Contains(text, `"components":[]`) {
+		t.Errorf("failed reading: %s", text)
+	}
+
+	var apiKey struct {
+		Secret string `json:"secret"`
+	}
+	w := sendTo(r, http.MethodPost, "/api/v1/auth/api-keys", admin, `{"name":"k","scope":"read"}`)
+	if err := json.Unmarshal(w.Body.Bytes(), &apiKey); err != nil || !strings.HasPrefix(apiKey.Secret, "ssk_") {
+		t.Fatalf("personal key: %d %s", w.Code, w.Body)
+	}
+	for name, tc := range map[string]struct {
+		token string
+		code  int
+	}{
+		"web session":       {viewerSession, 401},
+		"personal key":      {apiKey.Secret, 401},
+		"agent key":         {agentKey, 401},
+		"inventory token":   {inventoryToken, 401},
+		"altered":           {good[:len(good)-2] + "xx", 401},
+		"expired":           {accessToken(t, db, cfg, "remy", map[string]any{"token_expires": time.Now().Add(-time.Second)}), 401},
+		"revoked":           {accessToken(t, db, cfg, "remy", map[string]any{"revoked_at": time.Now()}), 401},
+		"other audience":    {accessToken(t, db, cfg, "remy", map[string]any{"resource": "https://ss.example.org/other"}), 401},
+		"client not listed": {accessToken(t, db, cfg, "remy", map[string]any{"client_id": "https://evil.example/c"}), 401},
+		"other scope":       {accessToken(t, db, cfg, "remy", map[string]any{"scope": "offline_access"}), 403},
+	} {
+		if code, body := call(tc.token, "list_hosts", `{}`); code != tc.code || strings.Contains(body, "web") {
+			t.Errorf("%s: %d %s, want %d", name, code, body, tc.code)
+		}
+	}
+	// A session cookie, sent by a browser on its own, opens nothing either.
+	if w := sendTo(r, http.MethodPost, "/mcp", map[string]string{"Cookie": cookies.AccessTokenName + "=" + viewerSession}, "{}"); w.Code != 401 ||
+		!strings.Contains(w.Header().Get("WWW-Authenticate"), `resource_metadata="https://ss.example.org/.well-known/oauth-protected-resource/mcp"`) {
+		t.Errorf("cookie: %d %q", w.Code, w.Header().Get("WWW-Authenticate"))
+	}
+
+	// Claude's token opens /mcp only.
+	for _, h := range []map[string]string{{"Authorization": "Bearer " + good}, {cfg.APIKeyHeader: good}, {"Cookie": cookies.AccessTokenName + "=" + good}} {
+		for _, path := range []string{"/api/v1/hosts", "/api/v1/inventory/targets", "/api/v1/oauth/grants"} {
+			if w := sendTo(r, http.MethodGet, path, h, ""); w.Code != 401 {
+				t.Errorf("%s with Claude's token: %d, want 401", path, w.Code)
+			}
+		}
+		for _, path := range []string{"/api/agent/report", "/api/agent/inventory", "/api/agent/inventory/token"} {
+			if w := sendTo(r, http.MethodPost, path, h, "{}"); w.Code != 401 {
+				t.Errorf("%s with Claude's token: %d, want 401", path, w.Code)
+			}
+		}
+	}
+
+	// The account's hosts, checked again on each call: a restriction applies to
+	// a token already issued.
+	paul := accessToken(t, db, cfg, "paul", nil)
+	if _, text := call(paul, "list_hosts", `{}`); !strings.Contains(text, `"total":2`) {
+		t.Errorf("before the restriction: %s", text)
+	}
+	if err := db.SetHostPermission(ctx, "paul", ids["db"], "viewer"); err != nil {
+		t.Fatal(err)
+	}
+	if _, text := call(paul, "list_hosts", `{}`); !strings.Contains(text, `"total":1`) || strings.Contains(text, ids["web"]) {
+		t.Errorf("restricted account: %s", text)
+	}
+	for tool, args := range map[string]string{"get_host_inventory": `{"host_id":"` + ids["web"] + `"}`, "list_changes": `{"host_id":"` + ids["web"] + `"}`} {
+		_, hidden := call(paul, tool, args)
+		_, missing := call(paul, tool, `{"host_id":"does-not-exist"}`)
+		if hidden != missing || strings.Contains(hidden, "nginx") {
+			t.Errorf("%s: a hidden host answers %q, an unknown one %q", tool, hidden, missing)
+		}
+	}
+	if _, text := call(paul, "search_component", `{"name":"nginx"}`); strings.Contains(text, "1.24.0") || strings.Contains(text, ids["web"]) {
+		t.Errorf("search shows a hidden host: %s", text)
+	}
+}

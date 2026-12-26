@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -68,7 +69,7 @@ func (db *DB) GetAptStatus(ctx context.Context, hostID string) (*models.AptStatu
 
 // TouchAptLastUpgradeAt updates apt_status.last_upgrade to the given time (used for unattended-upgrades runs).
 func (db *DB) TouchAptLastUpgradeAt(ctx context.Context, hostID string, t time.Time) error {
-	_, err := db.conn.ExecContext(ctx, 
+	_, err := db.conn.ExecContext(ctx,
 		`INSERT INTO apt_status (host_id, last_upgrade, pending_packages, package_list, security_updates, updated_at)
 		 VALUES ($1, $2, 0, '[]', 0, NOW())
 		 ON CONFLICT (host_id) DO UPDATE SET
@@ -83,7 +84,7 @@ func (db *DB) TouchAptLastAction(ctx context.Context, hostID, command string) er
 	now := time.Now()
 
 	if command == "update" {
-		_, err := db.conn.ExecContext(ctx, 
+		_, err := db.conn.ExecContext(ctx,
 			`INSERT INTO apt_status (host_id, last_update, pending_packages, package_list, security_updates, updated_at)
 			 VALUES ($1, $2, 0, '[]', 0, NOW())
 			 ON CONFLICT (host_id) DO UPDATE SET
@@ -95,7 +96,7 @@ func (db *DB) TouchAptLastAction(ctx context.Context, hostID, command string) er
 	}
 
 	if command == "upgrade" || command == "dist-upgrade" {
-		_, err := db.conn.ExecContext(ctx, 
+		_, err := db.conn.ExecContext(ctx,
 			`INSERT INTO apt_status (host_id, last_upgrade, pending_packages, package_list, security_updates, updated_at)
 			 VALUES ($1, $2, 0, '[]', 0, NOW())
 			 ON CONFLICT (host_id) DO UPDATE SET
@@ -114,8 +115,8 @@ func (db *DB) GetAptHistoryWithAgentUpdates(ctx context.Context, hostID string, 
 	return db.GetRemoteCommandsByHostAndModule(ctx, hostID, "apt", limit)
 }
 
-// GetAptCVESummary returns aggregated CVE severity counts across all hosts.
-func (db *DB) GetAptCVESummary(ctx context.Context) (*models.AptCVESummary, error) {
+// GetAptCVESummary returns CVE severity counts over hostIDs (nil = every host).
+func (db *DB) GetAptCVESummary(ctx context.Context, hostIDs []string) (*models.AptCVESummary, error) {
 	var s models.AptCVESummary
 	err := db.conn.QueryRowContext(ctx, `
 		SELECT
@@ -130,7 +131,8 @@ func (db *DB) GetAptCVESummary(ctx context.Context) (*models.AptCVESummary, erro
 				CASE WHEN cve_list IS NOT NULL AND cve_list::text NOT IN ('null','[]','')
 					THEN cve_list ELSE '[]'::jsonb END
 			) AS cve
-	`).Scan(&s.HostsWithCritical, &s.HostsWithHigh, &s.CriticalCount, &s.HighCount, &s.MediumCount, &s.TotalCVECount)
+		WHERE $1::text[] IS NULL OR host_id = ANY($1)
+	`, pq.Array(hostIDs)).Scan(&s.HostsWithCritical, &s.HostsWithHigh, &s.CriticalCount, &s.HighCount, &s.MediumCount, &s.TotalCVECount)
 	if err != nil {
 		return &models.AptCVESummary{}, nil
 	}

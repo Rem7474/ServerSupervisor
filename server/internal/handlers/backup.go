@@ -69,6 +69,9 @@ func (h *BackupHandler) GetRun(c *gin.Context) {
 		respondError(c, err)
 		return
 	}
+	if !callerSees(c, run.HostID) {
+		return
+	}
 	c.JSON(http.StatusOK, run)
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-contrib/gzip"
@@ -37,6 +36,7 @@ import (
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
 	hostpermsvc "github.com/serversupervisor/server/internal/services/hostperm"
+	inventorysvc "github.com/serversupervisor/server/internal/services/inventory"
 	"github.com/serversupervisor/server/internal/services/logdetect"
 	logssvc "github.com/serversupervisor/server/internal/services/logs"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
@@ -44,6 +44,7 @@ import (
 	networksvc "github.com/serversupervisor/server/internal/services/network"
 	notifssvc "github.com/serversupervisor/server/internal/services/notifications"
 	npmsvc "github.com/serversupervisor/server/internal/services/npm"
+	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
 	oidcsvc "github.com/serversupervisor/server/internal/services/oidc"
 	proxmoxsvc "github.com/serversupervisor/server/internal/services/proxmox"
 	pushsvc "github.com/serversupervisor/server/internal/services/push"
@@ -66,11 +67,14 @@ import (
 func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, func()) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
+	configureTrustedProxies(r, cfg.TrustedProxyCIDRs)
 	r.Use(gin.Recovery())
 	r.Use(RequestIDMiddleware())
 	r.Use(metrics.Middleware())
 	r.Use(RequestLogger())
 	r.Use(SecurityHeadersMiddleware())
+	r.Use(untrustedProxyWarning(cfg.TrustedProxyCIDRs))
+	r.Use(BodyLimitMiddleware())
 	r.Use(CORSMiddleware(cfg.BaseURL, cfg.AllowedOrigins))
 	// The SPA bundle and the JSON API are both served straight from this
 	// process (registerStaticFiles below, plus every /api route), so without
@@ -96,17 +100,17 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	// ERR_CONTENT_DECODING_FAILED.
 	r.Use(gzip.Gzip(gzip.DefaultCompression))
 
-	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
+	ipRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst)
 	r.Use(RateLimiterMiddleware(ipRateLimiter))
-	agentRateLimiter := NewIPRateLimiter(cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst, cfg.TrustedProxyCIDRs)
+	agentRateLimiter := NewIPRateLimiter(cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst)
 	// Per-API-key token buckets, same rate/burst as the per-IP limiter: a key
 	// shared by several clients behind different IPs stays bounded too.
-	apiKeyRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.TrustedProxyCIDRs)
+	apiKeyRateLimiter := NewIPRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst)
 	// Stricter limiter for the unauthenticated public webhook receiver (5 req/s, burst 10).
-	webhookRateLimiter := NewIPRateLimiter(5, 10, cfg.TrustedProxyCIDRs)
+	webhookRateLimiter := NewIPRateLimiter(5, 10)
 	// Unauthenticated public status page (JSON + SPA entry point): 2 req/s,
 	// burst 10, on top of the service's own 30 s cache.
-	statusPageRateLimiter := NewIPRateLimiter(2, 10, cfg.TrustedProxyCIDRs)
+	statusPageRateLimiter := NewIPRateLimiter(2, 10)
 
 	// Instantiate handlers
 	authnService := authnsvc.NewService(db, cfg)
@@ -129,7 +133,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		return networkview.BuildSnapshot(ctx, db)
 	}, bus)
 	networkH := handlers.NewNetworkHandler(networkSvc)
-	auditH := handlers.NewAuditHandler(auditsvc.NewService(db))
+	auditH := handlers.NewAuditHandler(auditsvc.NewService(db), db)
 	userH := handlers.NewUserHandler(usersvc.NewService(db))
 	pushSvc := pushsvc.NewService(db)
 	alertRulesH := handlers.NewAlertRulesHandler(alertrulesvc.NewService(db, func(rule models.AlertRule) {
@@ -161,13 +165,21 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	scheduledTaskH := handlers.NewScheduledTaskHandler(scheduledtasksvc.NewService(db, sched, dispatcher), db)
 	maintenanceH := handlers.NewMaintenanceWindowHandler(maintenancesvc.NewService(db), db)
 	gitWebhookH := handlers.NewGitWebhookHandler(gitwebhooksvc.NewService(db, cfg, dispatcher, notifHub, pushSvc))
-	releaseTrackerH := handlers.NewReleaseTrackerHandler(releasetrackersvc.NewService(db, cfg, dispatcher, notifHub, pushSvc))
+	releaseTrackerH := handlers.NewReleaseTrackerHandler(releasetrackersvc.NewService(db, cfg, dispatcher, notifHub, pushSvc), db)
 	runbookH := handlers.NewRunbooksHandler(runbooksvc.NewService(db, dispatcher))
 	backupH := handlers.NewBackupHandler(backupsvc.NewService(db, dispatcher, cfg, notifHub, pushSvc), db)
 	exposureH := handlers.NewExposureHandler(exposuresvc.NewService(db, bus), db)
 	exposureH.Service().SetFirewallResolver(exposuresvc.NewPVEFirewallResolver(db))
 	exposureH.Service().SetDockerMinMajor(func() int { return cfg.ExposureDockerMinMajor })
 	agentH.SetExposureIngestor(exposureH.Service())
+	inventoryH := handlers.NewInventoryHandler(inventorysvc.NewService(db, bus), db)
+	proxmoxService.SetInventorySink(inventoryH.Service())
+	inventoryRateLimiter := newInventoryRateLimiter()
+	// Authorization and token requests: a client sends a handful an hour.
+	oauthRateLimiter := NewIPRateLimiter(2, 20)
+	// Reading a whole inventory takes a few dozen calls in a row.
+	mcpRateLimiter := NewIPRateLimiter(5, 60)
+	oauthSvc := oauthsvc.NewService(db, cfg, authnService, oauthsvc.NewChannelNotifier(cfg, pushSvc))
 	var logsH *handlers.LogsHandler
 	if cfg.LogsEnabled {
 		logsH = handlers.NewLogsHandler(logssvc.NewService(logstore.New(cfg.VictoriaLogsURL), cfg.LogsMaxBatchBytes, cfg.LogsHostRate), db)
@@ -221,17 +233,22 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerMetricsRoute(r, cfg, db, wsH, notifHub)
 	registerWSRoutes(r, wsH, cfg)
 	registerAgentRoutes(r, db, cfg, agentH, logsH, wsH, agentRateLimiter)
+	registerInventoryAgentRoutes(r, db, cfg, inventoryH, agentRateLimiter, inventoryRateLimiter)
 	registerOpenAPIRoute(r)
 
 	v1 := r.Group("/api/v1")
 	v1.Use(SessionOrAPIKeyMiddleware(cfg, apiKeyService, apiKeyRateLimiter))
 	v1.Use(cookies.CSRFMiddleware())
+	v1.Use(handlers.HostScopeMiddleware(db, HostPermissionMiddleware(db, "viewer")))
 	registerAuthRoutes(v1, authH)
 	registerAPIKeyRoutes(v1, apiKeyH)
 	registerWebLogsRoutes(v1, webLogsH)
-	registerExposureRoutes(v1, exposureH, db)
+	registerExposureRoutes(v1, exposureH)
+	registerInventoryRoutes(v1, inventoryH)
+	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter)
+	registerMCPRoute(r, cfg, inventoryH.Service(), oauthSvc, mcpRateLimiter)
 	if logsH != nil {
-		registerLogsRoutes(v1, logsH, db)
+		registerLogsRoutes(v1, logsH)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
 	}
 	registerHostRoutes(v1, hostH, agentH, discoveryH, db)
@@ -266,6 +283,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	cleanup := func() {
 		ipRateLimiter.Stop()
 		agentRateLimiter.Stop()
+		inventoryRateLimiter.Stop()
+		oauthRateLimiter.Stop()
+		mcpRateLimiter.Stop()
 		apiKeyRateLimiter.Stop()
 		webhookRateLimiter.Stop()
 		statusPageRateLimiter.Stop()
@@ -384,9 +404,8 @@ func registerAPIKeyRoutes(g *gin.RouterGroup, h *handlers.APIKeyHandler) {
 // registerExposureRoutes: the per-host surface/findings are viewer-level like the
 // other host tabs; acknowledging is Operator+ on the finding's host (checked in
 // the handler, since :id there is the finding id, not the host id).
-func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db *database.DB) {
+func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler) {
 	hostViewer := g.Group("/hosts/:id/exposure")
-	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
 	hostViewer.GET("/surface", h.GetHostSurface)
 	hostViewer.GET("/findings", h.GetHostFindings)
 
@@ -396,9 +415,33 @@ func registerExposureRoutes(g *gin.RouterGroup, h *handlers.ExposureHandler, db 
 	g.DELETE("/exposure/findings/:id/ack", h.Unacknowledge)
 }
 
-func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler, db *database.DB) {
+// registerInventoryAgentRoutes: an inventory token opens the first route and
+// nothing else; the second one trades a host's agent key for such a token.
+func registerInventoryAgentRoutes(r *gin.Engine, db *database.DB, cfg *config.Config, h *handlers.InventoryHandler, ipLimiter, targetLimiter *IPRateLimiter) {
+	r.POST("/api/agent/inventory", RateLimiterMiddleware(ipLimiter), InventoryTokenMiddleware(h.Service(), targetLimiter), h.Receive)
+	r.POST("/api/agent/inventory/token", RateLimiterMiddleware(ipLimiter), APIKeyMiddleware(db, cfg), h.Enroll)
+}
+
+// registerInventoryRoutes: reads are limited to the hosts the caller may see;
+// tokens and standalone machines are managed by administrators.
+func registerInventoryRoutes(g *gin.RouterGroup, h *handlers.InventoryHandler) {
+	g.GET("/inventory/targets", h.ListTargets)
+	g.GET("/inventory/targets/:id", h.GetTarget)
+	g.GET("/inventory/targets/:id/components", h.ListComponents)
+	g.GET("/inventory/search", h.Search)
+	g.GET("/inventory/changes", h.ListChanges)
+
+	admin := g.Group("/inventory/agents")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("", h.ListAgents)
+	admin.POST("", h.CreateAgent)
+	admin.DELETE("/:id", h.DeleteAgent)
+	admin.POST("/:id/token", h.RenewToken)
+	admin.DELETE("/:id/token", h.RevokeToken)
+}
+
+func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler) {
 	hostViewer := g.Group("/hosts/:id/logs")
-	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
 	hostViewer.GET("", h.HostLogs)
 
 	g.GET("/logs/search", h.SearchLogs)
@@ -441,9 +484,8 @@ func registerHostRoutes(g *gin.RouterGroup, h *handlers.HostHandler, agentH *han
 	g.POST("/discovery/jobs/:id/cancel", discoveryH.CancelJob)
 	g.GET("/metrics/summary", agentH.GetMetricsSummary)
 
-	// Per-host routes protected by HostPermissionMiddleware (viewer level).
+	// Per-host reads (viewer level: handlers.HostScopeMiddleware).
 	hostViewer := g.Group("/hosts/:id")
-	hostViewer.Use(HostPermissionMiddleware(db, "viewer"))
 	hostViewer.GET("", h.GetHost)
 	hostViewer.GET("/dashboard", h.GetHostDashboard)
 	hostViewer.GET("/metrics/history", agentH.GetMetricsHistory)
@@ -533,7 +575,7 @@ func registerPushRoutes(g *gin.RouterGroup, h *handlers.PushHandler) {
 
 func registerAlertRoutes(g *gin.RouterGroup, rulesH *handlers.AlertRulesHandler) {
 	// Hostperm-filtered reads: any authenticated user. Each handler resolves
-	// the caller's scope itself (resolveAlertHostScope, host_authz.go) —
+	// the caller's scope itself (callerScope, host_authz.go) —
 	// admins and users with no host_permissions rows see everything,
 	// restricted users only see items scoped to their granted hosts.
 	g.GET("/alerts/incidents", rulesH.ListIncidents)
@@ -614,6 +656,7 @@ func registerUserRoutes(g *gin.RouterGroup, h *handlers.UserHandler) {
 	g.POST("/users", h.CreateUser)
 	g.PATCH("/users/:id/role", h.UpdateUserRole)
 	g.DELETE("/users/:id", h.DeleteUser)
+	g.PUT("/users/:id/mcp-access", h.SetMCPAccess)
 }
 
 func registerGitWebhookRoutes(r *gin.Engine, g *gin.RouterGroup, h *handlers.GitWebhookHandler, webhookRL *IPRateLimiter) {
@@ -927,8 +970,9 @@ func registerStaticFiles(r *gin.Engine) {
 	serveNoCacheFile("/service-worker.js", "./frontend/dist/service-worker.js")
 
 	r.NoRoute(func(c *gin.Context) {
-		// API and WebSocket routes that don't match should return 404 JSON, not HTML
-		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+		// API, OAuth and MCP routes that don't match should return 404 JSON, not
+		// HTML: a client probing /.well-known must not take the page for an answer.
+		if isMachinePath(c.Request.URL.Path) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "endpoint not found", "code": "NOT_FOUND"})
 			return
 		}

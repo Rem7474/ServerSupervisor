@@ -12,6 +12,9 @@ const api = vi.hoisted(() => ({
 vi.mock('../../api', () => ({ default: api }))
 
 import DashboardPosture from './DashboardPosture.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 const mountCard = () => mount(DashboardPosture, { global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } })
 

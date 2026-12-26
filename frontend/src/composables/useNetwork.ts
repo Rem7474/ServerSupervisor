@@ -7,6 +7,7 @@ import type { NetworkHost, NetworkContainer } from '../types/generated'
 import type { NetworkGuestNode, NetworkService } from '../components/network/buildNetworkElements'
 import { formatBytes as formatBytesShared } from '../utils/formatters'
 import { buildDiscoveredPortsByHost, ensureHostPortConfig, type HostPortEntry, type PortSetting } from '../utils/networkPorts'
+import { can } from '../shared/auth'
 
 /** A host's ports as consumed by the graph: discovered from container port mappings. */
 interface GraphPort { port: number; protocol: string; containers: string[] }
@@ -54,6 +55,7 @@ export function useNetwork() {
   const hostPortConfig = ref<HostPortEntry[]>([])
   const nodePositions = ref<Record<string, { x: number; y: number }>>({})
   const topologyConfigLoaded = ref(false)
+  const topologyConfigError = ref(false)
   const saveStatus = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const selectedNode = ref<Record<string, unknown> | null>(null)
   const rootHostId = ref('')
@@ -68,6 +70,39 @@ export function useNetwork() {
   watch(viewMode, (newMode) => {
     localStorage.setItem('networkViewMode', newMode)
   })
+
+  function buildConfig() {
+    return {
+      root_label: rootNodeName.value,
+      root_ip: rootNodeIp.value,
+      excluded_ports: [],
+      service_map: '{}',
+      host_overrides: JSON.stringify(hostPortConfig.value),
+      manual_services: JSON.stringify(networkServices.value),
+      node_positions: JSON.stringify(nodePositions.value),
+      authelia_label: autheliaLabel.value || 'Authelia',
+      authelia_ip: autheliaIp.value || '',
+      internet_label: internetLabel.value || 'Internet',
+      internet_ip: internetIp.value || '',
+      root_host_id:      rootHostId.value,
+      authelia_host_id:  autheliaHostId.value,
+      root_port_id:      rootPortId.value,
+      authelia_port_id:  autheliaPortId.value,
+    }
+  }
+
+  // ─── Unsaved changes ──────────────────────────────────────────────────────
+  // The watchers below also fire when the config arrives and when a snapshot
+  // brings new ports. Comparing with the last known saved state is what keeps
+  // merely opening the page from writing.
+  let savedConfig: string | null = null
+  const hasUnsavedChanges = () => savedConfig !== null && JSON.stringify(buildConfig()) !== savedConfig
+
+  function syncDiscoveredPorts(): void {
+    const wasClean = !hasUnsavedChanges()
+    ensureHostPortConfig(hostPortConfig.value, hosts.value, discoveredPortsByHost.value)
+    if (savedConfig !== null && wasClean) savedConfig = JSON.stringify(buildConfig())
+  }
 
   // ─── Debounced save ───────────────────────────────────────────────────────
   let saveTimeout: ReturnType<typeof setTimeout> | null = null
@@ -93,6 +128,7 @@ export function useNetwork() {
 
   // ─── Topology config load/save ────────────────────────────────────────────
   async function loadTopologyConfig(): Promise<void> {
+    topologyConfigError.value = false
     try {
       const res = await apiClient.getTopologyConfig()
       if (res.data) {
@@ -115,35 +151,26 @@ export function useNetwork() {
           try { hostPortConfig.value = JSON.parse(cfg.host_overrides) } catch { hostPortConfig.value = [] }
         }
       }
+      savedConfig = JSON.stringify(buildConfig())
+      syncDiscoveredPorts()
     } catch (e) {
       console.warn('Failed to load topology config from server:', e)
+      topologyConfigError.value = true
     } finally {
       topologyConfigLoaded.value = true
     }
   }
 
   async function saveTopologyConfig(): Promise<void> {
-    if (!topologyConfigLoaded.value) return
+    // savedConfig stays null while the config was never read: saving then would
+    // overwrite the real one with defaults.
+    // Moving a node is free for everyone; only some accounts keep it.
+    if (!can('network.layout') || !hasUnsavedChanges()) return
+    const config = buildConfig()
     try {
       saveStatus.value = 'saving'
-      const config = {
-        root_label: rootNodeName.value,
-        root_ip: rootNodeIp.value,
-        excluded_ports: [],
-        service_map: '{}',
-        host_overrides: JSON.stringify(hostPortConfig.value),
-        manual_services: JSON.stringify(networkServices.value),
-        node_positions: JSON.stringify(nodePositions.value),
-        authelia_label: autheliaLabel.value || 'Authelia',
-        authelia_ip: autheliaIp.value || '',
-        internet_label: internetLabel.value || 'Internet',
-        internet_ip: internetIp.value || '',
-        root_host_id:      rootHostId.value,
-        authelia_host_id:  autheliaHostId.value,
-        root_port_id:      rootPortId.value,
-        authelia_port_id:  autheliaPortId.value,
-      }
       await apiClient.saveTopologyConfig(config)
+      savedConfig = JSON.stringify(config)
       saveStatus.value = 'saved'
       setTimeout(() => { if (saveStatus.value === 'saved') saveStatus.value = 'idle' }, 3000)
     } catch (e) {
@@ -314,7 +341,7 @@ export function useNetwork() {
       const res = await apiClient.getNetworkSnapshot()
       hosts.value = res.data?.hosts || []
       containers.value = res.data?.containers || []
-      ensureHostPortConfig(hostPortConfig.value, hosts.value, discoveredPortsByHost.value)
+      syncDiscoveredPorts()
     } catch {
       // ignore
     }
@@ -364,7 +391,7 @@ export function useNetwork() {
     prevTrafficTime.value = now
     hosts.value = newHosts
     containers.value = payload.containers || []
-    ensureHostPortConfig(hostPortConfig.value, hosts.value, discoveredPortsByHost.value)
+    syncDiscoveredPorts()
   })
 
   // ─── Lifecycle ────────────────────────────────────────────────────────────
@@ -395,6 +422,8 @@ export function useNetwork() {
     hostPortConfig,
     nodePositions,
     topologyConfigLoaded,
+    topologyConfigError,
+    loadTopologyConfig,
     saveStatus,
     selectedNode,
     rootHostId,

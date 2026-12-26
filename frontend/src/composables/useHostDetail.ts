@@ -7,10 +7,10 @@ import { usePendingCommand } from './usePendingCommand'
 import { useConfirmDialog } from './useConfirmDialog'
 import { useWebSocket } from './useWebSocket'
 import type { WSHostSnapshot } from '../types/ws'
-import { useAuthStore } from '../stores/auth'
 import { confirmAptCommand } from '../utils/aptConfirm'
 import { i18n } from '../i18n'
 import { formatBytes } from '../utils/formatters'
+import { can } from '../shared/auth'
 
 // AnyRecord is the raw shape of an untyped JSON payload received over WebSocket
 // or HTTP. The composable keeps it loose because the consuming components
@@ -47,9 +47,8 @@ export function useHostDetail() {
   const router = useRouter()
   const hostId = String(route.params.id)
 
-  const auth = useAuthStore()
   const dialog = useConfirmDialog()
-  const canRunApt = computed(() => auth.canManage)
+  const canRunApt = computed(() => can('apt.run', { hostId }))
 
   const requestedTab = typeof route.query.tab === 'string' ? route.query.tab : 'overview'
   const activeTab = ref<string>(requestedTab)
@@ -311,7 +310,7 @@ export function useHostDetail() {
 
   const canUpdateAgent = computed(() => {
     const version = asString(host.value?.agent_version)
-    return auth.canManage && !!version && !!latestAgentVersion.value && !isAgentUpToDate(version)
+    return can('hosts.agent.update', { hostId }) && !!version && !!latestAgentVersion.value && !isAgentUpToDate(version)
   })
 
   async function loadComplete() {
@@ -612,7 +611,7 @@ export function useHostDetail() {
   )
 
   async function loadHostPerms() {
-    if (!auth.isAdmin) return
+    if (!can('hosts.permissions')) return
     permLoading.value = true
     try {
       const [permsRes, usersRes] = await Promise.all([apiClient.getHostPermissions(hostId), apiClient.getUsers()])
@@ -669,7 +668,6 @@ export function useHostDetail() {
   })
 
   return {
-    auth,
     hostId,
     canRunApt,
     activeTab,

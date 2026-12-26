@@ -16,7 +16,7 @@ import (
 
 // Repository is the data-access port. *database.DB satisfies it structurally.
 type Repository interface {
-	GetAptCVESummary(ctx context.Context) (*models.AptCVESummary, error)
+	GetAptCVESummary(ctx context.Context, hostIDs []string) (*models.AptCVESummary, error)
 	GetAptStatus(ctx context.Context, hostID string) (*models.AptStatus, error)
 	GetUUStatus(ctx context.Context, hostID string) (*models.UnattendedUpgradesDB, error)
 	GetUURuns(ctx context.Context, hostID string, limit int) ([]models.UURun, error)
@@ -135,9 +135,9 @@ func (s *Service) dispatchUU(ctx context.Context, hostID, action, auditAction, d
 	return r.Command.ID, nil
 }
 
-// CVESummary returns aggregated CVE severity counts across all hosts.
-func (s *Service) CVESummary(ctx context.Context) (*models.AptCVESummary, error) {
-	return s.repo.GetAptCVESummary(ctx)
+// CVESummary returns CVE severity counts over hostIDs (nil = every host).
+func (s *Service) CVESummary(ctx context.Context, hostIDs []string) (*models.AptCVESummary, error) {
+	return s.repo.GetAptCVESummary(ctx, hostIDs)
 }
 
 // Status returns a host's APT status, or apperr.NotFound when absent.

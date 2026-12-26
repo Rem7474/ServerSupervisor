@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
+import { signIn } from '../../shared/auth/testing'
 import AptHostCard from './AptHostCard.vue'
 import type { Host } from '../../types/host'
 import type { UUConfig } from '../../types/generated'
 
 beforeEach(() => {
   setLocale('fr')
+  signIn('admin')
 })
 
 const HOST: Host = { id: 'h1', name: 'web-01', hostname: 'web-01', status: 'online' } as Host

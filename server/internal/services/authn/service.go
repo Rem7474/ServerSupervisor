@@ -25,6 +25,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/auth"
+	"github.com/serversupervisor/server/internal/authz"
 	"github.com/serversupervisor/server/internal/config"
 	"github.com/serversupervisor/server/internal/cookies"
 	"github.com/serversupervisor/server/internal/logging"
@@ -40,6 +41,7 @@ const (
 type Repository interface {
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
 	GetUserByID(ctx context.Context, id int64) (*models.User, error)
+	ListUserHostPermissions(ctx context.Context, username string) ([]models.HostPermission, error)
 	CreateLoginEvent(ctx context.Context, username, ipAddress, userAgent string, success bool) error
 	CountRecentFailedLoginsAfterUnblock(ctx context.Context, ipAddress string, since time.Time) (int, error)
 	ConsumeMFABackupCode(ctx context.Context, username, usedCode string) error
@@ -47,6 +49,7 @@ type Repository interface {
 	RotateRefreshToken(ctx context.Context, currentTokenHash, newTokenHash string, expiresAt time.Time) (int64, error)
 	RevokeRefreshToken(ctx context.Context, tokenHash string) error
 	RevokeAllOtherSessions(ctx context.Context, username, currentTokenHash string) error
+	RevokeOAuthGrantsForUser(ctx context.Context, username, reason string) (int64, error)
 	RevokeAllAPIKeysForUser(ctx context.Context, username string) (int64, error)
 	UpdateUserPassword(ctx context.Context, username, passwordHash string) error
 	SetUserTOTPSecret(ctx context.Context, userID int64, secret, backupCodes string, enabled bool) error
@@ -282,7 +285,23 @@ func (s *Service) ChangePassword(ctx context.Context, username, clientIP, curren
 	if err := s.repo.UpdateUserPassword(ctx, username, string(hash)); err != nil {
 		return apperr.Internal(err)
 	}
-	return s.revokeAPIKeys(ctx, username, clientIP, "password_change")
+	return s.revokeDelegatedAccess(ctx, username, clientIP, "password_change")
+}
+
+// revokeDelegatedAccess cuts everything that acts for the account without its
+// session: its API keys and the clients it authorized to read the inventory.
+func (s *Service) revokeDelegatedAccess(ctx context.Context, username, clientIP, reason string) error {
+	if err := s.revokeAPIKeys(ctx, username, clientIP, reason); err != nil {
+		return err
+	}
+	n, err := s.repo.RevokeOAuthGrantsForUser(ctx, username, reason)
+	if err != nil {
+		return apperr.Internal(err)
+	}
+	if n > 0 {
+		_, _ = s.repo.CreateAuditLog(ctx, username, "oauth_grant_revoke_all", "", clientIP, fmt.Sprintf("reason=%s count=%d", reason, n), "success")
+	}
+	return nil
 }
 
 // revokeAPIKeys revokes every API key of username and audits it when at least
@@ -351,6 +370,15 @@ func (s *Service) User(ctx context.Context, username string) (*models.User, erro
 	return user, nil
 }
 
+// Access returns what the user may do, for the interface.
+func (s *Service) Access(ctx context.Context, user *models.User) (models.AccountAccess, error) {
+	perms, err := s.repo.ListUserHostPermissions(ctx, user.Username)
+	if err != nil {
+		return models.AccountAccess{}, err
+	}
+	return authz.Access(user.Role, perms), nil
+}
+
 // ===== security / login events =====
 
 // SecuritySummary returns login stats, currently-blocked IPs and top failed IPs.
@@ -404,7 +432,7 @@ func (s *Service) RevokeAllSessions(ctx context.Context, username, clientIP, cur
 	if err := s.repo.RevokeAllOtherSessions(ctx, username, hashToken(currentRefresh)); err != nil {
 		return apperr.Internal(err)
 	}
-	return s.revokeAPIKeys(ctx, username, clientIP, "revoke_all_sessions")
+	return s.revokeDelegatedAccess(ctx, username, clientIP, "revoke_all_sessions")
 }
 
 // AllLoginEvents returns a page of login events across all users (admin).

@@ -106,6 +106,20 @@ restic_backup_idle_timeout_minutes: 20
 # derives the findings.
 collect_exposure: true
 
+# Inventory of installed versions (system, packages, Docker, containers), sent
+# every six hours under a token that only allows that. No environment variable,
+# compose file or secret is read.
+# inventory_app_probes also runs "nginx -v" in Nginx Proxy Manager and "occ"
+# in Nextcloud, inside their containers.
+collect_inventory: true
+inventory_app_probes: false
+
+# A machine that only sends its inventory (a Proxmox Backup Server, for
+# instance): no report and no remote command. Create it under Inventory > Agents
+# in the interface and paste its token here; api_key is then not needed.
+inventory_only: false
+inventory_token: ""
+
 # Centralized logs, shipped to the server (needs LOGS_ENABLED on the server).
 # collect_journal_stream follows the systemd journal (opt-in: it sends system
 # logs off the host). journal_min_priority keeps lines at or above that

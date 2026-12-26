@@ -75,6 +75,7 @@
             {{ t('proxmox.sensorSourceTitle') }}
           </div>
           <select
+            v-if="can('proxmox.nodes')"
             v-model="sensorSourceHostId"
             class="form-select form-select-sm proxmox-source-select"
           >
@@ -90,6 +91,7 @@
             </option>
           </select>
           <button
+            v-if="can('proxmox.nodes')"
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="sensorSourceSaving || sensorSourceLoading"
@@ -592,6 +594,7 @@ import { useProxmoxNode } from '../composables/useProxmoxNode'
 import { useModalChrome } from '../composables/useModalChrome'
 import { getMetricColorClass, getTemperatureColorClass } from '../utils/metricColor'
 import { formatDateTime, formatUptime, formatBytes as formatBytesShared } from '../utils/formatters'
+import { can } from '../shared/auth'
 
 const uid = useId()
 

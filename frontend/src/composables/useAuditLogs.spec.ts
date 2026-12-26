@@ -3,7 +3,6 @@ import { defineComponent, h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
 import { useConfirmDialog } from './useConfirmDialog'
 
 const {
@@ -43,6 +42,7 @@ class FakeWebSocket {
 }
 
 import { useAuditLogs, journalCategoryOptions } from './useAuditLogs'
+import { signIn } from '../shared/auth/testing'
 
 function mountHost() {
   let api: ReturnType<typeof useAuditLogs> | undefined
@@ -61,7 +61,7 @@ describe('useAuditLogs', () => {
     vi.stubGlobal('WebSocket', FakeWebSocket)
     setLocale('fr')
     setActivePinia(createPinia())
-    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    signIn('admin')
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
     getCommandsHistory.mockResolvedValue({ data: { commands: [], total: 0 } })
     getLoginEventsAdmin.mockResolvedValue({ data: { events: [], total: 0 } })

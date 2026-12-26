@@ -418,6 +418,24 @@ func (p *PVEAptPackage) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// PVEInstalledPackage is an element of GET /nodes/{node}/apt/versions. PVE names
+// the installed version OldVersion and leaves it out for a package that is not
+// installed; its Version is the one an upgrade would bring.
+type PVEInstalledPackage struct {
+	Package          string `json:"Package"`
+	InstalledVersion string `json:"OldVersion"`
+	Arch             string `json:"Arch"`
+	RunningKernel    string `json:"RunningKernel"` // on "proxmox-ve" only
+}
+
+// GetNodePackageVersions lists the packages PVE considers important on a node.
+// Requires Sys.Audit on the node.
+func (c *Client) GetNodePackageVersions(node string) ([]PVEInstalledPackage, error) {
+	var pkgs []PVEInstalledPackage
+	err := c.get(fmt.Sprintf("/nodes/%s/apt/versions", node), &pkgs)
+	return pkgs, err
+}
+
 // PVEDisk is an element returned by GET /nodes/{node}/disks/list.
 type PVEDisk struct {
 	DevPath string  `json:"devpath"`

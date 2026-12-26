@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
-import { useAuthStore } from '../stores/auth'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 
 const {
@@ -20,6 +19,7 @@ vi.mock('../api', () => ({
 }))
 
 import GlobalScheduledTasksView from './GlobalScheduledTasksView.vue'
+import { signIn } from '../shared/auth/testing'
 
 const mountOpts = {
   global: {
@@ -41,7 +41,7 @@ describe('GlobalScheduledTasksView', () => {
     vi.clearAllMocks()
     setLocale('fr')
     setActivePinia(createPinia())
-    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    signIn('admin')
     getAllScheduledTasks.mockResolvedValue({ data: [] })
     getHosts.mockResolvedValue({ data: [] })
   })
@@ -58,7 +58,7 @@ describe('GlobalScheduledTasksView', () => {
   })
 
   it('shows the no-task-configured hint for a viewer who cannot manage tasks', async () => {
-    useAuthStore().setAuth({ role: 'viewer', username: 'bob' } as never, 'bob')
+    signIn('viewer')
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
     expect(wrapper.text()).toContain('Aucune tâche configurée.')

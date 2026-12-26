@@ -95,7 +95,7 @@ type Repository interface {
 	GetRecentCommandsByHost(ctx context.Context, hostID string, limit int) ([]models.RemoteCommand, error)
 	GetMetricsHistory(ctx context.Context, hostID string, hours int) ([]models.SystemMetrics, error)
 	GetMetricsAggregatesByType(ctx context.Context, hostID string, hours int, aggregationType string) ([]models.SystemMetrics, error)
-	GetMetricsSummary(ctx context.Context, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error)
+	GetMetricsSummary(ctx context.Context, hostIDs []string, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error)
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
 	CreateCompletedRemoteCommand(ctx context.Context, hostID, module, action, target, output, triggeredBy string, status string, auditLogID *int64) error
 }
@@ -396,8 +396,8 @@ func (s *Service) MetricsAggregated(ctx context.Context, hostID string, hours in
 }
 
 // MetricsSummary returns the global metric summary (never nil).
-func (s *Service) MetricsSummary(ctx context.Context, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
-	summary, err := s.repo.GetMetricsSummary(ctx, hours, bucketMinutes)
+func (s *Service) MetricsSummary(ctx context.Context, hostIDs []string, hours, bucketMinutes int) ([]models.SystemMetricsSummary, error) {
+	summary, err := s.repo.GetMetricsSummary(ctx, hostIDs, hours, bucketMinutes)
 	if err != nil {
 		return nil, err
 	}

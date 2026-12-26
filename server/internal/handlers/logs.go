@@ -141,18 +141,11 @@ func (h *LogsHandler) scope(c *gin.Context) ([]string, error) {
 		}
 		return []string{id}, nil
 	}
-	s, err := resolveAlertHostScope(c, h.db)
-	if err != nil {
-		return nil, apperr.Failed("failed to resolve host permissions")
+	s, ok := callerScope(c)
+	if !ok {
+		return nil, errAlreadyResponded
 	}
-	if s.unrestricted {
-		return nil, nil
-	}
-	ids := make([]string, 0, len(s.hosts))
-	for id := range s.hosts {
-		ids = append(ids, id)
-	}
-	return ids, nil
+	return s.IDs(), nil
 }
 
 var errAlreadyResponded = errors.New("response already written")

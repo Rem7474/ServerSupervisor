@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import type { ApexOptions } from 'apexcharts'
 import apiClient from '../api'
-import { useAuthStore } from '../stores/auth'
 import { useDashboardStore } from '../stores/dashboard'
 import { useHostsStore } from '../stores/hosts'
 import { useWebSocket, wsEvents } from './useWebSocket'
@@ -19,6 +18,7 @@ import { useReactiveApexChartPalette } from '../utils/apexChartTheme'
 import { clampTimestamp, getMinPointTimestamp, getMaxPointTimestamp, formatChartTimestamp, chartTimeDetail } from '../utils/chartTimeAxis'
 import { getMetricColorClass } from '../utils/metricColor'
 import { formatUptime } from '../utils/formatters'
+import { can } from '../shared/auth'
 
 interface DashboardCveSummary {
   critical_count?: number
@@ -120,11 +120,10 @@ export function useDashboard() {
     { key: 'proxmox', label: t('dashboard.sourceProxmox') },
   ])
 
-  const auth = useAuthStore()
   const dialog = useConfirmDialog()
 
   const selectedCount = computed(() => selectedHostIds.value.length)
-  const canRunApt = computed(() => auth.role === 'admin' || auth.role === 'operator')
+  const canRunApt = computed(() => can('apt.run'))
   const metricsReady = computed(() => {
     const keys = Object.keys(hostMetrics.value)
     if (keys.length === 0) return false
@@ -487,12 +486,14 @@ export function useDashboard() {
 
     void fetchSummary()
     void fetchProxmoxSummary()
-    apiClient
-      .getSettings()
-      .then((r) => {
-        latestAgentVersion.value = r.data?.settings?.latestAgentVersion || ''
-      })
-      .catch(() => {})
+    if (can('settings.manage')) {
+      apiClient
+        .getSettings()
+        .then((r) => {
+          latestAgentVersion.value = r.data?.settings?.latestAgentVersion || ''
+        })
+        .catch(() => {})
+    }
 
     void refreshCveSummary()
     cveRefreshTimer = setInterval(refreshCveSummary, 5 * 60 * 1000)

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"github.com/serversupervisor/server/internal/hostscope"
 	"testing"
 
 	"github.com/serversupervisor/server/internal/models"
@@ -8,24 +9,24 @@ import (
 
 func TestAlertHostScope_AllowsHost(t *testing.T) {
 	t.Run("unrestricted allows anything, including empty host", func(t *testing.T) {
-		scope := alertHostScope{unrestricted: true}
-		if !scope.allowsHost("host-1") {
+		scope := hostscope.All()
+		if !scope.Allows("host-1") {
 			t.Error("expected unrestricted scope to allow host-1")
 		}
-		if !scope.allowsHost("") {
+		if !scope.Allows("") {
 			t.Error("expected unrestricted scope to allow empty host id")
 		}
 	})
 
 	t.Run("restricted allows only granted hosts", func(t *testing.T) {
-		scope := alertHostScope{hosts: map[string]bool{"host-1": true}}
-		if !scope.allowsHost("host-1") {
+		scope := hostscope.Of("host-1")
+		if !scope.Allows("host-1") {
 			t.Error("expected host-1 to be allowed")
 		}
-		if scope.allowsHost("host-2") {
+		if scope.Allows("host-2") {
 			t.Error("expected host-2 to be denied")
 		}
-		if scope.allowsHost("") {
+		if scope.Allows("") {
 			t.Error("expected empty (unresolvable) host id to be denied when restricted")
 		}
 	})
@@ -102,14 +103,14 @@ func TestFilterAlertRulesByScope(t *testing.T) {
 	}
 
 	t.Run("unrestricted returns everything unchanged", func(t *testing.T) {
-		out := filterAlertRulesByScope(rules, alertHostScope{unrestricted: true})
+		out := filterAlertRulesByScope(rules, hostscope.All())
 		if len(out) != len(rules) {
 			t.Fatalf("got %d rules, want %d", len(out), len(rules))
 		}
 	})
 
 	t.Run("restricted keeps only rules scoped to a granted host", func(t *testing.T) {
-		scope := alertHostScope{hosts: map[string]bool{host1: true}}
+		scope := hostscope.Of(host1)
 		out := filterAlertRulesByScope(rules, scope)
 		if len(out) != 2 {
 			t.Fatalf("got %d rules, want 2 (ids 1 and 3)", len(out))
@@ -122,7 +123,7 @@ func TestFilterAlertRulesByScope(t *testing.T) {
 	})
 
 	t.Run("restricted with no matching rules returns an empty, non-nil slice", func(t *testing.T) {
-		scope := alertHostScope{hosts: map[string]bool{"host-nowhere": true}}
+		scope := hostscope.Of("host-nowhere")
 		out := filterAlertRulesByScope(rules, scope)
 		if out == nil {
 			t.Error("expected a non-nil empty slice")
@@ -142,14 +143,14 @@ func TestFilterAlertIncidentsByScope(t *testing.T) {
 	}
 
 	t.Run("unrestricted returns everything unchanged", func(t *testing.T) {
-		out := filterAlertIncidentsByScope(incidents, alertHostScope{unrestricted: true})
+		out := filterAlertIncidentsByScope(incidents, hostscope.All())
 		if len(out) != len(incidents) {
 			t.Fatalf("got %d incidents, want %d", len(out), len(incidents))
 		}
 	})
 
 	t.Run("restricted keeps direct and docker-resolved host matches only", func(t *testing.T) {
-		scope := alertHostScope{hosts: map[string]bool{"host-1": true}}
+		scope := hostscope.Of("host-1")
 		out := filterAlertIncidentsByScope(incidents, scope)
 		if len(out) != 2 {
 			t.Fatalf("got %d incidents, want 2 (ids 1 and 3)", len(out))
@@ -171,14 +172,14 @@ func TestFilterNotificationsByScope(t *testing.T) {
 	}
 
 	t.Run("unrestricted returns everything unchanged", func(t *testing.T) {
-		out := filterNotificationsByScope(items, alertHostScope{unrestricted: true})
+		out := filterNotificationsByScope(items, hostscope.All())
 		if len(out) != len(items) {
 			t.Fatalf("got %d items, want %d", len(out), len(items))
 		}
 	})
 
 	t.Run("restricted hides other hosts and unscoped items", func(t *testing.T) {
-		scope := alertHostScope{hosts: map[string]bool{"host-1": true}}
+		scope := hostscope.Of("host-1")
 		out := filterNotificationsByScope(items, scope)
 		if len(out) != 2 {
 			t.Fatalf("got %d items, want 2 (ids 1 and 3)", len(out))

@@ -77,6 +77,11 @@ services:
       # No external integrations configured — belt-and-suspenders alongside
       # the DEMO_MODE poller gate in main.go.
       GITHUB_TOKEN: ""
+
+      # The end-to-end tests open many pages at once from a single address.
+      RATE_LIMIT_RPS: "1000"
+      RATE_LIMIT_BURST: "2000"
+
       NOTIFY_URL: ""
       SMTP_HOST: ""
     depends_on:

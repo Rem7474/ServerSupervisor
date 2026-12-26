@@ -174,6 +174,7 @@
                   @toggle="toggleSort('created_at')"
                 />
               </th>
+              <th>{{ t('account.claudeColumnLabel') }}</th>
               <th class="users-actions-col" />
             </tr>
           </thead>
@@ -223,6 +224,19 @@
               <td class="text-secondary small">
                 {{ formatDate(user.created_at) }}
               </td>
+              <td>
+                <label class="form-check form-switch mb-0">
+                  <input
+                    type="checkbox"
+                    class="form-check-input"
+                    :checked="user.can_authorize_mcp"
+                    :disabled="saving"
+                    :aria-label="t('account.claudeSwitchAria', { username: user.username })"
+                    @click.prevent="toggleClaudeAccess(user)"
+                  >
+                  <span class="form-check-label text-secondary small">{{ user.can_authorize_mcp ? t('account.claudeAllowed') : t('account.claudeNotAllowed') }}</span>
+                </label>
+              </td>
               <td class="text-end">
                 <button
                   type="button"
@@ -240,7 +254,7 @@
               </td>
             </tr>
             <tr v-if="!users.length && !loading">
-              <td colspan="4">
+              <td colspan="5">
                 <EmptyState :title="t('account.noUsersTitle')" />
               </td>
             </tr>
@@ -297,6 +311,7 @@ const {
   getDeleteButtonTitle,
   createUser,
   saveRole,
+  toggleClaudeAccess,
   deleteUser,
 } = useUsers()
 

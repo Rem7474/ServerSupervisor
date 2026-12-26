@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/auth'
 import { emitHttpError, emitNetworkOk } from '../utils/httpErrorBus'
 import { i18n, localeTag } from '../i18n'
 import { keyedErrorMessage } from '../utils/translateError'
+import { returnQuery } from '../utils/loginReturn'
 
 export type JsonObject = Record<string, unknown>
 
@@ -83,7 +84,8 @@ function hardRedirectToLogin(): void {
   redirectingToLogin = true
 
   const now = Date.now()
-  const target = `/login?reauth=${now}`
+  const back = new URLSearchParams(returnQuery(window.location.pathname + window.location.search)).toString()
+  const target = `/login?reauth=${now}${back ? `&${back}` : ''}`
 
   if (window.location.pathname === '/login') {
     window.location.replace(target)
@@ -157,10 +159,11 @@ api.interceptors.response.use(
     }
     const status = error.response?.status ?? null
     if (status === 401) {
-      const auth = useAuthStore()
-      auth.logout()
-      hardRedirectToLogin()
+      void useAuthStore().logout().then(hardRedirectToLogin)
     } else if (status === 403) {
+      // A refused read says nothing about what the user just did: the screen that
+      // started it handles it. The banner answers a command.
+      if (!isStateChangingMethod(error.config?.method)) return Promise.reject(error)
       emitHttpError(403, i18n.global.t('common.httpForbidden'))
     } else if (status === 502) {
       // apperr.BadGateway: an upstream dependency (Proxmox, a Git provider, …)

@@ -128,7 +128,7 @@ func TestMetricsSummary_RealTimeFreshness(t *testing.T) {
 		 VALUES ($1, NOW() - INTERVAL '1 minute', 50, 50)`, hostID)
 
 	// CAGG path (bucket 5min). The fresh, non-materialized sample must appear.
-	summary, err := db.GetMetricsSummary(ctx, 1, 5)
+	summary, err := db.GetMetricsSummary(ctx, nil, 1, 5)
 	if err != nil {
 		t.Fatalf("metrics summary: %v", err)
 	}

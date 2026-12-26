@@ -68,12 +68,16 @@ func (h *HostHandler) RegisterHostsBulk(c *gin.Context) {
 
 // ListHosts returns all hosts.
 func (h *HostHandler) ListHosts(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	hosts, err := h.svc.List(c.Request.Context())
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, hosts)
+	c.JSON(http.StatusOK, scope.Hosts(hosts))
 }
 
 // GetHost returns a specific host.

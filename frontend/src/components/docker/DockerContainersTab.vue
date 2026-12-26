@@ -154,7 +154,7 @@
     v-if="sortedContainers.length === 0"
     :title="search || hostFilter || stateFilter || composeFilter ? t('docker.noFilterResultsTitle') : t('docker.noContainersFoundTitle')"
     :subtitle="search || hostFilter || stateFilter || composeFilter ? t('docker.noFilterResultsSubtitle') : t('docker.noContainersSubtitle')"
-    :cta-label="!search && !hostFilter && !stateFilter && !composeFilter ? t('docker.addHostCta') : ''"
+    :cta-label="!search && !hostFilter && !stateFilter && !composeFilter && can('hosts.manage') ? t('docker.addHostCta') : ''"
     cta-to="/hosts/new"
   >
     <template #icon>
@@ -197,6 +197,7 @@ import { useDockerContainerPorts } from '../../composables/useDockerContainerPor
 import { useDockerContainerVersions } from '../../composables/useDockerContainerVersions'
 import { useDockerContainerList, PAGE_SIZE } from '../../composables/useDockerContainerList'
 import type { Container, VersionComparison } from '../../types/dockerContainersTab'
+import { can } from '../../shared/auth'
 
 const router = useRouter()
 const { t } = useI18n()

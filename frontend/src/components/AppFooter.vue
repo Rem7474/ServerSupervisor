@@ -25,7 +25,7 @@
                 rel="noopener noreferrer"
                 class="link-secondary"
               >
-                v{{ appVersion }}
+                {{ appVersion }}
               </a>
             </li>
           </ul>
@@ -56,6 +56,6 @@ import { IconBrandGithub } from '@tabler/icons-vue'
 const { t } = useI18n()
 
 declare const __APP_VERSION__: string
-const appVersion = __APP_VERSION__
+const appVersion = /^\d/.test(__APP_VERSION__) ? `v${__APP_VERSION__}` : __APP_VERSION__
 const year = new Date().getFullYear()
 </script>

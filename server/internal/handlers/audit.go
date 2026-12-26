@@ -18,11 +18,12 @@ import (
 // parsing / limit clamping and response envelopes stay here (HTTP concerns); the
 // read orchestration lives in internal/services/audit.
 type AuditHandler struct {
-	svc *auditsvc.Service
+	svc    *auditsvc.Service
+	access hostAccessReader
 }
 
-func NewAuditHandler(svc *auditsvc.Service) *AuditHandler {
-	return &AuditHandler{svc: svc}
+func NewAuditHandler(svc *auditsvc.Service, access hostAccessReader) *AuditHandler {
+	return &AuditHandler{svc: svc, access: access}
 }
 
 // clampQueryInt reads a positive query int, applying a default and a max cap.
@@ -119,6 +120,14 @@ func (h *AuditHandler) GetAuditLogsByHost(c *gin.Context) {
 		respondError(c, apperr.Validation("host_id required"))
 		return
 	}
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
+	if !scope.Allows(hostID) {
+		respondError(c, apperr.NotFound("host not found"))
+		return
+	}
 	logs, err := h.svc.LogsByHost(c.Request.Context(), hostID, clampQueryInt(c, "limit", 100, 500))
 	if err != nil {
 		respondError(c, err)
@@ -150,10 +159,15 @@ func (h *AuditHandler) GetCommandsHistory(c *gin.Context) {
 	}
 	page := clampQueryInt(c, "page", 1, 1<<31-1)
 	limit := 50
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	f := database.CommandFilter{
-		Search: c.Query("search"),
-		Module: c.Query("module"),
-		Status: c.Query("status"),
+		HostIDs: scope.IDs(),
+		Search:  c.Query("search"),
+		Module:  c.Query("module"),
+		Status:  c.Query("status"),
 	}
 	cmds, total, err := h.svc.Commands(c.Request.Context(), limit, (page-1)*limit, f)
 	if err != nil {
@@ -180,6 +194,9 @@ func (h *AuditHandler) GetCommandByID(c *gin.Context) {
 		respondError(c, err)
 		return
 	}
+	if !callerSees(c, cmd.HostID) {
+		return
+	}
 	c.JSON(http.StatusOK, cmd)
 }
 
@@ -192,6 +209,14 @@ func (h *AuditHandler) CancelCommand(c *gin.Context) {
 	id := c.Param("id")
 	if id == "" {
 		respondError(c, apperr.Validation("id required"))
+		return
+	}
+	cmd, err := h.svc.Command(c.Request.Context(), id)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	if !requireHostAccess(c, h.access, cmd.HostID, "operator") {
 		return
 	}
 	if err := h.svc.Cancel(c.Request.Context(), id); err != nil {

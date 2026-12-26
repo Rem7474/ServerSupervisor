@@ -386,7 +386,7 @@ import { API_KEY_EXPIRY_OPTIONS, apiKeyStatus, useApiKeys } from '../../composab
 import type { ApiKeyStatus } from '../../composables/useApiKeys'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useModalChrome } from '../../composables/useModalChrome'
-import { useAuthStore } from '../../stores/auth'
+import { can } from '../../shared/auth'
 
 const { t } = useI18n()
 const uid = useId()
@@ -426,10 +426,9 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedKeys } = useTableSort(
   },
 )
 
-const auth = useAuthStore()
 // A write key inherits every action the owner's role allows: for an admin
 // that is the whole fleet, hence the explicit warning.
-const adminWrite = computed(() => auth.isAdmin && scope.value === 'write')
+const adminWrite = computed(() => can('users.manage') && scope.value === 'write')
 
 const statusClass: Record<ApiKeyStatus, string> = {
   active: 'bg-success-lt text-success',

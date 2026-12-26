@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/apperr"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	gitwebhooksvc "github.com/serversupervisor/server/internal/services/gitwebhook"
 )
@@ -33,12 +34,16 @@ func (h *GitWebhookHandler) SetBackgroundContext(ctx context.Context) {
 // ========== CRUD (authenticated, admin only) ==========
 
 func (h *GitWebhookHandler) ListWebhooks(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	webhooks, err := h.svc.List(c.Request.Context())
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"webhooks": webhooks})
+	c.JSON(http.StatusOK, gin.H{"webhooks": hostscope.Filter(scope, webhooks, func(w models.GitWebhook) bool { return scope.AllowsOptional(w.HostID) })})
 }
 
 func (h *GitWebhookHandler) CreateWebhook(c *gin.Context) {
@@ -63,6 +68,9 @@ func (h *GitWebhookHandler) GetWebhook(c *gin.Context) {
 	wh, execs, err := h.svc.Get(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		respondError(c, err)
+		return
+	}
+	if !callerSees(c, wh.HostID) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"webhook": wh, "executions": execs})
@@ -111,6 +119,14 @@ func (h *GitWebhookHandler) RegenerateSecret(c *gin.Context) {
 }
 
 func (h *GitWebhookHandler) GetWebhookExecutions(c *gin.Context) {
+	wh, _, err := h.svc.Get(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	if !callerSees(c, wh.HostID) {
+		return
+	}
 	limit := 50
 	if l := c.Query("limit"); l != "" {
 		if v, err := strconv.Atoi(l); err == nil && v > 0 {
