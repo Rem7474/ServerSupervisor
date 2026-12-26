@@ -56,14 +56,30 @@
               </p>
             </div>
 
+            <fieldset
+              class="mb-3"
+              :disabled="busy"
+            >
+              <legend class="form-label">
+                {{ t('mcp.rights') }}
+              </legend>
+              <label
+                v-for="s in dataScopes(request.scope)"
+                :key="s"
+                class="form-check"
+              >
+                <input
+                  v-model="accepted"
+                  type="checkbox"
+                  class="form-check-input"
+                  :value="s"
+                >
+                <span class="form-check-label">{{ t(`mcp.scopes.${scopeKey(s)}`) }}</span>
+                <span class="form-check-description">{{ t(`mcp.scopeHints.${scopeKey(s)}`) }}</span>
+              </label>
+            </fieldset>
+
             <ul class="list-unstyled consent-list mb-4">
-              <li>
-                <IconEye
-                  :size="20"
-                  class="text-success flex-shrink-0"
-                />
-                <span>{{ t('mcp.canRead') }}</span>
-              </li>
               <li>
                 <IconServer
                   :size="20"
@@ -110,14 +126,6 @@
                   data-test="consent-host"
                 >
                   {{ request.redirect_host }}
-                </dd>
-              </div>
-              <div class="datagrid-item">
-                <dt class="datagrid-title">
-                  {{ t('mcp.right') }}
-                </dt>
-                <dd class="datagrid-content">
-                  <code>{{ request.scope }}</code>
                 </dd>
               </div>
             </dl>
@@ -177,7 +185,7 @@
               <button
                 type="submit"
                 class="btn btn-primary w-100"
-                :disabled="busy || !code.trim()"
+                :disabled="busy || !code.trim() || !accepted.length"
                 data-test="consent-approve"
               >
                 {{ t('mcp.approve') }}
@@ -188,7 +196,7 @@
               type="button"
               class="btn w-100 mt-2"
               :class="{ 'btn-primary': !request.mfa.totp }"
-              :disabled="busy"
+              :disabled="busy || !accepted.length"
               data-test="consent-key"
               @click="approveWithKey"
             >
@@ -218,9 +226,10 @@
 import { computed, onMounted, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { IconEye, IconKey, IconLock, IconPlugConnected, IconServer } from '@tabler/icons-vue'
+import { IconKey, IconLock, IconPlugConnected, IconServer } from '@tabler/icons-vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { useConsent } from '../lib/useConsent'
+import { dataScopes, scopeKey } from '../lib/scopes'
 import { useAuthStore } from '../../../stores/auth'
 
 const uid = useId()
@@ -229,7 +238,7 @@ const auth = useAuthStore()
 const route = useRoute()
 
 const {
-  request, loading, loadError, error, code, busy, done, canUseKey, canApprove,
+  request, loading, loadError, error, code, accepted, busy, done, canUseKey, canApprove,
   load, approveWithCode, approveWithKey, deny,
 } = useConsent(String(route.query.request ?? ''), (url) => window.location.assign(url))
 

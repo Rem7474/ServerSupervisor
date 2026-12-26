@@ -213,7 +213,7 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - Versions réellement installées, datées et sourcées : système, noyau, paquets, Docker, conteneurs, nginx de Nginx Proxy Manager, applications Nextcloud, paquets des nœuds Proxmox. Une valeur illisible est « inconnue », jamais devinée
 - Vue d'ensemble des machines à jour, incomplètes, périmées ou muettes, et historique des changements de version (400 jours)
 - Un jeton par agent, haché, révocable, limité à l'envoi de son propre inventaire ; mode `inventory_only` pour une machine sans supervision (Proxmox Backup Server)
-- **Serveur MCP** (optionnel, désactivé par défaut) : lecture seule sur `/mcp` pour toute application compatible (Claude, éditeur, agent), protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP)
+- **Serveur MCP** (optionnel, désactivé par défaut) : lecture seule sur `/mcp` pour toute application compatible (Claude, éditeur, agent) : inventaire, machines, conteneurs, alertes, onduleurs, sondes et certificats, chacun étant un droit distinct ; protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP)
 
 ### Interface multilingue
 - **Français et anglais**, sélecteur disponible sur la page de connexion et dans le menu utilisateur — voir [Internationalisation](https://github.com/Rem7474/ServerSupervisor/wiki/Internationalization)

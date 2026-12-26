@@ -193,6 +193,7 @@ const (
 	CodeOAuthRequestGone    = "OAUTH_REQUEST_GONE"
 	CodeOAuthNotAllowed     = "OAUTH_NOT_ALLOWED"
 	CodeOAuthMFARequired    = "OAUTH_MFA_REQUIRED"
+	CodeOAuthNoScope        = "OAUTH_NO_SCOPE"
 	CodeOAuthGrantNotFound  = "OAUTH_GRANT_NOT_FOUND"
 	CodeUserNotFound        = "USER_NOT_FOUND"
 
@@ -529,6 +530,7 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from the application", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application"},
 	CodeOAuthNotAllowed:               {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
 	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
+	CodeOAuthNoScope:                  {"en": "choose at least one right to give", "fr": "choisissez au moins un droit à donner"},
 	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
 	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},

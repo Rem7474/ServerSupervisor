@@ -5,6 +5,7 @@ import { useAbortSignal } from '../../../composables/useAbortSignal'
 import type { OAuthConsentRequest } from '../../../types/generated'
 import { getWebAuthnAssertion, isWebAuthnSupported } from '../../../utils/webauthn'
 import { mcpApi, type OAuthProof } from '../api'
+import { dataScopes } from './scopes'
 
 /** The question asked when an MCP client requests access. */
 export function useConsent(requestId: string, leave: (url: string) => void) {
@@ -15,6 +16,8 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
   const loadError = ref('')
   const error = ref('')
   const code = ref('')
+  /** The rights given, among those asked for. */
+  const accepted = ref<string[]>([])
   const busy = ref(false)
   const done = ref(false)
 
@@ -30,6 +33,7 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
     }
     try {
       request.value = (await mcpApi.consentRequest(requestId, signal)).data
+      accepted.value = dataScopes(request.value.scope)
     } catch (e: unknown) {
       if (!isApiAbort(e)) loadError.value = getApiErrorMessage(e, t('mcp.requestError'))
     } finally {
@@ -53,17 +57,17 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
     }
   }
 
-  const approve = (proof: OAuthProof) => answer(() => mcpApi.approve(requestId, proof))
+  const approve = (proof: OAuthProof) => answer(() => mcpApi.approve(requestId, accepted.value, proof))
   const approveWithCode = () => approve({ code: code.value.trim() })
   const approveWithKey = () => answer(async () => {
     const { data } = await mcpApi.beginWebAuthn(requestId)
     const credential = await getWebAuthnAssertion(data.options)
-    return mcpApi.approve(requestId, { session_token: data.session_token, credential })
+    return mcpApi.approve(requestId, accepted.value, { session_token: data.session_token, credential })
   })
   const deny = () => answer(() => mcpApi.deny(requestId))
 
   return {
-    request, loading, loadError, error, code, busy, done, canUseKey, hasFactor, canApprove,
+    request, loading, loadError, error, code, accepted, busy, done, canUseKey, hasFactor, canApprove,
     load, approveWithCode, approveWithKey, deny,
   }
 }

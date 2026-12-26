@@ -59,7 +59,7 @@ func (c *client) IDTokenLifetime() time.Duration                               {
 func (c *client) DevMode() bool                                                { return false }
 func (c *client) RestrictAdditionalIdTokenScopes() func([]string) []string     { return noScopes }
 func (c *client) RestrictAdditionalAccessTokenScopes() func([]string) []string { return noScopes }
-func (c *client) IsScopeAllowed(scope string) bool                             { return scope == ScopeRead }
+func (c *client) IsScopeAllowed(scope string) bool                             { return slices.Contains(Scopes(), scope) }
 func (c *client) IDTokenUserinfoClaimsAssertion() bool                         { return false }
 func (c *client) ClockSkew() time.Duration                                     { return 0 }
 

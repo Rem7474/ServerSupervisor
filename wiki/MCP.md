@@ -2,7 +2,8 @@
 
 ServerSupervisor peut répondre aux applications qui parlent le protocole
 [MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
-Elles lisent l'[inventaire des versions](Inventory), sans rien pouvoir modifier.
+Elles lisent l'[inventaire des versions](Inventory) et la supervision (machines,
+conteneurs, alertes, onduleurs, sondes, certificats), sans rien pouvoir modifier.
 Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
 moment.
 
@@ -115,7 +116,8 @@ CrowdSec, pas seulement pour `/mcp`.
 
 L'application voit les machines que ce compte voit, ni plus ni moins. Un compte
 limité à quelques hôtes ne lui montre que ceux-là, et ni les nœuds Proxmox, ni les
-machines qui n'envoient que leur inventaire.
+machines qui n'envoient que leur inventaire. Les onduleurs, les sondes et les
+certificats sont visibles de tous les comptes, comme dans l'interface.
 
 ## 4. Connecter une application
 
@@ -125,7 +127,8 @@ et dans **Mon compte → API et MCP** pour un compte autorisé :
 
 Donner cette adresse à l'application, comme serveur MCP distant (HTTP). Elle ouvre
 ServerSupervisor, qui demande le mot de passe et le second facteur, puis affiche
-l'application, la destination de la réponse et le droit demandé.
+l'application, la destination de la réponse et les droits demandés. Chaque droit
+se décoche : l'application ne reçoit que ceux qui restent cochés.
 
 **Claude (web, bureau, mobile)**
 
@@ -180,12 +183,32 @@ coupe l'accès concerné et envoie une notification.
 
 ## 5. Ce qu'une application peut demander
 
+Un droit ouvre ses outils et aucun autre. Pour en ajouter ou en retirer un, retirer
+le serveur de l'application, puis l'ajouter de nouveau. Un accès donné pour
+l'inventaire seul reste limité à l'inventaire.
+
+| Droit | Outils |
+|---|---|
+| Inventaire (`inventory:read`) | `list_hosts`, `get_host_inventory`, `search_component`, `list_changes` |
+| Machines (`hosts:read`) | `list_host_states`, `get_host_state` |
+| Conteneurs (`containers:read`) | `list_containers` |
+| Alertes (`alerts:read`) | `list_alerts` |
+| Onduleurs (`ups:read`) | `list_ups`, `list_ups_events` |
+| Sondes et certificats (`monitoring:read`) | `list_probes`, `list_certificates` |
+
 | Outil | Réponse |
 |---|---|
 | `list_hosts` | Machines, système, noyau, redémarrage requis, mises à jour de sécurité, état du relevé |
 | `get_host_inventory` | Tout ce qui est installé sur une machine |
 | `search_component` | Un composant sur toutes les machines, **et celles où son absence ne peut pas être affirmée** |
 | `list_changes` | Changements de version depuis une date (7 derniers jours par défaut) |
+| `list_host_states` | En ligne ou non, dernier contact, processeur, mémoire, disque racine |
+| `get_host_state` | Une machine : charge, température, tous ses disques et leur prévision, problèmes de l'agent |
+| `list_containers` | Conteneurs, image, état, ports ; jamais les variables d'environnement ni les étiquettes |
+| `list_alerts` | Alertes ouvertes, ou toutes |
+| `list_ups`, `list_ups_events` | État et charge des onduleurs, historique des coupures |
+| `list_probes` | Dernier résultat des sondes ; l'adresse est donnée sans mot de passe ni paramètres |
+| `list_certificates` | Date de fin des certificats, au besoin ceux qui finissent bientôt |
 
 Exemple de consigne pour une veille hebdomadaire :
 
@@ -213,6 +236,7 @@ Exemple de consigne pour une veille hebdomadaire :
 | Claude en ligne échoue par moments | Il manque une des deux plages d'Anthropic dans NPM ou CrowdSec |
 | « Votre compte n'a pas le droit d'autoriser une application » | Colonne MCP de la page Utilisateurs |
 | « Demande indisponible » | La demande dure dix minutes : recommencer depuis l'application |
+| Un outil manque dans l'application | Son droit n'a pas été accepté : reconnecter l'application |
 | « this client is not registered » | L'enregistrement a été oublié : retirer le serveur de l'application, puis l'ajouter de nouveau |
 | « this client is not accepted » | `MCP_CLIENT_IDS` limite les applications acceptées |
 

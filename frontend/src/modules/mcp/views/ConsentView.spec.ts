@@ -3,7 +3,7 @@ import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../../i18n'
 
-const api = vi.hoisted(() => ({ consentRequest: vi.fn() }))
+const api = vi.hoisted(() => ({ consentRequest: vi.fn(), approve: vi.fn() }))
 vi.mock('../api', () => ({ mcpApi: api }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { request: 'r1' } }) }))
 vi.mock('../../../utils/webauthn', () => ({ isWebAuthnSupported: () => false, getWebAuthnAssertion: vi.fn() }))
@@ -34,8 +34,21 @@ describe('ConsentView', () => {
     expect(w.text()).toContain('<b>Claude</b>')
     expect(w.find('b').exists()).toBe(false)
     expect(w.get('[data-test=consent-host]').text()).toBe('claude.ai')
-    expect(w.text()).toContain('inventory:read')
+    expect(w.text()).toContain('Inventaire')
     expect(w.get('[data-test=consent-approve]').attributes('disabled')).toBeDefined()
+  })
+
+  it('gives only the rights left checked, and at least one', async () => {
+    api.approve.mockReturnValue(new Promise(() => {}))
+    const w = await render({ scope: 'inventory:read alerts:read ups:read offline_access' })
+    const boxes = w.findAll('input[type=checkbox]')
+    expect(boxes).toHaveLength(3)
+    await w.get('input[name=otp]').setValue('123456')
+    for (const b of boxes) await b.setValue(false)
+    expect(w.get('[data-test=consent-approve]').attributes('disabled')).toBeDefined()
+    await boxes[1].setValue(true)
+    await w.get('form').trigger('submit')
+    expect(api.approve).toHaveBeenCalledExactlyOnceWith('r1', ['alerts:read'], { code: '123456' })
   })
 
   it('names the machines when the account sees only some', async () => {

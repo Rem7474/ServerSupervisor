@@ -12,8 +12,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/serversupervisor/server/internal/apperr"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/services/inventory"
+	"github.com/serversupervisor/server/internal/services/oauth"
 )
 
 const (
@@ -27,9 +29,20 @@ const (
 	defaultSince = 7 * 24 * time.Hour
 )
 
+// tools answers one caller. scope is viewer in the form the supervision uses.
 type tools struct {
+	Sources
 	inv    Inventory
 	viewer inventory.Viewer
+	scope  hostscope.Scope
+}
+
+func newTools(src Sources, p *oauth.Principal) *tools {
+	scope := hostscope.Of(p.HostIDs...)
+	if p.AllHosts {
+		scope = hostscope.All()
+	}
+	return &tools{Sources: src, inv: src.Inventory, viewer: inventory.Viewer{All: p.AllHosts, HostIDs: p.HostIDs}, scope: scope}
 }
 
 type pageIn struct {
@@ -61,9 +74,30 @@ type changesIn struct {
 	pageIn
 }
 
-func (t *tools) register(s *mcp.Server) {
+// register declares the tools of the accepted scopes. The others do not exist
+// for this caller.
+func (t *tools) register(s *mcp.Server, scopes []string) {
+	for _, scope := range scopes {
+		switch scope {
+		case oauth.ScopeInventory:
+			t.registerInventory(s)
+		case oauth.ScopeHosts:
+			t.registerHosts(s)
+		case oauth.ScopeContainers:
+			t.registerContainers(s)
+		case oauth.ScopeAlerts:
+			t.registerAlerts(s)
+		case oauth.ScopeUPS:
+			t.registerUPS(s)
+		case oauth.ScopeMonitoring:
+			t.registerMonitoring(s)
+		}
+	}
+}
+
+func (t *tools) registerInventory(s *mcp.Server) {
 	add(s, "list_hosts", "List hosts",
-		"Machines of the inventory with distribution, running kernel, whether a reboot is required, number of pending security updates, state and date of the last reading. "+
+		"Machines of the inventory, for their installed versions, with distribution, running kernel, whether a reboot is required, number of pending security updates, state and date of the last reading. "+
 			"status is current (all read recently), incomplete (something could not be read), stale (readings older than a day), silent (no contact for a day) or never. "+
 			"null means unknown or not applicable; issues says which readings are missing.", t.listHosts)
 	add(s, "get_host_inventory", "Host inventory",
@@ -123,6 +157,27 @@ func fit(limit int, page func(limit int) (any, error)) (any, error) {
 		}
 		limit = max(1, min(limit-1, limit*maxChars/len(raw)))
 	}
+}
+
+// paginate cuts a list that is read whole. It is ordered by id, the cursor being
+// the last id: an item that disappears or changes name between two pages makes
+// none of the others skip.
+func paginate[T any](items []T, in pageIn, id func(T) string, out func(page []T, next string) any) (any, error) {
+	slices.SortFunc(items, func(a, b T) int { return strings.Compare(id(a), id(b)) })
+	rest := items
+	if in.Cursor != "" {
+		i, found := slices.BinarySearchFunc(items, in.Cursor, func(v T, cursor string) int { return strings.Compare(id(v), cursor) })
+		if found {
+			i++
+		}
+		rest = items[i:]
+	}
+	return fit(in.Limit, func(limit int) (any, error) {
+		if len(rest) > limit {
+			return out(rest[:limit], id(rest[limit-1])), nil
+		}
+		return out(rest, ""), nil
+	})
 }
 
 // --- Answers --------------------------------------------------------------
@@ -243,23 +298,8 @@ func (t *tools) listHosts(ctx context.Context, in listHostsIn) (any, error) {
 			hosts = append(hosts, toHost(tg))
 		}
 	}
-	// Ordered by id, the cursor being the last id: a host that disappears or
-	// changes name between two pages makes none of the others skip.
-	slices.SortFunc(hosts, func(a, b host) int { return strings.Compare(a.ID, b.ID) })
-	rest := hosts
-	if in.Cursor != "" {
-		i, found := slices.BinarySearchFunc(hosts, in.Cursor, func(h host, id string) int { return strings.Compare(h.ID, id) })
-		if found {
-			i++
-		}
-		rest = hosts[i:]
-	}
-	return fit(in.Limit, func(limit int) (any, error) {
-		out := hostsOut{Hosts: rest, Total: len(hosts)}
-		if len(rest) > limit {
-			out.Hosts, out.NextCursor = rest[:limit], rest[limit-1].ID
-		}
-		return out, nil
+	return paginate(hosts, in.pageIn, func(h host) string { return h.ID }, func(page []host, next string) any {
+		return hostsOut{Hosts: page, Total: len(hosts), NextCursor: next}
 	})
 }
 

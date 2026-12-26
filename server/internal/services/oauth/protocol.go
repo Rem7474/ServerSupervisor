@@ -19,10 +19,6 @@ import (
 	"github.com/serversupervisor/server/internal/opaquetoken"
 )
 
-// scopeOffline is accepted from clients that ask for it. Refresh tokens are
-// issued either way.
-const scopeOffline = "offline_access"
-
 // Metadata describes this authorization server (RFC 8414).
 func (s *Service) Metadata() any {
 	iss, register := s.Issuer(), ""
@@ -44,7 +40,7 @@ func (s *Service) Metadata() any {
 		ClientIDMetadata      bool     `json:"client_id_metadata_document_supported"`
 	}{
 		iss, iss + AuthorizePath, iss + TokenPath, register,
-		[]string{ScopeRead, scopeOffline},
+		append(Scopes(), scopeOffline),
 		[]string{"code"},
 		[]string{"query"},
 		[]string{"authorization_code", "refresh_token"},
@@ -62,7 +58,7 @@ func (s *Service) ResourceMetadata() any {
 		AuthorizationServers []string `json:"authorization_servers"`
 		ScopesSupported      []string `json:"scopes_supported"`
 		BearerMethods        []string `json:"bearer_methods_supported"`
-	}{s.Resource(), "ServerSupervisor", []string{s.Issuer()}, []string{ScopeRead}, []string{"header"}}
+	}{s.Resource(), "ServerSupervisor", []string{s.Issuer()}, Scopes(), []string{"header"}}
 }
 
 // Handler serves the authorization and token endpoints. The library decodes and
@@ -158,16 +154,7 @@ func (p *protocolServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oi
 		return refuse(oidc.ErrInvalidRequestRedirectURI().WithDescription("redirect_uri is not registered for this client"), "redirect_uri")
 	}
 
-	// Unknown scopes are ignored (RFC 6749 section 3.3); a request that names
-	// some but not ours is left empty, which the library refuses.
-	asked := r.Data.Scopes
-	r.Data.Scopes = nil
-	if len(asked) == 0 || slices.Contains(asked, ScopeRead) {
-		r.Data.Scopes = append(r.Data.Scopes, ScopeRead)
-		if slices.Contains(asked, scopeOffline) {
-			r.Data.Scopes = append(r.Data.Scopes, scopeOffline)
-		}
-	}
+	r.Data.Scopes = requestedScopes(r.Data.Scopes)
 	return &op.ClientRequest[oidc.AuthRequest]{Request: r, Client: c}, nil
 }
 

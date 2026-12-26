@@ -80,6 +80,7 @@ func (h *OAuthHandler) BeginWebAuthn(c *gin.Context) {
 
 func (h *OAuthHandler) Approve(c *gin.Context) {
 	var req struct {
+		Scopes       []string        `json:"scopes"`
 		Code         string          `json:"code"`
 		SessionToken string          `json:"session_token"`
 		Credential   json.RawMessage `json:"credential"`
@@ -88,7 +89,7 @@ func (h *OAuthHandler) Approve(c *gin.Context) {
 		respondError(c, apperr.Validation("invalid request"))
 		return
 	}
-	to, err := h.svc.Approve(c.Request.Context(), oauthActor(c), c.Param("id"),
+	to, err := h.svc.Approve(c.Request.Context(), oauthActor(c), c.Param("id"), req.Scopes,
 		oauthsvc.Proof{Code: req.Code, WebAuthnSession: req.SessionToken, WebAuthnAnswer: req.Credential})
 	h.redirect(c, to, err)
 }
