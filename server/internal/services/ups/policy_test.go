@@ -15,7 +15,7 @@ func TestCommandPolicy(t *testing.T) {
 		"shutdown.reboot.graceful", "shutdown.default", "SHUTDOWN.RETURN", "Load.Off", "outlet.1.load.off", "outlet.1.load.cycle",
 		"outlet.2.shutdown.return", "outlet.group.1.load.off", "test.failure.start", "test.failure.stop", "test.panel.start", "test.system.start",
 		"calibrate.start", "bypass.start", "bypass.stop", "reset.input.minmax", "reset.watchdog", "driver.killpower", "driver.reload",
-		"experimental.ecomode.enable", "test.battery.start.quick ", "beeper.mute\nINSTCMD rack load.off", "unknown", "",
+		"experimental.ecomode.enable", "test.battery.start.low", "test.battery.start.quick ", "beeper.mute\nINSTCMD rack load.off", "unknown", "",
 	} {
 		if risk, ok := commandRisk(c, parseFlags("OL")); ok {
 			t.Errorf("%q would be sent, risk %s", c, risk)
@@ -70,7 +70,7 @@ func TestCheckValue(t *testing.T) {
 		{enum, "low", true}, {enum, "LOW", false}, {enum, "", false},
 		{span, "10", true}, {span, "45.5", true}, {span, "30", false}, {span, "1e1", false}, {span, "0x10", false}, {span, "NaN", false}, {span, "", false},
 		{number, "-3.5", true}, {number, "inf", false}, {number, "12 V", false},
-		{text, "abcd", true}, {text, "", true}, {text, "abcde", false}, {text, "a\nb", false}, {text, "é€", false},
+		{text, "abcd", true}, {text, "", true}, {text, "abcde", false}, {text, "a\nb", false}, {text, `a"b`, false}, {text, `a\b`, false}, {text, "é€", false},
 		{models.UPSWritable{Kind: "text"}, strings.Repeat("a", 256), false},
 		{models.UPSWritable{Kind: "enum"}, "x", false}, {models.UPSWritable{Kind: "range"}, "1", false},
 	} {

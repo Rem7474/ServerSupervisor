@@ -151,6 +151,7 @@ func TestSetVariable(t *testing.T) {
 		{"battery.charge.low", "30", false, apperr.CodeUPSRiskNotAcknowledged},
 		{"input.sensitivity", "medium", true, apperr.CodeUPSValueInvalid},
 		{"ups.id", "far too long", false, apperr.CodeUPSValueInvalid},
+		{"ups.id", `a"b`, false, apperr.CodeUPSValueInvalid},
 	} {
 		if err := f.set(c.name, c.value, c.ack); code(err) != c.want {
 			t.Errorf("%s = %s: %v, want %s", c.name, c.value, err, c.want)
@@ -163,8 +164,8 @@ func TestSetVariable(t *testing.T) {
 		t.Fatalf("upsd received %v", got)
 	}
 	f.must(f.set("battery.charge.low", "30", true))
-	f.must(f.set("ups.id", `a "b\`, false))
-	if low, id := f.upsd.Var("rack", "battery.charge.low"), f.upsd.Var("rack", "ups.id"); low != "30" || id != `a "b\` {
+	f.must(f.set("ups.id", "a b", false))
+	if low, id := f.upsd.Var("rack", "battery.charge.low"), f.upsd.Var("rack", "ups.id"); low != "30" || id != "a b" {
 		t.Errorf("values: %q, %q", low, id)
 	}
 	if got := f.events("rack"); !slices.Equal(got, []string{"variable_set", "variable_set"}) {

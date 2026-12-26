@@ -90,7 +90,7 @@ export const eventLabel = (type: string): string => (type in EVENT_CLASS ? i18n.
 
 const COMMANDS: Record<string, string> = {
   'beeper.disable': 'beeperDisable', 'beeper.enable': 'beeperEnable', 'beeper.mute': 'beeperMute', 'beeper.toggle': 'beeperToggle',
-  'test.battery.start': 'testStart', 'test.battery.start.deep': 'testDeep', 'test.battery.start.low': 'testLow',
+  'test.battery.start': 'testStart', 'test.battery.start.deep': 'testDeep',
   'test.battery.start.quick': 'testQuick', 'test.battery.stop': 'testStop',
 }
 

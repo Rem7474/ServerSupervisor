@@ -177,7 +177,7 @@
   "confirmFeeds": "Machines alimentées : {hosts}.",
   "confirmFeedsUnknown": "Aucun hôte n'est associé à cet onduleur : vérifiez ce qu'il alimente.",
   "confirmQuick": "L'onduleur passe quelques secondes sur batterie. Une batterie usée peut couper les machines.",
-  "confirmDeep": "L'onduleur vide sa batterie en alimentant les machines. Une batterie usée peut les couper, et l'autonomie reste réduite le temps de la recharge.",
+  "confirmDeep": "L'onduleur vide sa batterie en alimentant les machines. Une batterie usée peut les couper. Si l'onduleur annonce une batterie faible pendant le test, upsmon peut éteindre les machines. L'autonomie reste réduite le temps de la recharge.",
   "confirmLow": "La commande part à l'onduleur dès votre confirmation.",
   "confirmSetting": "Modifier {name} ?",
   "confirmValue": "{old} → {new}",
@@ -198,7 +198,6 @@
     "beeperToggle": "Inverser le bip",
     "testStart": "Tester la batterie",
     "testDeep": "Test complet de la batterie",
-    "testLow": "Test jusqu'à batterie faible",
     "testQuick": "Test rapide de la batterie",
     "testStop": "Arrêter le test de batterie"
   },
@@ -209,7 +208,6 @@
     "beeperToggle": "Active le bip s'il est désactivé, et inversement.",
     "testStart": "Durée décidée par l'onduleur.",
     "testDeep": "Décharge longue, pour mesurer l'autonomie réelle.",
-    "testLow": "Décharge jusqu'au seuil de batterie faible.",
     "testQuick": "Quelques secondes sur batterie.",
     "testStop": "Retour immédiat sur secteur."
   }

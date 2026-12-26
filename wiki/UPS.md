@@ -161,15 +161,23 @@ aux clés API personnelles. Il montre ce que l'onduleur accepte réellement.
 les autres :
 
 - bip : `beeper.enable`, `beeper.disable`, `beeper.mute`, `beeper.toggle` ;
-- batterie : `test.battery.start`, `.quick`, `.deep`, `.low` et `test.battery.stop`.
+- batterie : `test.battery.start`, `.quick`, `.deep` et `test.battery.stop`.
 
 `load.*`, `shutdown.*`, `outlet.*`, `bypass.*` et toute commande inconnue sont
-bloquées, même si l'utilisateur NUT y a droit.
+bloquées, même si l'utilisateur NUT y a droit. `test.battery.start.low` l'est
+aussi : elle décharge la batterie jusqu'au seuil bas, ce qui fait éteindre les
+machines par `upsmon`.
+
+**Test complet** (`.start`, `.deep`) : si l'onduleur annonce une batterie faible
+pendant la décharge, `upsmon` peut éteindre les machines. Selon le pilote, un test
+peut aussi apparaître comme une coupure de courant et déclencher l'alerte
+« sur batterie ».
 
 **Variables.** Celles qui commutent une prise (`*.switch`), lancent un compte à
 rebours (`*.timer.*`), éteignent des prises selon la charge (`*.ecocontrol`) ou
 reconfigurent le pilote (`driver.*`) sont bloquées. Pour les autres, la valeur est
-vérifiée auprès d'`upsd` (liste, intervalle, longueur) avant l'envoi.
+vérifiée auprès d'`upsd` (liste, intervalle, longueur) avant l'envoi. Les guillemets
+et les antislashs sont refusés : NUT les perd en chemin.
 
 **Confirmation.** Chaque envoi se confirme. Ce qui peut couper les machines
 demande de taper le nom de l'onduleur. Un test de batterie est refusé si

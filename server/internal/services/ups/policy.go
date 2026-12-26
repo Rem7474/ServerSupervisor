@@ -14,7 +14,9 @@ import (
 // A UPS feeds running machines, and a driver may support any command: only the
 // ones listed here ever leave the server. Whatever cuts, restores or schedules
 // the output (load.*, shutdown.*, outlet.*, bypass.*, reset.*…) is absent, and
-// so is any command this code does not know.
+// so is any command this code does not know. test.battery.start.low is absent as
+// well: it drains the battery until the UPS says low battery, on which upsmon
+// shuts the machines down.
 var allowedCommands = map[string]string{
 	"beeper.disable":     models.UPSRiskLow,
 	"beeper.enable":      models.UPSRiskLow,
@@ -25,7 +27,6 @@ var allowedCommands = map[string]string{
 	// Seconds on battery: only a worn battery makes it dangerous.
 	"test.battery.start.quick": models.UPSRiskMedium,
 	"test.battery.start.deep":  models.UPSRiskHigh,
-	"test.battery.start.low":   models.UPSRiskHigh,
 }
 
 func startsBatteryTest(command string) bool { return strings.HasPrefix(command, "test.battery.start") }
@@ -108,7 +109,8 @@ func checkValue(v models.UPSWritable, value string) error {
 		if v.MaxLength > 0 {
 			limit = min(v.MaxLength, maxValueBytes)
 		}
-		if len(value) > limit || strings.ContainsFunc(value, unicode.IsControl) {
+		// upsd loses quotes and backslashes on the way to the driver, and says OK.
+		if len(value) > limit || strings.ContainsFunc(value, unicode.IsControl) || strings.ContainsAny(value, "\"\\") {
 			return errValueRefused
 		}
 		return nil

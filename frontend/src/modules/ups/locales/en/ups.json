@@ -166,7 +166,7 @@
   "controlsLoadError": "The commands and settings cannot be read",
   "noCommands": "This UPS offers neither a battery test nor beeper commands.",
   "noSettings": "This UPS has no setting that can be changed.",
-  "noUserHint": "This connection has no NUT user: add one under NUT servers to send commands.",
+  "noUserHint": "This connection has no NUT user: add one under NUT connections to send commands.",
   "send": "Send",
   "sent": "“{name}” passed on to the UPS. NUT does not confirm that it was carried out: check its state.",
   "lastTest": "Last test: {result}",
@@ -177,7 +177,7 @@
   "confirmFeeds": "Machines fed: {hosts}.",
   "confirmFeedsUnknown": "No host is linked to this UPS: check what it feeds.",
   "confirmQuick": "The UPS runs on battery for a few seconds. A worn battery can cut the machines.",
-  "confirmDeep": "The UPS drains its battery while feeding the machines. A worn battery can cut them, and the runtime stays short until it has recharged.",
+  "confirmDeep": "The UPS drains its battery while feeding the machines. A worn battery can cut them. If the UPS reports a low battery during the test, upsmon can shut the machines down. The runtime stays short until it has recharged.",
   "confirmLow": "The command goes to the UPS as soon as you confirm.",
   "confirmSetting": "Change {name}?",
   "confirmValue": "{old} → {new}",
@@ -198,7 +198,6 @@
     "beeperToggle": "Toggle the beeper",
     "testStart": "Test the battery",
     "testDeep": "Full battery test",
-    "testLow": "Test down to low battery",
     "testQuick": "Quick battery test",
     "testStop": "Stop the battery test"
   },
@@ -209,7 +208,6 @@
     "beeperToggle": "Enables the beeper if it is disabled, and the other way round.",
     "testStart": "The UPS decides how long it lasts.",
     "testDeep": "A long discharge, to measure the real runtime.",
-    "testLow": "Discharges down to the low battery threshold.",
     "testQuick": "A few seconds on battery.",
     "testStop": "Back to mains at once."
   }
