@@ -27,7 +27,7 @@ type NotificationPusher interface {
 func CurrentIncidentValue(ctx context.Context, db *database.DB, rule models.AlertRule, hostID string) (float64, bool) {
 	var host models.Host
 	if strings.HasPrefix(hostID, "proxmox:") || strings.HasPrefix(hostID, "synthetic:") ||
-		strings.HasPrefix(hostID, "docker:") {
+		strings.HasPrefix(hostID, "docker:") || strings.HasPrefix(hostID, models.UPSTargetPrefix) {
 		host = models.Host{ID: hostID, Status: "online", LastSeen: time.Now()}
 	} else {
 		h, err := db.GetHost(ctx, hostID)
@@ -157,7 +157,17 @@ func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, di
 			// rather than resolve every open incident as out of scope.
 			continue
 		}
-		hostsForRule := buildAlertEvaluationTargets(ctx, db, rule, hosts, groupsByID)
+		var hostsForRule []models.Host
+		if models.IsUPSMetric(rule.Metric) {
+			var err error
+			if hostsForRule, err = UPSTargets(ctx, db, rule); err != nil {
+				// Same reason as above: an unread list is not an empty one.
+				slog.ErrorContext(ctx, "alerts: failed to list the UPS, rule skipped this tick", slog.Int64("rule_id", rule.ID), slog.Any("err", err))
+				continue
+			}
+		} else {
+			hostsForRule = buildAlertEvaluationTargets(ctx, db, rule, hosts, groupsByID)
+		}
 		evaluatedTargets := make(map[string]struct{}, len(hostsForRule))
 
 		for _, host := range hostsForRule {
@@ -287,7 +297,7 @@ func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, di
 		if isProxmoxGlobalScope(rule) {
 			resolveStaleGlobalProxmoxIncidents(ctx, db, chDispatch, pusher, rule, evaluatedTargets)
 		}
-		if isAgentTargetedRule(rule) {
+		if isAgentTargetedRule(rule) || models.IsUPSMetric(rule.Metric) {
 			resolveOutOfScopeIncidents(ctx, db, pusher, rule, outOfScopeIncidents(rule.ID, openIncidents, evaluatedTargets))
 		}
 	}
@@ -308,9 +318,9 @@ func loadHostGroups(ctx context.Context, db *database.DB) (map[string]models.Hos
 
 // isAgentTargetedRule reports whether a rule evaluates real agent hosts
 // picked by its target (host, all, group, tag), as opposed to Docker,
-// Proxmox or synthetic targets.
+// Proxmox, UPS or synthetic targets.
 func isAgentTargetedRule(rule models.AlertRule) bool {
-	return !isSyntheticMetric(rule.Metric) && !isDockerMetric(rule.Metric) && !isProxmoxMetric(rule.Metric)
+	return !isSyntheticMetric(rule.Metric) && !isDockerMetric(rule.Metric) && !isProxmoxMetric(rule.Metric) && !models.IsUPSMetric(rule.Metric)
 }
 
 // outOfScopeIncidents returns the rule's open incidents on hosts it no
@@ -410,7 +420,7 @@ func correlationHostID(ctx context.Context, db *database.DB, targetID string) (h
 			return "", false
 		}
 		return link.HostID, true
-	case strings.HasPrefix(targetID, "synthetic:"):
+	case strings.HasPrefix(targetID, "synthetic:"), strings.HasPrefix(targetID, models.UPSTargetPrefix):
 		return "", false
 	default:
 		return targetID, true

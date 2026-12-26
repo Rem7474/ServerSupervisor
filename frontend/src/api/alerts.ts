@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AlertRule, AlertRulePayload, AlertMetricCatalog, AlertSplitCapabilities, AlertDockerCapabilities, AlertHostCapabilities } from '../types/alert'
+import type { AlertRule, AlertRulePayload, AlertMetricCatalog, AlertSplitCapabilities, AlertDockerCapabilities, AlertUPSCapabilities, AlertHostCapabilities } from '../types/alert'
 import type { AlertRuleTemplate, AlertRuleTemplateRequest, ApplyAlertRuleTemplateRequest, ApplyAlertRuleTemplateResult } from '../types/generated'
 
 // Re-exported so existing import sites keep working from the api barrel.
@@ -10,6 +10,7 @@ export const alertsApi = {
   getProxmoxAlertRuleCapabilities: () => api.get<AlertSplitCapabilities>('/v1/alert-rules/capabilities/proxmox'),
   getSyntheticAlertRuleCapabilities: () => api.get<AlertMetricCatalog>('/v1/alert-rules/capabilities/synthetic'),
   getDockerAlertCapabilities: () => api.get<AlertDockerCapabilities>('/v1/alert-rules/capabilities/docker'),
+  getUPSAlertCapabilities: () => api.get<AlertUPSCapabilities>('/v1/alert-rules/capabilities/ups'),
   getHostCapabilities: (hostId: string) => api.get<AlertHostCapabilities>(`/v1/hosts/${hostId}/capabilities`),
   getAlertRules: () => api.get<AlertRule[]>('/v1/alert-rules'),
   createAlertRule: (payload: AlertRulePayload) => api.post('/v1/alert-rules', payload),

@@ -87,6 +87,14 @@ function isSignInRequest(url?: string): boolean {
 
 let redirectingToLogin = false
 
+/**
+ * To call when a sign-out starts: it loads /login by itself, and the 401 of a
+ * request still running must not interrupt that with a second redirect.
+ */
+export function claimLoginRedirect(): void {
+  redirectingToLogin = true
+}
+
 function hardRedirectToLogin(): void {
   if (redirectingToLogin) return
   redirectingToLogin = true

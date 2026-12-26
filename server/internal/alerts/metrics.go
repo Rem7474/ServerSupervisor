@@ -39,6 +39,10 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 		return secs, true
 	}
 
+	if models.IsUPSMetric(rule.Metric) {
+		return upsMetricValue(ctx, db, host.ID, rule, now)
+	}
+
 	switch rule.Metric {
 	case "status_offline":
 		if rule.DurationSeconds > 0 && now.Sub(host.LastSeen) < duration {

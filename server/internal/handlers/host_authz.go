@@ -118,14 +118,14 @@ func callerSees(c *gin.Context, hostID string) bool {
 
 // resolvableHostID picks the host a host scope check applies to: the
 // enrichment-resolved LinkHostID when present, else the raw HostID — unless
-// that's a synthetic (Proxmox/Docker/synthetic-probe) identifier this MVP
+// that's a synthetic (Proxmox/Docker/synthetic-probe/UPS) identifier this MVP
 // doesn't resolve to a real host, in which case it's treated as unscopable
 // and hidden from restricted users.
 func resolvableHostID(hostID, linkHostID string) string {
 	if linkHostID != "" {
 		return linkHostID
 	}
-	if strings.HasPrefix(hostID, "docker:") || strings.HasPrefix(hostID, "proxmox:") || strings.HasPrefix(hostID, "synthetic:") {
+	if strings.HasPrefix(hostID, "docker:") || strings.HasPrefix(hostID, "proxmox:") || strings.HasPrefix(hostID, "synthetic:") || strings.HasPrefix(hostID, models.UPSTargetPrefix) {
 		return ""
 	}
 	return hostID
