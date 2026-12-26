@@ -138,6 +138,13 @@ describe('connections', () => {
     expect(w.find('.modal').exists()).toBe(false)
   })
 
+  it('offers only the intervals the server accepts', async () => {
+    const { w } = await mountAt(UPSListView, '/ups?tab=connections')
+    await w.find('[data-test="add-connection"]').trigger('click')
+    const interval = w.findAll<HTMLInputElement>('.modal input[type="number"]').find((i) => i.element.value === '10')
+    expect(interval?.attributes()).toMatchObject({ min: '5', max: '300' })
+  })
+
   it('explains a failed reading in plain words', async () => {
     api.connections.mockResolvedValue({ data: [connection({ last_error_reason: 'refused', last_error: 'dial tcp: connectex' })] })
     const { w } = await mountAt(UPSListView, '/ups?tab=connections')

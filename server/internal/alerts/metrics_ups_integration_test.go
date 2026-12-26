@@ -205,3 +205,41 @@ func TestUPSAlerts_Scope(t *testing.T) {
 	f.evaluate()
 	f.expect("connection disabled", all, other.ID, false)
 }
+
+// What was stored before the server started is not news: a power cut that ended
+// while it was down raises nothing, and an open incident waits for a reading.
+func TestUPSAlerts_WaitForAReadingAfterAStart(t *testing.T) {
+	f := newUPSAlertFixture(t)
+	ctx := context.Background()
+	u := f.ups("rack")
+	cut := time.Now().Add(-time.Hour)
+	seen := cut.Add(2 * time.Minute)
+	u.Status, u.OnBatterySince, u.LastOKAt = "OB", &cut, &seen
+	f.save(u)
+	r := f.rule(models.MetricUPSOnBattery, "", 300)
+	f.evaluate()
+	f.expect("not read since the start", r, u.ID, false)
+
+	now := time.Now()
+	u.LastOKAt = &now
+	f.save(u)
+	f.evaluate()
+	f.expect("read, still on battery", r, u.ID, true)
+
+	u.Status, u.OnBatterySince, u.LastOKAt = "OL", nil, &seen
+	f.save(u)
+	f.evaluate()
+	f.expect("open incident, not read", r, u.ID, true)
+
+	// Out of contact since before the start: only the connection says it was tried.
+	u.CommState, u.CommLostSince = models.UPSCommUnreachable, &cut
+	f.save(u)
+	lost := f.rule(models.MetricUPSCommLost, "", 0)
+	f.evaluate()
+	f.expect("contact not tried yet", lost, u.ID, false)
+	if err := f.db.SetUPSConnectionResult(ctx, f.conn, "timeout", "timeout", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	f.evaluate()
+	f.expect("contact tried, still lost", lost, u.ID, true)
+}

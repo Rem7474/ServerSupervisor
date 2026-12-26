@@ -26,6 +26,7 @@ type UPSRecord struct {
 	ConnectionID        string
 	ConnectionName      string
 	ConnectionEnabled   bool
+	ConnectionPolledAt  *time.Time // last attempt to read the server, failed or not
 	Name                string
 	Description         string
 	CommState           string
@@ -142,7 +143,7 @@ func (db *DB) SetUPSConnectionResult(ctx context.Context, id, reason, detail str
 }
 
 const upsRecordSelect = `
-	SELECT d.id, d.connection_id, c.name, c.enabled, d.name, d.description, d.comm_state, d.status, d.variables,
+	SELECT d.id, d.connection_id, c.name, c.enabled, GREATEST(c.last_success_at, c.last_error_at), d.name, d.description, d.comm_state, d.status, d.variables,
 		d.on_battery_since, d.low_battery_since, d.replace_battery_since, d.comm_lost_since, d.last_ok_at,
 		COALESCE((SELECT json_agg(json_build_object('id', h.id, 'name', h.name, 'status', h.status) ORDER BY h.name, h.id)
 			FROM ups_hosts l JOIN hosts h ON h.id = l.host_id WHERE l.ups_id = d.id), '[]')
@@ -161,7 +162,7 @@ func scanUPSRecord(row interface{ Scan(...any) error }) (UPSRecord, error) {
 		u           UPSRecord
 		vars, hosts []byte
 	)
-	if err := row.Scan(&u.ID, &u.ConnectionID, &u.ConnectionName, &u.ConnectionEnabled, &u.Name, &u.Description,
+	if err := row.Scan(&u.ID, &u.ConnectionID, &u.ConnectionName, &u.ConnectionEnabled, &u.ConnectionPolledAt, &u.Name, &u.Description,
 		&u.CommState, &u.Status, &vars, &u.OnBatterySince, &u.LowBatterySince, &u.ReplaceBatterySince,
 		&u.CommLostSince, &u.LastOKAt, &hosts); err != nil {
 		return u, err

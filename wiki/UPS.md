@@ -139,6 +139,8 @@ onduleur ou pour tous :
 | `ups_comm_lost` | La communication est perdue : `upsd` injoignable, pilote arrêté, données périmées ou onduleur retiré |
 
 - Les règles sont évaluées dès qu'un onduleur change d'état, et toutes les 60 secondes.
+- Au démarrage du serveur, un onduleur n'est évalué qu'après sa première lecture : une
+  coupure terminée pendant l'arrêt ne déclenche rien.
 - **Créez aussi une règle « Communication perdue »** : quand l'onduleur ne
   répond plus, son alimentation est inconnue. Une alerte « sur batterie » déjà
   ouverte le reste, mais aucune nouvelle ne peut s'ouvrir.

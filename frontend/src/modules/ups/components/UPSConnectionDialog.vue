@@ -121,7 +121,7 @@
               type="number"
               class="form-control"
               min="5"
-              max="3600"
+              max="300"
               required
             >
             <div class="form-hint">
