@@ -16,7 +16,7 @@ import MCPAccountCard from './MCPAccountCard.vue'
 
 const inDays = (n: number) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString()
 const grant = (over = {}) => ({
-  id: 'g1', client_name: 'Claude', username: 'remy', redirect_host: 'claude.ai', last_used_at: null, last_used_ip: '',
+  id: 'g1', client_name: 'Claude', username: 'remy', redirect_host: 'claude.ai', scope: 'inventory:read alerts:read offline_access', last_used_at: null, last_used_ip: '',
   idle_expires_at: inDays(45), expires_at: inDays(300), ...over,
 })
 const access = { enabled: true, connector_url: 'https://ss.example.org/mcp', can_authorize: true, has_mfa: true, grants: [] }
@@ -55,6 +55,7 @@ describe('MCPAccessCard', () => {
     expect(rows[0].text()).toContain('<b>x</b>')
     expect(rows[0].find('b').exists()).toBe(false)
     expect(rows[0].text()).toContain('Jamais')
+    expect(rows[0].get('[data-test=grant-rights]').text()).toBe('Lit : Inventaire, Alertes')
     expect(rows[0].text()).not.toContain('Bientôt terminé')
     expect(rows[1].text()).toContain('Bientôt terminé')
   })

@@ -34,9 +34,6 @@ import (
 )
 
 const (
-	// ScopeRead is the only right an access token carries.
-	ScopeRead = "inventory:read"
-
 	AuthorizePath = "/oauth/authorize"
 	TokenPath     = "/oauth/token"
 	// ConsentPath is the page of the web interface that asks the question.
@@ -63,7 +60,7 @@ type Repository interface {
 	GetOAuthClient(ctx context.Context, id string) (*database.OAuthClient, error)
 	CreateOAuthAuthRequest(ctx context.Context, r database.OAuthAuthRequest) error
 	GetPendingOAuthAuthRequest(ctx context.Context, id string, now time.Time) (*database.OAuthAuthRequest, error)
-	DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, code *database.OAuthSecret, now time.Time) (bool, error)
+	DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, scope string, code *database.OAuthSecret, now time.Time) (bool, error)
 	RedeemOAuthCode(ctx context.Context, p database.OAuthCodeRedemption) (*database.OAuthGrantRecord, error)
 	RotateOAuthRefreshToken(ctx context.Context, p database.OAuthRotation) (*database.OAuthGrantRecord, error)
 	GetOAuthAccessToken(ctx context.Context, prefix string, now time.Time) (*database.OAuthAccessRecord, error)
@@ -251,9 +248,9 @@ func (s *Service) visibleHosts(ctx context.Context, username, role string) (ids 
 	return ids, len(perms) == 0, nil
 }
 
-// Approve gives the client its code after a fresh second factor, and returns
-// where to send the browser.
-func (s *Service) Approve(ctx context.Context, by Actor, id string, proof Proof) (string, error) {
+// Approve gives the client its code after a fresh second factor, with the
+// accepted scopes only, and returns where to send the browser.
+func (s *Service) Approve(ctx context.Context, by Actor, id string, accepted []string, proof Proof) (string, error) {
 	ctx = WithIP(ctx, by.IP)
 	r, err := s.pending(ctx, id)
 	if err != nil {
@@ -272,6 +269,10 @@ func (s *Service) Approve(ctx context.Context, by Actor, id string, proof Proof)
 		s.audit(ctx, by.Username, "oauth_authorize", details+" reason=no_second_factor", "failed")
 		return "", apperr.Forbidden("a second factor is required").I18n(apperr.CodeOAuthMFARequired, nil)
 	}
+	scope := grantedScopes(r.Scope, accepted)
+	if scope == "" {
+		return "", apperr.Validation("at least one right must be accepted").I18n(apperr.CodeOAuthNoScope, nil)
+	}
 	if len(proof.WebAuthnAnswer) > 0 {
 		err = s.factors.FinishSecondFactorWebAuthn(ctx, by.Username, proof.WebAuthnSession, proof.WebAuthnAnswer, by.IP, by.UserAgent)
 	} else {
@@ -284,14 +285,14 @@ func (s *Service) Approve(ctx context.Context, by Actor, id string, proof Proof)
 
 	now := s.now()
 	code, stored := s.issue(codePrefix, now.Add(codeTTL))
-	done, err := s.repo.DecideOAuthAuthRequest(ctx, r.ID, user.ID, &stored, now)
+	done, err := s.repo.DecideOAuthAuthRequest(ctx, r.ID, user.ID, scope, &stored, now)
 	if err != nil {
 		return "", err
 	}
 	if !done {
 		return "", requestGone()
 	}
-	s.audit(ctx, by.Username, "oauth_authorize", details, "success")
+	s.audit(ctx, by.Username, "oauth_authorize", auditDetails(r.ClientID, "redirect", redirectHost(r.RedirectURI), "scope", scope), "success")
 	return s.answer(r, &op.CodeResponseType{Code: code, State: r.State})
 }
 
@@ -306,7 +307,7 @@ func (s *Service) Deny(ctx context.Context, by Actor, id string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	done, err := s.repo.DecideOAuthAuthRequest(ctx, r.ID, user.ID, nil, s.now())
+	done, err := s.repo.DecideOAuthAuthRequest(ctx, r.ID, user.ID, r.Scope, nil, s.now())
 	if err != nil {
 		return "", err
 	}
@@ -394,6 +395,7 @@ type Principal struct {
 	GrantID, Username string
 	AllHosts          bool
 	HostIDs           []string
+	Scopes            []string
 	ExpiresAt         time.Time
 }
 
@@ -415,7 +417,8 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Principa
 	if !s.matcher(token)(a.Hash) || a.Resource != s.Resource() || !s.clients.isAllowed(a.ClientID) {
 		return nil, ErrTokenInvalid
 	}
-	if !slices.Contains(strings.Fields(a.Scope), ScopeRead) {
+	scopes := keepScopes(Scopes(), strings.Fields(a.Scope))
+	if len(scopes) == 0 {
 		return nil, ErrInsufficientScope
 	}
 	ids, all, err := s.visibleHosts(ctx, a.Username, a.Role)
@@ -425,7 +428,7 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Principa
 	if err := s.repo.TouchOAuthGrant(ctx, a.ID, ip, now); err != nil {
 		slog.WarnContext(ctx, "oauth last use not recorded", slog.Any("err", err))
 	}
-	return &Principal{GrantID: a.ID, Username: a.Username, AllHosts: all, HostIDs: ids, ExpiresAt: a.TokenExpiresAt}, nil
+	return &Principal{GrantID: a.ID, Username: a.Username, AllHosts: all, HostIDs: ids, Scopes: scopes, ExpiresAt: a.TokenExpiresAt}, nil
 }
 
 // --- Request context ------------------------------------------------------

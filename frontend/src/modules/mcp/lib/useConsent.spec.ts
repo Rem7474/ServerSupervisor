@@ -15,7 +15,7 @@ vi.mock('../../../utils/webauthn', () => webauthn)
 
 import { useConsent } from './useConsent'
 
-const request = { client_name: 'Claude', allowed: true, mfa: { totp: true, webauthn: true } }
+const request = { client_name: 'Claude', scope: 'inventory:read alerts:read offline_access', allowed: true, mfa: { totp: true, webauthn: true } }
 const back = 'https://claude.ai/api/mcp/auth_callback?code=x'
 
 function setup(id = 'r1') {
@@ -57,7 +57,7 @@ describe('useConsent', () => {
     consent.code.value = ' 123456 '
     await Promise.all([consent.approveWithCode(), consent.approveWithCode()])
     await consent.deny()
-    expect(api.approve).toHaveBeenCalledExactlyOnceWith('r1', { code: '123456' })
+    expect(api.approve).toHaveBeenCalledExactlyOnceWith('r1', ['inventory:read', 'alerts:read'], { code: '123456' })
     expect(api.deny).not.toHaveBeenCalled()
     expect(leave).toHaveBeenCalledExactlyOnceWith(back)
   })
@@ -83,7 +83,7 @@ describe('useConsent', () => {
     await consent.approveWithKey()
     await flushPromises()
     expect(webauthn.getWebAuthnAssertion).toHaveBeenCalledWith({ o: 1 })
-    expect(api.approve).toHaveBeenCalledWith('r1', { session_token: 's', credential: { id: 'k' } })
+    expect(api.approve).toHaveBeenCalledWith('r1', ['inventory:read', 'alerts:read'], { session_token: 's', credential: { id: 'k' } })
     expect(leave).toHaveBeenCalledWith(back)
   })
 

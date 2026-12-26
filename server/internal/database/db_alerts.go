@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/lib/pq"
 	"strings"
 	"time"
 
@@ -513,6 +514,66 @@ func (db *DB) GetAlertIncidents(ctx context.Context, limit, offset int) ([]model
 		incidents = append(incidents, inc)
 	}
 	return incidents, nil
+}
+
+// AlertIncidentFilter selects incidents. HostIDs nil means every host.
+type AlertIncidentFilter struct {
+	HostIDs  []string
+	HostID   string
+	OpenOnly bool
+	BeforeID int64 // 0 starts from the newest
+	Limit    int
+}
+
+// AlertIncidentView is an incident with the names needed to read it alone.
+type AlertIncidentView struct {
+	models.AlertIncident
+	RuleName, Metric string
+	// OwnerID and OwnerName are the supervised host the target belongs to; empty
+	// for a target that is not tied to one (UPS, probe, Proxmox).
+	OwnerID, OwnerName string
+	Container          string
+}
+
+// SearchAlertIncidents returns incidents, newest first. With HostIDs, those
+// that cannot be tied to one of these hosts are left out.
+func (db *DB) SearchAlertIncidents(ctx context.Context, f AlertIncidentFilter) ([]AlertIncidentView, error) {
+	rows, err := db.conn.QueryContext(ctx, `
+		WITH incidents AS (
+			SELECT ai.*, COALESCE(dc.name, '') AS container,
+			       CASE WHEN ai.host_id LIKE 'docker:container:%' THEN dc.host_id
+			            WHEN ai.host_id LIKE 'docker:compose:%' THEN split_part(ai.host_id, ':', 3)
+			            ELSE ai.host_id END AS owner_id
+			FROM alert_incidents ai
+			LEFT JOIN docker_containers dc ON ai.host_id = 'docker:container:' || dc.id
+		)
+		SELECT i.id, i.rule_id, COALESCE(i.host_id, ''), i.severity, i.triggered_at, i.resolved_at, COALESCE(i.value, 0),
+		       i.acknowledged_at, i.correlated_with, COALESCE(NULLIF(ar.name, ''), ar.metric, ''), COALESCE(ar.metric, ''),
+		       COALESCE(h.id, ''), COALESCE(h.name, ''), i.container
+		FROM incidents i
+		LEFT JOIN hosts h ON h.id = i.owner_id
+		LEFT JOIN alert_rules ar ON ar.id = i.rule_id
+		WHERE ($1::text[] IS NULL OR h.id = ANY($1))
+		  AND ($2 = '' OR h.id = $2)
+		  AND (NOT $3 OR i.resolved_at IS NULL)
+		  AND ($4 = 0 OR i.id < $4)
+		ORDER BY i.id DESC LIMIT $5`,
+		pq.Array(f.HostIDs), f.HostID, f.OpenOnly, f.BeforeID, f.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []AlertIncidentView
+	for rows.Next() {
+		var v AlertIncidentView
+		if err := rows.Scan(&v.ID, &v.RuleID, &v.HostID, &v.Severity, &v.TriggeredAt, &v.ResolvedAt, &v.Value,
+			&v.AcknowledgedAt, &v.CorrelatedWith, &v.RuleName, &v.Metric, &v.OwnerID, &v.OwnerName, &v.Container); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }
 
 // AlertIncidentWithRule embeds AlertIncident and adds the associated rule name for display.

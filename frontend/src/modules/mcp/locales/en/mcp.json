@@ -19,15 +19,13 @@
   "revokeMessage": "{client} will no longer be able to read anything with {user}'s authorization. It must be connected again to restore the access.",
   "revoked": "The access of {client} is removed",
   "revokeError": "Could not remove the access",
-  "question": "Allow {client} to read the inventory?",
+  "question": "Allow {client} to read ServerSupervisor?",
   "signedInAs": "You are signed in as {user}",
-  "canRead": "Read the installed versions: systems, packages, containers and applications.",
   "allHosts": "On all your machines, including those added later.",
   "someHosts": "On the only machine you can see: | On the {n} machines you can see:",
   "cannotAct": "No change possible, no password or file readable.",
   "client": "Application",
   "returnsTo": "Answer sent to",
-  "right": "Requested right",
   "originWarning": "{host} publishes the description of this application. Accept only if you have just started the connection yourself. If someone sent you a link, refuse.",
   "loopbackWarning": "The answer will be sent to a program on this computer ({host}). Accept only if you have just started the connection yourself, here.",
   "needsRight": "Your account may not authorize an application. An administrator can give this right from the Users page.",
@@ -48,5 +46,23 @@
   "noHosts": "On no machine: your account sees none.",
   "serverUrl": "MCP server address",
   "unverifiedWarning": "“{client}” is the name the application gave itself: nothing proves it. Your answer will go to {host}. Accept only if you have just started the connection yourself and this destination is the right one.",
-  "selfDeclared": "Unverified name"
+  "selfDeclared": "Unverified name",
+  "rights": "What the application will be able to read",
+  "reads": "Reads: {rights}",
+  "scopes": {
+    "inventory": "Inventory",
+    "hosts": "Machines",
+    "containers": "Containers",
+    "alerts": "Alerts",
+    "ups": "UPS",
+    "monitoring": "Checks and certificates"
+  },
+  "scopeHints": {
+    "inventory": "Installed versions: systems, packages, containers and applications.",
+    "hosts": "State, processor, memory, disks and agent problems.",
+    "containers": "State, image and ports, without the environment variables.",
+    "alerts": "Open and past alerts.",
+    "ups": "Every UPS: state, charge and history of power cuts.",
+    "monitoring": "Every availability check and the certificate dates."
+  }
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/serversupervisor/server/internal/events"
 	"github.com/serversupervisor/server/internal/handlers"
 	"github.com/serversupervisor/server/internal/logstore"
+	"github.com/serversupervisor/server/internal/mcpserver"
 	"github.com/serversupervisor/server/internal/metrics"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/networkview"
@@ -198,15 +199,17 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	proxmoxH := handlers.NewProxmoxHandler(proxmoxService)
 	hostPermH := handlers.NewHostPermissionHandler(hostpermsvc.NewService(db))
 	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
-	uptimeH := handlers.NewUptimeHandler(uptimesvc.NewService(db))
-	sslH := handlers.NewSSLHandler(sslsvc.NewService(db))
+	uptimeService, sslService := uptimesvc.NewService(db), sslsvc.NewService(db)
+	uptimeH := handlers.NewUptimeHandler(uptimeService)
+	sslH := handlers.NewSSLHandler(sslService)
 	netPolicySvc := netpolicysvc.NewService(db)
 	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
-	upsH := handlers.NewUPSHandler(upssvc.NewService(db, bus))
+	upsService := upssvc.NewService(db, bus)
+	upsH := handlers.NewUPSHandler(upsService)
 	netPolicySvc.EnableNPM(db, netpolicysvc.DNSResolver(), 0)
 	netPolicySvc.EnableCompliance(db)
 	npmH.SetAfterPoll(func(ctx context.Context) {
@@ -253,7 +256,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerExposureRoutes(v1, exposureH)
 	registerInventoryRoutes(v1, inventoryH)
 	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter, oauthRegisterRateLimiter)
-	registerMCPRoute(r, cfg, inventoryH.Service(), oauthSvc, mcpRateLimiter)
+	registerMCPRoute(r, cfg, mcpserver.Sources{
+		Inventory: inventoryH.Service(), Hosts: db, Containers: db, Alerts: db, UPS: upsService, Probes: uptimeService, Certs: sslService,
+	}, oauthSvc, mcpRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))

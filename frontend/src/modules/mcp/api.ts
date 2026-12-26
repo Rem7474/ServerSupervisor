@@ -14,6 +14,7 @@ export const mcpApi = {
   revoke: (id: string) => api.delete(`/v1/oauth/grants/${encodeURIComponent(id)}`),
   consentRequest: (id: string, signal?: AbortSignal) => api.get<OAuthConsentRequest>(request(id), { signal }),
   beginWebAuthn: (id: string) => api.post<{ options: unknown; session_token: string }>(`${request(id)}/webauthn`),
-  approve: (id: string, proof: OAuthProof) => api.post<OAuthRedirect>(`${request(id)}/approve`, proof),
+  approve: (id: string, scopes: string[], proof: OAuthProof) =>
+    api.post<OAuthRedirect>(`${request(id)}/approve`, { ...proof, scopes }),
   deny: (id: string) => api.post<OAuthRedirect>(`${request(id)}/deny`),
 }

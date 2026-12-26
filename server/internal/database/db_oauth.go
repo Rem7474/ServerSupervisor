@@ -123,8 +123,9 @@ func (db *DB) GetPendingOAuthAuthRequest(ctx context.Context, id string, now tim
 }
 
 // DecideOAuthAuthRequest closes a pending request, with its code when it is
-// approved and nil when it is denied. Only the first decision counts.
-func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, code *OAuthSecret, now time.Time) (bool, error) {
+// approved and nil when it is denied. scope is what was accepted of it. Only the
+// first decision counts.
+func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, scope string, code *OAuthSecret, now time.Time) (bool, error) {
 	var prefix, hash sql.NullString
 	var expires sql.NullTime
 	if code != nil {
@@ -134,8 +135,8 @@ func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int6
 	}
 	res, err := db.conn.ExecContext(ctx, `
 		UPDATE oauth_auth_requests
-		SET user_id = $2, decided_at = $3, code_prefix = $4, code_hash = $5, code_expires_at = $6
-		WHERE id = $1 AND decided_at IS NULL AND expires_at > $3`, id, userID, now, prefix, hash, expires)
+		SET user_id = $2, decided_at = $3, code_prefix = $4, code_hash = $5, code_expires_at = $6, scope = $7
+		WHERE id = $1 AND decided_at IS NULL AND expires_at > $3`, id, userID, now, prefix, hash, expires, scope)
 	if err != nil {
 		return false, err
 	}

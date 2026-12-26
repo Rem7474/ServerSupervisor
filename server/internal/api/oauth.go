@@ -54,12 +54,12 @@ func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, 
 
 // registerMCPRoute exposes the MCP server. The endpoint has its own
 // authentication: sessions, API keys and agent tokens open nothing here.
-func registerMCPRoute(r *gin.Engine, cfg *config.Config, inv mcpserver.Inventory, svc *oauthsvc.Service, rl *IPRateLimiter) {
+func registerMCPRoute(r *gin.Engine, cfg *config.Config, src mcpserver.Sources, svc *oauthsvc.Service, rl *IPRateLimiter) {
 	if !cfg.MCPEnabled {
 		return
 	}
 	type ipKey struct{}
-	h := mcpserver.NewHandler(inv, svc, func(r *http.Request) string {
+	h := mcpserver.NewHandler(src, svc, func(r *http.Request) string {
 		ip, _ := r.Context().Value(ipKey{}).(string)
 		return ip
 	})
