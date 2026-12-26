@@ -1,15 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { setLocale } from '../i18n'
+import { setLocale } from '../../../i18n'
 
-const api = vi.hoisted(() => ({ getClaudeAccess: vi.fn(), revokeClaudeAccess: vi.fn() }))
+const api = vi.hoisted(() => ({ access: vi.fn(), revoke: vi.fn() }))
 const confirm = vi.hoisted(() => vi.fn())
-vi.mock('../api', () => ({ default: api }))
-vi.mock('../composables/useConfirmDialog', () => ({ useConfirmDialog: () => ({ confirm }) }))
+vi.mock('../api', () => ({ mcpApi: api }))
+vi.mock('../../../composables/useConfirmDialog', () => ({ useConfirmDialog: () => ({ confirm }) }))
 
-import { signIn } from '../shared/auth/testing'
-import ClaudeAccessView from './ClaudeAccessView.vue'
+import { signIn } from '../../../shared/auth/testing'
+import { queryClient } from '../../../shared/data/queryClient'
+import { useAuthStore } from '../../../stores/auth'
+import MCPAccessCard from './MCPAccessCard.vue'
+import MCPAccountCard from './MCPAccountCard.vue'
 
 const inDays = (n: number) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString()
 const grant = (over = {}) => ({
@@ -18,15 +21,16 @@ const grant = (over = {}) => ({
 })
 const access = { enabled: true, connector_url: 'https://ss.example.org/mcp', can_authorize: true, has_mfa: true, grants: [] }
 
-async function render(over = {}, role = 'viewer') {
+async function render(over = {}, role = 'viewer', props = {}) {
+  queryClient.clear()
   signIn(role)
-  api.getClaudeAccess.mockResolvedValue({ data: { ...access, ...over } })
-  const w = mount(ClaudeAccessView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+  api.access.mockResolvedValue({ data: { ...access, ...over } })
+  const w = mount(MCPAccessCard, { props, global: { stubs: { RouterLink: RouterLinkStub } } })
   await flushPromises()
   return w
 }
 
-describe('ClaudeAccessView', () => {
+describe('MCPAccessCard', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     setActivePinia(createPinia())
@@ -37,10 +41,10 @@ describe('ClaudeAccessView', () => {
   it('cuts the access of the row that was clicked', async () => {
     const w = await render({ grants: [grant(), grant({ id: 'g2', username: 'ana' })] })
     confirm.mockResolvedValue(true)
-    api.getClaudeAccess.mockResolvedValue({ data: { ...access, grants: [grant()] } })
+    api.access.mockResolvedValue({ data: { ...access, grants: [grant()] } })
     await w.findAll('[data-test=grant]')[1].get('button').trigger('click')
     await flushPromises()
-    expect(api.revokeClaudeAccess).toHaveBeenCalledExactlyOnceWith('g2')
+    expect(api.revoke).toHaveBeenCalledExactlyOnceWith('g2')
     expect(w.findAll('[data-test=grant]')).toHaveLength(1)
     expect(w.get('[role=status]').text()).toBe("L'accès de Claude est coupé")
   })
@@ -55,12 +59,12 @@ describe('ClaudeAccessView', () => {
     expect(rows[1].text()).toContain('Bientôt terminé')
   })
 
-  it('says what is missing before Claude can be connected', async () => {
+  it('says what is missing before an application can be connected', async () => {
     expect((await render()).find('[data-test=access-missing]').exists()).toBe(false)
 
     const mfa = (await render({ has_mfa: false })).get('[data-test=access-missing]')
     expect(mfa.text()).toContain('double authentification')
-    expect(mfa.getComponent(RouterLinkStub).props('to')).toBe('/account')
+    expect(mfa.getComponent(RouterLinkStub).props('to')).toBe('/account?tab=logins')
 
     const viewer = (await render({ can_authorize: false })).get('[data-test=access-missing]')
     expect(viewer.text()).toContain("n'a pas le droit")
@@ -91,10 +95,47 @@ describe('ClaudeAccessView', () => {
   })
 
   it('shows the error when the list cannot be read', async () => {
-    api.getClaudeAccess.mockRejectedValue(new Error('panne'))
-    const w = mount(ClaudeAccessView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    api.access.mockRejectedValue(new Error('panne'))
+    const w = mount(MCPAccessCard, { global: { stubs: { RouterLink: RouterLinkStub } } })
     await flushPromises()
     expect(w.get('[role=alert]').text()).toBe('panne')
-    expect(w.text()).not.toContain("Claude n'a accès à rien")
+    expect(w.find('[data-test=no-grants]').exists()).toBe(false)
+  })
+
+  it('never says an access is cut when it was not', async () => {
+    const w = await render({ grants: [grant()] })
+    confirm.mockResolvedValueOnce(false)
+    await w.get('[data-test=grant] button').trigger('click')
+    await flushPromises()
+    expect(api.revoke).not.toHaveBeenCalled()
+
+    confirm.mockResolvedValue(true)
+    api.revoke.mockRejectedValue(new Error('non'))
+    await w.get('[data-test=grant] button').trigger('click')
+    await flushPromises()
+    expect(w.find('[role=status]').exists()).toBe(false)
+    expect(w.get('[role=alert]').text()).toBe('non')
+  })
+
+  it('keeps to the accesses of the account on its own page', async () => {
+    signIn('admin')
+    const username = useAuthStore().username
+    const w = await render({ grants: [grant({ username }), grant({ id: 'g2', username: 'someone-else' })] }, 'admin', { own: true })
+    expect(w.findAll('[data-test=grant]')).toHaveLength(1)
+  })
+
+  it('shows on the account page only what the account can use', async () => {
+    const shown = async (over: object) => {
+      queryClient.clear()
+      signIn('viewer')
+      api.access.mockResolvedValue({ data: { ...access, ...over } })
+      const w = mount(MCPAccountCard, { global: { stubs: { RouterLink: RouterLinkStub } } })
+      await flushPromises()
+      return w.find('.card').exists()
+    }
+    expect(await shown({})).toBe(true)
+    expect(await shown({ can_authorize: false })).toBe(false)
+    expect(await shown({ can_authorize: false, grants: [grant({ username: useAuthStore().username })] })).toBe(true)
+    expect(await shown({ enabled: false })).toBe(false)
   })
 })

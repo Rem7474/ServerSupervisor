@@ -19,12 +19,12 @@ import (
 func isMachinePath(path string) bool {
 	return strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/.well-known/") ||
 		path == oauthsvc.ResourcePath || strings.HasPrefix(path, oauthsvc.ResourcePath+"/") ||
-		path == oauthsvc.AuthorizePath || path == oauthsvc.TokenPath
+		path == oauthsvc.AuthorizePath || path == oauthsvc.TokenPath || path == oauthsvc.RegistrationPath
 }
 
 // registerOAuthRoutes exposes the authorization server when the MCP server is
-// enabled. The "Claude access" page answers either way, to say it is off.
-func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, svc *oauthsvc.Service, authn *authnsvc.Service, rl *IPRateLimiter) {
+// enabled. The list of accesses answers either way, to say it is off.
+func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, svc *oauthsvc.Service, authn *authnsvc.Service, rl, registerRL *IPRateLimiter) {
 	h := handlers.NewOAuthHandler(svc, authn, cfg.MCPEnabled)
 	g.GET("/oauth/grants", h.Access)
 	if !cfg.MCPEnabled {
@@ -41,13 +41,18 @@ func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, 
 	limited.Any(oauthsvc.AuthorizePath, h.Protocol(protocol))
 	limited.Any(oauthsvc.TokenPath, h.Protocol(protocol))
 
+	// With a list of accepted clients, there is nothing to register.
+	if len(cfg.MCPClientIDs) == 0 {
+		r.Any(oauthsvc.RegistrationPath, RateLimiterMiddleware(registerRL), h.Protocol(svc.RegistrationHandler()))
+	}
+
 	resource := func(c *gin.Context) { c.JSON(http.StatusOK, svc.ResourceMetadata()) }
 	r.GET("/.well-known/oauth-protected-resource", resource)
 	r.GET("/.well-known/oauth-protected-resource"+oauthsvc.ResourcePath, resource)
 	r.GET("/.well-known/oauth-authorization-server", func(c *gin.Context) { c.JSON(http.StatusOK, svc.Metadata()) })
 }
 
-// registerMCPRoute exposes the inventory to Claude. The endpoint has its own
+// registerMCPRoute exposes the MCP server. The endpoint has its own
 // authentication: sessions, API keys and agent tokens open nothing here.
 func registerMCPRoute(r *gin.Engine, cfg *config.Config, inv mcpserver.Inventory, svc *oauthsvc.Service, rl *IPRateLimiter) {
 	if !cfg.MCPEnabled {

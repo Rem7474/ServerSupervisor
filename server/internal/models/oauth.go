@@ -2,14 +2,17 @@ package models
 
 import "time"
 
-// ========== Claude access (OAuth) ==========
+// ========== MCP access (OAuth) ==========
 
 // OAuthConsentRequest is what the consent page shows before an account lets a
-// client read the inventory.
+// client read it.
 type OAuthConsentRequest struct {
 	ID           string `json:"id"`
 	ClientName   string `json:"client_name"`
 	ClientID     string `json:"client_id"`
+	// ClientHost is the site that publishes the client's description; empty when
+	// the client registered itself, in which case nothing backs its name.
+	ClientHost   string `json:"client_host"`
 	RedirectHost string `json:"redirect_host"`
 	// Loopback is true when the answer goes to a program on the user's own
 	// computer rather than to a website.
@@ -41,7 +44,7 @@ type OAuthGrant struct {
 	IdleExpiresAt time.Time `json:"idle_expires_at"`
 }
 
-// OAuthAccess is the state of the "Claude access" page.
+// OAuthAccess lists the authorizations and says how to add one.
 type OAuthAccess struct {
 	Enabled      bool         `json:"enabled"`
 	ConnectorURL string       `json:"connector_url"`

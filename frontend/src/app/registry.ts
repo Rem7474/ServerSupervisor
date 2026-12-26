@@ -10,6 +10,8 @@ export const moduleNav = manifests.flatMap((m) => m.nav ?? [])
 export const moduleHostTabs = manifests.flatMap((m) => m.hostTabs ?? []).map(loaded)
 export const moduleSettingsSections = manifests.flatMap((m) =>
   (m.settingsSections ?? []).map((section) => ({ key: m.id, ...loaded(section) })))
+export const moduleAccountSections = manifests.flatMap((m) =>
+  (m.accountSections ?? []).map((section) => ({ key: m.id, ...loaded(section) })))
 export const moduleSearches = manifests.flatMap((m) => (m.search ? [{ id: m.id, ...m.search }] : []))
 
 /** Merges entries that have a place with those of the modules. */

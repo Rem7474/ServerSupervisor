@@ -187,7 +187,7 @@ const (
 	CodeInventorySearchTooShort  = "INVENTORY_SEARCH_TOO_SHORT"
 	CodeInventorySinceInvalid    = "INVENTORY_SINCE_INVALID"
 
-	// Claude access (internal/services/oauth) and the second factor it asks
+	// MCP access (internal/services/oauth) and the second factor it asks
 	CodeSecondFactorInvalid = "SECOND_FACTOR_INVALID"
 	CodeSecondFactorBlocked = "SECOND_FACTOR_BLOCKED"
 	CodeOAuthRequestGone    = "OAUTH_REQUEST_GONE"
@@ -526,8 +526,8 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeInventorySinceInvalid:         {"en": "invalid start date", "fr": "date de début invalide"},
 	CodeSecondFactorInvalid:           {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
 	CodeSecondFactorBlocked:           {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
-	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from Claude", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis Claude"},
-	CodeOAuthNotAllowed:               {"en": "your account may not authorize Claude: ask an administrator", "fr": "votre compte ne peut pas autoriser Claude : demandez à un administrateur"},
+	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from the application", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application"},
+	CodeOAuthNotAllowed:               {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
 	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
 	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
 	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},

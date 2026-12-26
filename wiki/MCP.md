@@ -1,60 +1,14 @@
-# Inventaire des versions et accès de Claude
+# Serveur MCP
 
-Les agents relèvent les versions installées (système, paquets, Docker,
-conteneurs, quelques applications). ServerSupervisor les affiche dans
-**Parc → Inventaire** et peut les donner à Claude, en lecture seule, par un
-connecteur protégé par OAuth.
+ServerSupervisor peut répondre aux applications qui parlent le protocole
+[MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
+Elles lisent l'[inventaire des versions](Inventory), sans rien pouvoir modifier.
+Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
+moment.
 
-L'inventaire est toujours actif. L'accès de Claude est **désactivé par défaut**.
+Le serveur MCP est **désactivé par défaut**.
 
-## 1. Agents
-
-| Machine | Réglage dans `agent.yaml` |
-|---|---|
-| Hôte ou LXC Ubuntu/Debian | Rien à faire : `collect_inventory: true` est la valeur par défaut |
-| Hôte de Nginx Proxy Manager ou de Nextcloud | `inventory_app_probes: true`, pour lire la version de nginx et des applications Nextcloud dans leurs conteneurs |
-| Machine qui n'envoie que son inventaire (Proxmox Backup Server) | `inventory_only: true` et `inventory_token` |
-| Nœud Proxmox VE | Aucun agent : les versions viennent de la connexion Proxmox existante |
-
-Un agent plus ancien continue de fonctionner, mais sa machine reste
-« jamais relevée » : il faut le mettre à jour (page de l'hôte, ou script
-d'installation).
-
-Pour Proxmox Backup Server :
-
-1. **Inventaire → Agents → Ajouter une machine**, puis copier le jeton, affiché
-   une seule fois.
-2. Sur la machine, installer le binaire et écrire
-   `/etc/serversupervisor/agent.yaml` :
-
-   ```yaml
-   server_url: "https://serversupervisor.exemple.fr"
-   inventory_only: true
-   inventory_token: "ssi_…"
-   ```
-
-3. Démarrer le service : `sudo systemctl enable --now serversupervisor-agent`.
-
-L'agent envoie un relevé au démarrage puis toutes les six heures. Son jeton ne
-permet que cela, et se révoque dans **Inventaire → Agents**.
-
-**Ce qui n'est jamais lu** : variables d'environnement, fichiers `.env`,
-fichiers compose, secrets.
-
-### Lire les états
-
-| État | Signification |
-|---|---|
-| À jour | Tout a été relevé depuis moins de 24 h |
-| Incomplet | Une partie n'a pas pu être lue : sa version est « inconnue » |
-| Périmé | Un relevé a plus de 24 h |
-| Muet | Aucun contact depuis 24 h |
-| Jamais relevé | Aucun relevé reçu |
-
-« À jour » parle du relevé, pas de la machine : les mises à jour de sécurité en
-attente sont affichées à part.
-
-## 2. Activer l'accès de Claude
+## 1. Activer le serveur
 
 Dans `.env` :
 
@@ -75,6 +29,23 @@ si `BASE_URL` n'est pas en HTTPS.
   enregistrées sous l'ancien nom ne fonctionnent plus. Garder un code TOTP, ou
   fixer `WEBAUTHN_RP_ID` et `WEBAUTHN_RP_ORIGINS`.
 
+### Choisir les applications acceptées
+
+Par défaut, toute application peut demander un accès : elle s'enregistre seule
+(RFC 7591) ou publie sa description à une adresse HTTPS (Client ID Metadata
+Document). Un enregistrement n'ouvre rien : il faut encore qu'un compte autorisé
+accepte la demande.
+
+Pour n'accepter que certaines applications, donner l'adresse de leur description.
+L'enregistrement libre est alors fermé, et les accès des autres s'arrêtent :
+
+```bash
+# Claude et Claude Code seulement
+MCP_CLIENT_IDS=https://claude.ai/oauth/mcp-oauth-client-metadata,https://claude.ai/oauth/claude-code-client-metadata
+```
+
+Une application enregistrée seule et jamais autorisée est oubliée après 30 jours.
+
 ### Remplacer la clé
 
 Copier la clé actuelle dans `OAUTH_TOKEN_KEY_PREVIOUS`, en mettre une nouvelle
@@ -82,29 +53,32 @@ dans `OAUTH_TOKEN_KEY`, redémarrer. Les accès en cours continuent. Retirer
 l'ancienne après 45 jours. En cas de fuite, ne pas remplir
 `OAUTH_TOKEN_KEY_PREVIOUS` : tous les accès s'arrêtent aussitôt.
 
-## 3. Reverse proxy (Nginx Proxy Manager)
+## 2. Reverse proxy (Nginx Proxy Manager)
 
 Créer un **Proxy Host** vers ServerSupervisor : certificat valide, **Force SSL**
 et **Websockets Support** activés.
 
-Trois chemins sont appelés par les serveurs d'Anthropic. Le reste (interface,
+Quatre chemins sont appelés par l'application elle-même : depuis les serveurs de
+son éditeur si elle est en ligne, depuis votre poste sinon. Le reste (interface,
 `/oauth/authorize`, agents) vient de votre navigateur et de vos machines, et n'a
 pas besoin d'être public.
 
 | Chemin | Appelé par |
 |---|---|
-| `/mcp`, `/oauth/token`, `/.well-known/oauth-*` | Anthropic ; votre poste avec Claude Code |
+| `/mcp`, `/oauth/token`, `/oauth/register`, `/.well-known/oauth-*` | L'application |
 | `/oauth/authorize` et l'interface | Votre navigateur |
 | `/api/agent/*` | Vos agents |
 
-Pour limiter ces chemins à Anthropic et au réseau local, dans l'onglet
+Si toutes vos applications sont sur le réseau local, ces chemins n'ont pas besoin
+d'être publics non plus. Exemple pour les limiter au réseau local et à Claude en
+ligne, dans l'onglet
 **Advanced** du Proxy Host :
 
 ```nginx
-location ~ ^/(mcp|oauth/token|\.well-known/oauth-(protected-resource(/mcp)?|authorization-server))$ {
+location ~ ^/(mcp|oauth/token|oauth/register|\.well-known/oauth-(protected-resource(/mcp)?|authorization-server))$ {
     allow 160.79.104.0/21;   # Anthropic
     allow 153.61.208.0/20;   # Anthropic
-    allow 192.168.1.0/24;    # réseau local, pour Claude Code
+    allow 192.168.1.0/24;    # réseau local
     deny all;
     include conf.d/include/proxy.conf;
 }
@@ -115,11 +89,12 @@ La plage `160.79.104.0/21` ne suffit pas : Anthropic sort aussi par
 [la page des adresses d'Anthropic](https://platform.claude.com/docs/en/api/ip-addresses).
 
 Le reste du site peut alors être réservé au réseau local ou au VPN avec une
-**Access List** NPM. Autoriser Claude se fait dans ce cas depuis ce réseau.
+**Access List** NPM. Autoriser une application se fait dans ce cas depuis ce
+réseau.
 
 ### CrowdSec
 
-Pour qu'une décision ne bloque pas Claude, sur la machine qui porte l'API locale
+Pour qu'une décision ne bloque pas Claude en ligne, sur la machine qui porte l'API locale
 de CrowdSec :
 
 ```bash
@@ -131,21 +106,26 @@ cscli decisions list --range 160.79.104.0/21   # une décision déjà prise ?
 L'exception vaut pour toutes les pages et tous les sites protégés par ce
 CrowdSec, pas seulement pour `/mcp`.
 
-## 4. Donner le droit à un compte
+## 3. Donner le droit à un compte
 
-1. **Utilisateurs** : activer « Peut autoriser » dans la colonne Claude. Aucun
+1. **Utilisateurs** : activer « Peut autoriser » dans la colonne MCP. Aucun
    compte n'a ce droit au départ, pas même un administrateur.
 2. Avec ce compte, activer la double authentification (**Mon compte**). Elle est
    exigée au moment d'autoriser.
 
-Claude voit les machines que ce compte voit, ni plus ni moins. Un compte limité
-à quelques hôtes ne lui montre que ceux-là, et ni les nœuds Proxmox, ni les
+L'application voit les machines que ce compte voit, ni plus ni moins. Un compte
+limité à quelques hôtes ne lui montre que ceux-là, et ni les nœuds Proxmox, ni les
 machines qui n'envoient que leur inventaire.
 
-## 5. Connecter Claude
+## 4. Connecter une application
 
-L'adresse du connecteur est affichée dans **Sécurité → Accès de Claude** :
+L'adresse du serveur est affichée dans **Paramètres → Intégrations → Accès MCP**,
+et dans **Mon compte → API et MCP** pour un compte autorisé :
 `https://serversupervisor.exemple.fr/mcp`.
+
+Donner cette adresse à l'application, comme serveur MCP distant (HTTP). Elle ouvre
+ServerSupervisor, qui demande le mot de passe et le second facteur, puis affiche
+l'application, la destination de la réponse et le droit demandé.
 
 **Claude (web, bureau, mobile)**
 
@@ -153,9 +133,7 @@ L'adresse du connecteur est affichée dans **Sécurité → Accès de Claude** :
    **+ Add → Add custom connector**.
 2. Coller l'adresse et continuer. Si la méthode de connexion est demandée,
    choisir OAuth et **Claude's OAuth client (CIMD)**.
-3. Ajouter, puis se connecter : ServerSupervisor demande le mot de passe et le
-   second facteur, puis affiche le client, la destination de la réponse et le
-   droit demandé.
+3. Ajouter, puis se connecter.
 
 **Claude Code**
 
@@ -165,24 +143,42 @@ claude mcp add --transport http serversupervisor https://serversupervisor.exempl
 
 Puis `/mcp` dans Claude Code pour se connecter.
 
+**VS Code** : commande **MCP: Add Server → HTTP**, puis coller l'adresse.
+
+### Avant d'accepter
+
 N'acceptez la demande que si vous venez de la lancer vous-même. Un lien
-d'autorisation reçu de quelqu'un d'autre donnerait l'accès à son Claude.
+d'autorisation reçu de quelqu'un d'autre donnerait l'accès à son application.
+
+« Nom non vérifié » signale une application qui s'est enregistrée seule : elle a
+choisi son nom, et rien ne le prouve. Regardez alors où va la réponse. Une adresse
+`localhost` ou `127.0.0.1` est un programme de votre ordinateur ; un site doit être
+celui de l'application que vous connectez.
+
+### Limites
+
+- L'application doit prendre en charge OAuth 2.1 avec PKCE et le transport
+  « Streamable HTTP ». Une application qui n'accepte qu'une clé fixe ne peut pas se
+  connecter.
+- Une application exécutée dans une page web d'un autre site est refusée : le
+  protocole demande de vérifier l'origine des requêtes.
 
 ### Durée
 
-- L'accès se renouvelle seul tant que Claude s'en sert au moins une fois tous les
+- L'accès se renouvelle seul tant que l'application s'en sert au moins une fois tous les
   45 jours. Une tâche hebdomadaire continue donc sans reconnexion.
 - Au bout de 12 mois, il faut autoriser de nouveau. Une notification prévient
   avant l'échéance.
 
 ### Couper l'accès
 
-**Sécurité → Accès de Claude → Couper l'accès**, avec effet immédiat. Retirer le
+**Couper l'accès**, à l'un des deux endroits ci-dessus, avec effet immédiat. Un
+administrateur voit et coupe ceux de tous les comptes. Retirer le
 droit au compte, changer son mot de passe, révoquer ses sessions ou le supprimer
 coupe aussi ses accès. La présentation d'un jeton de renouvellement déjà utilisé
 coupe l'accès concerné et envoie une notification.
 
-## 6. Ce que Claude peut demander
+## 5. Ce qu'une application peut demander
 
 | Outil | Réponse |
 |---|---|
@@ -193,7 +189,7 @@ coupe l'accès concerné et envoie une notification.
 
 Exemple de consigne pour une veille hebdomadaire :
 
-> Avec le connecteur ServerSupervisor, relève les versions installées. Une version
+> Avec ServerSupervisor, relève les versions installées. Une version
 > nulle est inconnue : signale-la au lieu de conclure. Pour chaque faille, vérifie
 > la version avec `search_component` et cite la date du relevé. Liste à part les
 > machines qui ne sont pas « current ».
@@ -208,16 +204,17 @@ Exemple de consigne pour une veille hebdomadaire :
 - Un conteneur sans version lisible reste « inconnu ». Son tag n'est pas une
   version ; son digest identifie l'image exacte.
 
-## 7. Dépannage
+## 6. Dépannage
 
 | Symptôme | Cause probable |
 |---|---|
 | Le serveur ne démarre pas | `OAUTH_TOKEN_KEY` trop courte, ou `BASE_URL` sans HTTPS ou avec un chemin |
-| Claude ne trouve pas le serveur | `/.well-known/oauth-protected-resource/mcp` ne répond pas depuis internet, ou `BASE_URL` diffère de l'adresse saisie |
-| Le connecteur échoue par moments | Il manque une des deux plages d'Anthropic dans NPM ou CrowdSec |
-| « Votre compte n'a pas le droit d'autoriser Claude » | Colonne Claude de la page Utilisateurs |
-| « Demande indisponible » | La demande dure dix minutes : recommencer depuis Claude |
-| Une machine reste « jamais relevée » | Agent trop ancien, ou jeton révoqué dans Inventaire → Agents |
+| L'application ne trouve pas le serveur | `/.well-known/oauth-protected-resource/mcp` ne répond pas depuis internet, ou `BASE_URL` diffère de l'adresse saisie |
+| Claude en ligne échoue par moments | Il manque une des deux plages d'Anthropic dans NPM ou CrowdSec |
+| « Votre compte n'a pas le droit d'autoriser une application » | Colonne MCP de la page Utilisateurs |
+| « Demande indisponible » | La demande dure dix minutes : recommencer depuis l'application |
+| « this client is not registered » | L'enregistrement a été oublié : retirer le serveur de l'application, puis l'ajouter de nouveau |
+| « this client is not accepted » | `MCP_CLIENT_IDS` limite les applications acceptées |
 
 Pour vérifier la publication :
 

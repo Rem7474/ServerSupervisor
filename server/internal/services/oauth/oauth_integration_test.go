@@ -64,6 +64,8 @@ type bench struct {
 	notes  *notices
 	secret string
 	offset time.Duration
+	// fetched lists the client documents requested.
+	fetched []string
 }
 
 func newBench(t *testing.T) *bench {
@@ -75,6 +77,7 @@ func newBench(t *testing.T) *bench {
 	b.svc = NewService(db, cfg, authn.NewService(db, cfg), b.notes)
 	b.svc.now = func() time.Time { return time.Now().Add(b.offset) }
 	b.svc.clients.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		b.fetched = append(b.fetched, r.URL.String())
 		switch r.URL.String() {
 		case claude:
 			return answer(200, `{"client_id":"`+claude+`","client_name":"Claude","redirect_uris":["`+callback+`"],"grant_types":["authorization_code","refresh_token"],"token_endpoint_auth_method":"none"}`), nil
@@ -362,7 +365,6 @@ func TestOAuth_AuthorizeRefusals(t *testing.T) {
 		"plain PKCE":         {params("code_challenge_method", "plain"), "invalid_request"},
 		"PKCE, no method":    {params("code_challenge_method", ""), "invalid_request"},
 		"malformed PKCE":     {params("code_challenge", "short"), "invalid_request"},
-		"no resource":        {params("resource", ""), "invalid_target"},
 		"other resource":     {params("resource", "https://ss.example.org/api"), "invalid_target"},
 		"other scope":        {params("scope", "admin"), "invalid_"},
 		"implicit":           {params("response_type", "token"), "un"},
@@ -386,6 +388,7 @@ func TestOAuth_AuthorizeRefusals(t *testing.T) {
 		b.request(params("client_id", claudeCode, "redirect_uri", uri))
 	}
 	b.request(params("scope", ""))
+	b.request(params("resource", "")) // the only audience there is
 }
 
 func TestOAuth_Consent(t *testing.T) {

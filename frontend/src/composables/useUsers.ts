@@ -137,21 +137,21 @@ export function useUsers() {
     }
   }
 
-  async function toggleClaudeAccess(user: User): Promise<void> {
+  async function toggleMCPAccess(user: User): Promise<void> {
     const allowed = !user.can_authorize_mcp
     if (!allowed && !await dialog.confirm({
-      title: t('account.claudeRemoveTitle'),
-      message: t('account.claudeRemoveMessage', { username: user.username }),
+      title: t('account.mcpRemoveTitle'),
+      message: t('account.mcpRemoveMessage', { username: user.username }),
       variant: 'warning',
     })) return
     saving.value = true
     try {
-      await apiClient.setUserClaudeAccess(user.id, allowed)
+      await apiClient.setUserMCPAccess(user.id, allowed)
       actionSuccess.value = true
-      actionMessage.value = t(allowed ? 'account.claudeAllowedMessage' : 'account.claudeRemovedMessage', { username: user.username })
+      actionMessage.value = t(allowed ? 'account.mcpAllowedMessage' : 'account.mcpRemovedMessage', { username: user.username })
     } catch (e) {
       actionSuccess.value = false
-      actionMessage.value = getApiErrorMessage(e, t('account.claudeSaveError', { username: user.username }))
+      actionMessage.value = getApiErrorMessage(e, t('account.mcpSaveError', { username: user.username }))
     } finally {
       saving.value = false
       await fetchUsers()
@@ -203,7 +203,7 @@ export function useUsers() {
     fetchUsers,
     createUser,
     saveRole,
-    toggleClaudeAccess,
+    toggleMCPAccess,
     deleteUser,
   }
 }

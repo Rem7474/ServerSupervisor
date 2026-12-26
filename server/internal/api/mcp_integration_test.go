@@ -27,7 +27,7 @@ import (
 func accessToken(t *testing.T, db *database.DB, cfg *config.Config, user string, over map[string]any) string {
 	t.Helper()
 	g := map[string]any{
-		"scope": oauthsvc.ScopeRead, "resource": cfg.BaseURL + "/mcp", "client_id": cfg.MCPClientIDs[0],
+		"scope": oauthsvc.ScopeRead, "resource": cfg.BaseURL + "/mcp", "client_id": "https://client.example/mcp",
 		"token_expires": time.Now().Add(time.Minute), "revoked_at": nil,
 	}
 	for k, v := range over {
@@ -135,16 +135,15 @@ func TestMCP_EndToEnd(t *testing.T) {
 		token string
 		code  int
 	}{
-		"web session":       {viewerSession, 401},
-		"personal key":      {apiKey.Secret, 401},
-		"agent key":         {agentKey, 401},
-		"inventory token":   {inventoryToken, 401},
-		"altered":           {good[:len(good)-2] + "xx", 401},
-		"expired":           {accessToken(t, db, cfg, "remy", map[string]any{"token_expires": time.Now().Add(-time.Second)}), 401},
-		"revoked":           {accessToken(t, db, cfg, "remy", map[string]any{"revoked_at": time.Now()}), 401},
-		"other audience":    {accessToken(t, db, cfg, "remy", map[string]any{"resource": "https://ss.example.org/other"}), 401},
-		"client not listed": {accessToken(t, db, cfg, "remy", map[string]any{"client_id": "https://evil.example/c"}), 401},
-		"other scope":       {accessToken(t, db, cfg, "remy", map[string]any{"scope": "offline_access"}), 403},
+		"web session":     {viewerSession, 401},
+		"personal key":    {apiKey.Secret, 401},
+		"agent key":       {agentKey, 401},
+		"inventory token": {inventoryToken, 401},
+		"altered":         {good[:len(good)-2] + "xx", 401},
+		"expired":         {accessToken(t, db, cfg, "remy", map[string]any{"token_expires": time.Now().Add(-time.Second)}), 401},
+		"revoked":         {accessToken(t, db, cfg, "remy", map[string]any{"revoked_at": time.Now()}), 401},
+		"other audience":  {accessToken(t, db, cfg, "remy", map[string]any{"resource": "https://ss.example.org/other"}), 401},
+		"other scope":     {accessToken(t, db, cfg, "remy", map[string]any{"scope": "offline_access"}), 403},
 	} {
 		if code, body := call(tc.token, "list_hosts", `{}`); code != tc.code || strings.Contains(body, "web") {
 			t.Errorf("%s: %d %s, want %d", name, code, body, tc.code)

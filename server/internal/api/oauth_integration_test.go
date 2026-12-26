@@ -28,7 +28,6 @@ func oauthRouter(t *testing.T, enabled bool) (*gin.Engine, *database.DB, *config
 	cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.AgentRateLimitRPS, cfg.AgentRateLimitBurst = 1000, 1000, 1000, 1000
 	cfg.BaseURL = "https://ss.example.org"
 	cfg.MCPEnabled, cfg.OAuthTokenKey = enabled, strings.Repeat("k", 32)
-	cfg.MCPClientIDs = strings.Split(config.DefaultMCPClientIDs, ",")
 	disp := dispatch.New(db)
 	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
@@ -80,7 +79,7 @@ func TestOAuthMetadata(t *testing.T) {
 	if m["issuer"] != "https://ss.example.org" || m["authorization_endpoint"] != "https://ss.example.org/oauth/authorize" ||
 		m["token_endpoint"] != "https://ss.example.org/oauth/token" || m["client_id_metadata_document_supported"] != true ||
 		m["authorization_response_iss_parameter_supported"] != true || first("token_endpoint_auth_methods_supported") != "none" ||
-		first("code_challenge_methods_supported") != "S256" || m["registration_endpoint"] != nil {
+		first("code_challenge_methods_supported") != "S256" || m["registration_endpoint"] != "https://ss.example.org/oauth/register" {
 		t.Errorf("authorization server: %v", m)
 	}
 	// A client probing for something else must not receive the web page.
@@ -93,7 +92,7 @@ func TestOAuthMetadata(t *testing.T) {
 
 func TestOAuthDisabledByDefault(t *testing.T) {
 	r, db, cfg := oauthRouter(t, false)
-	for _, path := range []string{"/oauth/authorize", "/oauth/token", "/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"} {
+	for _, path := range []string{"/oauth/authorize", "/oauth/token", "/oauth/register", "/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"} {
 		if w := sendTo(r, http.MethodGet, path, nil, ""); w.Code != 404 {
 			t.Errorf("%s: %d, want 404", path, w.Code)
 		}
@@ -135,5 +134,34 @@ func TestOAuthEndpointsAreRateLimited(t *testing.T) {
 	}
 	if last != http.StatusTooManyRequests {
 		t.Errorf("40th request in a row: %d, want 429", last)
+	}
+}
+
+func TestOAuthRegistration(t *testing.T) {
+	r, db, cfg := oauthRouter(t, true)
+	post := func(h http.Handler) *httptest.ResponseRecorder {
+		return sendTo(h, http.MethodPost, "/oauth/register", map[string]string{"Content-Type": "application/json"}, `{"redirect_uris":["https://app.example/cb"]}`)
+	}
+	if w := post(r); w.Code != 201 || !strings.Contains(w.Body.String(), `"client_id":"ssc_`) {
+		t.Fatalf("registration: %d %s", w.Code, w.Body)
+	}
+	last := 0
+	for range 20 {
+		last = post(r).Code
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("20 registrations in a row: %d, want 429", last)
+	}
+
+	// With a list of accepted clients, registration does not exist.
+	cfg.MCPClientIDs = []string{"https://app.example/client"}
+	disp := dispatch.New(db)
+	closed, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	t.Cleanup(cleanup)
+	if w := post(closed); w.Code != 404 {
+		t.Errorf("registration with a list: %d, want 404", w.Code)
+	}
+	if w := sendTo(closed, http.MethodGet, "/.well-known/oauth-authorization-server", nil, ""); strings.Contains(w.Body.String(), "registration_endpoint") {
+		t.Errorf("metadata with a list: %s", w.Body)
 	}
 }

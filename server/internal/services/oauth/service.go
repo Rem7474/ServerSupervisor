@@ -1,4 +1,4 @@
-// Package oauth lets an account give Claude read access to the inventory. The
+// Package oauth lets an account give an MCP client read access. The
 // server is both the authorization server and the protected resource: the
 // protocol handling comes from zitadel/oidc, and this package supplies the
 // rules it leaves out (accepted clients, strict redirect and PKCE checks,
@@ -59,6 +59,8 @@ const (
 
 // Repository is the data-access port. *database.DB satisfies it structurally.
 type Repository interface {
+	CreateOAuthClient(ctx context.Context, c database.OAuthClient, maxUnused int) error
+	GetOAuthClient(ctx context.Context, id string) (*database.OAuthClient, error)
 	CreateOAuthAuthRequest(ctx context.Context, r database.OAuthAuthRequest) error
 	GetPendingOAuthAuthRequest(ctx context.Context, id string, now time.Time) (*database.OAuthAuthRequest, error)
 	DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, code *database.OAuthSecret, now time.Time) (bool, error)
@@ -202,7 +204,7 @@ func (s *Service) Request(ctx context.Context, username, id string) (*models.OAu
 	}
 	out := &models.OAuthConsentRequest{
 		ID: r.ID, ClientName: r.ClientName, ClientID: r.ClientID, RedirectHost: redirectHost(r.RedirectURI),
-		Loopback: isLoopbackURI(r.RedirectURI), Scope: r.Scope, ExpiresAt: r.ExpiresAt,
+		ClientHost: clientHost(r.ClientID), Loopback: isLocalApp(r.RedirectURI), Scope: r.Scope, ExpiresAt: r.ExpiresAt,
 		Allowed: user.CanAuthorizeMCP, MFA: s.factors.SecondFactors(ctx, user), HostNames: []string{},
 	}
 	ids, all, err := s.visibleHosts(ctx, user.Username, user.Role)
@@ -222,6 +224,15 @@ func (s *Service) Request(ctx context.Context, username, id string) (*models.OAu
 		}
 	}
 	return out, nil
+}
+
+// clientHost is the site that publishes a client's description, and so vouches
+// for its name. A client that registered itself has none.
+func clientHost(id string) string {
+	if strings.HasPrefix(id, registeredPrefix) {
+		return ""
+	}
+	return redirectHost(id)
 }
 
 // visibleHosts applies the web interface's rule: an admin, or an account
@@ -314,7 +325,7 @@ func (s *Service) answer(r *database.OAuthAuthRequest, response any) (string, er
 
 // --- Authorizations -------------------------------------------------------
 
-// Access describes the "Claude access" page. An admin sees every account's
+// Access describes the MCP accesses. An admin sees every account's
 // authorizations.
 func (s *Service) Access(ctx context.Context, username string, admin bool) (*models.OAuthAccess, error) {
 	user, err := s.account(ctx, username)

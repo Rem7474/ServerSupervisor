@@ -17,10 +17,10 @@
             data-test="consent-done"
           >
             <h1 class="h2">
-              {{ t('claudeAccess.returning') }}
+              {{ t('mcp.returning') }}
             </h1>
             <p class="text-secondary mb-0">
-              {{ t('claudeAccess.returningHint') }}
+              {{ t('mcp.returningHint') }}
             </p>
           </div>
           <div
@@ -28,7 +28,7 @@
             class="text-center"
           >
             <h1 class="h2">
-              {{ t('claudeAccess.requestUnavailable') }}
+              {{ t('mcp.requestUnavailable') }}
             </h1>
             <p
               class="text-secondary"
@@ -40,7 +40,7 @@
               to="/"
               class="btn"
             >
-              {{ t('claudeAccess.backHome') }}
+              {{ t('mcp.backHome') }}
             </router-link>
           </div>
           <template v-else>
@@ -49,10 +49,10 @@
                 <IconPlugConnected :size="32" />
               </span>
               <h1 class="h2 mb-1">
-                {{ t('claudeAccess.question', { client: request.client_name }) }}
+                {{ t('mcp.question', { client: request.client_name }) }}
               </h1>
               <p class="text-secondary mb-0">
-                {{ t('claudeAccess.signedInAs', { user: auth.username }) }}
+                {{ t('mcp.signedInAs', { user: auth.username }) }}
               </p>
             </div>
 
@@ -62,7 +62,7 @@
                   :size="20"
                   class="text-success flex-shrink-0"
                 />
-                <span>{{ t('claudeAccess.canRead') }}</span>
+                <span>{{ t('mcp.canRead') }}</span>
               </li>
               <li>
                 <IconServer
@@ -70,9 +70,9 @@
                   class="text-success flex-shrink-0"
                 />
                 <span data-test="consent-hosts">
-                  <template v-if="request.all_hosts">{{ t('claudeAccess.allHosts') }}</template>
-                  <template v-else-if="!request.host_names.length">{{ t('claudeAccess.noHosts') }}</template>
-                  <template v-else>{{ t('claudeAccess.someHosts', request.host_names.length) }}
+                  <template v-if="request.all_hosts">{{ t('mcp.allHosts') }}</template>
+                  <template v-else-if="!request.host_names.length">{{ t('mcp.noHosts') }}</template>
+                  <template v-else>{{ t('mcp.someHosts', request.host_names.length) }}
                     <span class="d-block small text-secondary text-break">{{ request.host_names.join(', ') }}</span>
                   </template>
                 </span>
@@ -82,23 +82,28 @@
                   :size="20"
                   class="text-secondary flex-shrink-0"
                 />
-                <span>{{ t('claudeAccess.cannotAct') }}</span>
+                <span>{{ t('mcp.cannotAct') }}</span>
               </li>
             </ul>
 
             <dl class="datagrid consent-details mb-4">
               <div class="datagrid-item">
                 <dt class="datagrid-title">
-                  {{ t('claudeAccess.client') }}
+                  {{ t('mcp.client') }}
                 </dt>
                 <dd class="datagrid-content text-break">
                   {{ request.client_name }}
+                  <span
+                    v-if="!request.client_host"
+                    class="badge bg-warning-lt text-warning ms-1"
+                    data-test="consent-unverified"
+                  >{{ t('mcp.selfDeclared') }}</span>
                   <span class="d-block small text-secondary">{{ request.client_id }}</span>
                 </dd>
               </div>
               <div class="datagrid-item">
                 <dt class="datagrid-title">
-                  {{ t('claudeAccess.returnsTo') }}
+                  {{ t('mcp.returnsTo') }}
                 </dt>
                 <dd
                   class="datagrid-content text-break"
@@ -109,7 +114,7 @@
               </div>
               <div class="datagrid-item">
                 <dt class="datagrid-title">
-                  {{ t('claudeAccess.right') }}
+                  {{ t('mcp.right') }}
                 </dt>
                 <dd class="datagrid-content">
                   <code>{{ request.scope }}</code>
@@ -119,10 +124,10 @@
 
             <div
               class="alert mb-4"
-              :class="request.loopback ? 'alert-warning' : 'alert-info'"
+              :class="request.client_host && !request.loopback ? 'alert-info' : 'alert-warning'"
               data-test="consent-warning"
             >
-              {{ request.loopback ? t('claudeAccess.loopbackWarning') : t('claudeAccess.originWarning') }}
+              {{ warning }}
             </div>
 
             <div
@@ -139,12 +144,12 @@
               role="alert"
               data-test="consent-blocked"
             >
-              {{ request.allowed ? t('claudeAccess.needsMfa') : t('claudeAccess.needsRight') }}
+              {{ request.allowed ? t('mcp.needsMfa') : t('mcp.needsRight') }}
               <router-link
                 v-if="request.allowed"
                 to="/account"
               >
-                {{ t('claudeAccess.openAccount') }}
+                {{ t('mcp.openAccount') }}
               </router-link>
             </div>
 
@@ -155,7 +160,7 @@
               <label
                 :for="`${uid}-code`"
                 class="form-label"
-              >{{ t('claudeAccess.codeLabel') }}</label>
+              >{{ t('mcp.codeLabel') }}</label>
               <input
                 :id="`${uid}-code`"
                 v-model="code"
@@ -175,7 +180,7 @@
                 :disabled="busy || !code.trim()"
                 data-test="consent-approve"
               >
-                {{ t('claudeAccess.approve') }}
+                {{ t('mcp.approve') }}
               </button>
             </form>
             <button
@@ -191,7 +196,7 @@
                 :size="16"
                 class="icon me-1"
               />
-              {{ t('claudeAccess.approveWithKey') }}
+              {{ t('mcp.approveWithKey') }}
             </button>
             <button
               type="button"
@@ -200,7 +205,7 @@
               data-test="consent-deny"
               @click="deny"
             >
-              {{ t('claudeAccess.deny') }}
+              {{ t('mcp.deny') }}
             </button>
           </template>
         </div>
@@ -210,13 +215,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, useId } from 'vue'
+import { computed, onMounted, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { IconEye, IconKey, IconLock, IconPlugConnected, IconServer } from '@tabler/icons-vue'
-import LoadingSkeleton from '../components/LoadingSkeleton.vue'
-import { useConsent } from '../composables/useConsent'
-import { useAuthStore } from '../stores/auth'
+import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import { useConsent } from '../lib/useConsent'
+import { useAuthStore } from '../../../stores/auth'
 
 const uid = useId()
 const { t } = useI18n()
@@ -227,6 +232,15 @@ const {
   request, loading, loadError, error, code, busy, done, canUseKey, canApprove,
   load, approveWithCode, approveWithKey, deny,
 } = useConsent(String(route.query.request ?? ''), (url) => window.location.assign(url))
+
+const warning = computed(() => {
+  const r = request.value
+  if (!r) return ''
+  if (r.loopback) return t('mcp.loopbackWarning', { host: r.redirect_host })
+  return r.client_host
+    ? t('mcp.originWarning', { host: r.client_host })
+    : t('mcp.unverifiedWarning', { client: r.client_name, host: r.redirect_host })
+})
 
 onMounted(() => void load())
 </script>

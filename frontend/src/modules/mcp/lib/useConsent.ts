@@ -1,13 +1,12 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../api'
-import { getApiErrorMessage, isApiAbort } from '../api/client'
-import type { OAuthProof } from '../api/claudeAccess'
-import type { OAuthConsentRequest } from '../types/generated'
-import { getWebAuthnAssertion, isWebAuthnSupported } from '../utils/webauthn'
-import { useAbortSignal } from './useAbortSignal'
+import { getApiErrorMessage, isApiAbort } from '../../../api/client'
+import { useAbortSignal } from '../../../composables/useAbortSignal'
+import type { OAuthConsentRequest } from '../../../types/generated'
+import { getWebAuthnAssertion, isWebAuthnSupported } from '../../../utils/webauthn'
+import { mcpApi, type OAuthProof } from '../api'
 
-/** The question asked when Claude requests access to the inventory. */
+/** The question asked when an MCP client requests access. */
 export function useConsent(requestId: string, leave: (url: string) => void) {
   const { t } = useI18n()
   const signal = useAbortSignal()
@@ -25,14 +24,14 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
 
   async function load(): Promise<void> {
     if (!requestId) {
-      loadError.value = t('claudeAccess.requestMissing')
+      loadError.value = t('mcp.requestMissing')
       loading.value = false
       return
     }
     try {
-      request.value = (await api.getConsentRequest(requestId, signal)).data
+      request.value = (await mcpApi.consentRequest(requestId, signal)).data
     } catch (e: unknown) {
-      if (!isApiAbort(e)) loadError.value = getApiErrorMessage(e, t('claudeAccess.requestError'))
+      if (!isApiAbort(e)) loadError.value = getApiErrorMessage(e, t('mcp.requestError'))
     } finally {
       loading.value = false
     }
@@ -48,20 +47,20 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
       leave(data.redirect_to)
     } catch (e: unknown) {
       code.value = ''
-      error.value = getApiErrorMessage(e, t('claudeAccess.answerError'))
+      error.value = getApiErrorMessage(e, t('mcp.answerError'))
     } finally {
       busy.value = false
     }
   }
 
-  const approve = (proof: OAuthProof) => answer(() => api.approveConsent(requestId, proof))
+  const approve = (proof: OAuthProof) => answer(() => mcpApi.approve(requestId, proof))
   const approveWithCode = () => approve({ code: code.value.trim() })
   const approveWithKey = () => answer(async () => {
-    const { data } = await api.beginConsentWebAuthn(requestId)
+    const { data } = await mcpApi.beginWebAuthn(requestId)
     const credential = await getWebAuthnAssertion(data.options)
-    return api.approveConsent(requestId, { session_token: data.session_token, credential })
+    return mcpApi.approve(requestId, { session_token: data.session_token, credential })
   })
-  const deny = () => answer(() => api.denyConsent(requestId))
+  const deny = () => answer(() => mcpApi.deny(requestId))
 
   return {
     request, loading, loadError, error, code, busy, done, canUseKey, hasFactor, canApprove,

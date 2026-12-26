@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  IconPlugConnected, IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
+  IconApps, IconLayoutDashboard, IconBell, IconTerminal2,
   IconServer, IconBrandDocker, IconRefresh, IconActivity,
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
   IconShield, IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
@@ -84,7 +84,6 @@ const navigationSections: NavSectionDef[] = [
       { key: 'firewall', to: '/security/firewall', icon: IconFlame },
       { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },
       { key: 'webThreats', to: '/security/threats', icon: IconShieldCheck, action: 'weblogs.read' },
-      { key: 'claudeAccess', to: '/claude-access', icon: IconPlugConnected },
     ],
   },
   {

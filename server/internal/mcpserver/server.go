@@ -1,4 +1,4 @@
-// Package mcpserver exposes the version inventory to Claude as a read-only MCP
+// Package mcpserver exposes the version inventory as a read-only MCP
 // server over Streamable HTTP. Every request carries an access token issued by
 // internal/services/oauth and is answered with what the account behind it may
 // see at that moment; nothing is kept between two requests.
@@ -80,8 +80,8 @@ func NewHandler(inv Inventory, auth Authenticator, clientIP func(*http.Request) 
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		// Claude calls from its servers and Claude Code from a terminal: neither
-		// sends an Origin. A browser on another site has no business here.
+		// Clients call from a server, a terminal or an application, without an
+		// Origin. The MCP transport requires refusing a page of another site.
 		if o := r.Header.Get("Origin"); o != "" && o != auth.Issuer() {
 			http.Error(w, "origin not allowed", http.StatusForbidden)
 			return

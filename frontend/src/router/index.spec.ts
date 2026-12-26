@@ -7,7 +7,7 @@ vi.mock('../views/SettingsView.vue', () => ({ default: { template: '<div />' } }
 vi.mock('../views/AuditLogsView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../views/AccountView.vue', () => ({ default: { template: '<div />' } }))
 
-vi.mock('../views/ConsentView.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../modules/mcp/views/ConsentView.vue', () => ({ default: { template: '<div />' } }))
 
 import router from './index'
 import { signIn } from '../shared/auth/testing'
@@ -35,6 +35,15 @@ describe('router navigation guards', () => {
     expect(router.currentRoute.value.fullPath).toBe(consent)
     await router.push({ path: '/login', query: { redirect: '//evil.example' } })
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it.each(['/connected-apps', '/claude-access'])('leads from %s to the accesses the account may see', async (path) => {
+    signIn('admin')
+    await router.push(path)
+    expect(router.currentRoute.value.fullPath).toBe('/settings?tab=integrations')
+    signIn('viewer')
+    await router.push(path)
+    expect(router.currentRoute.value.fullPath).toBe('/account?tab=api-keys')
   })
 
   it('says so, at the same address, when a page is not granted', async () => {

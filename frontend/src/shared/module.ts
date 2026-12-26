@@ -39,6 +39,12 @@ export interface ModuleSettingsSection extends Placed {
   component: Lazy<{ default: Component }>
 }
 
+/** A card of the account page, among those of its tab. Mounted when the tab is opened. */
+export interface ModuleAccountSection extends Placed {
+  tab: 'apiKeys'
+  component: Lazy<{ default: Component }>
+}
+
 export interface SearchItem {
   /** Unique within the module. */
   key: string
@@ -65,6 +71,7 @@ export interface ModuleManifest {
   nav?: ModuleNavItem[]
   hostTabs?: ModuleHostTab[]
   settingsSections?: ModuleSettingsSection[]
+  accountSections?: ModuleAccountSection[]
   search?: ModuleSearch
 }
 
