@@ -11,6 +11,7 @@ import (
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/events"
+	"github.com/serversupervisor/server/internal/logging"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/nutclient"
 )
@@ -158,7 +159,7 @@ func (s *Service) audited(ctx context.Context, actor Actor, action, details stri
 func (s *Service) recordAction(ctx context.Context, upsID, kind, detail string, actor Actor) {
 	e := models.UPSEvent{Type: kind, OccurredAt: s.now(), Username: actor.Username, Detail: detail}
 	if err := s.repo.AddUPSEvent(context.WithoutCancel(ctx), upsID, e); err != nil {
-		slog.ErrorContext(ctx, "ups: event not stored", slog.String("ups_id", upsID), slog.Any("err", err))
+		slog.ErrorContext(ctx, "ups: event not stored", slog.String("ups_id", logging.Sanitize(upsID)), slog.Any("err", err))
 		return
 	}
 	s.bus.Publish(events.TopicUPS)

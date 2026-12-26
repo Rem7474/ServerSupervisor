@@ -483,7 +483,7 @@ func (s *Service) poll(ctx context.Context, id string, wait bool) {
 	s.mu.Unlock()
 
 	fail := func(what string, err error) {
-		slog.ErrorContext(ctx, "ups: "+what, slog.String("connection_id", id), slog.Any("err", err))
+		slog.ErrorContext(ctx, "ups: "+what, slog.String("connection_id", logging.Sanitize(id)), slog.Any("err", err))
 	}
 	// Read again under the lock: the connection may have changed or gone.
 	conn, err := s.repo.GetUPSConnection(ctx, id)
