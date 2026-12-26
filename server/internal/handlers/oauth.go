@@ -35,7 +35,7 @@ func oauthActor(c *gin.Context) oauthsvc.Actor {
 	return oauthsvc.Actor{Username: c.GetString("username"), IP: c.ClientIP(), UserAgent: c.Request.UserAgent()}
 }
 
-// Access lists the authorizations given to Claude: the caller's own, or every
+// Access lists the authorizations given to MCP clients: the caller's own, or every
 // account's for an admin.
 func (h *OAuthHandler) Access(c *gin.Context) {
 	if !h.enabled {

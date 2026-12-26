@@ -4,7 +4,8 @@
 - [Proxmox](Proxmox.md)
 - [NPM](NPM.md)
 - [UPS](UPS.md)
-- [Inventory-and-Claude](Inventory-and-Claude.md)
+- [Inventory](Inventory.md)
+- [MCP](MCP.md)
 - [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md)
 
 **Automatisation**

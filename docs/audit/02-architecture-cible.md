@@ -63,7 +63,7 @@ flowchart LR
 | **Automatisation** | Tâches `/scheduled-tasks`, Runbooks `/runbooks`, Webhooks Git `/git-webhooks`, Commandes exécutées `/commands` (nouvelle) |
 | **Administration** | Paramètres `/settings`, Utilisateurs `/users`, Journal `/audit?tab=…` |
 
-Le menu du compte contient Mon compte (`/account`) et Accès de Claude (`/claude-access`), qui est un réglage personnel.
+Le menu du compte contient Mon compte (`/account`).
 
 Un lecteur voit 10 entrées, sans Administration. Une section dont tous les onglets sont interdits disparaît.
 
@@ -129,8 +129,8 @@ Un lecteur voit 10 entrées, sans Administration. Une section dont tous les ongl
 | `/users` | `users` | Administration | Admin | Conservée |
 | `/settings` | `settings` | Administration | Admin | Général, Notifications, Rétention, Avancé, Maintenance. Les modules fournissent Intégrations (Proxmox, NPM, registres), Groupes d'hôtes, Logs et Menaces |
 | `/account` | `account` | menu du compte | Tous | Profil, Commandes, Connexions, Clés API. Commandes est masqué pour un lecteur : le serveur le refuse (`handlers/audit.go:147`) |
-| `/claude-access` | `claude-access` | menu du compte | Tous | Conservée |
-| `/oauth/consent` | `claude-access` | hors menu | Tous | Conservée |
+| `/claude-access` | `mcp` | Paramètres › Intégrations, ou Mon compte › API et MCP | Tous | Redirigée |
+| `/oauth/consent` | `mcp` | hors menu | Tous | Conservée |
 | autre adresse | coquille | | — | Page « introuvable » avec un lien de retour (P23) |
 
 « Tous » : tout compte connecté, dans la limite de ses hôtes. Les actions suivent `can()` (3.3).
@@ -300,7 +300,7 @@ flowchart TB
 | `alerts` | `components/alerts`, `api/alerts`, `maintenance` |
 | `tasks`, `runbooks`, `git-webhooks` | Vues, `HostTasksTab`, `DispatchStepEditor`, `api/tasks`, `runbooks`, `webhooks` |
 | `activity` | AuditLogsView, `AuditSecurityPanel`, chronologie d'hôte, `api/audit` |
-| `users`, `settings`, `account`, `auth`, `claude-access` | Vues, `components/settings`, `components/account`, `api/users`, `settings`, `config`, `apiKeys`, `auth`, `claudeAccess` |
+| `users`, `settings`, `account`, `auth` | Vues, `components/settings`, `components/account`, `api/users`, `settings`, `config`, `apiKeys`, `auth` |
 | `shared` | `components/common`, composants génériques de la racine, `api/client`, `useWebSocket`, `useCommandStream`, `CommandLogPanel` sans ses affichages métier, `api/notifications` et `api/dashboard`, formats |
 | `app` | `App.vue`, routeur, menu, `CommandPalette`, `NotificationBell` |
 

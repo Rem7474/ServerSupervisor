@@ -25,6 +25,9 @@ vi.mock('./manifests', () => {
         { tab: 'integrations', order: 15, component: async () => ({ default: defineComponent({ render: () => h('p', 'trial card') }) }) },
         { tab: 'integrations', order: 16, action: 'users.manage', component: async () => ({ default: defineComponent({ render: () => h('p', 'reserved card') }) }) },
       ],
+      accountSections: [
+        { tab: 'apiKeys', order: 20, component: async () => ({ default: defineComponent({ render: () => h('p', 'trial account card') }) }) },
+      ],
       search: { label: 'Trial results', items: async () => [{ key: 'a', label: 'Alpha', sublabel: '', icon, to: '/trial/a', keywords: ['needle'] }] },
     })],
   }
@@ -37,6 +40,7 @@ import { visibleNavSections } from '../config/navigation'
 import { useCommandPalette, paletteGroupLabel } from '../composables/useCommandPalette'
 import { useHostTabs } from '../composables/useHostTabs'
 import router from '../router'
+import AccountView from '../views/AccountView.vue'
 import SettingsView from '../views/SettingsView.vue'
 import { moduleHostTabs } from './registry'
 
@@ -89,6 +93,15 @@ it('places its card in the settings while its tab is open, for the accounts it i
   await flushPromises()
   expect(w.text()).toMatch(/own card\s*trial card\s*own card\s*own card/)
   expect(w.text()).not.toContain('reserved card')
+})
+
+it('places its card in the account page, after the API keys', async () => {
+  await router.push('/trial/7')
+  const w = mount(AccountView, { global: { plugins: [router], stubs: { AccountApiKeysPanel: { template: '<p>keys card</p>' }, AccountSecurityPanel: true } } })
+  expect(w.text()).not.toContain('trial account card')
+  await w.findAll('.nav-link').slice(-1)[0]!.trigger('click')
+  await flushPromises()
+  expect(w.text()).toMatch(/keys card\s*trial account card/)
 })
 
 it('finds its items under its own heading', async () => {

@@ -212,20 +212,6 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/ProxmoxGuestView.vue'),
     meta: { requiresAuth: true },
   },
-  {
-    path: '/claude-access',
-    name: 'ClaudeAccess',
-    component: () => import('../views/ClaudeAccessView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
-    // Opened by Claude, in a browser window of its own: no menus around the
-    // question.
-    path: '/oauth/consent',
-    name: 'OAuthConsent',
-    component: () => import('../views/ConsentView.vue'),
-    meta: { requiresAuth: true, standalone: true },
-  },
   { path: '/:pathMatch(.*)*', redirect: '/' },
   // Reached by name from the guard only, so that the address stays the one the
   // user asked for.

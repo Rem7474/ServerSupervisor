@@ -13,7 +13,7 @@ type OAuthMaintainer interface {
 	Maintain(ctx context.Context) error
 }
 
-// NewOAuthMaintenanceJob runs the maintenance of Claude's accesses, hourly.
+// NewOAuthMaintenanceJob runs the maintenance of the MCP accesses, hourly.
 func NewOAuthMaintenanceJob(m OAuthMaintainer) Job {
 	return Job{
 		Name: "oauth-maintenance",

@@ -2226,12 +2226,17 @@ export interface NPMProxyHostPreview {
 
 /**
  * OAuthConsentRequest is what the consent page shows before an account lets a
- * client read the inventory.
+ * client read it.
  */
 export interface OAuthConsentRequest {
   id: string;
   client_name: string;
   client_id: string;
+  /**
+   * ClientHost is the site that publishes the client's description; empty when
+   * the client registered itself, in which case nothing backs its name.
+   */
+  client_host: string;
   redirect_host: string;
   /**
    * Loopback is true when the answer goes to a program on the user's own
@@ -2272,7 +2277,7 @@ export interface OAuthGrant {
   idle_expires_at: string;
 }
 /**
- * OAuthAccess is the state of the "Claude access" page.
+ * OAuthAccess lists the authorizations and says how to add one.
  */
 export interface OAuthAccess {
   enabled: boolean;
@@ -3801,7 +3806,7 @@ export interface User {
   mfa_enabled: boolean;
   must_change_password: boolean;
   /**
-   * CanAuthorizeMCP is the right to let Claude read the inventory.
+   * CanAuthorizeMCP is the right to authorize an MCP client.
    */
   can_authorize_mcp: boolean;
   created_at: string;

@@ -395,12 +395,12 @@
       "description": "Lines per second accepted continuously per host; the server answers 429 beyond it and the agent retries. ENV-only."
     },
     "MCP_ENABLED": {
-      "label": "Claude access to the inventory",
+      "label": "MCP server",
       "description": "Turns on /mcp and the authorization flow. Requires OAUTH_TOKEN_KEY and an https BASE_URL. ENV-only."
     },
     "OAUTH_TOKEN_KEY": {
       "label": "Access token key",
-      "description": "Key (32 characters or more) for the hashes of the codes and tokens given to Claude. ENV-only."
+      "description": "Key (32 characters or more) for the hashes of the codes and tokens given to MCP clients. ENV-only."
     },
     "OAUTH_TOKEN_KEY_PREVIOUS": {
       "label": "Previous access token key",

@@ -110,10 +110,10 @@ var AllParams = []ConfigParamDef{
 	defParam("VICTORIALOGS_URL", "victorialogs_url", "logging", TypeString, "http://victorialogs:9428", "URL de VictoriaLogs", "Adresse interne de VictoriaLogs, jamais exposée aux navigateurs ni aux agents. Modifiable uniquement via ENV.", false, false, true, validateURL),
 	defParam("LOGS_MAX_BATCH_BYTES", "logs_max_batch_bytes", "logging", TypeInt, "5242880", "Taille maximale d'un lot de logs", "Octets décompressés acceptés par envoi d'agent ; au-delà le serveur répond 413. Modifiable uniquement via ENV.", false, false, true, nil),
 	defParam("LOGS_HOST_RATE", "logs_host_rate", "logging", TypeInt, "500", "Débit de logs par hôte", "Lignes par seconde acceptées en continu par hôte ; au-delà le serveur répond 429 et l'agent réessaie. Modifiable uniquement via ENV.", false, false, true, nil),
-	boolParam("MCP_ENABLED", "mcp_enabled", "server", "false", "Accès de Claude à l'inventaire", "Active /mcp et le parcours d'autorisation. Exige OAUTH_TOKEN_KEY et une BASE_URL en HTTPS. Modifiable uniquement via ENV.", true, false),
-	readOnlyParam("OAUTH_TOKEN_KEY", "oauth_token_key", "server", "", "Clé des jetons d'accès", "Clé (32 caractères au moins) des empreintes de codes et de jetons donnés à Claude. Modifiable uniquement via ENV.", true, true),
+	boolParam("MCP_ENABLED", "mcp_enabled", "server", "false", "Serveur MCP", "Active /mcp et le parcours d'autorisation. Exige OAUTH_TOKEN_KEY et une BASE_URL en HTTPS. Modifiable uniquement via ENV.", true, false),
+	readOnlyParam("OAUTH_TOKEN_KEY", "oauth_token_key", "server", "", "Clé des jetons d'accès", "Clé (32 caractères au moins) des empreintes de codes et de jetons donnés aux clients MCP. Modifiable uniquement via ENV.", true, true),
 	readOnlyParam("OAUTH_TOKEN_KEY_PREVIOUS", "oauth_token_key_previous", "server", "", "Clé précédente des jetons d'accès", "Clé encore acceptée pendant un remplacement de OAUTH_TOKEN_KEY. Modifiable uniquement via ENV.", true, true),
-	readOnlyParam("MCP_CLIENT_IDS", "mcp_client_ids", "server", DefaultMCPClientIDs, "Clients acceptés", "Adresses des documents décrivant les seuls clients autorisables, séparées par des virgules. Modifiable uniquement via ENV.", true, false),
+	readOnlyParam("MCP_CLIENT_IDS", "mcp_client_ids", "server", "", "Clients MCP acceptés", "Adresses des documents décrivant les seuls clients autorisables, séparées par des virgules. Vide : tout client peut demander un accès. Modifiable uniquement via ENV.", true, false),
 	strParam("TZ", "tz", "server", "UTC", "Fuseau horaire (Timezone)", "Fuseau horaire utilisé pour les plannings cron et l'affichage des dates.", false, true),
 
 	// ==================== Logging ====================

@@ -30,8 +30,7 @@
         "exposure": "Network exposure",
         "firewall": "Proxmox firewall",
         "netpolicy": "Network policy",
-        "webThreats": "Web threats",
-        "claudeAccess": "Claude access"
+        "webThreats": "Web threats"
       }
     },
     "network": {
