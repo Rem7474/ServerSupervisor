@@ -4,7 +4,7 @@ import {
   IconServer, IconBrandDocker, IconRefresh, IconActivity,
   IconRobot, IconClock, IconPlayerPlay, IconGitBranch,
   IconShield, IconShieldLock, IconShieldCheck, IconRadar, IconFlame, IconChartLine, IconFileText,
-  IconStack2, IconServer2, IconTopologyStar3, IconBox,
+  IconStack2, IconServer2, IconBox,
   IconAdjustments, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
 import type { Action } from '../shared/auth'
@@ -91,7 +91,6 @@ const navigationSections: NavSectionDef[] = [
     key: 'network',
     icon: IconStack2,
     items: [
-      { key: 'topology', to: '/network', icon: IconTopologyStar3 },
       { key: 'npm', to: '/npm', icon: IconBox },
     ],
   },

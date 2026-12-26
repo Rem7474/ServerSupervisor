@@ -37,7 +37,6 @@
     "network": {
       "label": "Réseau",
       "items": {
-        "topology": "Topologie",
         "npm": "NPM"
       }
     },

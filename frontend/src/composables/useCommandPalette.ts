@@ -478,7 +478,7 @@ export function useCommandPalette() {
           ? `/hosts/${n.matched_id}`
           : n.matched_type === 'proxmox_guest'
             ? `/proxmox/guests/${n.matched_id}`
-            : '/network'
+            : '/network?tab=domains'
         return {
           key: `domain:${n.proxy_host_id}`,
           label: (n.domain_names || []).join(', ') || n.forward_host,

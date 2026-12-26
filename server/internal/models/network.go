@@ -29,20 +29,23 @@ type NetworkContainer struct {
 }
 
 type NetworkHost struct {
-	ID             string    `json:"id"`
-	Name           string    `json:"name"`
-	Hostname       string    `json:"hostname"`
-	IPAddress      string    `json:"ip_address"`
-	Status         string    `json:"status"`
-	NetworkRxBytes uint64    `json:"network_rx_bytes"`
-	NetworkTxBytes uint64    `json:"network_tx_bytes"`
-	LastSeen       time.Time `json:"last_seen"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Hostname       string `json:"hostname"`
+	IPAddress      string `json:"ip_address"`
+	Status         string `json:"status"`
+	NetworkRxBytes uint64 `json:"network_rx_bytes"`
+	NetworkTxBytes uint64 `json:"network_tx_bytes"`
+	// NetworkMeasuredAt dates the two counters above; absent when the host has
+	// sent no recent measure, in which case they mean nothing.
+	NetworkMeasuredAt *time.Time `json:"network_measured_at,omitempty"`
+	LastSeen          time.Time  `json:"last_seen"`
 }
 
 type NetworkSnapshot struct {
 	Hosts      []NetworkHost      `json:"hosts"`
 	Containers []NetworkContainer `json:"containers"`
-	UpdatedAt  time.Time          `json:"updated_at"`
+	UpdatedAt  time.Time          `json:"updated_at"` // latest contact with one of the hosts
 }
 
 // ========== Network Topology (Persistent Configuration) ==========
@@ -60,7 +63,7 @@ type NetworkTopologyConfig struct {
 	AutheliaIP     string    `json:"authelia_ip" db:"authelia_ip"`
 	InternetLabel  string    `json:"internet_label" db:"internet_label"`
 	InternetIP     string    `json:"internet_ip" db:"internet_ip"`
-	NodePositions  string    `json:"node_positions"   db:"node_positions"`   // JSON {nodeId: {x, y}}
+	NodePositions  string    `json:"node_positions"   db:"node_positions"` // JSON {nodeId: {x, y}}
 	RootHostID     string    `json:"root_host_id"      db:"root_host_id"`
 	AutheliaHostID string    `json:"authelia_host_id"  db:"authelia_host_id"`
 	RootPortID     string    `json:"root_port_id"      db:"root_port_id"`     // e.g. "80-tcp"
@@ -96,10 +99,12 @@ type NetworkProxmoxGuestIP struct {
 // NetworkNPMEntry is an Nginx Proxy Manager proxy host entry, correlated by
 // IP with a ServerSupervisor Host or a Proxmox guest when possible.
 type NetworkNPMEntry struct {
-	ProxyHostID int      `json:"proxy_host_id"`
+	ID          string   `json:"id"`
+	ProxyHostID int      `json:"proxy_host_id"` // number given by the NPM instance: unique within it only
 	DomainNames []string `json:"domain_names"`
 	ForwardHost string   `json:"forward_host"`
 	ForwardPort int      `json:"forward_port"`
+	Enabled     bool     `json:"enabled"`
 	MatchedType string   `json:"matched_type,omitempty"` // "host" | "proxmox_guest"
 	MatchedID   string   `json:"matched_id,omitempty"`
 	MatchedName string   `json:"matched_name,omitempty"`

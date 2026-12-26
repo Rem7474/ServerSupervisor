@@ -16,16 +16,16 @@ import (
 func seedDocker(ctx context.Context, db *database.DB) error {
 	byHost := map[string][]models.DockerContainer{
 		"demo-web-01": {
-			container(anchor, "demo-web-01-nginx", "demo-web-01", "nginx", "1.27-alpine", "running", "Up 3 hours", "80/tcp, 443/tcp"),
-			container(anchor, "demo-web-01-frontend", "demo-web-01", "ghcr.io/acme/frontend", "v2.4.1", "running", "Up 3 hours", "3000/tcp"),
+			container(anchor, "demo-web-01-nginx", "demo-web-01", "nginx", "1.27-alpine", "running", "Up 3 hours", "0.0.0.0:443->443/tcp, 0.0.0.0:80->80/tcp, :::443->443/tcp, :::80->80/tcp"),
+			container(anchor, "demo-web-01-frontend", "demo-web-01", "ghcr.io/acme/frontend", "v2.4.1", "running", "Up 3 hours", "0.0.0.0:3000->3000/tcp"),
 		},
 		"demo-db-01": {
-			container(anchor, "demo-db-01-postgres", "demo-db-01", "postgres", "16-alpine", "running", "Up 5 days", "5432/tcp"),
+			container(anchor, "demo-db-01-postgres", "demo-db-01", "postgres", "16-alpine", "running", "Up 5 days", "127.0.0.1:5432->5432/tcp"),
 			// The "unhealthy container" edge case — real Docker CLI status format.
 			container(anchor, "demo-db-01-redis", "demo-db-01", "redis", "7-alpine", "running", "Up 3 hours (unhealthy)", "6379/tcp"),
 		},
 		"demo-app-02": {
-			container(anchor, "demo-app-02-api", "demo-app-02", "ghcr.io/acme/api-backend", "v1.12.0", "running", "Up 45 minutes", "8000/tcp"),
+			container(anchor, "demo-app-02-api", "demo-app-02", "ghcr.io/acme/api-backend", "v1.12.0", "running", "Up 45 minutes", "0.0.0.0:8000->8000/tcp"),
 			container(anchor, "demo-app-02-worker", "demo-app-02", "ghcr.io/acme/worker-queue", "v1.12.0", "restarting", "Restarting (1) 12 seconds ago", ""),
 		},
 		"demo-worker-01": {

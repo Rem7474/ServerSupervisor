@@ -133,10 +133,12 @@ func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetw
 	npmEntries := make([]models.NetworkNPMEntry, 0, len(npmProxyHosts))
 	for _, p := range npmProxyHosts {
 		entry := models.NetworkNPMEntry{
+			ID:          p.ID,
 			ProxyHostID: p.NPMID,
 			DomainNames: p.DomainNames,
 			ForwardHost: p.ForwardHost,
 			ForwardPort: p.ForwardPort,
+			Enabled:     p.NPMEnabled,
 		}
 		if h, ok := ipToHost[p.ForwardHost]; ok {
 			entry.MatchedType = "host"

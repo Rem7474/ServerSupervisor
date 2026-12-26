@@ -1,0 +1,212 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { setLocale } from '../../../i18n'
+import { signIn } from '../../../shared/auth/testing'
+import { useConfirmDialog } from '../../../composables/useConfirmDialog'
+import type { NetworkTopologyConfig, WSNetworkSnapshot } from '../../../types/generated'
+import { defaultPortSetting } from '../lib/config'
+import { bind, container, guest, host, onHost, proxyHost, storedConfig } from '../lib/fixtures'
+
+const api = vi.hoisted(() => ({ getSnapshot: vi.fn(), getConfig: vi.fn(), saveConfig: vi.fn() }))
+const network = vi.hoisted(() => ({ getIPInventory: vi.fn() }))
+const socket = vi.hoisted(() => ({ push: (_: unknown) => {} }))
+vi.mock('../api', () => ({ topologyApi: api }))
+vi.mock('../../../api/network', () => ({ networkApi: network }))
+vi.mock('../../../composables/useWebSocket', async () => {
+  const { ref } = await import('vue')
+  return { useWebSocket: (_path: string, onMessage: (p: unknown) => void) => {
+    socket.push = onMessage
+    return { wsStatus: ref('connected'), wsError: ref(''), retryCount: ref(0), dataStaleAlert: ref(false), reconnect: vi.fn() }
+  } }
+})
+import TopologyView from './TopologyView.vue'
+
+const hosts = [host('web'), host('db', { status: 'offline' })]
+const containers = [container('web', 'shop', [bind(8080), bind(9000)]), container('db', 'pg', [bind(5432)])]
+const push = (o: Partial<WSNetworkSnapshot>) => { socket.push({ type: 'network', hosts, containers, updated_at: '', ...o }) }
+
+let wrapper: VueWrapper
+async function open(url = '/network', role = 'admin') {
+  setActivePinia(createPinia())
+  signIn(role)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/network', component: TopologyView }, { path: '/:rest(.*)', component: { template: '<div />' } }],
+  })
+  await router.push(url)
+  wrapper = mount(RouterView, { global: { plugins: [router] }, attachTo: document.body })
+  await flushPromises()
+  return { w: wrapper, router }
+}
+const drawing = (w: VueWrapper) => w.find('[data-test="canvas"]').html()
+
+beforeEach(() => {
+  wrapper?.unmount()
+  setLocale('fr')
+  vi.clearAllMocks()
+  api.getSnapshot.mockResolvedValue({ data: { hosts, containers, updated_at: '' } })
+  api.getConfig.mockResolvedValue({ data: storedConfig() })
+  api.saveConfig.mockImplementation(async (c: NetworkTopologyConfig) => ({ data: { success: true, updated_at: `${c.updated_at}+1` } }))
+  network.getIPInventory.mockResolvedValue({ data: {
+    proxmox_guests: [guest('wiki')], npm_hosts: [proxyHost('shop.test', '10.0.0.3', 8080, onHost('web')), proxyHost('lost.test', '10.1.1.1', 80)],
+  } })
+})
+
+describe('graph', () => {
+  it('draws the machines the proxy leads to and lists the others below', async () => {
+    const { w } = await open()
+    expect(w.find('[data-test="node-web"]').text()).toContain('shop.test')
+    expect(w.findAll('[data-route]')).toHaveLength(1)
+    expect(w.find('[data-test="other-db"]').exists()).toBe(true)
+    expect(w.find('[data-test="other-wiki"]').exists()).toBe(true)
+    expect(w.text()).toContain('1 domaine mène à une machine inconnue')
+  })
+  it('does not move, nor lose the selection, when only the traffic changes', async () => {
+    const { w, router } = await open('/network?node=host:web')
+    const before = drawing(w)
+    for (const [i, rx] of [100, 5000].entries()) {
+      push({ hosts: hosts.map((h) => ({ ...h, network_rx_bytes: rx, network_measured_at: new Date(1e12 + i * 1e4).toISOString() })).reverse() })
+      await flushPromises()
+    }
+    expect(drawing(w)).toBe(before)
+    expect(router.currentRoute.value.query.node).toBe('host:web')
+    expect(w.find('[data-test="drawer"]').text()).toContain('490 o/s')
+  })
+  it('shows the ports that have no route on demand', async () => {
+    const { w } = await open()
+    const node = w.find('[data-test="node-web"]')
+    expect(node.text()).not.toContain(':9000')
+    await node.find('.topology-footer').trigger('click')
+    expect(node.text()).toContain(':9000')
+  })
+  it('opens the details of a machine and closes them with Escape, giving the focus back', async () => {
+    const { w, router } = await open()
+    const button = w.find<HTMLButtonElement>('[data-test="node-web"] .topology-node-header')
+    button.element.focus()
+    await button.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.node).toBe('host:web')
+    expect(w.find('[data-test="drawer"]').text()).toContain('shop:latest')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(w.find('[data-test="drawer"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(button.element)
+  })
+  it('says that the map is incomplete when the proxy could not be read', async () => {
+    network.getIPInventory.mockRejectedValue(new Error('x'))
+    const { w } = await open()
+    expect(w.find('[role="alert"]').text()).toContain('la carte est incomplète')
+    expect(w.find('[data-test="other-web"]').exists()).toBe(true)
+    // Unread is neither zero nor "no route".
+    expect(w.find('[data-test="stats"]').text()).toContain('Domaines publiés–')
+    expect(w.text()).not.toContain('Aucun accès connu')
+  })
+  it('does not say there is no route while the proxy is still being read', async () => {
+    network.getIPInventory.mockReturnValue(new Promise(() => {}))
+    const { w } = await open()
+    expect(w.text()).toContain('Lecture des domaines du proxy')
+    expect(w.text()).not.toContain('Aucun accès connu')
+  })
+})
+
+describe('other tabs', () => {
+  it('keeps tab, search and filter in the address', async () => {
+    const { w } = await open('/network?tab=cards&show=down')
+    expect(w.findAll('article').map((a) => a.attributes('data-test'))).toEqual(['card-db'])
+    await w.find('input[type="search"]').setValue('web')
+    expect(w.findAll('article')).toHaveLength(0)
+  })
+  it('puts first the domains that lead nowhere known', async () => {
+    const { w } = await open('/network?tab=domains')
+    const rows = w.findAll('.list-group-item')
+    expect(rows.map((r) => r.attributes('data-test'))).toEqual(['domain-lost.test', 'domain-shop.test'])
+    expect(rows[0]!.text()).toContain('Machine inconnue')
+  })
+})
+
+describe('configuration', () => {
+  const label = () => wrapper.find<HTMLInputElement>('[data-test="proxy-label"]')
+  const save = async () => { await wrapper.find('[data-test="save"]').trigger('click'); await flushPromises() }
+  const conflict = { response: { status: 409, data: { error: 'x', i18nKey: 'TOPOLOGY_CHANGED' } } }
+
+  it('writes nothing before "Save", then sends the version it read', async () => {
+    const { w } = await open('/network?tab=config')
+    push({ config: storedConfig() })
+    await flushPromises()
+    expect(w.find('[data-test="save-bar"]').exists()).toBe(false)
+    await label().setValue('Traefik')
+    expect(api.saveConfig).not.toHaveBeenCalled()
+    await save()
+    expect(api.saveConfig).toHaveBeenCalledExactlyOnceWith(storedConfig({ root_label: 'Traefik' }))
+    expect(w.find('[data-test="save-bar"]').text()).toContain('Configuration enregistrée')
+    // The next save starts from the version just written.
+    await label().setValue('Caddy')
+    await save()
+    expect(api.saveConfig.mock.lastCall![0].updated_at).toBe(`${storedConfig().updated_at}+1`)
+  })
+  it('keeps the draft when somebody else saved, and offers their version', async () => {
+    const { w } = await open('/network?tab=config')
+    await label().setValue('Mine')
+    const theirs = storedConfig({ root_label: 'Theirs', updated_at: 'later' })
+    api.getConfig.mockResolvedValue({ data: theirs })
+    push({ config: theirs })
+    await flushPromises()
+    expect(label().element.value).toBe('Mine')
+    api.saveConfig.mockRejectedValue(conflict)
+    await save()
+    expect(api.saveConfig.mock.lastCall![0].updated_at).toBe(storedConfig().updated_at)
+    expect(w.find('[data-test="save"]').exists()).toBe(false)
+    await w.find('[data-test="save-bar"] button').trigger('click')
+    await flushPromises()
+    expect(label().element.value).toBe('Theirs')
+    expect(w.find('[data-test="save-bar"]').exists()).toBe(false)
+  })
+  it('sets one port through its dialog', async () => {
+    const { w } = await open('/network?tab=config')
+    await w.find('[data-test="config-host"]').setValue('web')
+    await w.find('[data-test="config-port-9000"] button').trigger('click')
+    const dialog = document.querySelector('[data-test="route-dialog"]')!
+    const name = dialog.querySelector<HTMLInputElement>('input[type="text"]')!
+    name.value = 'Console'
+    name.dispatchEvent(new Event('input'))
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    await save()
+    expect(JSON.parse(api.saveConfig.mock.lastCall![0].host_overrides)).toEqual([{ hostId: 'web', ports: { 9000: { ...defaultPortSetting(), name: 'Console' } } }])
+  })
+  it('refuses a manual service without a name or a port', async () => {
+    const { w } = await open('/network?tab=config')
+    await w.findAll('button').find((b) => b.text() === 'Ajouter un service')!.trigger('click')
+    const dialog = document.querySelector('[data-test="route-dialog"]')!
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(dialog.querySelectorAll('.is-invalid')).toHaveLength(2)
+    expect(w.find('[data-test="save-bar"]').exists()).toBe(false)
+  })
+  it('cannot be edited when it could not be read', async () => {
+    api.getConfig.mockRejectedValue(new Error('x'))
+    const { w } = await open('/network?tab=config')
+    expect(w.find('[data-test="map-config"] fieldset').attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain("La configuration enregistrée n'a pas pu être lue")
+    expect(w.find('[data-test="stats"]').text()).toContain('Accès Internet sans proxy–')
+  })
+  it('is read-only for an account that cannot change the map', async () => {
+    const { w } = await open('/network?tab=config', 'viewer')
+    expect(w.findAll('[data-test="map-config"] fieldset').every((f) => f.attributes('disabled') !== undefined)).toBe(true)
+    expect(w.find('[aria-label^="Modifier"]').exists()).toBe(false)
+    expect(w.text()).toContain('pas la modifier')
+  })
+  it('asks before leaving unsaved changes', async () => {
+    const { router } = await open('/network?tab=config')
+    await label().setValue('x')
+    const dialog = useConfirmDialog()
+    const leaving = router.push('/docker')
+    await flushPromises()
+    expect(dialog.isOpen.value).toBe(true)
+    dialog.onCancel()
+    await leaving
+    expect(router.currentRoute.value.path).toBe('/network')
+  })
+})

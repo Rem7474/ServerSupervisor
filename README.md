@@ -87,7 +87,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 - **Vue d'ensemble** : tous les hôtes avec statut temps réel (CPU, RAM, uptime, version agent)
 - **Détail par hôte** : graphiques CPU/RAM historiques (24h / 7j / 30j), disques, conteneurs, APT, historique de commandes toutes sources confondues
 - **Docker** : vue globale de tous les conteneurs et projets docker-compose sur toute l'infrastructure
-- **Network** : topologie réseau avec liens Docker (réseaux, env vars), override manuel des services
+- **Topologie** : graphe des accès (Internet, proxy, authentification) vers chaque machine, cartes par machine, liste des domaines, services et ports réglables à la main
 - **APT** : gestion centralisée des mises à jour avec actions groupées et console live streamée
 - **Détail hôte** : exécution à distance de commandes systemd (start/stop/restart/enable/disable), logs journalctl streamés, snapshot des processus — directement depuis la page hôte
 - **Streaming commandes** : affichage en temps réel de la sortie des commandes longues via WebSocket

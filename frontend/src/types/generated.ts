@@ -1895,12 +1895,17 @@ export interface NetworkHost {
   status: string;
   network_rx_bytes: number /* uint64 */;
   network_tx_bytes: number /* uint64 */;
+  /**
+   * NetworkMeasuredAt dates the two counters above; absent when the host has
+   * sent no recent measure, in which case they mean nothing.
+   */
+  network_measured_at?: string;
   last_seen: string;
 }
 export interface NetworkSnapshot {
   hosts: NetworkHost[];
   containers: NetworkContainer[];
-  updated_at: string;
+  updated_at: string; // latest contact with one of the hosts
 }
 /**
  * NetworkTopologyConfig stores persisted configuration (replaces localStorage)
@@ -1954,10 +1959,12 @@ export interface NetworkProxmoxGuestIP {
  * IP with a ServerSupervisor Host or a Proxmox guest when possible.
  */
 export interface NetworkNPMEntry {
-  proxy_host_id: number /* int */;
+  id: string;
+  proxy_host_id: number /* int */; // number given by the NPM instance: unique within it only
   domain_names: string[];
   forward_host: string;
   forward_port: number /* int */;
+  enabled: boolean;
   matched_type?: string; // "host" | "proxmox_guest"
   matched_id?: string;
   matched_name?: string;
