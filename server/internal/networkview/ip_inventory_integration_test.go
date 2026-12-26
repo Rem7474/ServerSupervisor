@@ -108,7 +108,7 @@ func TestBuildIPInventory(t *testing.T) {
 	// Resolves to nothing known.
 	if _, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{
 		ConnectionID: npmConn.ID, NPMID: 3, DomainNames: []string{"external.example.com"},
-		ForwardHost: "1.2.3.4", ForwardPort: 443, NPMEnabled: true,
+		ForwardHost: "1.2.3.4", ForwardPort: 443, NPMEnabled: false,
 	}); err != nil {
 		t.Fatalf("upsert proxy host 3: %v", err)
 	}
@@ -167,7 +167,10 @@ func TestBuildIPInventory(t *testing.T) {
 	if e := byNPMID[2]; e.MatchedType != "proxmox_guest" || e.MatchedID != guestB.ID {
 		t.Errorf("proxy host 2 should match guest B by IP, got %+v (guestB.ID=%s)", e, guestB.ID)
 	}
-	if e := byNPMID[3]; e.MatchedType != "" {
-		t.Errorf("proxy host 3 should resolve to nothing, got %+v", e)
+	if e := byNPMID[3]; e.MatchedType != "" || e.Enabled {
+		t.Errorf("proxy host 3 should resolve to nothing and be disabled, got %+v", e)
+	}
+	if e := byNPMID[1]; e.ID == "" || !e.Enabled {
+		t.Errorf("proxy host 1 should carry its id and be enabled, got %+v", e)
 	}
 }

@@ -56,6 +56,7 @@ func main() {
 		{"audit", seedAudit},
 		{"uptime_ssl", seedUptimeSSL},
 		{"proxmox", seedProxmox},
+		{"topology", seedTopology},
 		{"ups", seedUPS},
 	}
 

@@ -6,22 +6,22 @@ describe('reading a page never writes', () => {
     await withPage('admin', async ({ page, requests }) => {
       for (let visit = 0; visit < 3; visit++) {
         await page.goto('/network')
-        await page.locator('.network-topology-card').waitFor()
-        // Longer than the 500 ms save delay, live snapshots included.
+        await page.locator('[data-test="canvas"]').waitFor()
+        // Live snapshots included.
         await page.waitForTimeout(1500)
       }
       expect(requests.filter((r) => /^(PUT|POST|PATCH|DELETE) .*network/.test(r))).toEqual([])
     })
   })
 
-  it('keeps edits local when the stored config could not be read', async () => {
+  it('cannot edit a stored config that could not be read', async () => {
     await withPage('admin', async ({ page, requests }) => {
       await page.route('**/api/v1/network/config', (r) => r.fulfill({ status: 500, json: { error: 'boom' } }))
       await page.goto('/network')
-      await page.getByText('La configuration enregistrée n\'a pas pu être lue').waitFor()
-      await page.getByRole('tab', { name: 'Configuration' }).or(page.locator('.nav-link', { hasText: 'Configuration' })).first().click()
-      await page.locator('main input[type="text"]:visible').first().fill('modifié')
-      await page.waitForTimeout(1200)
+      await page.getByText('La configuration enregistrée n\'a pas pu être lue').first().waitFor()
+      await page.getByRole('tab', { name: 'Configuration' }).click()
+      await page.locator('[data-test="map-config"] fieldset').first().waitFor()
+      expect(await page.locator('[data-test="map-config"] fieldset input:enabled').count()).toBe(0)
       expect(requests.filter((r) => r.startsWith('PUT '))).toEqual([])
     })
   })

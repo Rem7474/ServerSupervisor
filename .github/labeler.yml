@@ -50,9 +50,11 @@ security:
 network-topology:
   - changed-files:
     - any-glob-to-any-file:
-      - 'server/internal/api/network.go'
-      - 'frontend/src/views/NetworkView.vue'
-      - 'frontend/src/components/NetworkGraph.vue'
+      - 'server/internal/networkview/**'
+      - 'server/internal/services/network/**'
+      - 'server/internal/handlers/network.go'
+      - 'server/internal/database/db_topology.go'
+      - 'frontend/src/modules/topology/**'
 
 dependencies:
   - changed-files:

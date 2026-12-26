@@ -1,7 +1,9 @@
 package networkview
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,32 +22,32 @@ func BuildSnapshot(ctx context.Context, db *database.DB) (*models.NetworkSnapsho
 		return nil, err
 	}
 
-	metricsByHost := make(map[string]*models.SystemMetrics)
-	for _, host := range hosts {
-		metrics, err := db.GetLatestMetrics(ctx, host.ID)
-		if err == nil {
-			metricsByHost[host.ID] = metrics
-		}
+	metricsByHost, err := db.GetLatestMetricsAll(ctx)
+	if err != nil {
+		return nil, err
 	}
 
+	// Dated from the hosts and not from now: the WebSocket only sends a snapshot
+	// that differs from the previous one.
+	var updatedAt time.Time
 	networkHosts := make([]models.NetworkHost, 0, len(hosts))
 	for _, host := range hosts {
-		rxb := uint64(0)
-		txb := uint64(0)
-		if metricsByHost[host.ID] != nil {
-			rxb = metricsByHost[host.ID].NetworkRxBytes
-			txb = metricsByHost[host.ID].NetworkTxBytes
+		if host.LastSeen.After(updatedAt) {
+			updatedAt = host.LastSeen
 		}
-		networkHosts = append(networkHosts, models.NetworkHost{
-			ID:             host.ID,
-			Name:           host.Name,
-			Hostname:       host.Hostname,
-			IPAddress:      host.IPAddress,
-			Status:         host.Status,
-			NetworkRxBytes: rxb,
-			NetworkTxBytes: txb,
-			LastSeen:       host.LastSeen,
-		})
+		entry := models.NetworkHost{
+			ID:        host.ID,
+			Name:      host.Name,
+			Hostname:  host.Hostname,
+			IPAddress: host.IPAddress,
+			Status:    host.Status,
+			LastSeen:  host.LastSeen,
+		}
+		if m := metricsByHost[host.ID]; m != nil {
+			entry.NetworkRxBytes, entry.NetworkTxBytes = m.NetworkRxBytes, m.NetworkTxBytes
+			entry.NetworkMeasuredAt = &m.Timestamp
+		}
+		networkHosts = append(networkHosts, entry)
 	}
 
 	networkContainers := make([]models.NetworkContainer, 0, len(containers))
@@ -60,7 +62,7 @@ func BuildSnapshot(ctx context.Context, db *database.DB) (*models.NetworkSnapsho
 			ImageTag:     container.ImageTag,
 			State:        container.State,
 			Status:       container.Status,
-			Ports:        container.Ports,
+			Ports:        portsText(mappings),
 			PortMappings: mappings,
 			Labels:       container.Labels,
 			NetRxBytes:   container.NetRxBytes,
@@ -71,7 +73,7 @@ func BuildSnapshot(ctx context.Context, db *database.DB) (*models.NetworkSnapsho
 	return &models.NetworkSnapshot{
 		Hosts:      networkHosts,
 		Containers: networkContainers,
-		UpdatedAt:  time.Now(),
+		UpdatedAt:  updatedAt,
 	}, nil
 }
 
@@ -101,7 +103,24 @@ func parseDockerPorts(raw string) []models.PortMapping {
 		}
 		mappings = append(mappings, mapping)
 	}
+	// Agents list the ports in no particular order, which changes from one report
+	// to the next.
+	slices.SortFunc(mappings, func(a, b models.PortMapping) int {
+		return cmp.Or(
+			cmp.Compare(a.HostPort, b.HostPort), cmp.Compare(a.ContainerPort, b.ContainerPort),
+			cmp.Compare(a.Protocol, b.Protocol), cmp.Compare(a.HostIP, b.HostIP),
+		)
+	})
 	return mappings
+}
+
+// portsText is the raw list again, in the order of the mappings.
+func portsText(mappings []models.PortMapping) string {
+	raw := make([]string, len(mappings))
+	for i, m := range mappings {
+		raw[i] = m.Raw
+	}
+	return strings.Join(raw, ", ")
 }
 
 func splitHostBinding(hostSide string) (string, int) {

@@ -31,25 +31,11 @@ export default {
         '**/components/alerts/AlertRuleModal.vue',
         '**/components/alerts/AlertRuleStepSource.vue',
         '**/components/host/CommandLogPanel.vue',
-        '**/components/network/NetworkNodeDetail.vue',
         '**/components/security/DomainDetailsModal.vue',
         '**/components/security/TrafficWorldMap.vue',
         '**/views/AddHostView.vue',
       ],
       rules: {
-        'declaration-property-value-disallowed-list': null,
-      },
-    },
-    {
-      // NetworkGraph.vue renders a cytoscape network-topology canvas: its
-      // hex colors are a categorical dataviz legend (edge/node/port types —
-      // authelia link, internet-proxy link, tcp/udp/service-node dots), not
-      // a UI-chrome state that belongs in the --ss-*/--tblr-* status tokens.
-      // Same rationale as this file's existing no-explicit-any exemption in
-      // eslint.config.js (cytoscape/d3 visualisation, not app UI).
-      files: ['**/components/network/NetworkGraph.vue'],
-      rules: {
-        'color-no-hex': null,
         'declaration-property-value-disallowed-list': null,
       },
     },
