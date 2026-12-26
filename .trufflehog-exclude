@@ -4,3 +4,4 @@
 ^agent/internal/logship/logship_test\.go$
 ^agent/internal/security/sensitive_test\.go$
 ^server/internal/services/oauth/oauth_integration_test\.go$
+^server/internal/mcpserver/supervision_test\.go$
