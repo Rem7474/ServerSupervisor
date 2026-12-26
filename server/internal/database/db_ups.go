@@ -39,13 +39,19 @@ type UPSRecord struct {
 	Hosts               []models.UPSHost
 }
 
-const upsConnectionCols = `c.id, c.name, c.host, c.port, c.username, c.password <> '', c.enabled, c.poll_interval_sec,
-	c.last_error_reason, c.last_error, c.last_error_at, c.last_success_at, c.created_at, c.updated_at,
-	(SELECT COUNT(*) FROM ups_devices d WHERE d.connection_id = c.id)`
-
+// Both read what upsConnectionDest expects, in its order.
 const (
-	listUPSConnectionsQuery = `SELECT ` + upsConnectionCols + ` FROM ups_connections c ORDER BY c.name, c.id`
-	getUPSConnectionQuery   = `SELECT ` + upsConnectionCols + `, c.password FROM ups_connections c WHERE c.id = $1`
+	listUPSConnectionsQuery = `
+		SELECT c.id, c.name, c.host, c.port, c.username, c.password <> '', c.enabled, c.poll_interval_sec,
+		c.last_error_reason, c.last_error, c.last_error_at, c.last_success_at, c.created_at, c.updated_at,
+		(SELECT COUNT(*) FROM ups_devices d WHERE d.connection_id = c.id)
+		FROM ups_connections c ORDER BY c.name, c.id`
+	getUPSConnectionQuery = `
+		SELECT c.id, c.name, c.host, c.port, c.username, c.password <> '', c.enabled, c.poll_interval_sec,
+		c.last_error_reason, c.last_error, c.last_error_at, c.last_success_at, c.created_at, c.updated_at,
+		(SELECT COUNT(*) FROM ups_devices d WHERE d.connection_id = c.id),
+			c.password
+		FROM ups_connections c WHERE c.id = $1`
 )
 
 func upsConnectionDest(c *models.UPSConnection) []any {
@@ -185,7 +191,9 @@ func (db *DB) queryUPS(ctx context.Context, query string, args ...any) ([]UPSRec
 }
 
 // ListUPS returns every UPS.
-func (db *DB) ListUPS(ctx context.Context) ([]UPSRecord, error) { return db.queryUPS(ctx, listUPSQuery) }
+func (db *DB) ListUPS(ctx context.Context) ([]UPSRecord, error) {
+	return db.queryUPS(ctx, listUPSQuery)
+}
 
 // ListUPSByConnection returns the UPS of one upsd server.
 func (db *DB) ListUPSByConnection(ctx context.Context, connectionID string) ([]UPSRecord, error) {
