@@ -28,6 +28,9 @@ const routes: RouteRecordRaw[] = [
     path: '/login',
     name: 'Login',
     component: () => import('../views/LoginView.vue'),
+    // The account is signed in before the next page has loaded: without this the
+    // shell would appear meanwhile and mount a second, blank sign-in form.
+    meta: { standalone: true },
   },
   {
     // Public, unauthenticated, read-only. The server answers 404 for this
