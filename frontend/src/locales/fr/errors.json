@@ -169,5 +169,16 @@
   "OAUTH_NOT_ALLOWED": "votre compte ne peut pas autoriser Claude : demandez à un administrateur",
   "OAUTH_MFA_REQUIRED": "activez d'abord la double authentification sur votre compte",
   "OAUTH_GRANT_NOT_FOUND": "cet accès n'existe plus",
-  "USER_NOT_FOUND": "utilisateur introuvable"
+  "USER_NOT_FOUND": "utilisateur introuvable",
+  "UPS_CONNECTION_NOT_FOUND": "connexion NUT introuvable",
+  "UPS_CONNECTION_EXISTS": "ce serveur upsd est déjà configuré",
+  "UPS_NOT_FOUND": "onduleur introuvable",
+  "UPS_NAME_INVALID": "le nom est obligatoire (255 caractères au plus)",
+  "UPS_ADDRESS_INVALID": "l'adresse doit être un nom d'hôte ou une IP, sans http://, et le port entre 1 et 65535",
+  "UPS_INTERVAL_INVALID": "l'intervalle de lecture doit être compris entre {min} et {max} secondes",
+  "UPS_CREDENTIALS_INVALID": "l'utilisateur ou le mot de passe NUT est trop long ou contient des caractères illisibles pour upsd",
+  "UPS_USERNAME_REQUIRED": "un mot de passe demande un utilisateur NUT",
+  "UPS_PASSWORD_REQUIRED": "saisissez le mot de passe NUT : aucun n'est enregistré pour cet utilisateur et cette adresse",
+  "UPS_UNKNOWN_HOST": "l'un des hôtes n'existe pas",
+  "UPS_STILL_DECLARED": "upsd déclare encore cet onduleur : retirez-le d'abord de ups.conf"
 }

@@ -49,7 +49,7 @@ func TestAuthzMatchesRoutes(t *testing.T) {
 	cfg.LogsEnabled = true
 	cfg.MCPEnabled, cfg.OAuthTokenKey = true, strings.Repeat("k", 32)
 	disp := dispatch.New(db)
-	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 	ctx := context.Background()
 	must := func(err error) {

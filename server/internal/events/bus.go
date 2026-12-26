@@ -20,6 +20,7 @@ const (
 	TopicApt       = "apt"
 	TopicExposure  = "exposure"
 	TopicInventory = "inventory"
+	TopicUPS       = "ups"
 )
 
 // HostTopic returns the per-host topic for the host-detail view of hostID.

@@ -204,7 +204,7 @@ func TestAPIKeyRouteClassification(t *testing.T) {
 	cfg.MCPEnabled, cfg.OAuthTokenKey = true, strings.Repeat("k", 32) // every route, optional ones included
 	disp := dispatch.New(db)
 	cfg.LogsEnabled = true
-	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 
 	documented, _ := documentedRoutes(t)

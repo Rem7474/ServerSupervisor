@@ -169,5 +169,16 @@
   "OAUTH_NOT_ALLOWED": "your account may not authorize Claude: ask an administrator",
   "OAUTH_MFA_REQUIRED": "turn on two-step verification on your account first",
   "OAUTH_GRANT_NOT_FOUND": "this access no longer exists",
-  "USER_NOT_FOUND": "user not found"
+  "USER_NOT_FOUND": "user not found",
+  "UPS_CONNECTION_NOT_FOUND": "NUT connection not found",
+  "UPS_CONNECTION_EXISTS": "this upsd server is already configured",
+  "UPS_NOT_FOUND": "UPS not found",
+  "UPS_NAME_INVALID": "the name is required (255 characters at most)",
+  "UPS_ADDRESS_INVALID": "the address must be a host name or an IP, without http://, and the port between 1 and 65535",
+  "UPS_INTERVAL_INVALID": "the poll interval must be between {min} and {max} seconds",
+  "UPS_CREDENTIALS_INVALID": "the NUT user or password is too long or contains characters upsd cannot read",
+  "UPS_USERNAME_REQUIRED": "a password needs a NUT user",
+  "UPS_PASSWORD_REQUIRED": "type the NUT password: none is stored for this user and address",
+  "UPS_UNKNOWN_HOST": "one of the hosts does not exist",
+  "UPS_STILL_DECLARED": "upsd still declares this UPS: remove it from ups.conf first"
 }

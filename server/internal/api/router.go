@@ -55,6 +55,7 @@ import (
 	sslsvc "github.com/serversupervisor/server/internal/services/ssl"
 	statuspagesvc "github.com/serversupervisor/server/internal/services/statuspage"
 	systemsvc "github.com/serversupervisor/server/internal/services/system"
+	upssvc "github.com/serversupervisor/server/internal/services/ups"
 	uptimesvc "github.com/serversupervisor/server/internal/services/uptime"
 	usersvc "github.com/serversupervisor/server/internal/services/user"
 	weblogssvc "github.com/serversupervisor/server/internal/services/weblogs"
@@ -64,7 +65,7 @@ import (
 // SetupRouter wires all handlers and registers route groups.
 // The caller is responsible for starting long-running poller services after this function returns.
 // The returned cleanup func must be called on shutdown to stop background goroutines (rate limiters).
-func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, func()) {
+func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, *handlers.UPSHandler, func()) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	configureTrustedProxies(r, cfg.TrustedProxyCIDRs)
@@ -200,6 +201,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
+	upsH := handlers.NewUPSHandler(upssvc.NewService(db, bus))
 	netPolicySvc.EnableNPM(db, netpolicysvc.DNSResolver(), 0)
 	netPolicySvc.EnableCompliance(db)
 	npmH.SetAfterPoll(func(ctx context.Context) {
@@ -275,6 +277,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerStatusPageRoutes(v1, statusPageH)
 	registerBackupRoutes(v1, backupH)
 	registerNPMRoutes(v1, npmH)
+	registerUPSRoutes(v1, upsH)
 	registerDashboardRoutes(v1, dashboardH)
 	v1.GET("/dashboard/init", wsH.DashboardInit)
 
@@ -291,7 +294,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		statusPageRateLimiter.Stop()
 		stopDiscoverySweep()
 	}
-	return r, releaseTrackerH, proxmoxH, npmH, cleanup
+	return r, releaseTrackerH, proxmoxH, npmH, upsH, cleanup
 }
 
 func registerPublicRoutes(r *gin.Engine, h *handlers.AuthHandler, oidcH *handlers.OIDCHandler, db *database.DB) {
@@ -345,6 +348,7 @@ func registerWSRoutes(r *gin.Engine, h *ws.WSHandler, cfg *config.Config) {
 	g.GET("/docker", h.Docker)
 	g.GET("/network", h.Network)
 	g.GET("/apt", h.Apt)
+	g.GET("/ups", h.UPS)
 	g.GET("/commands/stream/:command_id", h.CommandStream)
 	g.GET("/proxmox/console/:guest_id", h.ProxmoxConsole)
 	g.GET("/proxmox/vnc/:guest_id", h.ProxmoxVNC)
@@ -910,6 +914,29 @@ func registerNPMRoutes(g *gin.RouterGroup, h *handlers.NPMHandler) {
 	admin.POST("/npm/connections/:id/refresh-now", h.RefreshNow)
 	admin.PATCH("/npm/proxy-hosts/:id", h.UpdateProxyHost)
 	admin.PATCH("/npm/proxy-hosts/:id/npm-enabled", h.SetNPMEnabled)
+}
+
+// registerUPSRoutes: everyone sees the state of the UPS (the machines they feed
+// are limited to those the caller may see); the upsd servers and every change
+// are for administrators.
+func registerUPSRoutes(g *gin.RouterGroup, h *handlers.UPSHandler) {
+	g.GET("/ups", h.List)
+	g.GET("/ups/:id", h.Get)
+	g.GET("/ups/:id/events", h.Events)
+	g.GET("/ups/:id/history", h.History)
+	g.GET("/hosts/:id/ups", h.ListByHost)
+
+	admin := g.Group("/ups")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/connections", h.ListConnections)
+	admin.POST("/connections", h.CreateConnection)
+	admin.POST("/connections/test", h.TestConnection)
+	admin.PUT("/connections/:id", h.UpdateConnection)
+	admin.DELETE("/connections/:id", h.DeleteConnection)
+	admin.POST("/connections/:id/test", h.TestConnectionByID)
+	admin.POST("/connections/:id/poll-now", h.PollNow)
+	admin.PUT("/:id/hosts", h.SetHosts)
+	admin.DELETE("/:id", h.Delete)
 }
 
 type assetCacheWriter struct {

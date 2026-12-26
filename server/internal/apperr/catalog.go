@@ -193,6 +193,19 @@ const (
 	CodeLogDetectionKeyTaken = "LOG_DETECTION_KEY_TAKEN"
 	CodeLogDetectionInvalid  = "LOG_DETECTION_INVALID"
 	CodeLogDetectionBuiltin  = "LOG_DETECTION_BUILTIN"
+
+	// UPS supervised through NUT (internal/services/ups)
+	CodeUPSConnectionNotFound = "UPS_CONNECTION_NOT_FOUND"
+	CodeUPSConnectionExists   = "UPS_CONNECTION_EXISTS"
+	CodeUPSNotFound           = "UPS_NOT_FOUND"
+	CodeUPSNameInvalid        = "UPS_NAME_INVALID"
+	CodeUPSAddressInvalid     = "UPS_ADDRESS_INVALID"
+	CodeUPSIntervalInvalid    = "UPS_INTERVAL_INVALID"
+	CodeUPSCredentialsInvalid = "UPS_CREDENTIALS_INVALID"
+	CodeUPSUsernameRequired   = "UPS_USERNAME_REQUIRED"
+	CodeUPSPasswordRequired   = "UPS_PASSWORD_REQUIRED"
+	CodeUPSUnknownHost        = "UPS_UNKNOWN_HOST"
+	CodeUPSStillDeclared      = "UPS_STILL_DECLARED"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -413,6 +426,17 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeProxmoxVNCQemuOnly:            {"en": "the VNC console is only available for QEMU VMs", "fr": "la console VNC n'est disponible que pour les VM QEMU"},
 	CodeProxmoxConsoleAdminOnly:       {"en": "the Proxmox console is restricted to administrators", "fr": "la console Proxmox est réservée aux administrateurs"},
 	CodeProxmoxGuestNotFound:          {"en": "Proxmox guest not found", "fr": "invité Proxmox introuvable"},
+	CodeUPSConnectionNotFound:         {"en": "NUT connection not found", "fr": "connexion NUT introuvable"},
+	CodeUPSConnectionExists:           {"en": "this upsd server is already configured", "fr": "ce serveur upsd est déjà configuré"},
+	CodeUPSNotFound:                   {"en": "UPS not found", "fr": "onduleur introuvable"},
+	CodeUPSNameInvalid:                {"en": "the name is required (255 characters at most)", "fr": "le nom est obligatoire (255 caractères au plus)"},
+	CodeUPSAddressInvalid:             {"en": "the address must be a host name or an IP, without http://, and the port between 1 and 65535", "fr": "l'adresse doit être un nom d'hôte ou une IP, sans http://, et le port entre 1 et 65535"},
+	CodeUPSIntervalInvalid:            {"en": "the poll interval must be between {min} and {max} seconds", "fr": "l'intervalle de lecture doit être compris entre {min} et {max} secondes"},
+	CodeUPSCredentialsInvalid:         {"en": "the NUT user or password is too long or contains characters upsd cannot read", "fr": "l'utilisateur ou le mot de passe NUT est trop long ou contient des caractères illisibles pour upsd"},
+	CodeUPSUsernameRequired:           {"en": "a password needs a NUT user", "fr": "un mot de passe demande un utilisateur NUT"},
+	CodeUPSPasswordRequired:           {"en": "type the NUT password: none is stored for this user and address", "fr": "saisissez le mot de passe NUT : aucun n'est enregistré pour cet utilisateur et cette adresse"},
+	CodeUPSUnknownHost:                {"en": "one of the hosts does not exist", "fr": "l'un des hôtes n'existe pas"},
+	CodeUPSStillDeclared:              {"en": "upsd still declares this UPS: remove it from ups.conf first", "fr": "upsd déclare encore cet onduleur : retirez-le d'abord de ups.conf"},
 	CodeTrackerComposeTargetRequired:  {"en": "compose mode: configure a target VM and a compose project to trigger manually", "fr": "mode compose : configurez une VM cible et un projet compose pour déclencher manuellement"},
 	CodeTrackerNoInitialCheck:         {"en": "no initial check has run yet: wait for the next polling cycle before triggering manually", "fr": "aucune vérification initiale effectuée — attendez le prochain cycle de polling avant de déclencher manuellement"},
 	CodeTrackerWatchOnly:              {"en": "tracker is watch-only: configure a target VM and a task to trigger manually", "fr": "tracker en mode surveillance seule — configurez une VM cible et une tâche pour déclencher manuellement"},

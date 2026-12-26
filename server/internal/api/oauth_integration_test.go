@@ -30,7 +30,7 @@ func oauthRouter(t *testing.T, enabled bool) (*gin.Engine, *database.DB, *config
 	cfg.MCPEnabled, cfg.OAuthTokenKey = enabled, strings.Repeat("k", 32)
 	cfg.MCPClientIDs = strings.Split(config.DefaultMCPClientIDs, ",")
 	disp := dispatch.New(db)
-	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 	return r, db, cfg
 }

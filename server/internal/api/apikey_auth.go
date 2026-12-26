@@ -41,6 +41,7 @@ var apiKeyForbiddenPrefixes = []string{
 	"/api/v1/inventory",        // installed versions: a map of what is vulnerable
 	"/api/v1/oauth",            // giving and revoking Claude's accesses
 	"/api/v1/npm/connections",
+	"/api/v1/ups/connections",
 	"/api/v1/webhooks/git",
 	"/api/v1/push/",
 }
@@ -67,6 +68,10 @@ var apiKeyForbiddenRoutes = map[string]bool{
 func apiKeyForbiddenRoute(method, fullPath string) bool {
 	if fullPath == "/api/v1/hosts" {
 		return method != http.MethodGet && method != http.MethodHead
+	}
+	// A UPS feeds running machines: a key reads its state and changes nothing.
+	if strings.HasPrefix(fullPath, "/api/v1/ups") && method != http.MethodGet && method != http.MethodHead {
+		return true
 	}
 	if apiKeyForbiddenRoutes[fullPath] {
 		return true
