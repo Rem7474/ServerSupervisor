@@ -11,6 +11,7 @@ import (
 )
 
 type fakeRepo struct {
+	audit       string
 	existing    *models.User // returned by GetUserByUsername when set
 	createdUser string
 	createdRole string
@@ -110,5 +111,31 @@ func TestUpdateRole_Valid(t *testing.T) {
 	}
 	if repo.updatedRole != models.RoleAdmin {
 		t.Errorf("role not updated, got %q", repo.updatedRole)
+	}
+}
+
+func (f *fakeRepo) SetUserMCPAccess(_ context.Context, id int64, _ bool) (string, int64, error) {
+	if id != 1 {
+		return "", 0, sql.ErrNoRows
+	}
+	return "alice", 2, nil
+}
+
+func (f *fakeRepo) CreateAuditLog(_ context.Context, username, action, _, _, details, _ string) (int64, error) {
+	f.audit = username + " " + action + " " + details
+	return 1, nil
+}
+
+func TestSetMCPAccess(t *testing.T) {
+	repo := &fakeRepo{}
+	svc := newService(repo)
+	if err := svc.SetMCPAccess(context.Background(), "root", "10.0.0.1", 1, false); err != nil {
+		t.Fatal(err)
+	}
+	if want := `root oauth_right_set account="alice" allowed=false revoked=2`; repo.audit != want {
+		t.Errorf("audit = %q, want %q", repo.audit, want)
+	}
+	if err := svc.SetMCPAccess(context.Background(), "root", "", 9, true); apperr.From(err).HTTPStatus != 404 {
+		t.Errorf("unknown account: %v, want 404", err)
 	}
 }

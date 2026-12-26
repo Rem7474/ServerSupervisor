@@ -111,7 +111,9 @@
                 @toggle="toggleSort('desc')"
               />
             </th>
-            <th>{{ t('proxmox.actionsColumn') }}</th>
+            <th v-if="can('proxmox.nodes')">
+              {{ t('proxmox.actionsColumn') }}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -135,7 +137,10 @@
             >
               {{ svc.desc || '—' }}
             </td>
-            <td class="text-nowrap">
+            <td
+              v-if="can('proxmox.nodes')"
+              class="text-nowrap"
+            >
               <div class="d-flex align-items-center gap-1">
                 <button
                   v-if="svc['active-state'] !== 'active'"
@@ -233,6 +238,7 @@ import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconReload } from '@tabler
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
+import { can } from '../../shared/auth'
 
 const { t } = useI18n()
 

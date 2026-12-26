@@ -174,7 +174,7 @@
           />
         </button>
         <button
-          v-if="version?.tracker_id"
+          v-if="version?.tracker_id && can('releases.manage')"
           type="button"
           class="btn btn-icon btn-sm btn-ghost-secondary"
           :title="t('docker.viewVersionTrackingTooltip')"
@@ -187,7 +187,7 @@
           />
         </button>
         <button
-          v-if="version?.tracker_id"
+          v-if="version?.tracker_id && can('releases.run', { hostId: container.host_id })"
           type="button"
           :disabled="trackerRunDisabled"
           class="btn btn-icon btn-sm btn-ghost-success"
@@ -206,6 +206,7 @@
           />
         </button>
         <button
+          v-if="can('releases.manage')"
           type="button"
           class="btn btn-icon btn-sm btn-ghost-secondary"
           :title="t('docker.trackUpdatesTooltip')"
@@ -245,6 +246,7 @@ import { getComposeInfo } from '../../utils/dockerCompose'
 import { formatBytes as formatBytesShared } from '../../utils/formatters'
 import type { DockerPortMapping } from '../../utils/dockerPorts'
 import type { Container, VersionComparison } from '../../types/dockerContainersTab'
+import { can } from '../../shared/auth'
 
 const props = defineProps<{
   container: Container

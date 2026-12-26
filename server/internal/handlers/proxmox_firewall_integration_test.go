@@ -68,3 +68,43 @@ func TestProxmoxFirewallRuleWriteRoutesRejectBadInput(t *testing.T) {
 		}
 	}
 }
+
+// Object writes refuse a malformed body and an unknown connection.
+func TestProxmoxFirewallObjectRoutesRejectBadInput(t *testing.T) {
+	db, cfg := testutil.NewPostgresDBWithConfig(t)
+	h := handlers.NewProxmoxHandler(proxmoxsvc.NewService(db, cfg, nil))
+	r := gin.New()
+	r.PUT("/proxmox/firewall/options", h.UpdateFirewallOptions)
+	r.POST("/proxmox/firewall/aliases", h.FirewallAlias)
+	r.PUT("/proxmox/firewall/aliases", h.FirewallAlias)
+	r.DELETE("/proxmox/firewall/ipsets", h.FirewallIPSet)
+	r.DELETE("/proxmox/firewall/ipsets/:set/entries", h.FirewallIPSetEntry)
+	r.POST("/proxmox/firewall/groups", h.FirewallGroup)
+	r.POST("/proxmox/firewall/preview", h.PreviewFirewallRule)
+	r.GET("/proxmox/firewall/macros", h.GetFirewallMacros)
+
+	body := map[string]any{
+		"connection_id": "00000000-0000-0000-0000-000000000000", "kind": "cluster", "ref": "",
+		"name": "lan", "cidr": "10.0.0.1", "enable": true,
+		"rule": map[string]any{"type": "in", "action": "ACCEPT"},
+	}
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPut, "/proxmox/firewall/options"},
+		{http.MethodPost, "/proxmox/firewall/aliases"},
+		{http.MethodPut, "/proxmox/firewall/aliases"},
+		{http.MethodDelete, "/proxmox/firewall/ipsets"},
+		{http.MethodDelete, "/proxmox/firewall/ipsets/trusted/entries"},
+		{http.MethodPost, "/proxmox/firewall/groups"},
+		{http.MethodPost, "/proxmox/firewall/preview"},
+	} {
+		if w := doJSON(t, r, c.method, c.path, "not json"); w.Code != http.StatusBadRequest {
+			t.Errorf("%s %s malformed: status = %d", c.method, c.path, w.Code)
+		}
+		if w := doJSON(t, r, c.method, c.path, body); w.Code < 400 || w.Code >= 500 {
+			t.Errorf("%s %s unknown connection: status = %d (%s)", c.method, c.path, w.Code, w.Body.String())
+		}
+	}
+	if w := doJSON(t, r, http.MethodGet, "/proxmox/firewall/macros?connection_id=x", nil); w.Code != http.StatusNotFound {
+		t.Errorf("macros: status = %d", w.Code)
+	}
+}

@@ -65,6 +65,7 @@
           :detail-loading="detailLoading"
           :detail-error="detailError"
           :edit-target="editTarget"
+          :guests="guestRefs"
           @select="openScope"
           @changed="reloadSelected"
         />
@@ -84,7 +85,6 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getActivePinia } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import EntityTabShell from '../components/EntityTabShell.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -94,8 +94,8 @@ import PveFirewallEvaluatePanel from '../components/security/firewall/PveFirewal
 import PveFirewallRulesPanel from '../components/security/firewall/PveFirewallRulesPanel.vue'
 import { usePveFirewall } from '../composables/usePveFirewall'
 import { usePveFirewallScope } from '../composables/usePveFirewallScope'
-import { useAuthStore } from '../stores/auth'
 import type { PveFirewallScopeKind, PveFirewallSeverity, PveFirewallTarget } from '../types/pveFirewall'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const { connections, guests, loading, error, connectionFilter, severityFilter, findings, counts, scopes, unreadableScopes, load } =
@@ -106,7 +106,12 @@ const tab = ref('findings')
 const selectedKey = ref('')
 const selected = ref<PveFirewallTarget | null>(null)
 // Rule editing is for administrators only; the server enforces it too.
-const isAdmin = computed(() => (getActivePinia() ? useAuthStore().isAdmin : false))
+const isAdmin = computed(() => can('proxmox.firewall'))
+const guestRefs = computed(() =>
+  guests.value
+    .filter((g) => g.connection_id === selected.value?.connection_id)
+    .map((g) => `${g.node_name}/${g.vmid}`),
+)
 const editTarget = computed(() => (isAdmin.value ? selected.value : null))
 const tabs = computed(() => [
   { key: 'findings', label: t('firewall.tabs.findings'), badges: [{ value: findings.value.length }] },

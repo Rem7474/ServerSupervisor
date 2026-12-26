@@ -12,6 +12,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/dispatch"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -60,11 +61,12 @@ func (s *Service) Containers(ctx context.Context, hostID string) ([]models.Docke
 }
 
 // AllContainers returns a page of containers across all hosts plus the total.
-func (s *Service) AllContainers(ctx context.Context, limit, offset int) ([]models.DockerContainer, int, error) {
+func (s *Service) AllContainers(ctx context.Context, scope hostscope.Scope, limit, offset int) ([]models.DockerContainer, int, error) {
 	all, err := s.repo.GetAllDockerContainers(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
+	all = scope.Containers(all)
 	total := len(all)
 	if offset >= total {
 		return []models.DockerContainer{}, total, nil

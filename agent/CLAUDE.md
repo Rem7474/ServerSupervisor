@@ -8,6 +8,10 @@ Scoped guidance for the Go collector/agent. Read the root [CLAUDE.md](../CLAUDE.
 
 Custom task commands run as argv arrays via `exec.CommandContext`, never through a shell — don't change this to string-based shell execution.
 
+The server may add variables to a task only under `SS_*` names (`validateTaskEnv`): `BASH_ENV`, `LD_PRELOAD` or `PATH` would change what the declared command runs. Compose working directories come from the host's own Docker labels (`composeWorkingDir`), never from the payload.
+
+Captured output goes through `internal/boundedbuf` (beginning and end kept, 2 MiB) and live output through `boundedStream` (8 MiB): don't accumulate a command's output in a `strings.Builder`.
+
 ## Dispatcher & concurrency
 
 - `internal/dispatcher/dispatcher.go`: one mutex (`aptMu`) serializes every `apt` command (dpkg doesn't support concurrent invocations); a 4-slot semaphore bounds everything else; every command has a 45-minute absolute timeout (`maxCmdDuration`), with one deliberate exception: `module=restic action=run_backup` gets a 24h safety ceiling instead (`resticBackupMaxDuration`, see `cmdTimeout`), because a large backup can legitimately run far longer than 45 minutes as long as it keeps progressing. The real cutoff for a stuck restic backup is an idle-timeout watchdog inside `collector.RunResticBackupWithProgress` (shared with apt's `runCommandWithStreaming`/`aptCommandIdleTimeout` pattern), not a fixed duration — don't copy the 24h exception to another module without the same idle-watchdog justification.
@@ -43,7 +47,7 @@ Fail-open by design: rotation, truncation, a missing/corrupt cursor file all deg
 
 ## Smaller packages
 
-Listed so they aren't rediscovered as undocumented: `internal/agentws` (the optional WebSocket client for `/api/agent/ws` — receives only `{"type":"poll_now"}`, never command content; toggle with `disable_ws_push`), `internal/security` (the single authoritative list of "this key name holds a secret" patterns, shared by env-var filtering and YAML redaction — add to that list, don't grow a second one), `internal/logging` (slog setup, text-for-journald by default).
+Listed so they aren't rediscovered as undocumented: `internal/agentws` (the optional WebSocket client for `/api/agent/ws` — receives only `{"type":"poll_now"}`, never command content; toggle with `disable_ws_push`), `internal/security` (the single authoritative list of "this key name holds a secret" patterns, shared by env-var filtering and YAML redaction — and `MaskText`, the shapes of secrets inside a value, shared with log masking; add to those lists, don't grow a second one), `internal/logging` (slog setup, text-for-journald by default).
 
 ## Protocol contract with the server
 
@@ -53,6 +57,15 @@ The agent and server share no code — the wire format is guarded by a golden-fi
 
 - `build.sh` mirrors `.github/workflows/release.yml`'s 4-target matrix exactly (amd64, arm64, armv7 `GOARM=7`, armv6 `GOARM=6`). If you change one, change the other — they drifted before and it was a real source of confusion.
 - Release binaries are sha256-checksummed and signed keylessly with cosign/Sigstore (GitHub OIDC, no key to manage) — verification commands are in each release's body.
+
+## Inventory (`internal/inventory`)
+
+Separate from the periodic report: own loop (every six hours), own token (`ssi_`, exchanged once for the agent key and kept in `inventory_token_file`), own route whose answer carries nothing to do. `inventory_only: true` runs that loop alone, without `api_key`.
+
+- Commands are constants of the package, run without a shell, with an empty environment, 20 s and 4 MiB at most. A truncated or unparsed output is an error, never a partial list.
+- A reader returns an error when it cannot tell (section `unknown`), `notApplicable` when the section makes no sense on the machine. An empty result means "read, and there is none": only return it when that is what was observed (old or missing apt lists are an error, not zero updates).
+- Never add a field that could carry an environment variable, a compose file, a label other than the OCI version, or command output quoted in a reason.
+- Container probes (`docker exec`) stay behind `inventory_app_probes` and match on the image repository.
 
 ## Tests
 

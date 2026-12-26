@@ -63,6 +63,7 @@ func TestHostExposureState_RoundTrip(t *testing.T) {
 		Truncated:    true,
 		DockerDaemon: &models.DockerDaemonExposure{TCPHosts: []string{"tcp://0.0.0.0:2375"}},
 		SSHD:         &models.SSHDExposure{PasswordAuth: true, PermitRootLogin: "no"},
+		HostFirewall: &models.HostFirewall{Backend: "nftables", InputPolicy: "drop", InputRules: 3},
 		CollectedAt:  time.Now(),
 	}
 	if err := db.UpsertHostExposureState(ctx, "h1", r); err != nil {
@@ -75,12 +76,15 @@ func TestHostExposureState_RoundTrip(t *testing.T) {
 	if !s.Truncated || s.DockerDaemon == nil || s.DockerDaemon.TCPHosts[0] != "tcp://0.0.0.0:2375" || s.SSHD == nil || !s.SSHD.PasswordAuth {
 		t.Errorf("state not round-tripped: %+v", s)
 	}
+	if s.HostFirewall == nil || *s.HostFirewall != *r.HostFirewall {
+		t.Errorf("host firewall not round-tripped: %+v", s.HostFirewall)
+	}
 	// Report without sshd/docker clears them.
 	if err := db.UpsertHostExposureState(ctx, "h1", &models.ExposureReport{}); err != nil {
 		t.Fatal(err)
 	}
 	s, _ = db.GetHostExposureState(ctx, "h1")
-	if s.DockerDaemon != nil || s.SSHD != nil || s.Truncated {
+	if s.DockerDaemon != nil || s.SSHD != nil || s.HostFirewall != nil || s.Truncated {
 		t.Errorf("absent sections must clear: %+v", s)
 	}
 }

@@ -23,7 +23,8 @@ régénère et diff ce fichier) — voir la note sur les types générés dans
 
 Aucune chaîne visible par l'utilisateur ne s'écrit en dur : elle passe par
 `t('<domaine>.<clef>')` et son texte vit dans **les deux** langues, sous
-`frontend/src/locales/fr/` et `frontend/src/locales/en/`. Cela vaut aussi pour
+`locales/fr/` et `locales/en/` du module (`frontend/src/modules/<module>/`), ou
+sous `frontend/src/locales/` pour le code qui n'est pas dans un module. Cela vaut aussi pour
 les toasts, les dialogues de confirmation et les messages d'erreur des
 composables — pas seulement les templates.
 

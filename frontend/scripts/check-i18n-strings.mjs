@@ -260,7 +260,7 @@ if (offenders.size) {
     if (hits.length > 10) console.error(`    … and ${hits.length - 10} more`)
     console.error('')
   }
-  console.error('Extract these strings into src/locales/{fr,en}/*.json, or if they are')
+  console.error('Extract these strings into locales/{fr,en}/*.json (of the module, or of src/), or if they are')
   console.error(`genuinely not yet migrated, add the file to ${relative(FRONTEND_ROOT, ALLOWLIST)}.`)
 }
 

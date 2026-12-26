@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => ({ default: api }))
 
 import { useNetwork } from './useNetwork'
+import { signIn } from '../shared/auth/testing'
 
 function mountUseNetwork() {
   let result!: ReturnType<typeof useNetwork>
@@ -44,6 +45,7 @@ const PORT = { name: '', domain: '', path: '/', enabled: true, linkToProxy: fals
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  signIn('operator')
   wsHandler.current = null
   api.getTopologyConfig.mockResolvedValue({ data: null })
   api.saveTopologyConfig.mockResolvedValue({})
@@ -344,6 +346,7 @@ describe('useNetwork — saving the topology config', () => {
   it('substitutes default labels for blank authelia / internet fields', async () => {
     const { n } = await mountLoaded()
     vi.useFakeTimers()
+    n.rootNodeName.value = 'A'
     n.autheliaLabel.value = ''
     n.internetLabel.value = ''
     await nextTick()
@@ -367,11 +370,56 @@ describe('useNetwork — saving the topology config', () => {
     api.saveTopologyConfig.mockRejectedValue(new Error('500'))
     const { n } = await mountLoaded()
     vi.useFakeTimers()
-    n.debouncedSave()
+    n.rootNodeName.value = 'A'
+    await nextTick()
     await vi.advanceTimersByTimeAsync(500)
     expect(n.saveStatus.value).toBe('error')
     await vi.advanceTimersByTimeAsync(3000)
     expect(n.saveStatus.value).toBe('idle')
+    warn.mockRestore()
+  })
+
+  it('does not save when the page only loads its config and discovers ports', async () => {
+    vi.useFakeTimers()
+    api.getTopologyConfig.mockResolvedValue({ data: {
+      root_label: 'Core', root_host_id: 'h1', root_port_id: '80',
+      host_overrides: JSON.stringify([{ hostId: 'h1', ports: {} }]),
+    } })
+    const containers = [{ name: 'c', host_id: 'h1', state: 'running', port_mappings: [{ host_port: 80 }] }]
+    api.getNetworkSnapshot.mockResolvedValue({ data: { hosts: [{ id: 'h1' }], containers } })
+    const { n } = await mountLoaded()
+    wsHandler.current!({ type: 'network', hosts: [{ id: 'h1' }, { id: 'h2' }], containers })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(n.hostPortConfig.value.map((e) => e.hostId)).toEqual(['h1', 'h2'])
+    expect(api.saveTopologyConfig).not.toHaveBeenCalled()
+  })
+
+  it('still saves a pending edit when a snapshot brings new ports', async () => {
+    const { n } = await mountLoaded()
+    vi.useFakeTimers()
+    n.rootNodeName.value = 'A'
+    wsHandler.current!({ type: 'network', hosts: [{ id: 'h1' }], containers: [] })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(api.saveTopologyConfig).toHaveBeenCalledTimes(1)
+    expect(api.saveTopologyConfig.mock.calls[0][0].root_label).toBe('A')
+  })
+
+  it('never overwrites the stored config with defaults after a failed load, and saves again once a retry succeeds', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    api.getTopologyConfig.mockRejectedValueOnce(new Error('boom'))
+    const { n } = await mountLoaded()
+    expect(n.topologyConfigError.value).toBe(true)
+    vi.useFakeTimers()
+    n.rootNodeName.value = 'A'
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api.saveTopologyConfig).not.toHaveBeenCalled()
+
+    api.getTopologyConfig.mockResolvedValue({ data: { root_label: 'Core' } })
+    await n.loadTopologyConfig()
+    expect(n.topologyConfigError.value).toBe(false)
+    n.rootNodeName.value = 'B'
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api.saveTopologyConfig).toHaveBeenCalledTimes(1)
     warn.mockRestore()
   })
 
@@ -382,6 +430,16 @@ describe('useNetwork — saving the topology config', () => {
     expect(n.nodePositions.value).toEqual({ a: { x: 1, y: 2 } })
     await vi.advanceTimersByTimeAsync(500)
     expect(JSON.parse(api.saveTopologyConfig.mock.calls[0][0].node_positions)).toEqual({ a: { x: 1, y: 2 } })
+  })
+
+  it('lets a viewer move a node without sending anything', async () => {
+    signIn('viewer')
+    const { n } = await mountLoaded()
+    vi.useFakeTimers()
+    n.onNodePositionsUpdate({ a: { x: 1, y: 2 } })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(api.saveTopologyConfig).not.toHaveBeenCalled()
+    expect(n.saveStatus.value).toBe('idle')
   })
 })
 

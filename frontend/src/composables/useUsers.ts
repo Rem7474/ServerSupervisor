@@ -16,6 +16,8 @@ interface User {
   oidc_sub?: string
   email?: string
   created_at?: string
+  mfa_enabled?: boolean
+  can_authorize_mcp?: boolean
 }
 
 const USERS_REFRESH_SEC = 60
@@ -135,6 +137,27 @@ export function useUsers() {
     }
   }
 
+  async function toggleClaudeAccess(user: User): Promise<void> {
+    const allowed = !user.can_authorize_mcp
+    if (!allowed && !await dialog.confirm({
+      title: t('account.claudeRemoveTitle'),
+      message: t('account.claudeRemoveMessage', { username: user.username }),
+      variant: 'warning',
+    })) return
+    saving.value = true
+    try {
+      await apiClient.setUserClaudeAccess(user.id, allowed)
+      actionSuccess.value = true
+      actionMessage.value = t(allowed ? 'account.claudeAllowedMessage' : 'account.claudeRemovedMessage', { username: user.username })
+    } catch (e) {
+      actionSuccess.value = false
+      actionMessage.value = getApiErrorMessage(e, t('account.claudeSaveError', { username: user.username }))
+    } finally {
+      saving.value = false
+      await fetchUsers()
+    }
+  }
+
   async function deleteUser(user: User): Promise<void> {
     const confirmed = await dialog.confirm({
       title: t('account.deleteUserConfirmTitle'),
@@ -180,6 +203,7 @@ export function useUsers() {
     fetchUsers,
     createUser,
     saveRole,
+    toggleClaudeAccess,
     deleteUser,
   }
 }

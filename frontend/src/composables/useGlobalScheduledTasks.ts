@@ -1,6 +1,5 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useAuthStore } from '../stores/auth'
 import { useHostsStore } from '../stores/hosts'
 import { addToast } from './useGlobalToast'
 import { confirmBulkAction } from '../utils/bulkActionHelpers'
@@ -16,6 +15,7 @@ import { getExecutionStateClass } from '../utils/statusClasses'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { compareStrings, formatDateTime } from '../utils/formatters'
 import { useAutoRefresh } from './useAutoRefresh'
+import { can } from '../shared/auth'
 
 const DEFAULT_CRON = '0 3 * * *'
 const TASKS_REFRESH_SEC = 30
@@ -52,7 +52,6 @@ function updatePayloadFor(task: ScheduledTaskWithHost, overrides: Partial<{ enab
 
 export function useGlobalScheduledTasks() {
   const { t } = useI18n()
-  const auth = useAuthStore()
   const hostsStore = useHostsStore()
   const dialog = useConfirmDialog()
   const pendingCommand = usePendingCommand()
@@ -132,7 +131,7 @@ export function useGlobalScheduledTasks() {
   const createSaving = ref(false)
   const createError = ref('')
 
-  const canManage = computed(() => auth.role === 'admin' || auth.role === 'operator')
+  const canManage = computed(() => can('tasks.manage'))
 
   const createNextRun = computed(() => {
     const expr = createForm.value.cron_expression

@@ -22,7 +22,10 @@
           :class="{ 'is-open': isOpen }"
         />
       </h3>
-      <div class="card-options text-secondary small gap-1">
+      <div
+        v-if="can('webhooks.manage')"
+        class="card-options text-secondary small gap-1"
+      >
         <span>{{ t('dashboard.trackedVia') }}</span>
         <router-link
           to="/git-webhooks"
@@ -158,7 +161,7 @@
               <EmptyState
                 :title="t('dashboard.noTrackersConfigured')"
                 :subtitle="t('dashboard.noTrackersSubtitle')"
-                :cta-label="t('nav.sections.automation.items.gitAutomation')"
+                :cta-label="can('webhooks.manage') ? t('nav.sections.automation.items.gitAutomation') : ''"
                 cta-to="/git-webhooks"
               />
             </td>
@@ -188,9 +191,9 @@ import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconChevronDown, IconPlayerPlay } from '@tabler/icons-vue'
 import apiClient from '../../api'
-import { useAuthStore } from '../../stores/auth'
 import EmptyState from '../EmptyState.vue'
 import { getApiErrorMessage } from '../../api/client'
+import { can } from '../../shared/auth'
 
 interface DockerVersion {
   docker_image: string
@@ -214,7 +217,6 @@ const props = withDefaults(defineProps<{
 
 const { t } = useI18n()
 
-const auth = useAuthStore()
 const isOpen = ref(false)
 const panelId = 'dashboard-docker-versions-panel'
 const runningIds = ref<Record<string, boolean>>({})
@@ -249,7 +251,7 @@ const outdatedCount = computed(() =>
   props.versions.filter(v => !v.is_up_to_date && (v.running_version || v.update_confirmed)).length
 )
 
-const canRunTracker = computed(() => auth.role === 'admin' || auth.role === 'operator')
+const canRunTracker = (v: DockerVersion) => can('releases.run', { hostId: v.host_id })
 
 function toggle() {
   isOpen.value = !isOpen.value
@@ -260,14 +262,14 @@ function hasManualData(v: DockerVersion): boolean {
 }
 
 function isRunDisabled(v: DockerVersion): boolean {
-  if (!canRunTracker.value) return true
+  if (!canRunTracker(v)) return true
   if (!v?.tracker_id) return true
   if (!hasManualData(v)) return true
   return !!runningIds.value[v.tracker_id]
 }
 
 function runTooltip(v: DockerVersion): string {
-  if (!canRunTracker.value) return t('dashboard.adminOperatorOnly')
+  if (!canRunTracker(v)) return t('dashboard.adminOperatorOnly')
   if (!hasManualData(v)) return t('dashboard.waitForFirstCheck')
   return t('dashboard.triggerNow')
 }

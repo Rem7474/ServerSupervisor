@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import ProxmoxNodeUpdatesTab from './ProxmoxNodeUpdatesTab.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 beforeEach(() => {
   setLocale('fr')

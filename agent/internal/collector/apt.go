@@ -18,6 +18,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 )
 
 const (
@@ -275,7 +277,7 @@ func runCommandWithStreaming(cmd *exec.Cmd, streamCallback func(chunk string), i
 		return "", err
 	}
 
-	var fullOutput strings.Builder
+	var fullOutput boundedbuf.Buffer
 	var mu sync.Mutex
 	var lastChunkUnixNano atomic.Int64
 	var timedOut atomic.Bool
@@ -285,7 +287,7 @@ func runCommandWithStreaming(cmd *exec.Cmd, streamCallback func(chunk string), i
 	handleChunk := func(chunk string) {
 		lastChunkUnixNano.Store(time.Now().UnixNano())
 		mu.Lock()
-		fullOutput.WriteString(chunk)
+		_, _ = fullOutput.WriteString(chunk)
 		mu.Unlock()
 		if streamCallback != nil {
 			streamCallback(chunk)

@@ -66,6 +66,10 @@
     "noResults": "Aucun paramètre de configuration ne correspond à votre recherche."
   },
   "params": {
+    "EXPOSURE_DOCKER_MIN_MAJOR": {
+      "label": "Version majeure minimale de Docker",
+      "description": "Un hôte dont le moteur Docker est d'une version majeure inférieure reçoit un constat d'exposition. 0 désactive la règle."
+    },
     "SERVER_PORT": {
       "label": "Port d'écoute du serveur",
       "description": "Port TCP sur lequel le serveur écoute les requêtes HTTP."
@@ -389,6 +393,22 @@
     "LOGS_HOST_RATE": {
       "label": "Débit de logs par hôte",
       "description": "Lignes par seconde acceptées en continu par hôte ; au-delà le serveur répond 429 et l'agent réessaie. Modifiable uniquement via ENV."
+    },
+    "MCP_ENABLED": {
+      "label": "Accès de Claude à l'inventaire",
+      "description": "Active /mcp et le parcours d'autorisation. Exige OAUTH_TOKEN_KEY et une BASE_URL en HTTPS. Modifiable uniquement via ENV."
+    },
+    "OAUTH_TOKEN_KEY": {
+      "label": "Clé des jetons d'accès",
+      "description": "Clé (32 caractères au moins) des empreintes de codes et de jetons donnés à Claude. Modifiable uniquement via ENV."
+    },
+    "OAUTH_TOKEN_KEY_PREVIOUS": {
+      "label": "Clé précédente des jetons d'accès",
+      "description": "Clé encore acceptée pendant un remplacement de OAUTH_TOKEN_KEY. Modifiable uniquement via ENV."
+    },
+    "MCP_CLIENT_IDS": {
+      "label": "Clients acceptés",
+      "description": "Adresses des documents décrivant les seuls clients autorisables, séparées par des virgules. Modifiable uniquement via ENV."
     }
   }
 }

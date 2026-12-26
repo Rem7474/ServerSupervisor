@@ -52,4 +52,15 @@ describe('ExposureSurfacePanel', () => {
     expect(w.find('[data-test="docker-daemon"]').text()).toContain('Non détecté')
     expect(w.find('[data-test="sshd"]').text()).toContain('Non détecté')
   })
+
+  it('summarises the host firewall, and says when it is unknown', () => {
+    const w = mount(ExposureSurfacePanel, { props: { surface: { ...surface, host_firewall: { backend: 'nftables', input_policy: 'drop', input_rules: 2 } } } })
+    const card = w.find('[data-test="host-firewall"]').text()
+    expect(card).toContain('Entrée bloquée par défaut')
+    expect(card).toContain('2 règles en entrée (nftables)')
+    const open = mount(ExposureSurfacePanel, { props: { surface: { ...surface, host_firewall: { backend: 'iptables', input_policy: 'accept', input_rules: 1 } } } })
+    expect(open.find('[data-test="host-firewall"]').text()).toContain('Entrée acceptée par défaut')
+    const unknown = mount(ExposureSurfacePanel, { props: { surface } })
+    expect(unknown.find('[data-test="host-firewall"]').text()).toContain('Non lisible')
+  })
 })

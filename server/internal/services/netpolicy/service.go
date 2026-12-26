@@ -46,6 +46,7 @@ type Service struct {
 
 	npm      NPMRepository
 	resolve  NameResolver
+	guests   GuestLister
 	grace    time.Duration
 	npmState npmState
 

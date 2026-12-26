@@ -3,6 +3,9 @@ import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import NetworkTopologyConfig from './NetworkTopologyConfig.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 beforeEach(() => {
   setLocale('fr')

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { ref, reactive, computed, defineComponent, h, nextTick } from 'vue'
+import { ref, computed, defineComponent, h, nextTick } from 'vue'
 import { setLocale } from '../i18n'
 
 const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }))
@@ -39,7 +39,6 @@ type AnyRecord = Record<string, unknown>
 
 function baseUseHostDetail() {
   return {
-    auth: reactive({ isAdmin: false, username: 'alice' }),
     hostId: 'h1',
     canRunApt: ref(true),
     activeTab: ref('overview'),
@@ -117,6 +116,9 @@ const useHostDetailMock = vi.hoisted(() => vi.fn())
 vi.mock('../composables/useHostDetail', () => ({ useHostDetail: useHostDetailMock }))
 
 import HostDetailView from './HostDetailView.vue'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 // Every tab body pulls in its own data-fetching composable — stub them all so
 // this spec exercises HostDetailView's own template logic (header, Proxmox
@@ -184,11 +186,13 @@ describe('HostDetailView — header', () => {
   })
 
   it('shows the delete button only for admins', () => {
+    signIn('viewer')
     const nonAdmin = mount(HostDetailView, { global: { stubs } })
     expect(nonAdmin.text()).not.toContain('Supprimer')
+    expect(nonAdmin.text()).not.toContain('Modifier')
+    signIn('admin')
 
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     useHostDetailMock.mockReturnValue(api)
     const admin = mount(HostDetailView, { global: { stubs } })
     expect(admin.text()).toContain('Supprimer')
@@ -317,7 +321,7 @@ describe('HostDetailView — overview KPIs and alerts', () => {
 })
 
 describe('HostDetailView — tabs', () => {
-  it('renders 8 top-level tabs (incl. Logs and Capacités) and shows harmonized badges', () => {
+  it('renders 9 top-level tabs (incl. Logs and Capacités) and shows harmonized badges', () => {
     const api = baseUseHostDetail()
     api.hostActiveIncidents = ref([{ id: 'i1' }] as never)
     api.containers = ref([{ state: 'running' }] as never)
@@ -327,7 +331,7 @@ describe('HostDetailView — tabs', () => {
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
     const navTabs = wrapper.findAll('.nav-tabs .nav-link')
-    expect(navTabs).toHaveLength(8)
+    expect(navTabs).toHaveLength(9)
     expect(navTabs.map((t) => t.text())).toContain('Logs')
     expect(navTabs.map((t) => t.text())).toContain('Capacités')
     const navText = wrapper.find('.nav-tabs').text()
@@ -378,14 +382,15 @@ describe('HostDetailView — tabs', () => {
   })
 
   it('shows the Permissions sub-pill only for admins', () => {
+    signIn('viewer')
     const apiNonAdmin = baseUseHostDetail()
     apiNonAdmin.activeTab = ref('automation')
     useHostDetailMock.mockReturnValue(apiNonAdmin)
     const nonAdmin = mount(HostDetailView, { global: { stubs } })
     expect(nonAdmin.text()).not.toContain('Permissions')
+    signIn('admin')
 
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.activeTab = ref('automation')
     useHostDetailMock.mockReturnValue(api)
     const admin = mount(HostDetailView, { global: { stubs } })
@@ -405,7 +410,7 @@ describe('HostDetailView — tabs', () => {
     const linked = { status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', guest_name: 'ct-web', node_name: 'pve1', vmid: 101 }
     const headerTextFor = (isAdmin: boolean, link: AnyRecord | null) => {
       const api = baseUseHostDetail()
-      api.auth = reactive({ isAdmin, username: 'alice' })
+      signIn(isAdmin ? 'admin' : 'viewer')
       api.proxmoxLink = ref(link)
       useHostDetailMock.mockReturnValue(api)
       const wrapper = mount(HostDetailView, { global: { stubs } })
@@ -422,7 +427,6 @@ describe('HostDetailView — tabs', () => {
 
   it('opens the linked LXC guest console from the header Console button, and reopens it after a close', async () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', guest_name: 'ct-web', node_name: 'pve1', vmid: 101 })
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
@@ -447,7 +451,6 @@ describe('HostDetailView — tabs', () => {
 
   it('hosts the live log and the LXC terminal in one panel, and reopens whichever was used last', async () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', guest_name: 'ct-web', node_name: 'pve1', vmid: 101 })
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
@@ -480,7 +483,6 @@ describe('HostDetailView — tabs', () => {
 
   it('replaces an already-open live console when the LXC console opens, and vice versa', async () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', guest_name: 'ct-web', node_name: 'pve1', vmid: 101 })
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
@@ -501,7 +503,6 @@ describe('HostDetailView — tabs', () => {
 
   it('opens the VNC dialog from the header Console VNC button of a host linked to a QEMU VM, without the LXC terminal', async () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'vm', guest_id: 'g9', guest_name: 'win11', node_name: 'pve1', vmid: 100 })
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
@@ -522,6 +523,7 @@ describe('HostDetailView — tabs', () => {
   })
 
   it('does not mount a console for a non-admin even if the legacy console tab key is active', async () => {
+    signIn('viewer')
     const api = baseUseHostDetail()
     api.proxmoxLink = ref({ status: 'confirmed', guest_type: 'lxc', guest_id: 'g1', node_name: 'pve1', vmid: 101 })
     useHostDetailMock.mockReturnValue(api)
@@ -536,7 +538,6 @@ describe('HostDetailView — tabs', () => {
 describe('HostDetailView — permissions tab', () => {
   it('shows the permissions table for an admin and revokes a permission', async () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.activeTab = ref('securite')
     api.hostPerms = ref([{ username: 'bob', level: 'operator' }] as never)
     useHostDetailMock.mockReturnValue(api)
@@ -549,7 +550,6 @@ describe('HostDetailView — permissions tab', () => {
 
   it('shows the no-restrictions empty state when there are no permissions', () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.activeTab = ref('securite')
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
@@ -558,7 +558,6 @@ describe('HostDetailView — permissions tab', () => {
 
   it('opens the add-permission modal and saves a new permission', async () => {
     const api = baseUseHostDetail()
-    api.auth = reactive({ isAdmin: true, username: 'alice' })
     api.activeTab = ref('securite')
     api.addPermModal = ref(true)
     api.newPermUsername = ref('carol')

@@ -36,6 +36,10 @@ func (h *DockerHandler) ListContainers(c *gin.Context) {
 // ListAllContainers returns Docker containers across all hosts.
 // Accepts optional ?limit (default 500, max 2000) and ?offset query params.
 func (h *DockerHandler) ListAllContainers(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "500"))
 	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
 	if limit <= 0 || limit > 2000 {
@@ -44,7 +48,7 @@ func (h *DockerHandler) ListAllContainers(c *gin.Context) {
 	if offset < 0 {
 		offset = 0
 	}
-	containers, total, err := h.svc.AllContainers(c.Request.Context(), limit, offset)
+	containers, total, err := h.svc.AllContainers(c.Request.Context(), scope, limit, offset)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -76,12 +80,16 @@ func (h *DockerHandler) SendDockerCommand(c *gin.Context) {
 
 // ListComposeProjects returns all Docker Compose projects across all hosts.
 func (h *DockerHandler) ListComposeProjects(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	projects, err := h.svc.ComposeProjects(c.Request.Context())
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, projects)
+	c.JSON(http.StatusOK, scope.ComposeProjects(projects))
 }
 
 // ListHostComposeProjects returns Docker Compose projects for a specific host.

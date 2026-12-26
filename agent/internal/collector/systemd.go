@@ -1,7 +1,6 @@
 package collector
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/serversupervisor/agent/internal/boundedbuf"
 )
 
 // SystemdService represents a single systemd service unit.
@@ -139,11 +140,11 @@ func ExecuteSystemdCommand(serviceName, action string, chunkCB func(string)) (st
 		return "", fmt.Errorf("failed to start systemctl: %w", err)
 	}
 
-	var builder strings.Builder
+	var builder boundedbuf.Buffer
 	var outMu sync.Mutex
 	emit := func(line string) {
 		outMu.Lock()
-		builder.WriteString(line)
+		_, _ = builder.WriteString(line)
 		outMu.Unlock()
 		if chunkCB != nil {
 			chunkCB(line)
@@ -154,14 +155,14 @@ func ExecuteSystemdCommand(serviceName, action string, chunkCB func(string)) (st
 	streamWg.Add(2)
 	go func() {
 		defer streamWg.Done()
-		scanner := bufio.NewScanner(stdout)
+		scanner := newLineScanner(stdout)
 		for scanner.Scan() {
 			emit(scanner.Text() + "\n")
 		}
 	}()
 	go func() {
 		defer streamWg.Done()
-		scanner := bufio.NewScanner(stderr)
+		scanner := newLineScanner(stderr)
 		for scanner.Scan() {
 			emit(scanner.Text() + "\n")
 		}

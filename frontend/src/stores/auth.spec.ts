@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore, readCookie } from './auth'
 
@@ -49,7 +49,6 @@ describe('stores/auth', () => {
       const store = useAuthStore()
       expect(store.role).toBe('admin')
       expect(store.username).toBe('alice')
-      expect(store.isAdmin).toBe(true)
     })
 
     it('falls back to the persisted "user" blob when the role/username keys are absent', () => {
@@ -129,29 +128,33 @@ describe('stores/auth', () => {
     })
   })
 
-  describe('hasPermission', () => {
+  describe('access', () => {
     beforeEach(() => {
+      localStorage.clear()
       setActivePinia(createPinia())
     })
 
-    it('grants everything to admin via the wildcard', () => {
+    it('forgets the rights of the previous account at sign-in and at sign-out', () => {
       const store = useAuthStore()
-      store.setAuth({ role: 'admin' }, 'alice')
-      expect(store.hasPermission('manage:hosts')).toBe(true)
-      expect(store.hasPermission('anything:not:listed')).toBe(true)
+      const access = { actions: ['users.manage'], restricted: false, hosts: {} }
+      store.setAccess('admin', access)
+      store.setAuth({ role: 'viewer' }, 'bob')
+      expect(store.access).toBeNull()
+      store.setAccess('admin', access)
+      store.logout()
+      expect(store.access).toBeNull()
+      expect(localStorage.getItem('access')).toBeNull()
     })
 
-    it('grants only the listed permissions to operator', () => {
-      const store = useAuthStore()
-      store.setAuth({ role: 'operator' }, 'bob')
-      expect(store.hasPermission('manage:hosts')).toBe(true)
-      expect(store.hasPermission('manage:users')).toBe(false)
-    })
-
-    it('denies everything to an unrecognized role', () => {
-      const store = useAuthStore()
-      store.setAuth({ role: 'guest' }, 'eve')
-      expect(store.hasPermission('view:dashboard')).toBe(false)
+    it('empties the offline copies of API answers at sign-out, not the application itself', async () => {
+      const removed: string[] = []
+      vi.stubGlobal('caches', {
+        keys: () => Promise.resolve(['serversupervisor-static-v1', 'serversupervisor-runtime-v1']),
+        delete: (name: string) => { removed.push(name); return Promise.resolve(true) },
+      })
+      useAuthStore().logout()
+      await vi.waitFor(() => expect(removed).toEqual(['serversupervisor-runtime-v1']))
+      vi.unstubAllGlobals()
     })
   })
 })

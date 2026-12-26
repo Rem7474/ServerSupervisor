@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/database"
+	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
 	maintenancesvc "github.com/serversupervisor/server/internal/services/maintenance"
 )
@@ -26,12 +27,18 @@ func NewMaintenanceWindowHandler(svc *maintenancesvc.Service, db *database.DB) *
 
 // ListAllMaintenanceWindows returns every maintenance window (global view).
 func (h *MaintenanceWindowHandler) ListAllMaintenanceWindows(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	windows, err := h.svc.ListAll(c.Request.Context())
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, windows)
+	c.JSON(http.StatusOK, hostscope.Filter(scope, windows, func(w models.MaintenanceWindow) bool {
+		return w.HostID == nil || scope.Allows(*w.HostID)
+	}))
 }
 
 // ListMaintenanceWindowsForHost returns the windows applicable to a host.

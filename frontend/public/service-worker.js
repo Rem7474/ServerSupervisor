@@ -9,6 +9,8 @@ const ASSETS_TO_CACHE = [
   '/index.html',
   '/manifest.json',
 ]
+// Raised at each sign-out: an answer asked for before must not be kept after.
+let session = 0
 
 // Installation: cache static assets
 self.addEventListener('install', (event) => {
@@ -102,13 +104,19 @@ self.addEventListener('fetch', (event) => {
 
   // API requests: network-first with cache fallback
   if (url.pathname.startsWith('/api/')) {
+    const askedIn = session
     event.respondWith(
       fetch(event.request)
         .then((response) => {
           // Cache successful API responses
           if (response && response.status === 200 && !noCacheFallback) {
             const responseClone = response.clone()
-            caches.open(RUNTIME_CACHE).then((c) => c.put(event.request, responseClone))
+            caches.open(RUNTIME_CACHE).then(async (c) => {
+              if (askedIn !== session) return
+              await c.put(event.request, responseClone)
+              // The copy lasts as long as the body: the account may have left meanwhile.
+              if (askedIn !== session) await c.delete(event.request)
+            })
           }
           return response
         })
@@ -266,6 +274,11 @@ self.addEventListener('message', (event) => {
   }
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()
+  }
+  if (event.data && event.data.type === 'SIGN_OUT') {
+    session++
+    const cleared = caches.delete(RUNTIME_CACHE)
+    if (event.waitUntil) event.waitUntil(cleared)
   }
   if (event.data && event.data.type === 'CLEAR_CACHE') {
     const cleared = caches.keys().then((cacheNames) =>

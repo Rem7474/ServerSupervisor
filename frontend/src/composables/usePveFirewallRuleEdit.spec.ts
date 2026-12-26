@@ -26,9 +26,14 @@ describe('ruleToInput', () => {
   })
 
   it('falls back to ACCEPT / in for an unexpected action or direction', () => {
-    const input = ruleToInput({ pos: 0, type: 'group', action: 'web' } as unknown as PveFirewallRule)
+    const input = ruleToInput({ pos: 0, type: 'forward', action: 'NOPE' } as unknown as PveFirewallRule)
     expect(input.type).toBe('in')
     expect(input.action).toBe('ACCEPT')
+  })
+
+  it('keeps a security group inclusion as one', () => {
+    const input = ruleToInput({ pos: 0, type: 'group', action: 'web', enable: 1 } as PveFirewallRule)
+    expect(input).toMatchObject({ type: 'group', action: 'web' })
   })
 })
 
@@ -38,10 +43,10 @@ describe('usePveFirewallRuleEdit', () => {
     const e = usePveFirewallRuleEdit()
     expect(await e.create(target, ruleToInput(rule))).toBe(true)
     expect(await e.update(target, 2, ruleToInput(rule))).toBe(true)
-    expect(await e.remove(target, 2)).toBe(true)
+    expect(await e.remove(target, 2, 'r1')).toBe(true)
     expect(createApi).toHaveBeenCalledWith(target, ruleToInput(rule))
     expect(updateApi).toHaveBeenCalledWith(target, 2, ruleToInput(rule))
-    expect(deleteApi).toHaveBeenCalledWith(target, 2)
+    expect(deleteApi).toHaveBeenCalledWith(target, 2, 'r1')
     expect(e.error.value).toBe('')
     expect(e.saving.value).toBe(false)
   })
@@ -49,15 +54,16 @@ describe('usePveFirewallRuleEdit', () => {
   it('move sends the same rule with move_to shifted by the delta', async () => {
     updateApi.mockResolvedValue({})
     const e = usePveFirewallRuleEdit()
-    await e.move(target, rule, -1)
-    expect(updateApi).toHaveBeenCalledWith(target, 2, { ...ruleToInput(rule), move_to: 1 })
+    await e.move(target, rule, -1, 'r1')
+    expect(updateApi).toHaveBeenCalledWith(target, 2, { ...ruleToInput(rule), move_to: 1, revision: 'r1' })
   })
 
   it('exposes the failure and resolves false', async () => {
     deleteApi.mockRejectedValue({ response: { data: { error: 'refused' } } })
     const e = usePveFirewallRuleEdit('fallback')
-    expect(await e.remove(target, 2)).toBe(false)
+    expect(await e.remove(target, 2, 'r1')).toBe(false)
     expect(e.error.value).not.toBe('')
+    expect(e.conflict.value).toBe(false)
     expect(e.saving.value).toBe(false)
   })
 })

@@ -16,6 +16,7 @@ import (
 )
 
 type fakeRepo struct {
+	oauthGrants int64
 	user        *models.User
 	getUserErr  error
 	failCount   int
@@ -31,6 +32,9 @@ func (f *fakeRepo) GetUserByUsername(context.Context, string) (*models.User, err
 }
 func (f *fakeRepo) GetUserByID(context.Context, int64) (*models.User, error) {
 	return f.user, f.getUserErr
+}
+func (f *fakeRepo) ListUserHostPermissions(context.Context, string) ([]models.HostPermission, error) {
+	return nil, nil
 }
 func (f *fakeRepo) CreateLoginEvent(_ context.Context, _, _, _ string, success bool) error {
 	f.loginEvents = append(f.loginEvents, success)
@@ -48,6 +52,12 @@ func (f *fakeRepo) RotateRefreshToken(context.Context, string, string, time.Time
 }
 func (f *fakeRepo) RevokeRefreshToken(context.Context, string) error             { return nil }
 func (f *fakeRepo) RevokeAllOtherSessions(context.Context, string, string) error { return nil }
+func (f *fakeRepo) RevokeOAuthGrantsForUser(context.Context, string, string) (int64, error) {
+	n := f.oauthGrants
+	f.oauthGrants = 0
+	return n, nil
+}
+
 func (f *fakeRepo) RevokeAllAPIKeysForUser(context.Context, string) (int64, error) {
 	if f.revokeErr != nil {
 		return 0, f.revokeErr
@@ -212,6 +222,25 @@ func TestRevokeAllSessions_RevokesAPIKeys(t *testing.T) {
 	}
 	if repo.keysActive != 0 || len(repo.audits) != 1 || repo.audits[0] != "api_key_revoke_all reason=revoke_all_sessions count=1" {
 		t.Fatalf("keys left=%d audits=%v", repo.keysActive, repo.audits)
+	}
+}
+
+func TestRevokingSessionsEndsClaudeAccesses(t *testing.T) {
+	for reason, act := range map[string]func(*Service) error{
+		"password_change": func(s *Service) error {
+			return s.ChangePassword(context.Background(), "alice", "1.2.3.4", "current", "longenough")
+		},
+		"revoke_all_sessions": func(s *Service) error {
+			return s.RevokeAllSessions(context.Background(), "alice", "1.2.3.4", "refresh")
+		},
+	} {
+		repo := &fakeRepo{user: userWithPassword(t, "current"), oauthGrants: 2}
+		if err := act(newSvc(repo)); err != nil {
+			t.Fatalf("%s: %v", reason, err)
+		}
+		if want := "oauth_grant_revoke_all reason=" + reason + " count=2"; len(repo.audits) != 1 || repo.audits[0] != want {
+			t.Errorf("%s: grants left=%d audits=%v, want %q", reason, repo.oauthGrants, repo.audits, want)
+		}
 	}
 }
 

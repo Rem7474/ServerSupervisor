@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
-import { useAuthStore } from '../../stores/auth'
+import { signIn } from '../../shared/auth/testing'
 import type { APIKey } from '../../types/generated'
 
 const { listMyApiKeys, createApiKey, revokeApiKey } = vi.hoisted(() => ({
@@ -157,13 +157,13 @@ describe('AccountApiKeysPanel', () => {
     const scope = wrapper.find('[role="dialog"] select')
     const warning = () => wrapper.find('[role="dialog"] .alert-warning')
 
-    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    signIn('admin')
     await wrapper.vm.$nextTick()
     expect(warning().exists()).toBe(false)
     await scope.setValue('write')
     expect(warning().text()).toContain('pilote toute la flotte')
 
-    useAuthStore().setAuth({ role: 'operator', username: 'op' } as never, 'operator')
+    signIn('operator')
     await wrapper.vm.$nextTick()
     expect(warning().exists()).toBe(false)
     wrapper.unmount()

@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => ({ default: api }))
 
 import { useSecurityPosture } from './useSecurityPosture'
+import { signIn } from '../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 beforeEach(() => {
   api.getExposureSummary.mockReset().mockResolvedValue({ data: { critical: 1, high: 2, medium: 0, low: 3 } })

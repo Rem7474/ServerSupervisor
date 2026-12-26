@@ -46,9 +46,10 @@ import { useI18n } from 'vue-i18n'
 import { useAutoRefresh } from '../../composables/useAutoRefresh'
 import { useSecurityPosture } from '../../composables/useSecurityPosture'
 import { severityBadgeClass } from '../../utils/exposure'
+import { can } from '../../shared/auth'
 
 const { t } = useI18n()
-const { exposure, firewall, policy, load } = useSecurityPosture()
+const { exposure, firewall, policy, threats, load } = useSecurityPosture()
 
 interface Row {
   key: string
@@ -88,6 +89,11 @@ const rows = computed<Row[]>(() => {
   if (!policy.value) out.push({ key: 'policy', to: '/security/policy', label: t('posture.policy'), state: 'unavailable' })
   else if (policy.value.open === 0) out.push({ key: 'policy', to: '/security/policy', label: t('posture.policy'), state: 'clear' })
   else out.push({ key: 'policy', to: '/security/policy', label: t('posture.policy'), state: 'open', count: policy.value.open, badge: severityBadgeClass('medium') })
+
+  if (!can('weblogs.read')) return out
+  if (!threats.value) out.push({ key: 'threats', to: '/security/threats', label: t('posture.threats'), state: 'unavailable' })
+  else if (threats.value.pending === 0) out.push({ key: 'threats', to: '/security/threats', label: t('posture.threats'), state: 'clear' })
+  else out.push({ key: 'threats', to: '/security/threats', label: t('posture.threats'), state: 'open', count: threats.value.pending, badge: severityBadgeClass(threats.value.critical ? 'critical' : 'high') })
 
   return out
 })

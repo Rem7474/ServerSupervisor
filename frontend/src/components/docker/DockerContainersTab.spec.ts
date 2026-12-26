@@ -8,6 +8,9 @@ vi.mock('../../api', () => ({ default: { runReleaseTracker } }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 
 import DockerContainersTab from './DockerContainersTab.vue'
+import { signIn } from '../../shared/auth/testing'
+
+beforeEach(() => { signIn('admin') })
 
 beforeEach(() => {
   setLocale('fr')

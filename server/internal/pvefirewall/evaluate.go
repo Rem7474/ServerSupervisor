@@ -269,7 +269,7 @@ func matchOne(part string, guest, cluster Snapshot, ip netip.Addr) tri {
 	case strings.Contains(part, "-"):
 		return maybe // address range
 	}
-	// Otherwise an alias, guest-level first, then datacenter ("dc/name").
+	// Otherwise an alias name.
 	if cidr, ok := findAlias(part, guest, cluster); ok {
 		return matchOne(cidr, guest, cluster, ip)
 	}
@@ -297,31 +297,39 @@ func matchCIDR(s string, ip netip.Addr) tri {
 	return no
 }
 
-func findIPSet(name string, guest, cluster Snapshot) (proxmoxclient.PVEFirewallIPSet, bool) {
-	src := guest
+// objectScopes resolves the name of an alias or IP set the way pve-firewall
+// does: "guest/x" and "dc/x" name one level, a bare name is looked up in the
+// guest first, then in the datacenter.
+func objectScopes(name string, guest, cluster Snapshot) (string, []Snapshot) {
 	if n, ok := strings.CutPrefix(name, "dc/"); ok {
-		name, src = n, cluster
-	} else if n, ok := strings.CutPrefix(name, "guest/"); ok {
-		name = n
+		return n, []Snapshot{cluster}
 	}
-	for _, s := range src.IPSets {
-		if s.Name == name {
-			return s, true
+	if n, ok := strings.CutPrefix(name, "guest/"); ok {
+		return n, []Snapshot{guest}
+	}
+	return name, []Snapshot{guest, cluster}
+}
+
+func findIPSet(name string, guest, cluster Snapshot) (proxmoxclient.PVEFirewallIPSet, bool) {
+	name, scopes := objectScopes(name, guest, cluster)
+	for _, src := range scopes {
+		for _, s := range src.IPSets {
+			if s.Name == name {
+				return s, true
+			}
 		}
 	}
 	return proxmoxclient.PVEFirewallIPSet{}, false
 }
 
+// findAlias ignores case, as pve-firewall lowercases alias names.
 func findAlias(name string, guest, cluster Snapshot) (string, bool) {
-	src := guest
-	if n, ok := strings.CutPrefix(name, "dc/"); ok {
-		name, src = n, cluster
-	} else if n, ok := strings.CutPrefix(name, "guest/"); ok {
-		name = n
-	}
-	for _, a := range src.Aliases {
-		if a.Name == name {
-			return a.CIDR, true
+	name, scopes := objectScopes(name, guest, cluster)
+	for _, src := range scopes {
+		for _, a := range src.Aliases {
+			if strings.EqualFold(a.Name, name) {
+				return a.CIDR, true
+			}
 		}
 	}
 	return "", false

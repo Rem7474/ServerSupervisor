@@ -48,6 +48,8 @@
                   :id="`${uid}-type`"
                   v-model="form.type"
                   class="form-select"
+                  data-test="rule-type"
+                  @change="onTypeChange"
                 >
                   <option value="in">
                     {{ t('firewall.typeIn') }}
@@ -55,20 +57,26 @@
                   <option value="out">
                     {{ t('firewall.typeOut') }}
                   </option>
+                  <option
+                    v-if="groups.length || isGroupRule"
+                    value="group"
+                  >
+                    {{ t('firewall.typeGroup') }}
+                  </option>
                 </select>
               </div>
               <div class="col-md-4">
                 <label
                   :for="`${uid}-action`"
                   class="form-label"
-                >{{ t('firewall.fieldAction') }}</label>
+                >{{ isGroupRule ? t('firewall.fieldGroup') : t('firewall.fieldAction') }}</label>
                 <select
                   :id="`${uid}-action`"
                   v-model="form.action"
                   class="form-select"
                 >
                   <option
-                    v-for="a in actions"
+                    v-for="a in isGroupRule ? groups : actions"
                     :key="a"
                     :value="a"
                   >
@@ -86,7 +94,17 @@
                   <span class="form-check-label">{{ t('firewall.fieldEnable') }}</span>
                 </label>
               </div>
-              <div class="col-md-6">
+              <datalist :id="`${uid}-addresses`">
+                <option
+                  v-for="a in addresses"
+                  :key="a"
+                  :value="a"
+                />
+              </datalist>
+              <div
+                v-if="!isGroupRule"
+                class="col-md-6"
+              >
                 <label
                   :for="`${uid}-source`"
                   class="form-label"
@@ -94,6 +112,7 @@
                 <input
                   :id="`${uid}-source`"
                   v-model="form.source"
+                  :list="`${uid}-addresses`"
                   type="text"
                   class="form-control font-monospace"
                 >
@@ -101,7 +120,10 @@
                   {{ t('firewall.hintAddr') }}
                 </div>
               </div>
-              <div class="col-md-6">
+              <div
+                v-if="!isGroupRule"
+                class="col-md-6"
+              >
                 <label
                   :for="`${uid}-dest`"
                   class="form-label"
@@ -109,26 +131,54 @@
                 <input
                   :id="`${uid}-dest`"
                   v-model="form.dest"
+                  :list="`${uid}-addresses`"
                   type="text"
                   class="form-control font-monospace"
                 >
               </div>
-              <div class="col-md-4">
+              <div
+                v-if="!isGroupRule"
+                class="col-md-4"
+              >
                 <label
                   :for="`${uid}-macro`"
                   class="form-label"
                 >{{ t('firewall.fieldMacro') }}</label>
+                <select
+                  v-if="macros.length"
+                  :id="`${uid}-macro`"
+                  v-model="form.macro"
+                  class="form-select"
+                  data-test="rule-macro"
+                  @change="onMacroChange"
+                >
+                  <option value="">
+                    {{ t('firewall.macroNone') }}
+                  </option>
+                  <option
+                    v-for="m in macroOptions"
+                    :key="m.macro"
+                    :value="m.macro"
+                  >
+                    {{ m.descr ? `${m.macro} — ${m.descr}` : m.macro }}
+                  </option>
+                </select>
                 <input
+                  v-else
                   :id="`${uid}-macro`"
                   v-model="form.macro"
                   type="text"
                   class="form-control"
+                  data-test="rule-macro"
                 >
                 <div class="form-hint">
                   {{ t('firewall.hintMacro') }}
                 </div>
               </div>
-              <div class="col-md-2">
+              <div
+                v-if="!isGroupRule"
+                class="col-md-2"
+              >
                 <label
                   :for="`${uid}-proto`"
                   class="form-label"
@@ -151,7 +201,10 @@
                   </option>
                 </select>
               </div>
-              <div class="col-md-3">
+              <div
+                v-if="!isGroupRule"
+                class="col-md-3"
+              >
                 <label
                   :for="`${uid}-dport`"
                   class="form-label"
@@ -164,7 +217,10 @@
                   :disabled="!!form.macro"
                 >
               </div>
-              <div class="col-md-3">
+              <div
+                v-if="!isGroupRule"
+                class="col-md-3"
+              >
                 <label
                   :for="`${uid}-sport`"
                   class="form-label"
@@ -177,7 +233,10 @@
                   :disabled="!!form.macro"
                 >
               </div>
-              <div class="col-12">
+              <div
+                v-if="!isGroupRule"
+                class="col-12"
+              >
                 <div class="form-hint mt-0">
                   {{ t('firewall.hintPort') }}
                 </div>
@@ -207,7 +266,10 @@
                   </option>
                 </select>
               </div>
-              <div class="col-md-4">
+              <div
+                v-if="!isGroupRule"
+                class="col-md-4"
+              >
                 <label
                   :for="`${uid}-log`"
                   class="form-label"
@@ -229,6 +291,28 @@
                   </option>
                 </select>
               </div>
+              <div
+                v-if="pos === null"
+                class="col-md-4"
+              >
+                <label
+                  :for="`${uid}-position`"
+                  class="form-label"
+                >{{ t('firewall.fieldPosition') }}</label>
+                <select
+                  :id="`${uid}-position`"
+                  v-model="position"
+                  class="form-select"
+                  data-test="rule-position"
+                >
+                  <option value="end">
+                    {{ t('firewall.positionEnd') }}
+                  </option>
+                  <option value="top">
+                    {{ t('firewall.positionTop') }}
+                  </option>
+                </select>
+              </div>
               <div class="col-12">
                 <label
                   :for="`${uid}-comment`"
@@ -240,6 +324,17 @@
                   type="text"
                   class="form-control"
                 >
+              </div>
+              <div
+                v-if="visible && previewTarget"
+                class="col-12"
+              >
+                <PveFirewallRulePreview
+                  :target="previewTarget"
+                  :rule="payload"
+                  :edit-pos="pos"
+                  :guests="guests"
+                />
               </div>
             </div>
           </div>
@@ -275,9 +370,10 @@
 import { computed, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalChrome } from '../../../composables/useModalChrome'
-import type { PveFirewallRuleInput, PveFirewallScopeKind } from '../../../types/pveFirewall'
+import PveFirewallRulePreview from './PveFirewallRulePreview.vue'
+import type { PveFirewallMacro, PveFirewallRuleInput, PveFirewallScopeKind, PveFirewallTarget } from '../../../types/pveFirewall'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   visible: boolean
   kind: PveFirewallScopeKind
   /** Position of the rule being edited; null creates a new one. */
@@ -285,7 +381,22 @@ const props = defineProps<{
   initial: PveFirewallRuleInput
   saving: boolean
   error: string
-}>()
+  macros?: PveFirewallMacro[]
+  /** Aliases and IP sets offered for source and destination. */
+  addresses?: string[]
+  /** Security groups that can be included; none inside a group. */
+  groups?: string[]
+  /** Set when the verdict of a connection can be tried before saving. */
+  previewTarget?: PveFirewallTarget | null
+  /** Guests to try the verdict on, for a security group rule. */
+  guests?: string[]
+}>(), {
+  macros: () => [],
+  addresses: () => [],
+  groups: () => [],
+  previewTarget: null,
+  guests: () => [],
+})
 const emit = defineEmits<{ close: []; save: [rule: PveFirewallRuleInput] }>()
 
 const { t } = useI18n()
@@ -299,12 +410,43 @@ const logLevels = ['nolog', 'info', 'notice', 'warning', 'err', 'crit', 'alert',
 const guestScope = computed(() => props.kind === 'lxc' || props.kind === 'qemu')
 
 const form = reactive<PveFirewallRuleInput>({ ...props.initial })
+const position = ref<'end' | 'top'>('end')
 watch(
   () => [props.visible, props.initial] as const,
-  () => Object.assign(form, props.initial),
+  () => {
+    Object.assign(form, props.initial)
+    position.value = 'end'
+  },
 )
 
+const isGroupRule = computed(() => form.type === 'group')
+
+// The rule's current macro stays selectable even if the list lacks it.
+const macroOptions = computed(() =>
+  !form.macro || props.macros.some((m) => m.macro === form.macro)
+    ? props.macros
+    : [{ macro: form.macro, descr: '' }, ...props.macros],
+)
+
+function onMacroChange(): void {
+  if (form.macro) Object.assign(form, { proto: '', dport: '', sport: '' })
+}
+
+function onTypeChange(): void {
+  form.action = isGroupRule.value ? (props.groups[0] ?? '') : 'ACCEPT'
+}
+
+/** What is saved: a group inclusion carries no match, a new rule its place. */
+const payload = computed<PveFirewallRuleInput>(() => {
+  const rule: PveFirewallRuleInput = { ...form }
+  if (isGroupRule.value) {
+    Object.assign(rule, { source: '', dest: '', proto: '', sport: '', dport: '', macro: '', log: '', icmp_type: '' })
+  }
+  if (props.pos === null && position.value === 'top') rule.pos = 0
+  return rule
+})
+
 function submit(): void {
-  emit('save', { ...form })
+  emit('save', payload.value)
 }
 </script>

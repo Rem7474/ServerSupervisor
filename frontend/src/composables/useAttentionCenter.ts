@@ -3,6 +3,7 @@ import apiClient from '../api'
 import { useAuthStore } from '../stores/auth'
 import { i18n } from '../i18n'
 import type { AttentionItem } from '../types/generated'
+import { can, type Action } from '../shared/auth'
 
 export type { AttentionItem }
 
@@ -29,8 +30,16 @@ const loading = ref(true)
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 let watcherReady = false
 
+// An item that asks for a decision is only shown to those who can take it.
+const ACTION_BY_KEY: Record<string, Action> = {
+  'proxmox-links': 'proxmox.links',
+  'npm-monitoring': 'npm.manage',
+  trackers: 'webhooks.manage',
+  'tracker-drift': 'webhooks.manage',
+}
+
 const items = computed<AttentionItem[]>(() =>
-  rawItems.value.map((item) => {
+  rawItems.value.filter(({ key }) => !ACTION_BY_KEY[key] || can(ACTION_BY_KEY[key])).map((item) => {
     const i18nKey = ATTENTION_I18N_KEYS[item.key]
     if (!i18nKey) return item
     return {
@@ -67,7 +76,7 @@ async function refresh(): Promise<void> {
  * dashboard WebSocket snapshot's proxmox_summary), duplicating them here
  * would just be noise.
  */
-export function useAttentionCenter() {
+export function useAttentionCenter(options: { enabled?: () => boolean } = {}) {
   const auth = useAuthStore()
 
   // Gated on the isAuthenticated transition (not a bare onMounted call), for
@@ -76,12 +85,13 @@ export function useAttentionCenter() {
   // including on the login page — an unconditional call here 401s on every
   // unauthenticated load, and login is a soft router.push (no remount), so
   // onMounted alone would never fire again once the user actually signs in.
+  // `enabled` lets App.vue keep standalone pages (public status) silent.
   if (!watcherReady) {
     watcherReady = true
     watch(
-      () => auth.isAuthenticated,
-      (isAuth) => {
-        if (isAuth) {
+      () => auth.isAuthenticated && (options.enabled?.() ?? true),
+      (active) => {
+        if (active) {
           void refresh()
           if (!refreshTimer) refreshTimer = setInterval(() => { void refresh() }, REFRESH_INTERVAL_MS)
         } else {

@@ -1,6 +1,9 @@
 package security
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // sensitivePatterns is the single authoritative list of key-name fragments that
 // indicate a sensitive value (password, token, credential, etc.).
@@ -28,32 +31,68 @@ func IsEnvKeySensitive(key string) bool {
 	return false
 }
 
-// FilterYAML redacts the value portion of any line whose key matches a
-// sensitive pattern (matched as `key=` or `key:`).
+// plainKey is a mapping key or variable name, as opposed to a path or an image
+// reference that also contains a ":".
+var plainKey = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+const redacted = " [REDACTED]"
+
+// FilterYAML redacts secrets from a resolved compose file or an env-style
+// listing: the value of a key whose name is sensitive (its multi-line block
+// included), the argument that follows a sensitive command-line flag in a list,
+// and any known secret shape inside the remaining values.
 func FilterYAML(input string) string {
 	var out []string
+	blockIndent := -1 // indent of the sensitive key whose block is being dropped
+	flagBefore := false
 	for _, line := range strings.Split(input, "\n") {
-		lower := strings.ToLower(line)
-		redact := false
-		for _, p := range sensitivePatterns {
-			if strings.Contains(lower, p+"=") || strings.Contains(lower, p+":") {
-				redact = true
-				break
+		content := strings.TrimLeft(line, " ")
+		indent := len(line) - len(content)
+		if blockIndent >= 0 {
+			if content == "" || indent > blockIndent {
+				continue
 			}
+			blockIndent = -1
 		}
-		if redact {
-			// Look for either separator — `:` (YAML) or `=` (shell env-style,
-			// e.g. sourced resticconf output). The previous version only
-			// handled `:`, silently leaving `KEY=value` lines unredacted even
-			// though they were flagged as sensitive above.
-			if idx := strings.IndexAny(line, ":="); idx >= 0 {
-				out = append(out, line[:idx+1]+" [REDACTED]")
-			} else {
-				out = append(out, line)
+
+		item, isItem := strings.CutPrefix(content, "- ")
+		if isItem && flagBefore && !strings.HasPrefix(strings.Trim(item, `"'`), "-") {
+			out = append(out, line[:indent]+"-"+redacted)
+			flagBefore = false
+			continue
+		}
+		arg := strings.Trim(item, `"'`)
+		flagBefore = isItem && strings.HasPrefix(arg, "-") && !strings.ContainsAny(arg, "= ") && IsEnvKeySensitive(arg)
+
+		if sep, value, ok := sensitiveAssignment(line); ok {
+			out = append(out, line[:sep+1]+redacted)
+			if v := strings.TrimSpace(value); strings.HasPrefix(v, "|") || strings.HasPrefix(v, ">") {
+				blockIndent = indent
 			}
-		} else {
-			out = append(out, line)
+			continue
 		}
+		out = append(out, MaskText(line))
 	}
 	return strings.Join(out, "\n")
+}
+
+// sensitiveAssignment reports whether the line assigns a value to a sensitive
+// name, and where its separator is.
+func sensitiveAssignment(line string) (sep int, value string, ok bool) {
+	sep = strings.IndexAny(line, ":=")
+	if sep < 0 {
+		return 0, "", false
+	}
+	value = line[sep+1:]
+	key := strings.Trim(line[:sep], ` -"'`)
+	if strings.TrimSpace(value) != "" && plainKey.MatchString(key) && IsEnvKeySensitive(key) {
+		return sep, value, true
+	}
+	lower := strings.ToLower(line)
+	for _, p := range sensitivePatterns {
+		if strings.Contains(lower, p+"=") || strings.Contains(lower, p+":") {
+			return sep, value, true
+		}
+	}
+	return 0, "", false
 }

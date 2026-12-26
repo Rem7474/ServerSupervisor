@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref, reactive } from 'vue'
 import { setLocale } from '../i18n'
+import { signIn } from '../shared/auth/testing'
 
 const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }))
 vi.mock('../composables/useGlobalToast', () => ({ addToast }))
@@ -56,11 +57,21 @@ const stubs = { RouterLink: { template: '<a><slot /></a>' } }
 
 beforeEach(() => {
   setLocale('fr')
+  signIn('admin')
   vi.clearAllMocks()
   useAptMock.mockReturnValue(baseUseApt())
 })
 
 describe('AptView', () => {
+  it('links to the command history only for those who can read it', () => {
+    const history = (role: string) => {
+      signIn(role)
+      return mount(AptView, { global: { stubs } }).find('[to="/audit?module=apt"]').exists()
+    }
+    expect(history('admin')).toBe(true)
+    expect(history('viewer')).toBe(false)
+  })
+
   it('renders the page title and description in French', () => {
     const wrapper = mount(AptView, { global: { stubs } })
     expect(wrapper.text()).toContain('APT — Mises à jour système')

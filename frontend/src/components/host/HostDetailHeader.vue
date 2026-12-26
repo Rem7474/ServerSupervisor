@@ -71,6 +71,7 @@
           {{ hasVncConsole ? t('host.consoleVncButtonLabel') : t('host.consoleTabLabel') }}
         </button>
         <button
+          v-if="can('hosts.manage')"
           type="button"
           class="btn"
           @click="$emit('edit')"
@@ -95,7 +96,7 @@
           {{ t('host.updateAgentLabel') }}
         </button>
         <button
-          v-if="isAdmin"
+          v-if="can('hosts.manage')"
           type="button"
           class="btn btn-outline-danger"
           @click="$emit('delete')"
@@ -118,10 +119,10 @@ import RelativeTime from '../RelativeTime.vue'
 import BadgePill from '../common/BadgePill.vue'
 import { formatHostStatus, hostStatusClass } from '../../utils/formatHostStatus'
 import type { HostRecord } from '../../types/hostDetail'
+import { can } from '../../shared/auth'
 
 withDefaults(defineProps<{
   host: HostRecord | null
-  isAdmin: boolean
   canUpdateAgent: boolean
   agentUpdateLoading: boolean
   isAgentUpToDate: (version: string) => boolean

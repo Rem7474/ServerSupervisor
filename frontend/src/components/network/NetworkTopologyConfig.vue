@@ -1,5 +1,14 @@
 <template>
-  <div class="network-config">
+  <fieldset
+    class="network-config"
+    :disabled="!can('network.layout')"
+  >
+    <p
+      v-if="!can('network.layout')"
+      class="text-secondary"
+    >
+      {{ t('network.configReadOnly') }}
+    </p>
     <div class="network-config-row">
       <div class="network-config-item">
         <label
@@ -40,6 +49,7 @@
         id="network-config-root-host-id"
         v-model="rootHostId"
         class="form-select form-select-sm"
+        @change="rootPortId = ''"
       >
         <option value="">
           {{ t('network.configAbstractNodeOption') }}
@@ -285,6 +295,7 @@
           id="network-config-authelia-host-id"
           v-model="autheliaHostId"
           class="form-select form-select-sm"
+          @change="autheliaPortId = ''"
         >
           <option value="">
             {{ t('network.configAbstractNodeOption') }}
@@ -558,7 +569,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </fieldset>
 </template>
 
 <script setup lang="ts">
@@ -568,6 +579,7 @@ import { IconPlus, IconRefresh } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { buildDiscoveredPortsByHost, createDefaultPortSetting, ensureHostPortConfig, getHostPortEntry, type HostPortEntry, type PortSetting } from '../../utils/networkPorts'
+import { can } from '../../shared/auth'
 
 interface NetworkService {
   id: string
@@ -639,10 +651,6 @@ const autheliaHostPorts = computed(() => {
   if (!autheliaHostId.value) return []
   return (discoveredPortsByHost.value[autheliaHostId.value] || []).filter(p => !p.internal)
 })
-
-// Reset port selection when the linked host changes
-watch(rootHostId, () => { rootPortId.value = '' })
-watch(autheliaHostId, () => { autheliaPortId.value = '' })
 
 watch(
   [() => props.hosts, discoveredPortsByHost],

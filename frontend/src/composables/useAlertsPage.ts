@@ -3,7 +3,6 @@ import { useConfirmDialog } from './useConfirmDialog'
 import { useDateFormatter } from './useDateFormatter'
 import { useHostsStore } from '../stores/hosts'
 import { useAlertRulesStore } from '../stores/alertRules'
-import { useAuthStore } from '../stores/auth'
 import apiClient, { getApiErrorMessage } from '../api'
 import { storeToRefs } from 'pinia'
 import type { Host } from '../types/host'
@@ -12,6 +11,7 @@ import type { AlertRule, AlertRuleCapabilities, AlertRulePayload } from '../type
 import type { HostGroup } from '../types/generated'
 import type { WSNotificationMessage } from '../types/ws'
 import { i18n } from '../i18n'
+import { can } from '../shared/auth'
 
 
 interface UseAlertsPageApi {
@@ -71,7 +71,7 @@ export function useAlertsPage(): UseAlertsPageApi {
   // call; a failure leaves the list empty (labels fall back to a generic
   // "group" wording) rather than blocking the page.
   async function loadHostGroups(): Promise<void> {
-    if (!useAuthStore().isAdmin) return
+    if (!can('hosts.groups')) return
     try {
       const data = (await apiClient.getHostGroups()).data
       hostGroups.value = Array.isArray(data) ? data : []
@@ -87,6 +87,13 @@ export function useAlertsPage(): UseAlertsPageApi {
   async function init(): Promise<void> {
     capabilitiesLoading.value = true
     capabilitiesError.value = ''
+
+    // The metric catalogue only feeds the rule editor.
+    if (!can('alerts.manage')) {
+      await Promise.allSettled([rulesStore.fetchRules(), hostsStore.fetchHosts()])
+      capabilitiesLoading.value = false
+      return
+    }
 
     const [rulesResult, hostsResult, agentCapsResult, proxmoxCapsResult, syntheticCapsResult, dockerCapsResult] = await Promise.allSettled([
       rulesStore.fetchRules(),

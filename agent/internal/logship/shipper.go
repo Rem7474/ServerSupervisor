@@ -40,6 +40,49 @@ type Shipper struct {
 
 func (s *Shipper) disabled() bool { return time.Now().UnixNano() < s.disabledUntil.Load() }
 
+// Supervise runs the log sources while the server accepts logs: their context
+// is cancelled when an upload learns that logs are disabled, and they are
+// started again once the pause is over, so nothing is read from the journal or
+// Docker in between. fresh is true on those later starts: the sources must
+// begin at the present instead of replaying what was not wanted.
+func (s *Shipper) Supervise(ctx context.Context, checkEvery time.Duration, start func(ctx context.Context, fresh bool)) {
+	var running, fresh bool
+	// Each run of the sources gets its own stop channel: closing it (or ctx
+	// ending) cancels their context.
+	var stop chan struct{}
+	t := time.NewTicker(checkEvery)
+	defer t.Stop()
+	for {
+		switch off := s.disabled(); {
+		case off && running:
+			close(stop)
+			running, fresh = false, true
+		case !off && !running:
+			stop = make(chan struct{})
+			start(stoppable(ctx, stop), fresh)
+			running = true
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// stoppable derives a context that ends with ctx or when stop is closed.
+func stoppable(ctx context.Context, stop <-chan struct{}) context.Context {
+	child, cancel := context.WithCancel(ctx)
+	go func() {
+		defer cancel()
+		select {
+		case <-stop:
+		case <-child.Done():
+		}
+	}()
+	return child
+}
+
 // Batch consumes lines until ctx ends, writing a segment every FlushEvery or
 // FlushBytes, and flushes what is pending on shutdown.
 func (s *Shipper) Batch(ctx context.Context, in <-chan Line) {

@@ -15,7 +15,7 @@ type fakeRepo struct {
 	statusErr error
 }
 
-func (f *fakeRepo) GetAptCVESummary(context.Context) (*models.AptCVESummary, error) {
+func (f *fakeRepo) GetAptCVESummary(context.Context, []string) (*models.AptCVESummary, error) {
 	return &models.AptCVESummary{}, nil
 }
 func (f *fakeRepo) GetAptStatus(context.Context, string) (*models.AptStatus, error) {

@@ -12,12 +12,16 @@ import (
 
 // ListLinks returns all guest-host links, optionally filtered by ?status=.
 func (h *ProxmoxHandler) ListLinks(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	links, err := h.svc.ListLinks(c.Request.Context(), c.Query("status"))
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, links)
+	c.JSON(http.StatusOK, scope.ProxmoxLinks(links))
 }
 
 // CreateLink creates or replaces a guest-host link (upserts on guest_id).
@@ -40,6 +44,9 @@ func (h *ProxmoxHandler) GetLink(c *gin.Context) {
 	link, err := h.svc.GetLink(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		respondError(c, err)
+		return
+	}
+	if !callerSees(c, link.HostID) {
 		return
 	}
 	c.JSON(http.StatusOK, link)
@@ -71,10 +78,17 @@ func (h *ProxmoxHandler) DeleteLink(c *gin.Context) {
 
 // GetLinkByGuest returns the link for a Proxmox guest, or null when none exists (200).
 func (h *ProxmoxHandler) GetLinkByGuest(c *gin.Context) {
+	scope, ok := callerScope(c)
+	if !ok {
+		return
+	}
 	link, err := h.svc.LinkByGuest(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		respondError(c, err)
 		return
+	}
+	if link != nil && !scope.Allows(link.HostID) {
+		link = nil // as for a guest that is not linked
 	}
 	c.JSON(http.StatusOK, link) // nil marshals to JSON null
 }

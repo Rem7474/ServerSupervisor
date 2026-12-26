@@ -88,8 +88,8 @@
       >
         <EmptyState
           :title="t('npm.noProxyHostFoundTitle')"
-          :subtitle="t('npm.configureNpmConnectionHint')"
-          :cta-label="t('npm.settingsIntegrationsLink')"
+          :subtitle="can('settings.manage') ? t('npm.configureNpmConnectionHint') : ''"
+          :cta-label="can('settings.manage') ? t('npm.settingsIntegrationsLink') : ''"
           cta-to="/settings?tab=integrations"
         />
       </div>
@@ -216,7 +216,7 @@
                     class="form-check-input"
                     type="checkbox"
                     :checked="h.npm_enabled"
-                    :disabled="togglingNPM[h.id]"
+                    :disabled="!can('npm.manage') || togglingNPM[h.id]"
                     :title="t('npm.toggleNpmInputTooltip')"
                     @change="toggleNPM(h, ($event.target as HTMLInputElement).checked)"
                   >
@@ -238,7 +238,7 @@
                         class="form-check-input"
                         type="checkbox"
                         :checked="h.uptime_monitoring_enabled"
-                        :disabled="toggling[h.id] || !h.npm_enabled"
+                        :disabled="!can('npm.manage') || toggling[h.id] || !h.npm_enabled"
                         :title="t('npm.enableUptimeMonitoringTooltip')"
                         @change="toggle(h, 'uptime_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
                       >
@@ -267,7 +267,7 @@
                         class="form-check-input"
                         type="checkbox"
                         :checked="h.ssl_monitoring_enabled"
-                        :disabled="toggling[h.id] || !h.ssl_enabled || !h.npm_enabled"
+                        :disabled="!can('npm.manage') || toggling[h.id] || !h.ssl_enabled || !h.npm_enabled"
                         :title="!h.ssl_enabled ? t('npm.noSslUsedTooltip') : t('npm.enableSslMonitoringTooltip')"
                         @change="toggle(h, 'ssl_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
                       >
@@ -318,6 +318,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useNPM } from '../composables/useNPM'
 import { probeStatusClass, sslDaysClass } from '../utils/statusClasses'
+import { can } from '../shared/auth'
 
 const { t } = useI18n()
 

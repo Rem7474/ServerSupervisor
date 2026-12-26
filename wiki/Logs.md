@@ -126,7 +126,7 @@ de les perdre.
 | erreur réseau, 5xx | le lot reste sur disque ; nouvel essai avec attente croissante (1 s à 1 min) |
 | 429 | le lot reste ; attente du `Retry-After` |
 | 400, 413 | lot abandonné (il ne sera jamais accepté), la collecte continue |
-| 404 avec l'en-tête `X-Logs-Disabled: 1` (`LOGS_ENABLED=false`) | le tampon est vidé et les lignes sont abandonnées sans écriture disque pendant 10 minutes ; un lot d'essai est ensuite renvoyé |
+| 404 avec l'en-tête `X-Logs-Disabled: 1` (`LOGS_ENABLED=false`) | le tampon est vidé et les sources (journald, Docker) sont arrêtées pendant 10 minutes ; la collecte reprend ensuite à l'instant présent, sans rejouer l'intervalle |
 | 404 sans cet en-tête (reverse proxy mal routé, serveur sans la route) | le tampon est conservé et la collecte continue ; les envois reprennent après 10 minutes |
 
 Tant que le serveur est injoignable, le tampon est limité à `journal_buffer_max_mb` : au-delà,

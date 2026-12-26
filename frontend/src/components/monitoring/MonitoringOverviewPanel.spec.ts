@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import type { UptimeProbe, SSLCertificate } from '../../types/generated'
-import { useAuthStore } from '../../stores/auth'
+import { signIn } from '../../shared/auth/testing'
 
 const RouterLinkStub = { props: ['to'], template: '<a :href="to"><slot /></a>' }
 
@@ -34,8 +34,7 @@ import MonitoringOverviewPanel from './MonitoringOverviewPanel.vue'
 
 async function mountPanel() {
   setActivePinia(createPinia())
-  const auth = useAuthStore()
-  auth.setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+  signIn('admin')
   const wrapper = mount(MonitoringOverviewPanel, {
     global: { stubs: { 'router-link': RouterLinkStub, RouterLink: RouterLinkStub } },
   })

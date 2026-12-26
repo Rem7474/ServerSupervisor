@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -23,6 +24,8 @@ type Repository interface {
 	CreateUser(ctx context.Context, username, passwordHash, role string, mustChangePassword ...bool) error
 	UpdateUserRole(ctx context.Context, id int64, role string) error
 	DeleteUser(ctx context.Context, id int64) error
+	SetUserMCPAccess(ctx context.Context, userID int64, allowed bool) (username string, revoked int64, err error)
+	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
 }
 
 // Service holds the user use-cases.
@@ -84,6 +87,21 @@ func (s *Service) UpdateRole(ctx context.Context, id int64, role string) error {
 		return apperr.Validation("invalid role")
 	}
 	return s.repo.UpdateUserRole(ctx, id, role)
+}
+
+// SetMCPAccess gives or removes the right to authorize Claude. Removing it cuts
+// the accesses the account had given.
+func (s *Service) SetMCPAccess(ctx context.Context, actor, ip string, id int64, allowed bool) error {
+	username, revoked, err := s.repo.SetUserMCPAccess(ctx, id, allowed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apperr.NotFound("user not found").I18n(apperr.CodeUserNotFound, nil)
+	}
+	if err != nil {
+		return err
+	}
+	_, _ = s.repo.CreateAuditLog(ctx, actor, "oauth_right_set", "", ip,
+		fmt.Sprintf("account=%q allowed=%t revoked=%d", username, allowed, revoked), "success")
+	return nil
 }
 
 // Delete removes a user by id.

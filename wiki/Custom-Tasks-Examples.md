@@ -68,6 +68,9 @@ Ces deux-là n'ont pas besoin de shell : un argv direct suffit, c'est la forme
 
 ## Déploiement déclenché par un webhook Git
 
+Seules les variables nommées `SS_*` sont transmises à une tâche ; toute autre
+variable fait échouer la commande.
+
 Le script reçoit `SS_REPO_NAME`, `SS_BRANCH`, `SS_COMMIT_SHA`,
 `SS_COMMIT_MESSAGE`, `SS_PUSHER`, `SS_WEBHOOK_NAME` et `SS_EVENT_TYPE` dans
 son environnement.

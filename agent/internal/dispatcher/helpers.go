@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/serversupervisor/agent/internal/sender"
 )
@@ -38,6 +39,25 @@ func reportTerminal(ctx context.Context, s *sender.Sender, cmd sender.PendingCom
 func streamChunk(ctx context.Context, s *sender.Sender, commandID, chunk string) {
 	if err := s.StreamCommandChunk(ctx, commandID, chunk); err != nil {
 		slog.Warn("failed to stream chunk", "command_id", commandID, "err", err)
+	}
+}
+
+// maxStreamed bounds the live output sent for one command. The final result
+// still carries the captured beginning and end.
+const maxStreamed = 8 << 20
+
+// boundedStream returns a chunk callback that forwards output live until
+// maxStreamed bytes, then says so once and goes quiet.
+func boundedStream(ctx context.Context, s *sender.Sender, commandID string) func(string) {
+	var sent atomic.Int64
+	return func(chunk string) {
+		total := sent.Add(int64(len(chunk)))
+		switch {
+		case total <= maxStreamed:
+			streamChunk(ctx, s, commandID, chunk)
+		case total-int64(len(chunk)) <= maxStreamed:
+			streamChunk(ctx, s, commandID, "\n[... live output stopped: too long ...]\n")
+		}
 	}
 }
 

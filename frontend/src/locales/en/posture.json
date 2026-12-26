@@ -1,6 +1,6 @@
 {
   "title": "Security posture",
-  "subtitle": "Overview of what needs your attention: exposure, firewall and network policy.",
+  "subtitle": "Overview of what needs your attention: exposure, firewall, network policy and web threats.",
   "exposure": "Network exposure",
   "firewall": "Proxmox firewall",
   "policy": "Network policy",
@@ -10,5 +10,7 @@
   "firewallUnreadable": "{count} unreadable scope | {count} unreadable scopes",
   "policyUnconfigured": "No zone configured.",
   "policyOpen": "open deviation | open deviations",
-  "policyPending": "{count} flow awaiting approval | {count} flows awaiting approval"
+  "policyPending": "{count} flow awaiting approval | {count} flows awaiting approval",
+  "threats": "Web threats",
+  "threatsPending": "risky IP not blocked (24 h) | risky IPs not blocked (24 h)"
 }

@@ -57,7 +57,9 @@ jobs:
       - name: Run tests
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: go test -race -coverprofile=coverage.out ./...
+        # -coverpkg: the database layer and the handlers are exercised by the
+        # integration tests of other packages; without it they read as 0 %.
+        run: go test -race -coverpkg=./internal/... -coverprofile=coverage.out ./...
 
       - uses: actions/upload-artifact@v7
         with:

@@ -1,9 +1,11 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -91,23 +93,22 @@ func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hos
 	go func() {
 		defer wg.Done()
 		defer safego.Recover(ctx, "weblogs.summary.counts")
-		errs.set(db.conn.QueryRowContext(ctx,
-			fmt.Sprintf(`SELECT COALESCE(COUNT(*),0), COALESCE(SUM(bytes),0),
-			COALESCE(SUM(CASE WHEN status BETWEEN 200 AND 299 THEN 1 ELSE 0 END),0),
-			COALESCE(SUM(CASE WHEN status BETWEEN 300 AND 399 THEN 1 ELSE 0 END),0),
-			COALESCE(SUM(CASE WHEN status BETWEEN 400 AND 499 THEN 1 ELSE 0 END),0),
-			COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END),0),
-			COALESCE(COUNT(*) FILTER (WHERE blocked = TRUE),0),
-			COALESCE(COUNT(DISTINCT ip) FILTER (WHERE blocked = TRUE),0)
-			FROM web_log_requests WHERE %s`, where),
-			args...,
-		).Scan(&totalRequests, &totalBytes, &status2xx, &status3xx, &errors4xx, &errors5xx, &blockedRequests, &blockedIPs))
+		t, err := db.trafficTotals(ctx, since, until, hostID, source, time.Now())
+		if err != nil {
+			errs.set(err)
+			return
+		}
+		totalRequests, totalBytes, blockedRequests = t.requests, t.bytes, t.blocked
+		status2xx, status3xx, errors4xx, errors5xx = t.status2xx, t.status3xx, t.status4xx, t.status5xx
+		ips, err := db.distinctIPs(ctx, where, args, "blocked")
+		errs.set(err)
+		blockedIPs = ips
 	}()
 
 	go func() {
 		defer wg.Done()
 		defer safego.Recover(ctx, "weblogs.summary.topDomains")
-		td, err := db.topDomainsWithMethods(ctx, where, args)
+		td, err := db.topDomainsWithMethods(ctx, since, until, hostID, source)
 		if err != nil {
 			errs.set(err)
 			return
@@ -129,7 +130,7 @@ func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hos
 	go func() {
 		defer wg.Done()
 		defer safego.Recover(ctx, "weblogs.summary.topHosts")
-		th, err := db.topHostTraffic(ctx, where, args)
+		th, err := db.topHostTraffic(ctx, since, until, hostID, source)
 		if err != nil {
 			errs.set(err)
 			return
@@ -205,80 +206,73 @@ func (db *DB) GetWebLogsSummary(ctx context.Context, since, until time.Time, hos
 	}, nil
 }
 
-// topDomainsWithMethods returns the top 20 domains by hit count, each
-// enriched with its method distribution (pre-fetched in one batched query to
-// avoid an N+1 over the per-domain loop).
-func (db *DB) topDomainsWithMethods(ctx context.Context, where string, args []any) ([]map[string]any, error) {
-	domainMethods := map[string]map[string]int64{}
-	methodBatchRows, err := db.conn.QueryContext(ctx,
-		fmt.Sprintf(`SELECT COALESCE(NULLIF(domain,''), '(unknown)'), method, COUNT(*)
-		FROM web_log_requests
-		WHERE %s
-		GROUP BY 1, 2`, where),
-		args...,
-	)
+// topDomainsWithMethods returns the top 20 domains by hit count, each with its
+// method distribution, from the domain rollup and the raw rows around it.
+func (db *DB) topDomainsWithMethods(ctx context.Context, since, until time.Time, hostID, source string) ([]map[string]any, error) {
+	q, err := db.splitWindow(ctx, domainRollup, since, until, hostID, source, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	for methodBatchRows.Next() {
-		var dom, method string
-		var cnt int64
-		if err := methodBatchRows.Scan(&dom, &method, &cnt); err != nil {
-			_ = methodBatchRows.Close()
-			return nil, err
-		}
-		if domainMethods[dom] == nil {
-			domainMethods[dom] = map[string]int64{}
-		}
-		domainMethods[dom][method] = cnt
-	}
-	_ = methodBatchRows.Close()
-	if err := methodBatchRows.Err(); err != nil {
-		return nil, err
-	}
-
-	rows, err := db.conn.QueryContext(ctx,
-		fmt.Sprintf(`SELECT COALESCE(NULLIF(domain,''), '(unknown)') AS domain,
-		COUNT(*) AS hits,
-		COALESCE(SUM(bytes),0) AS bytes,
-		SUM(CASE WHEN status BETWEEN 400 AND 499 THEN 1 ELSE 0 END) AS errors_4xx,
-		SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END) AS errors_5xx
-		FROM web_log_requests
-		WHERE %s
-		GROUP BY domain
-		ORDER BY hits DESC
-		LIMIT 20`, where),
-		args...,
-	)
+	rows, err := db.conn.QueryContext(ctx, `SELECT domain, method, SUM(hits), SUM(bytes), SUM(e4), SUM(e5) FROM (
+			SELECT domain, method, requests AS hits, bytes, status_4xx AS e4, status_5xx AS e5
+			FROM web_log_domain_hourly WHERE `+q.rollupWhere+`
+			UNION ALL
+			SELECT COALESCE(NULLIF(domain,''), '(unknown)'), method, COUNT(*), COALESCE(SUM(bytes),0),
+				COUNT(*) FILTER (WHERE status BETWEEN 400 AND 499), COUNT(*) FILTER (WHERE status >= 500)
+			FROM web_log_requests WHERE `+q.rawWhere+`
+			GROUP BY 1, 2
+		) x GROUP BY domain, method`, q.args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 
-	topDomains := make([]map[string]any, 0)
+	type domain struct {
+		name                              string
+		hits, bytes, errors4xx, errors5xx int64
+		methods                           map[string]int64
+	}
+	byName := map[string]*domain{}
 	for rows.Next() {
-		var domain string
-		var hits int64
-		var bytes int64
-		var errors4xx int64
-		var errors5xx int64
-		if err := rows.Scan(&domain, &hits, &bytes, &errors4xx, &errors5xx); err != nil {
+		var name, method string
+		var hits, bytes, e4, e5 int64
+		if err := rows.Scan(&name, &method, &hits, &bytes, &e4, &e5); err != nil {
 			return nil, err
 		}
-		methods := domainMethods[domain]
-		if methods == nil {
-			methods = map[string]int64{}
+		d := byName[name]
+		if d == nil {
+			d = &domain{name: name, methods: map[string]int64{}}
+			byName[name] = d
 		}
+		d.hits += hits
+		d.bytes += bytes
+		d.errors4xx += e4
+		d.errors5xx += e5
+		d.methods[method] += hits
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	sorted := make([]*domain, 0, len(byName))
+	for _, d := range byName {
+		sorted = append(sorted, d)
+	}
+	slices.SortFunc(sorted, func(a, b *domain) int {
+		return cmp.Or(cmp.Compare(b.hits, a.hits), cmp.Compare(a.name, b.name))
+	})
+
+	topDomains := make([]map[string]any, 0, 20)
+	for _, d := range sorted[:min(len(sorted), 20)] {
 		topDomains = append(topDomains, map[string]any{
-			"domain":     domain,
-			"hits":       hits,
-			"bytes":      bytes,
-			"errors_4xx": errors4xx,
-			"errors_5xx": errors5xx,
-			"methods":    methods,
+			"domain":     d.name,
+			"hits":       d.hits,
+			"bytes":      d.bytes,
+			"errors_4xx": d.errors4xx,
+			"errors_5xx": d.errors5xx,
+			"methods":    d.methods,
 		})
 	}
-	return topDomains, rows.Err()
+	return topDomains, nil
 }
 
 // topEndpointTraffic returns the top 30 (method, path, status) combinations
@@ -318,21 +312,25 @@ func (db *DB) topEndpointTraffic(ctx context.Context, where string, args []any) 
 	return topEndpoints, rows.Err()
 }
 
-// topHostTraffic returns the top 20 hosts by hit count, joined against
-// `hosts` for their display name. Unlike the threats-side "most targeted
-// hosts" (see fillWebLogsThreats), host_id here is a real hosts.id from the
-// JOIN, safe to link to /hosts/:id.
-func (db *DB) topHostTraffic(ctx context.Context, where string, args []any) ([]map[string]any, error) {
-	rows, err := db.conn.QueryContext(ctx,
-		fmt.Sprintf(`SELECT h.id, h.name, COUNT(*) AS hits, COALESCE(SUM(r.bytes),0) AS bytes
-		FROM web_log_requests r
-		JOIN hosts h ON h.id = r.host_id
-		WHERE %s
+// topHostTraffic returns the top 20 hosts by hit count, from the hourly rollup
+// and the raw rows around it, joined against `hosts` for their display name.
+// Unlike the threats-side "most targeted hosts" (see fillWebLogsThreats),
+// host_id here is a real hosts.id from the JOIN, safe to link to /hosts/:id.
+func (db *DB) topHostTraffic(ctx context.Context, since, until time.Time, hostID, source string) ([]map[string]any, error) {
+	q, err := db.splitWindow(ctx, hourlyRollup, since, until, hostID, source, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.conn.QueryContext(ctx, `SELECT h.id, h.name, SUM(x.hits) AS hits, SUM(x.bytes) FROM (
+			SELECT host_id, requests AS hits, bytes FROM web_log_hourly WHERE `+q.rollupWhere+`
+			UNION ALL
+			SELECT host_id, COUNT(*), COALESCE(SUM(bytes),0) FROM web_log_requests WHERE `+q.rawWhere+`
+			GROUP BY host_id
+		) x
+		JOIN hosts h ON h.id = x.host_id
 		GROUP BY h.id, h.name
-		ORDER BY hits DESC
-		LIMIT 20`, where),
-		args...,
-	)
+		ORDER BY hits DESC, h.name
+		LIMIT 20`, q.args...)
 	if err != nil {
 		return nil, err
 	}
@@ -340,8 +338,7 @@ func (db *DB) topHostTraffic(ctx context.Context, where string, args []any) ([]m
 	topHosts := make([]map[string]any, 0)
 	for rows.Next() {
 		var id, name string
-		var hits int64
-		var bytes int64
+		var hits, bytes int64
 		if err := rows.Scan(&id, &name, &hits, &bytes); err != nil {
 			return nil, err
 		}
@@ -378,12 +375,8 @@ func (db *DB) GetWebLogsThreats(ctx context.Context, since, until time.Time, hos
 		defer safego.Recover(ctx, "weblogs.threats.blocked")
 		// blocked_ips: the only blocked statistic the BotView displays. Indexed by
 		// idx_web_log_requests_blocked_captured / idx_web_log_requests_ip_blocked.
-		if err := db.conn.QueryRowContext(ctx,
-			fmt.Sprintf(`SELECT COALESCE(COUNT(DISTINCT ip),0)
-			FROM web_log_requests WHERE %s AND blocked = TRUE`, where),
-			args...,
-		).Scan(&blockedIPs); err == nil {
-			blockedOK = true
+		if n, err := db.distinctIPs(ctx, where, args, "blocked"); err == nil {
+			blockedIPs, blockedOK = n, true
 		}
 	}()
 
@@ -732,47 +725,41 @@ func (db *DB) fillWebLogsCrowdSec(ctx context.Context, threats map[string]any, w
 	return nil
 }
 
+// distinctIPs counts the source IPs of the rows matching where that also carry
+// the given flag (suspicious or blocked). Grouping in a subquery keeps the
+// planner on the flag's index: a bare COUNT(DISTINCT ip) walks the whole IP
+// index instead, ten times slower on a large table.
+func (db *DB) distinctIPs(ctx context.Context, where string, args []any, flag string) (int64, error) {
+	var n int64
+	err := db.conn.QueryRowContext(ctx,
+		fmt.Sprintf(`SELECT COUNT(*) FROM (SELECT ip FROM web_log_requests WHERE %s AND %s = TRUE GROUP BY ip) s`, where, flag),
+		args...,
+	).Scan(&n)
+	return n, err
+}
+
 // GetWebLogsKPIWindow returns the small KPI tile values shown on the security
 // dashboard (total requests, bytes, 5xx ratio, suspicious IPs) for a given
 // window [since, until). until being zero means "open ended".
 func (db *DB) GetWebLogsKPIWindow(ctx context.Context, since time.Time, until time.Time, hostID string, source string) (map[string]any, error) {
-	args := []any{since}
-	where := "captured_at >= $1"
-	if !until.IsZero() {
-		args = append(args, until)
-		where += fmt.Sprintf(" AND captured_at < $%d", len(args))
+	totals, err := db.trafficTotals(ctx, since, until, hostID, source, time.Now())
+	if err != nil {
+		return nil, err
 	}
-	if hostID != "" {
-		args = append(args, hostID)
-		where += fmt.Sprintf(" AND host_id = $%d", len(args))
-	}
-	if source != "" {
-		args = append(args, source)
-		where += fmt.Sprintf(" AND source = $%d", len(args))
-	}
-
-	// One scan for all four tiles: a second pass just for the suspicious-IP
-	// count doubled the cost of every KPI window.
-	var totalRequests, totalBytes, errors5xx, suspiciousIPs int64
-	if err := db.conn.QueryRowContext(ctx,
-		fmt.Sprintf(`SELECT COALESCE(COUNT(*),0), COALESCE(SUM(bytes),0),
-		COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END),0),
-		COALESCE(COUNT(DISTINCT ip) FILTER (WHERE suspicious = TRUE),0)
-		FROM web_log_requests
-		WHERE %s`, where),
-		args...,
-	).Scan(&totalRequests, &totalBytes, &errors5xx, &suspiciousIPs); err != nil {
+	where, args := buildWebLogsWhere(since, until, hostID, source)
+	suspiciousIPs, err := db.distinctIPs(ctx, where, args, "suspicious")
+	if err != nil {
 		return nil, err
 	}
 
 	ratio5xx := float64(0)
-	if totalRequests > 0 {
-		ratio5xx = float64(errors5xx) / float64(totalRequests)
+	if totals.requests > 0 {
+		ratio5xx = float64(totals.status5xx) / float64(totals.requests)
 	}
 
 	return map[string]any{
-		"total_requests": totalRequests,
-		"total_bytes":    totalBytes,
+		"total_requests": totals.requests,
+		"total_bytes":    totals.bytes,
 		"ratio_5xx":      ratio5xx,
 		"suspicious_ips": suspiciousIPs,
 	}, nil
@@ -800,23 +787,9 @@ func (db *DB) GetWebLogsTimeseries(ctx context.Context, since, until time.Time, 
 // edges and for the recent hours the rollup job may still rewrite. ok is false
 // when the rollup cannot serve any part of the window.
 func (db *DB) timeseriesHourlySplit(ctx context.Context, since, until time.Time, hostID, source string, now time.Time) ([]map[string]any, bool, error) {
-	start, has, err := db.rollupStart(ctx)
-	if err != nil || !has {
+	a, b, ok, err := db.settledHours(ctx, hourlyRollup, since, until, now)
+	if err != nil || !ok {
 		return nil, false, err
-	}
-	a := since.Truncate(time.Hour)
-	if a.Before(since) {
-		a = a.Add(time.Hour)
-	}
-	if a.Before(start) {
-		a = start
-	}
-	b := now.Add(-rollupFreshness).Truncate(time.Hour)
-	if !until.IsZero() && until.Truncate(time.Hour).Before(b) {
-		b = until.Truncate(time.Hour)
-	}
-	if !a.Before(b) {
-		return nil, false, nil
 	}
 	head, err := db.timeseriesRaw(ctx, since, a, hostID, source, "hour")
 	if err != nil {

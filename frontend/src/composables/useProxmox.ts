@@ -5,6 +5,7 @@ import { isApiAbort, getApiErrorMessage } from '../api/client'
 import { useAbortSignal } from './useAbortSignal'
 import type { ProxmoxSummary, ProxmoxNode, ProxmoxConnection } from '../types/proxmox'
 import { useAutoRefresh } from './useAutoRefresh'
+import { can } from '../shared/auth'
 
 const PROXMOX_REFRESH_SEC = 30
 
@@ -119,7 +120,7 @@ export function useProxmox() {
       const [sumRes, nodesRes, instRes] = await Promise.allSettled([
         api.getProxmoxSummary(signal),
         api.getProxmoxNodes(undefined, signal),
-        api.getProxmoxInstances(signal),
+        can('proxmox.connections') ? api.getProxmoxInstances(signal) : Promise.resolve({ data: [] }),
       ])
       // Component unmounted mid-flight: bail without touching reactive state.
       if ([sumRes, nodesRes, instRes].some(r => r.status === 'rejected' && isApiAbort(r.reason))) return

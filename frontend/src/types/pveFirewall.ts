@@ -59,7 +59,20 @@ export interface PveFirewallRule {
 }
 
 export interface PveFirewallSnapshot {
-  options?: { enable?: number; policy_in?: string; policy_out?: string; policy_forward?: string }
+  options?: {
+    enable?: number
+    policy_in?: string
+    policy_out?: string
+    policy_forward?: string
+    dhcp?: number
+    ipfilter?: number
+    macfilter?: number
+    ndp?: number
+    radv?: number
+    nftables?: number
+    nosmurfs?: number
+    ebtables?: number
+  }
   rules: PveFirewallRule[] | null
   ipsets: { name: string; comment?: string; entries?: { cidr: string; comment?: string; nomatch?: number }[] }[] | null
   aliases: { name: string; cidr: string; comment?: string }[] | null
@@ -69,12 +82,14 @@ export interface PveFirewallSnapshot {
 
 export interface PveFirewallScopeDetail extends PveFirewallScopeStatus {
   snapshot?: PveFirewallSnapshot
+  /** Identifies the configuration served; sent back with every write. */
+  revision?: string
 }
 
 export interface PveFirewallEvaluation {
   guest: string
   query: { src: string; proto: string; dport: number }
-  verdict: { result: PveFirewallResult; rule?: string; default?: boolean; reason?: string }
+  verdict: PveFirewallVerdict
 }
 
 /** Where a rule write applies: same keys as the scope endpoint. */
@@ -82,12 +97,70 @@ export interface PveFirewallTarget {
   connection_id: string
   kind: PveFirewallScopeKind
   ref: string
+  /** With kind "cluster": the rules of this security group. */
+  group?: string
+}
+
+export interface PveFirewallMacro {
+  macro: string
+  descr: string
+}
+
+/** Options to change; an absent field is left as it is. */
+export interface PveFirewallOptionsInput {
+  revision: string
+  confirm_lockout?: boolean
+  enable?: boolean
+  policy_in?: string
+  policy_out?: string
+  policy_forward?: string
+  dhcp?: boolean
+  ipfilter?: boolean
+  macfilter?: boolean
+  ndp?: boolean
+  radv?: boolean
+  nftables?: boolean
+  nosmurfs?: boolean
+  ebtables?: boolean
+}
+
+/** An alias, IP set, set member or security group to write. */
+export interface PveFirewallObjectInput {
+  name?: string
+  cidr?: string
+  comment?: string
+  nomatch?: boolean
+  confirm_lockout?: boolean
+}
+
+export type PveFirewallObjectMethod = 'post' | 'put' | 'delete'
+
+export interface PveFirewallVerdict {
+  result: PveFirewallResult
+  rule?: string
+  default?: boolean
+  reason?: string
+}
+
+export interface PveFirewallPreviewRequest {
+  rule: PveFirewallRuleInput
+  edit_pos?: number
+  guest: string
+  src: string
+  proto: string
+  dport?: number
+}
+
+export interface PveFirewallPreview {
+  before: PveFirewallVerdict
+  after: PveFirewallVerdict
 }
 
 /** Editable description of a rule, as the write endpoints take it. */
 export interface PveFirewallRuleInput {
-  type: 'in' | 'out'
-  action: 'ACCEPT' | 'DROP' | 'REJECT'
+  /** "group" includes a security group, named by `action`. */
+  type: 'in' | 'out' | 'group'
+  action: string
   enable: boolean
   source: string
   dest: string
@@ -103,4 +176,6 @@ export interface PveFirewallRuleInput {
   pos?: number
   /** Update: move the rule to this position. */
   move_to?: number
+  /** Revision of the scope the edit was made on; required to update or delete. */
+  revision?: string
 }

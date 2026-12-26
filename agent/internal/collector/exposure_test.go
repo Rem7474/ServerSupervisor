@@ -241,7 +241,13 @@ func TestCollectDockerDaemonExposure_FromDaemonJSON(t *testing.T) {
 	old := dockerDaemonJSONPath
 	dockerDaemonJSONPath = p
 	t.Cleanup(func() { dockerDaemonJSONPath = old })
+	oldVersion := dockerEngineVersion
+	dockerEngineVersion = func(context.Context) string { return "29.1.0" }
+	t.Cleanup(func() { dockerEngineVersion = oldVersion })
 	got := collectDockerDaemonExposure(context.Background())
+	if got != nil && got.Version != "29.1.0" {
+		t.Errorf("version = %q", got.Version)
+	}
 	if got == nil || len(got.TCPHosts) != 1 || got.TCPHosts[0] != "tcp://0.0.0.0:2375" || got.TLSVerify {
 		t.Fatalf("daemon exposure = %+v", got)
 	}

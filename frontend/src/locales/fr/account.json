@@ -212,5 +212,14 @@
   "apiKeyRevokeError": "Impossible de révoquer la clé API",
   "passwordChangeRevokesApiKeysHint": "Changer le mot de passe révoque aussi toutes vos clés API.",
   "apiKeysRevocationHint": "Changer votre mot de passe ou révoquer toutes vos sessions révoque aussi toutes vos clés API.",
-  "apiKeyAdminWriteWarning": "Une clé en écriture d'administrateur pilote toute la flotte : runbooks, tâches planifiées, commandes Docker/systemd/APT, actions Proxmox, règles d'alerte qui déclenchent une commande, décisions CrowdSec. Réservez-la à un usage précis, donnez-lui une expiration courte et conservez-la comme un mot de passe administrateur."
+  "apiKeyAdminWriteWarning": "Une clé en écriture d'administrateur pilote toute la flotte : runbooks, tâches planifiées, commandes Docker/systemd/APT, actions Proxmox, règles d'alerte qui déclenchent une commande, décisions CrowdSec. Réservez-la à un usage précis, donnez-lui une expiration courte et conservez-la comme un mot de passe administrateur.",
+  "claudeColumnLabel": "Claude",
+  "claudeAllowed": "Peut autoriser",
+  "claudeNotAllowed": "Non",
+  "claudeSwitchAria": "Permettre à {username} d'autoriser Claude à lire l'inventaire",
+  "claudeRemoveTitle": "Retirer ce droit",
+  "claudeRemoveMessage": "{username} ne pourra plus autoriser Claude, et les accès déjà donnés seront coupés.",
+  "claudeAllowedMessage": "{username} peut maintenant autoriser Claude",
+  "claudeRemovedMessage": "{username} ne peut plus autoriser Claude",
+  "claudeSaveError": "Impossible de modifier le droit de {username}"
 }

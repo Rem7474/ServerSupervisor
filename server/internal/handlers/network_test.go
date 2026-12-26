@@ -29,6 +29,13 @@ func (f *fakeNetworkRepo) CreateAuditLog(_ context.Context, username, action, _,
 	return 1, nil
 }
 
+// unlimitedAccounts is a hostscope.Reader without any host_permissions entry.
+type unlimitedAccounts struct{}
+
+func (unlimitedAccounts) ListUserHostPermissions(context.Context, string) ([]models.HostPermission, error) {
+	return nil, nil
+}
+
 func TestNetworkHandler_SaveTopologyConfig_RBACAndAudit(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -38,6 +45,7 @@ func TestNetworkHandler_SaveTopologyConfig_RBACAndAudit(t *testing.T) {
 		r.PUT("/network/config", func(c *gin.Context) {
 			c.Set("role", role)
 			c.Set("username", "alice")
+			c.Set(hostAccessKey, unlimitedAccounts{})
 			h.SaveTopologyConfig(c)
 		})
 		req := httptest.NewRequest(http.MethodPut, "/network/config", strings.NewReader(`{}`))
