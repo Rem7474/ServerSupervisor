@@ -166,7 +166,7 @@
   "controlsLoadError": "Impossible de lire les commandes et les réglages",
   "noCommands": "Cet onduleur ne propose ni test de batterie ni commande du bip.",
   "noSettings": "Cet onduleur n'a aucun réglage modifiable.",
-  "noUserHint": "Cette connexion n'a pas d'utilisateur NUT : renseignez-en un dans Serveurs NUT pour envoyer des commandes.",
+  "noUserHint": "Cette connexion n'a pas d'utilisateur NUT : renseignez-en un dans Connexions NUT pour envoyer des commandes.",
   "send": "Envoyer",
   "sent": "« {name} » transmis à l'onduleur. NUT ne confirme pas l'exécution : vérifiez son état.",
   "lastTest": "Dernier test : {result}",

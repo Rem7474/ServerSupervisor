@@ -137,6 +137,7 @@ describe('useAlertRuleForm — UPS metrics', () => {
       ups_scope: { ups_id: 'u1' }, docker_scope: null, proxmox_scope: null,
     })
     expect(payload.actions.command_trigger).toBeUndefined()
+    expect(payload.actions.cooldown).toBe(0)
   })
 
   it('keeps severity and duration from one condition to another', () => {
@@ -154,5 +155,6 @@ describe('useAlertRuleForm — UPS metrics', () => {
     form.value.metric = 'cpu'
     onMetricChange()
     expect(buildPayload()).toMatchObject({ source_type: 'agent', operator: '>', threshold_warn: 70, threshold_crit: 85, ups_scope: null })
+    expect(form.value.actions.cooldown).toBe(3600)
   })
 })

@@ -101,7 +101,7 @@ describe('resolveHint', () => {
 describe('UPS incidents', () => {
   it('shows a condition, not a number, and leads to the UPS', () => {
     expect(formatIncidentValue({ metric: 'ups_on_battery', value: 1 })).toBe('Actif')
-    expect(formatIncidentValue({ metric: 'ups_on_battery', value: 0 })).toBe('Terminé')
+    expect(formatIncidentValue({ metric: 'ups_on_battery', value: 0 })).toBe('Inactif')
     expect(resolveHint({ metric: 'ups_on_battery', clear_threshold: 1, operator: '>=' })).toBe('')
     expect(notificationRoute({ type: 'alert_incident', host_id: 'ups:u1', metric: 'ups_on_battery' })).toBe('/ups/u1')
   })

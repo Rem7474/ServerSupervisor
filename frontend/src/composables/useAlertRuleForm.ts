@@ -328,6 +328,8 @@ export function useAlertRuleForm(): AlertRuleFormApi {
       form.value.baseline_window_seconds = undefined
       if (!hasUPSThresholds) {
         Object.assign(form.value, upsThresholds('crit'), { duration: 0 })
+        // The silence covers the whole rule: it would hide a second power cut, or a second UPS.
+        form.value.actions.cooldown = 0
       }
       hasUPSThresholds = true
       return
@@ -336,6 +338,7 @@ export function useAlertRuleForm(): AlertRuleFormApi {
       hasUPSThresholds = false
       const { operator, threshold_warn, threshold_crit, duration } = defaultForm()
       Object.assign(form.value, { operator, threshold_warn, threshold_crit, duration })
+      form.value.actions.cooldown = defaultForm().actions.cooldown
     }
 
     if (form.value.metric === 'heartbeat_timeout') {
