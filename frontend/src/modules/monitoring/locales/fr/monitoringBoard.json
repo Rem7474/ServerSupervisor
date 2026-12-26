@@ -1,0 +1,47 @@
+{
+  "title": "Tableau de surveillance",
+  "open": "Tout afficher",
+  "search": "Rechercher…",
+  "updatedAt": "Mis à jour à {time}",
+  "loadError": "Certaines données n'ont pas pu être actualisées",
+  "none": "Rien n'est surveillé pour l'instant",
+  "noMatch": "Aucun résultat pour cette recherche",
+  "last24h": "24 h",
+  "last30d": "30 j",
+  "last90d": "90 j",
+  "averageLatency": "Moyenne",
+  "certificate": "Certificat",
+  "days": "{count} jour | {count} jours",
+  "expired": "Expiré",
+  "certExpired": "Certificat expiré depuis le {date}",
+  "certExpires": "Le certificat expire dans {count} jour | Le certificat expire dans {count} jours",
+  "barLabel": "Disponibilité de {name}",
+  "noCheck": "aucune vérification",
+  "outages": "Pannes des 7 derniers jours",
+  "ongoing": "En cours",
+  "lessThanMinute": "< 1 min",
+  "period": {
+    "label": "Période affichée",
+    "24h": "24 heures",
+    "90d": "90 jours"
+  },
+  "density": {
+    "label": "Taille des cartes",
+    "full": "Détaillé",
+    "compact": "Compact"
+  },
+  "level": {
+    "down": "En panne",
+    "warning": "À surveiller",
+    "unknown": "Pas encore vérifié",
+    "ok": "Fonctionne",
+    "disabled": "Désactivé"
+  },
+  "count": {
+    "down": "{count} en panne",
+    "warning": "{count} à surveiller",
+    "unknown": "{count} pas encore vérifié | {count} pas encore vérifiés",
+    "ok": "{count} OK",
+    "disabled": "{count} désactivé | {count} désactivés"
+  }
+}
