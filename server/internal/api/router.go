@@ -835,6 +835,7 @@ func registerUptimeRoutes(g *gin.RouterGroup, h *handlers.UptimeHandler) {
 	g.GET("/uptime/probes/:id/history/buckets", h.HistoryBuckets)
 	g.GET("/uptime/probes/:id/stats", h.Stats)
 	g.GET("/uptime/sla", h.SLA)
+	g.GET("/uptime/board", h.Board)
 
 	// Write endpoints: admin only
 	admin := g.Group("")

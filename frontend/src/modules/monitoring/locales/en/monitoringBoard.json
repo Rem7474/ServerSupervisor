@@ -1,0 +1,47 @@
+{
+  "title": "Monitoring board",
+  "open": "Show everything",
+  "search": "Search…",
+  "updatedAt": "Updated at {time}",
+  "loadError": "Some data could not be refreshed",
+  "none": "Nothing is monitored yet",
+  "noMatch": "No result for this search",
+  "last24h": "24 h",
+  "last30d": "30 d",
+  "last90d": "90 d",
+  "averageLatency": "Average",
+  "certificate": "Certificate",
+  "days": "{count} day | {count} days",
+  "expired": "Expired",
+  "certExpired": "Certificate expired on {date}",
+  "certExpires": "The certificate expires in {count} day | The certificate expires in {count} days",
+  "barLabel": "Availability of {name}",
+  "noCheck": "no check",
+  "outages": "Outages in the last 7 days",
+  "ongoing": "Ongoing",
+  "lessThanMinute": "< 1 min",
+  "period": {
+    "label": "Period shown",
+    "24h": "24 hours",
+    "90d": "90 days"
+  },
+  "density": {
+    "label": "Card size",
+    "full": "Detailed",
+    "compact": "Compact"
+  },
+  "level": {
+    "down": "Down",
+    "warning": "Needs attention",
+    "unknown": "Not checked yet",
+    "ok": "Working",
+    "disabled": "Disabled"
+  },
+  "count": {
+    "down": "{count} down",
+    "warning": "{count} to watch",
+    "unknown": "{count} not checked yet",
+    "ok": "{count} OK",
+    "disabled": "{count} disabled"
+  }
+}

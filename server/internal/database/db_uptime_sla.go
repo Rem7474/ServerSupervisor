@@ -98,6 +98,69 @@ func (db *DB) GetUptimeDailyCounts(ctx context.Context, probeIDs []string, days 
 	return out, rows.Err()
 }
 
+// GetUptimeSlotCounts returns the check counts of the given probes since
+// `since`, cut into slots of the given length (slot 0 starts at `since`).
+// Slots without any check are absent.
+func (db *DB) GetUptimeSlotCounts(ctx context.Context, probeIDs []string, since time.Time, slot time.Duration) ([]models.UptimeSlotCount, error) {
+	rows, err := db.conn.QueryContext(ctx,
+		`SELECT probe_id,
+		        floor(extract(epoch FROM checked_at - $2::timestamptz) / $3::float8)::int AS slot,
+		        COUNT(*), COUNT(*) FILTER (WHERE success),
+		        AVG(latency_ms) FILTER (WHERE success)
+		 FROM uptime_probe_results
+		 WHERE probe_id = ANY($1::uuid[]) AND checked_at >= $2
+		 GROUP BY probe_id, slot
+		 ORDER BY 1, 2`,
+		pq.Array(probeIDs), since, slot.Seconds())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := []models.UptimeSlotCount{}
+	for rows.Next() {
+		var c models.UptimeSlotCount
+		if err := rows.Scan(&c.ProbeID, &c.Slot, &c.TotalChecks, &c.UpChecks, &c.AvgLatencyMs); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// GetUptimeDownSince returns, for every enabled probe currently down, the
+// first failed check after its last success. A probe without any success left
+// in the raw results is absent: when it went down is not known.
+func (db *DB) GetUptimeDownSince(ctx context.Context) (map[string]time.Time, error) {
+	rows, err := db.conn.QueryContext(ctx,
+		`SELECT p.id, f.checked_at
+		 FROM uptime_probes p
+		 CROSS JOIN LATERAL (
+		     SELECT checked_at FROM uptime_probe_results
+		     WHERE probe_id = p.id AND success ORDER BY checked_at DESC LIMIT 1
+		 ) s
+		 CROSS JOIN LATERAL (
+		     SELECT checked_at FROM uptime_probe_results
+		     WHERE probe_id = p.id AND checked_at > s.checked_at ORDER BY checked_at LIMIT 1
+		 ) f
+		 WHERE p.enabled AND p.last_status = 'down'`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var id string
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = at
+	}
+	return out, rows.Err()
+}
+
 // ListUptimeDownPeriods returns the runs of consecutive failed checks of the
 // given probes that started after `since`, newest first, with the first
 // successful check that ended each one (nil while still down).
@@ -106,27 +169,26 @@ func (db *DB) ListUptimeDownPeriods(ctx context.Context, probeIDs []string, sinc
 		return []models.UptimeDownPeriod{}, nil
 	}
 	rows, err := db.conn.QueryContext(ctx,
-		`WITH r AS (
-		     SELECT probe_id, checked_at, success,
-		            CASE WHEN success IS DISTINCT FROM LAG(success) OVER w THEN 1 ELSE 0 END AS edge
-		     FROM uptime_probe_results
-		     WHERE probe_id = ANY($1::uuid[]) AND checked_at >= $2
-		     WINDOW w AS (PARTITION BY probe_id ORDER BY checked_at)
-		 ), g AS (
-		     SELECT probe_id, checked_at, success,
-		            SUM(edge) OVER (PARTITION BY probe_id ORDER BY checked_at) AS grp
-		     FROM r
-		 ), downs AS (
-		     SELECT probe_id, MIN(checked_at) AS started_at, MAX(checked_at) AS last_failed_at
-		     FROM g WHERE NOT success
-		     GROUP BY probe_id, grp
+		// Looks at the failed checks only: numbering the runs over every check
+		// takes seconds on a large history.
+		`WITH starts AS (
+		     SELECT f.probe_id, f.checked_at AS started_at
+		     FROM uptime_probe_results f
+		     LEFT JOIN LATERAL (
+		         SELECT success FROM uptime_probe_results x
+		         WHERE x.probe_id = f.probe_id AND x.checked_at < f.checked_at AND x.checked_at >= $2
+		         ORDER BY x.checked_at DESC LIMIT 1
+		     ) prev ON TRUE
+		     WHERE f.probe_id = ANY($1::uuid[]) AND f.checked_at >= $2
+		       AND NOT f.success AND prev.success IS DISTINCT FROM FALSE
+		     ORDER BY f.checked_at DESC
+		     LIMIT $3
 		 )
-		 SELECT d.probe_id, d.started_at,
+		 SELECT s.probe_id, s.started_at,
 		        (SELECT MIN(x.checked_at) FROM uptime_probe_results x
-		          WHERE x.probe_id = d.probe_id AND x.checked_at > d.last_failed_at AND x.success)
-		 FROM downs d
-		 ORDER BY d.started_at DESC
-		 LIMIT $3`,
+		          WHERE x.probe_id = s.probe_id AND x.checked_at > s.started_at AND x.success)
+		 FROM starts s
+		 ORDER BY s.started_at DESC`,
 		pq.Array(probeIDs), since, limit)
 	if err != nil {
 		return nil, err
