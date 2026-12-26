@@ -23,6 +23,5 @@ export const upsApi = {
   updateConnection: (id: string, body: UPSConnectionRequest) => api.put<UPSConnection>(connection(id), body),
   deleteConnection: (id: string) => api.delete(connection(id)),
   testNewConnection: (body: UPSConnectionRequest) => api.post<UPSConnectionTest>('/v1/ups/connections/test', body),
-  testConnection: (id: string) => api.post<UPSConnectionTest>(`${connection(id)}/test`),
   pollNow: (id: string) => api.post<UPSConnection>(`${connection(id)}/poll-now`),
 }

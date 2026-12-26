@@ -9,5 +9,6 @@ export default defineModule({
   ],
   nav: [{ section: 'fleet', label: 'ups.title', to: '/ups', icon: IconBatteryCharging, order: 35 }],
   hostTabs: [{ key: 'ups', label: 'ups.hostTab', order: 55, component: () => import('./components/HostUPSTab.vue') }],
+  settingsSections: [{ tab: 'integrations', order: 25, action: 'ups.manage', component: () => import('./components/UPSConnectionsPanel.vue') }],
   search: { label: 'ups.title', items: async () => (await import('./search')).searchItems() },
 })

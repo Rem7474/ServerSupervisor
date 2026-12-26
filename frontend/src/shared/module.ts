@@ -31,6 +31,14 @@ export interface ModuleHostTab extends Placed {
   component: Lazy<{ default: Component }>
 }
 
+/** A card of the Settings page, among those of its tab. Mounted while that tab is open. */
+export interface ModuleSettingsSection extends Placed {
+  tab: 'integrations'
+  /** Right needed to see the card. */
+  action?: Action
+  component: Lazy<{ default: Component }>
+}
+
 export interface SearchItem {
   /** Unique within the module. */
   key: string
@@ -56,6 +64,7 @@ export interface ModuleManifest {
   routes?: RouteRecordRaw[]
   nav?: ModuleNavItem[]
   hostTabs?: ModuleHostTab[]
+  settingsSections?: ModuleSettingsSection[]
   search?: ModuleSearch
 }
 

@@ -1,8 +1,8 @@
 <template>
-  <div class="card">
-    <div class="card-header d-flex flex-wrap gap-2">
+  <div class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2">
       <div class="me-auto">
-        <h3 class="card-title">
+        <h3 class="card-title mb-0">
           {{ t('ups.connectionsTitle') }}
         </h3>
         <div class="text-secondary small">
@@ -11,7 +11,7 @@
       </div>
       <button
         type="button"
-        class="btn btn-primary"
+        class="btn btn-sm btn-primary flex-shrink-0"
         data-test="add-connection"
         @click="openForm(null)"
       >

@@ -90,7 +90,7 @@ upsrw rack@192.168.1.10       # les variables modifiables
 
 ## 2. Ajouter la connexion
 
-**Onduleurs → Connexions NUT → Ajouter une connexion** (admin) : nom, adresse, port,
+**Paramètres → Intégrations → Onduleurs (NUT) → Ajouter une connexion** (admin) : nom, adresse, port,
 et si besoin l'utilisateur et son mot de passe.
 
 - **Tester** vérifie que le serveur répond et liste ses onduleurs. L'utilisateur
