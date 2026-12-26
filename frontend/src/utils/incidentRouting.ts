@@ -7,6 +7,10 @@ export function resolveIncidentHostRoute(hostId?: string | null, metric?: string
     return linkHostId ? `/hosts/${encodeURIComponent(linkHostId)}` : '/docker'
   }
 
+  if (hostId.startsWith('ups:')) {
+    return `/ups/${encodeURIComponent(hostId.slice('ups:'.length))}`
+  }
+
   if (hostId.startsWith('proxmox:')) {
     const [, scope, rawId] = hostId.split(':', 3)
     const id = rawId ? encodeURIComponent(rawId) : ''

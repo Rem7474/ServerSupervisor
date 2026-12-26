@@ -64,6 +64,8 @@ type bench struct {
 	notes  *notices
 	secret string
 	offset time.Duration
+	// fetched lists the client documents requested.
+	fetched []string
 }
 
 func newBench(t *testing.T) *bench {
@@ -75,6 +77,7 @@ func newBench(t *testing.T) *bench {
 	b.svc = NewService(db, cfg, authn.NewService(db, cfg), b.notes)
 	b.svc.now = func() time.Time { return time.Now().Add(b.offset) }
 	b.svc.clients.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		b.fetched = append(b.fetched, r.URL.String())
 		switch r.URL.String() {
 		case claude:
 			return answer(200, `{"client_id":"`+claude+`","client_name":"Claude","redirect_uris":["`+callback+`"],"grant_types":["authorization_code","refresh_token"],"token_endpoint_auth_method":"none"}`), nil
@@ -131,7 +134,7 @@ func challenge(v string) string {
 // an empty value removes the parameter.
 func params(pairs ...string) url.Values {
 	v := url.Values{
-		"response_type": {"code"}, "client_id": {claude}, "redirect_uri": {callback}, "scope": {ScopeRead},
+		"response_type": {"code"}, "client_id": {claude}, "redirect_uri": {callback}, "scope": {ScopeInventory},
 		"state": {"st&te"}, "resource": {"https://ss.example.org/mcp"},
 		"code_challenge": {challenge(verifier)}, "code_challenge_method": {"S256"},
 	}
@@ -174,7 +177,7 @@ func (b *bench) totp() Proof {
 // code goes through the consent and returns the code sent to the client.
 func (b *bench) code(v url.Values) string {
 	b.t.Helper()
-	to, err := b.svc.Approve(context.Background(), Actor{Username: "remy", IP: "192.0.2.1"}, b.request(v), b.totp())
+	to, err := b.svc.Approve(context.Background(), Actor{Username: "remy", IP: "192.0.2.1"}, b.request(v), Scopes(), b.totp())
 	if err != nil {
 		b.t.Fatalf("approve: %v", err)
 	}
@@ -257,7 +260,7 @@ func (b *bench) opens(token string, want bool, what string) {
 func TestOAuth_FullFlowAndRotation(t *testing.T) {
 	b := newBench(t)
 	first := b.ok(exchange(b.code(params("scope", "openid inventory:read offline_access"))))
-	if first.Type != "Bearer" || first.Expires != 900 || first.IDToken != "" || !strings.Contains(first.Scope, ScopeRead) || strings.Contains(first.Scope, "openid") {
+	if first.Type != "Bearer" || first.Expires != 900 || first.IDToken != "" || !strings.Contains(first.Scope, ScopeInventory) || strings.Contains(first.Scope, "openid") {
 		t.Errorf("token answer: %+v", first)
 	}
 	p, err := b.svc.Authenticate(context.Background(), first.Access, "192.0.2.9")
@@ -362,7 +365,6 @@ func TestOAuth_AuthorizeRefusals(t *testing.T) {
 		"plain PKCE":         {params("code_challenge_method", "plain"), "invalid_request"},
 		"PKCE, no method":    {params("code_challenge_method", ""), "invalid_request"},
 		"malformed PKCE":     {params("code_challenge", "short"), "invalid_request"},
-		"no resource":        {params("resource", ""), "invalid_target"},
 		"other resource":     {params("resource", "https://ss.example.org/api"), "invalid_target"},
 		"other scope":        {params("scope", "admin"), "invalid_"},
 		"implicit":           {params("response_type", "token"), "un"},
@@ -386,6 +388,7 @@ func TestOAuth_AuthorizeRefusals(t *testing.T) {
 		b.request(params("client_id", claudeCode, "redirect_uri", uri))
 	}
 	b.request(params("scope", ""))
+	b.request(params("resource", "")) // the only audience there is
 }
 
 func TestOAuth_Consent(t *testing.T) {
@@ -397,27 +400,27 @@ func TestOAuth_Consent(t *testing.T) {
 	id := b.request(params("client_id", claudeCode, "redirect_uri", "http://localhost:4000/callback"))
 	view, err := b.svc.Request(ctx, "remy", id)
 	if err != nil || view.ClientName != "Claude Code" || view.RedirectHost != "localhost:4000" || !view.Loopback ||
-		view.Scope != ScopeRead || !view.Allowed || !view.AllHosts || !view.MFA.TOTP {
+		view.Scope != ScopeInventory || !view.Allowed || !view.AllHosts || !view.MFA.TOTP {
 		t.Errorf("consent page: %+v, %v", view, err)
 	}
 
-	if _, err := b.svc.Approve(ctx, remy, id, Proof{Code: "000000"}); status(err) != 400 {
+	if _, err := b.svc.Approve(ctx, remy, id, Scopes(), Proof{Code: "000000"}); status(err) != 400 {
 		t.Errorf("wrong code: %v, want 400", err)
 	}
-	if _, err := b.svc.Approve(ctx, remy, id, Proof{}); status(err) != 400 {
+	if _, err := b.svc.Approve(ctx, remy, id, Scopes(), Proof{}); status(err) != 400 {
 		t.Errorf("no code: %v, want 400", err)
 	}
 
 	// An admin without the right, then an account without a second factor.
 	b.account("other", models.RoleAdmin)
-	if _, err := b.svc.Approve(ctx, Actor{Username: "other"}, id, b.totp()); status(err) != 403 {
+	if _, err := b.svc.Approve(ctx, Actor{Username: "other"}, id, Scopes(), b.totp()); status(err) != 403 {
 		t.Errorf("admin without the right: %v, want 403", err)
 	}
 	if err := b.db.CreateUser(ctx, "nomfa", "x", models.RoleViewer); err != nil {
 		t.Fatal(err)
 	}
 	b.allow("nomfa", true)
-	if _, err := b.svc.Approve(ctx, Actor{Username: "nomfa"}, id, b.totp()); status(err) != 403 {
+	if _, err := b.svc.Approve(ctx, Actor{Username: "nomfa"}, id, Scopes(), b.totp()); status(err) != 403 {
 		t.Errorf("no second factor: %v, want 403", err)
 	}
 
@@ -425,15 +428,51 @@ func TestOAuth_Consent(t *testing.T) {
 	if u, _ := url.Parse(to); err != nil || u.Query().Get("error") != "access_denied" || u.Query().Get("state") != "st&te" || u.Query().Get("iss") == "" {
 		t.Errorf("refusal sent to the client: %q, %v", to, err)
 	}
-	if _, err := b.svc.Approve(ctx, remy, id, b.totp()); status(err) != 404 {
+	if _, err := b.svc.Approve(ctx, remy, id, Scopes(), b.totp()); status(err) != 404 {
 		t.Errorf("approving a refused request: %v, want 404", err)
 	}
 
 	late := b.request(params())
 	b.offset = 11 * time.Minute
-	if _, err := b.svc.Approve(ctx, remy, late, b.totp()); status(err) != 404 {
+	if _, err := b.svc.Approve(ctx, remy, late, Scopes(), b.totp()); status(err) != 404 {
 		t.Errorf("approving after ten minutes: %v, want 404", err)
 	}
+}
+
+// The account gives less than what is asked, never more.
+func TestOAuth_ConsentGivesPartOfTheRights(t *testing.T) {
+	b := newBench(t)
+	ctx := context.Background()
+	remy := Actor{Username: "remy", IP: "192.0.2.1"}
+
+	// A client that names no scope asks for every one.
+	view, err := b.svc.Request(ctx, "remy", b.request(params("scope", "")))
+	if err != nil || view.Scope != strings.Join(Scopes(), " ") {
+		t.Errorf("no scope named: %+v, %v", view, err)
+	}
+
+	v := params("scope", "alerts:read inventory:read offline_access admin")
+	id := b.request(v)
+	for _, accepted := range [][]string{nil, {}, {ScopeUPS}, {scopeOffline}} {
+		if _, err := b.svc.Approve(ctx, remy, id, accepted, b.totp()); apperr.From(err).HTTPStatus != 400 {
+			t.Errorf("accepting %v: %v, want 400", accepted, err)
+		}
+	}
+	// ups:read was not asked for: accepting it gives nothing.
+	to, err := b.svc.Approve(ctx, remy, id, []string{ScopeAlerts, ScopeUPS}, b.totp())
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(to)
+	got := b.ok(exchange(u.Query().Get("code")))
+	if got.Scope != "alerts:read offline_access" {
+		t.Errorf("scope told to the client: %q", got.Scope)
+	}
+	p, err := b.svc.Authenticate(ctx, got.Access, "192.0.2.1")
+	if err != nil || len(p.Scopes) != 1 || p.Scopes[0] != ScopeAlerts {
+		t.Errorf("rights of the token: %+v, %v", p, err)
+	}
+	b.refused(refresh(got.Refresh, "scope", ScopeInventory), 400, "invalid_scope", "refresh with a refused right")
 }
 
 func TestOAuth_ConsentLimitsAttempts(t *testing.T) {
@@ -441,9 +480,9 @@ func TestOAuth_ConsentLimitsAttempts(t *testing.T) {
 	id := b.request(params())
 	by := Actor{Username: "remy", IP: "192.0.2.1"}
 	for range 5 {
-		_, _ = b.svc.Approve(context.Background(), by, id, Proof{Code: "000000"})
+		_, _ = b.svc.Approve(context.Background(), by, id, Scopes(), Proof{Code: "000000"})
 	}
-	if _, err := b.svc.Approve(context.Background(), by, id, b.totp()); apperr.From(err).HTTPStatus != 429 {
+	if _, err := b.svc.Approve(context.Background(), by, id, Scopes(), b.totp()); apperr.From(err).HTTPStatus != 429 {
 		t.Errorf("right code after five wrong ones: %v, want 429", err)
 	}
 }

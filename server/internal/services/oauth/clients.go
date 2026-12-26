@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -26,6 +27,7 @@ const (
 	clientMaxBytes     = 64 << 10
 	clientMinCache     = 5 * time.Minute
 	clientMaxCache     = 24 * time.Hour
+	clientCacheSize    = 256
 )
 
 var (
@@ -33,8 +35,8 @@ var (
 	errPrivateAddress   = errors.New("client document address is not public")
 )
 
-// client is an accepted client as described by its metadata document. It
-// implements op.Client for a public client: no secret, code and refresh only.
+// client is an MCP client, as described by its metadata document or by its
+// registration. It implements op.Client for a public client: no secret, code and refresh only.
 type client struct {
 	id        string
 	name      string
@@ -57,12 +59,12 @@ func (c *client) IDTokenLifetime() time.Duration                               {
 func (c *client) DevMode() bool                                                { return false }
 func (c *client) RestrictAdditionalIdTokenScopes() func([]string) []string     { return noScopes }
 func (c *client) RestrictAdditionalAccessTokenScopes() func([]string) []string { return noScopes }
-func (c *client) IsScopeAllowed(scope string) bool                             { return scope == ScopeRead }
+func (c *client) IsScopeAllowed(scope string) bool                             { return slices.Contains(Scopes(), scope) }
 func (c *client) IDTokenUserinfoClaimsAssertion() bool                         { return false }
 func (c *client) ClockSkew() time.Duration                                     { return 0 }
 
 func (c *client) ApplicationType() op.ApplicationType {
-	if slices.ContainsFunc(c.redirects, isLoopbackURI) {
+	if slices.ContainsFunc(c.redirects, isLocalApp) {
 		return op.ApplicationTypeNative
 	}
 	return op.ApplicationTypeWeb
@@ -108,16 +110,31 @@ func isLoopbackURI(uri string) bool {
 	return err == nil && u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
 }
 
+// isLocalApp reports whether a redirect URI reaches a program on the user's own
+// computer: a loopback address, or the private scheme of an application.
+func isLocalApp(uri string) bool {
+	u, err := url.Parse(uri)
+	return err == nil && u.Scheme != "https"
+}
+
+// redirectHost names where an answer goes, as shown to the user: the host, with
+// the scheme when it is an application's own.
 func redirectHost(uri string) string {
 	u, err := url.Parse(uri)
-	if err != nil {
+	switch {
+	case err != nil:
 		return ""
+	case u.Scheme == "http" || u.Scheme == "https":
+		return u.Host
+	case u.Host == "":
+		return u.Scheme + ":"
 	}
-	return u.Host
+	return u.Scheme + "://" + u.Host
 }
 
 // clientStore resolves a client_id to its metadata document (Client ID Metadata
-// Document). Only the configured client_ids are ever fetched.
+// Document). When client_ids are configured, only those are ever fetched;
+// otherwise any public https address is.
 type clientStore struct {
 	allowed []string
 	http    *http.Client
@@ -154,7 +171,10 @@ func newClientStore(allowed []string) *clientStore {
 	}
 }
 
-func (s *clientStore) isAllowed(id string) bool { return slices.Contains(s.allowed, id) }
+// open reports whether any client is accepted.
+func (s *clientStore) open() bool { return len(s.allowed) == 0 }
+
+func (s *clientStore) isAllowed(id string) bool { return s.open() || slices.Contains(s.allowed, id) }
 
 // get returns the client, from the cache or from its document.
 func (s *clientStore) get(ctx context.Context, id string) (*client, error) {
@@ -171,10 +191,24 @@ func (s *clientStore) get(ctx context.Context, id string) (*client, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	s.cache[id] = cachedClient{client: c, expires: s.now().Add(ttl)}
-	s.mu.Unlock()
+	s.store(id, cachedClient{client: c, expires: s.now().Add(ttl)})
 	return c, nil
+}
+
+// store keeps the cache bounded: callers choose the client_ids.
+func (s *clientStore) store(id string, c cachedClient) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.cache) >= clientCacheSize {
+		maps.DeleteFunc(s.cache, func(_ string, c cachedClient) bool { return !c.expires.After(s.now()) })
+	}
+	for k := range s.cache {
+		if len(s.cache) < clientCacheSize {
+			break
+		}
+		delete(s.cache, k)
+	}
+	s.cache[id] = c
 }
 
 func (s *clientStore) fetch(ctx context.Context, id string) (*client, time.Duration, error) {
@@ -228,14 +262,14 @@ func parseClient(id string, body []byte) (*client, error) {
 	if doc.AuthMethod != string(oidc.AuthMethodNone) {
 		return nil, errors.New("client document: unsupported token_endpoint_auth_method")
 	}
-	if !slices.Contains(doc.GrantTypes, string(oidc.GrantTypeCode)) {
+	if len(doc.GrantTypes) > 0 && !slices.Contains(doc.GrantTypes, string(oidc.GrantTypeCode)) {
 		return nil, errors.New("client document: authorization_code grant missing")
 	}
 	self, _ := url.Parse(id)
-	c := &client{id: id, name: doc.ClientName}
+	c := &client{id: id, name: displayName(doc.ClientName, self.Host)}
 	for _, uri := range doc.RedirectURIs {
 		u, err := url.Parse(uri)
-		if err != nil || u.User != nil || u.Fragment != "" || len(uri) > 1000 {
+		if err != nil || u.User != nil || u.Fragment != "" || len(uri) > maxRedirectURILen {
 			continue
 		}
 		if isLoopbackURI(uri) || (u.Scheme == "https" && u.Host == self.Host) {
@@ -244,12 +278,6 @@ func parseClient(id string, body []byte) (*client, error) {
 	}
 	if len(c.redirects) == 0 {
 		return nil, errors.New("client document: no acceptable redirect_uri")
-	}
-	if c.name == "" {
-		c.name = self.Host
-	}
-	if r := []rune(c.name); len(r) > 100 {
-		c.name = string(r[:100])
 	}
 	return c, nil
 }

@@ -27,7 +27,7 @@ import (
 func accessToken(t *testing.T, db *database.DB, cfg *config.Config, user string, over map[string]any) string {
 	t.Helper()
 	g := map[string]any{
-		"scope": oauthsvc.ScopeRead, "resource": cfg.BaseURL + "/mcp", "client_id": cfg.MCPClientIDs[0],
+		"scope": strings.Join(oauthsvc.Scopes(), " "), "resource": cfg.BaseURL + "/mcp", "client_id": "https://client.example/mcp",
 		"token_expires": time.Now().Add(time.Minute), "revoked_at": nil,
 	}
 	for k, v := range over {
@@ -135,16 +135,15 @@ func TestMCP_EndToEnd(t *testing.T) {
 		token string
 		code  int
 	}{
-		"web session":       {viewerSession, 401},
-		"personal key":      {apiKey.Secret, 401},
-		"agent key":         {agentKey, 401},
-		"inventory token":   {inventoryToken, 401},
-		"altered":           {good[:len(good)-2] + "xx", 401},
-		"expired":           {accessToken(t, db, cfg, "remy", map[string]any{"token_expires": time.Now().Add(-time.Second)}), 401},
-		"revoked":           {accessToken(t, db, cfg, "remy", map[string]any{"revoked_at": time.Now()}), 401},
-		"other audience":    {accessToken(t, db, cfg, "remy", map[string]any{"resource": "https://ss.example.org/other"}), 401},
-		"client not listed": {accessToken(t, db, cfg, "remy", map[string]any{"client_id": "https://evil.example/c"}), 401},
-		"other scope":       {accessToken(t, db, cfg, "remy", map[string]any{"scope": "offline_access"}), 403},
+		"web session":     {viewerSession, 401},
+		"personal key":    {apiKey.Secret, 401},
+		"agent key":       {agentKey, 401},
+		"inventory token": {inventoryToken, 401},
+		"altered":         {good[:len(good)-2] + "xx", 401},
+		"expired":         {accessToken(t, db, cfg, "remy", map[string]any{"token_expires": time.Now().Add(-time.Second)}), 401},
+		"revoked":         {accessToken(t, db, cfg, "remy", map[string]any{"revoked_at": time.Now()}), 401},
+		"other audience":  {accessToken(t, db, cfg, "remy", map[string]any{"resource": "https://ss.example.org/other"}), 401},
+		"other scope":     {accessToken(t, db, cfg, "remy", map[string]any{"scope": "offline_access"}), 403},
 	} {
 		if code, body := call(tc.token, "list_hosts", `{}`); code != tc.code || strings.Contains(body, "web") {
 			t.Errorf("%s: %d %s, want %d", name, code, body, tc.code)
@@ -191,5 +190,58 @@ func TestMCP_EndToEnd(t *testing.T) {
 	}
 	if _, text := call(paul, "search_component", `{"name":"nginx"}`); strings.Contains(text, "1.24.0") || strings.Contains(text, ids["web"]) {
 		t.Errorf("search shows a hidden host: %s", text)
+	}
+
+	// The supervision follows the same limit, on every tool that names a host.
+	rule := &models.AlertRule{SourceType: models.AlertSourceAgent, TargetType: models.AlertTargetAll, Metric: "cpu_percent", Operator: ">", Enabled: true}
+	if err := db.CreateAlertRule(ctx, rule); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{ids["web"], ids["db"], "docker:container:c-web", "docker:compose:" + ids["web"] + ":shop", "ups:u1"} {
+		if _, err := db.CreateAlertIncident(ctx, rule.ID, target, 97, "crit"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for host, id := range ids {
+		c := models.DockerContainer{ID: "c-" + host, HostID: id, ContainerID: "c-" + host, Name: "app-" + host, Image: "shop", State: "running",
+			EnvVars: map[string]string{"DB_PASSWORD": "hunter2"}, Labels: map[string]string{"token": "hunter2"}}
+		if err := db.UpsertDockerContainers(ctx, id, []models.DockerContainer{c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for tool, args := range map[string]string{
+		"list_host_states": `{}`, "list_containers": `{}`, "list_alerts": `{}`, "list_ups": `{}`, "list_probes": `{}`, "list_certificates": `{}`,
+	} {
+		_, all := call(good, tool, args)
+		_, limited := call(paul, tool, args)
+		for _, text := range []string{all, limited} {
+			if !strings.HasPrefix(text, "{") || strings.Contains(text, "hunter2") {
+				t.Errorf("%s: %s", tool, text)
+			}
+		}
+		if strings.Contains(limited, ids["web"]) || strings.Contains(limited, "app-web") || strings.Contains(limited, "ups:u1") {
+			t.Errorf("%s shows a hidden host: %s", tool, limited)
+		}
+	}
+	if _, text := call(good, "list_alerts", `{}`); strings.Count(text, `"severity"`) != 5 || strings.Count(text, `"host":"web"`) != 3 || !strings.Contains(text, `"container":"app-web"`) {
+		t.Errorf("alerts of the fleet: %s", text)
+	}
+	if _, text := call(paul, "list_alerts", `{}`); strings.Count(text, `"severity"`) != 1 || !strings.Contains(text, `"host":"db"`) {
+		t.Errorf("alerts of the restricted account: %s", text)
+	}
+	for _, tool := range []string{"get_host_state", "list_alerts", "list_containers"} {
+		_, hidden := call(paul, tool, `{"host_id":"`+ids["web"]+`"}`)
+		if _, missing := call(paul, tool, `{"host_id":"does-not-exist"}`); hidden != missing || hidden != "machine not found" {
+			t.Errorf("%s: a hidden host answers %q, an unknown one %q", tool, hidden, missing)
+		}
+	}
+
+	// An authorization given for the inventory alone opens nothing else.
+	inventoryOnly := accessToken(t, db, cfg, "remy", map[string]any{"scope": oauthsvc.ScopeInventory})
+	if _, text := call(inventoryOnly, "list_hosts", `{}`); !strings.Contains(text, `"total":2`) {
+		t.Errorf("inventory: %s", text)
+	}
+	if _, text := call(inventoryOnly, "list_alerts", `{}`); !strings.Contains(text, "unknown tool") {
+		t.Errorf("alerts without the right: %s", text)
 	}
 }

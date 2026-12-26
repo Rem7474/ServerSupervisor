@@ -16,7 +16,7 @@ type User struct {
 	BackupCodes        string    `json:"-" db:"backup_codes"` // JSON array of backup codes (hashed)
 	MFAEnabled         bool      `json:"mfa_enabled" db:"mfa_enabled"`
 	MustChangePassword bool      `json:"must_change_password" db:"must_change_password"`
-	// CanAuthorizeMCP is the right to let Claude read the inventory.
+	// CanAuthorizeMCP is the right to authorize an MCP client.
 	CanAuthorizeMCP bool      `json:"can_authorize_mcp" db:"can_authorize_mcp"`
 	CreatedAt       time.Time `json:"created_at" db:"created_at"`
 }

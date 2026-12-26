@@ -56,7 +56,7 @@
           >
             <td>
               <router-link
-                :to="rowLink(row)"
+                :to="monitoringRowLink(row)"
                 class="fw-semibold text-decoration-none"
               >
                 {{ row.name }}
@@ -232,7 +232,7 @@ import RelativeTime from '../RelativeTime.vue'
 import PaginationNav from '../PaginationNav.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import { formatDateTime } from '../../utils/formatters'
-import type { MonitoringRow } from '../../composables/useMonitoringOverview'
+import { monitoringRowLink, type MonitoringRow } from '../../utils/monitoringRows'
 import type { SSLCertificate } from '../../types/ssl'
 import type { UptimeProbe } from '../../types/uptime'
 
@@ -268,10 +268,4 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-
-function rowLink(row: MonitoringRow): string {
-  if (row.npmProxyHostId) return `/monitoring/host/${row.npmProxyHostId}`
-  if (row.probe) return `/monitoring/probes/${row.probe.id}`
-  return `/monitoring/ssl/${row.cert!.id}`
-}
 </script>

@@ -48,6 +48,32 @@ export interface DockerMetricScope {
   warn_states?: string[]; // container states triggering warn
   crit_states?: string[]; // container states triggering crit
 }
+/**
+ * UPSMetricScope names the UPS a rule watches; a rule without one watches all.
+ */
+export interface UPSMetricScope {
+  ups_id: string;
+}
+/**
+ * UPSTargetPrefix starts the target id of a UPS in incidents ("ups:<id>").
+ */
+export const UPSTargetPrefix = "ups:";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSOnBattery = "ups_on_battery";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSLowBattery = "ups_low_battery";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSReplaceBattery = "ups_replace_battery";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSCommLost = "ups_comm_lost";
 export type AlertSourceType = string;
 export const AlertSourceAgent: AlertSourceType = "agent";
 export const AlertSourceProxmox: AlertSourceType = "proxmox";
@@ -57,6 +83,10 @@ export const AlertSourceDocker: AlertSourceType = "docker";
  * rule rather than per host.
  */
 export const AlertSourceSynthetic: AlertSourceType = "synthetic";
+/**
+ * AlertSourceUPS covers the conditions of the UPS read through NUT.
+ */
+export const AlertSourceUPS: AlertSourceType = "ups";
 /**
  * AlertMetricCapability describes a metric the UI can build a rule on.
  */
@@ -145,6 +175,13 @@ export interface AlertDockerCapabilities {
   hosts: AlertDockerHostScope[];
 }
 /**
+ * AlertUPSCapabilities is the UPS capabilities response (metrics + UPS to pick).
+ */
+export interface AlertUPSCapabilities {
+  metrics: AlertMetricCapability[];
+  ups: AlertScopeOption[];
+}
+/**
  * AlertActions holds the consolidated notification configuration for an alert rule.
  * Stored as a single JSONB column in the database.
  */
@@ -181,6 +218,7 @@ export interface AlertRule {
   target_tags?: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
+  ups_scope?: UPSMetricScope;
   metric: string;
   operator: string;
   threshold_warn?: number /* float64 */;
@@ -322,6 +360,7 @@ export interface AlertRuleCreate {
   target_tags: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
+  ups_scope?: UPSMetricScope;
   metric: string;
   operator: string;
   threshold_warn: number /* float64 */;
@@ -411,6 +450,10 @@ export interface AlertRuleUpdate {
   target_tags: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
+  /**
+   * UPSScope with an empty ups_id makes the rule watch every UPS.
+   */
+  ups_scope?: UPSMetricScope;
   metric?: string;
   operator?: string;
   threshold_warn?: number /* float64 */;
@@ -1895,12 +1938,17 @@ export interface NetworkHost {
   status: string;
   network_rx_bytes: number /* uint64 */;
   network_tx_bytes: number /* uint64 */;
+  /**
+   * NetworkMeasuredAt dates the two counters above; absent when the host has
+   * sent no recent measure, in which case they mean nothing.
+   */
+  network_measured_at?: string;
   last_seen: string;
 }
 export interface NetworkSnapshot {
   hosts: NetworkHost[];
   containers: NetworkContainer[];
-  updated_at: string;
+  updated_at: string; // latest contact with one of the hosts
 }
 /**
  * NetworkTopologyConfig stores persisted configuration (replaces localStorage)
@@ -1954,10 +2002,12 @@ export interface NetworkProxmoxGuestIP {
  * IP with a ServerSupervisor Host or a Proxmox guest when possible.
  */
 export interface NetworkNPMEntry {
-  proxy_host_id: number /* int */;
+  id: string;
+  proxy_host_id: number /* int */; // number given by the NPM instance: unique within it only
   domain_names: string[];
   forward_host: string;
   forward_port: number /* int */;
+  enabled: boolean;
   matched_type?: string; // "host" | "proxmox_guest"
   matched_id?: string;
   matched_name?: string;
@@ -2176,12 +2226,17 @@ export interface NPMProxyHostPreview {
 
 /**
  * OAuthConsentRequest is what the consent page shows before an account lets a
- * client read the inventory.
+ * client read it.
  */
 export interface OAuthConsentRequest {
   id: string;
   client_name: string;
   client_id: string;
+  /**
+   * ClientHost is the site that publishes the client's description; empty when
+   * the client registered itself, in which case nothing backs its name.
+   */
+  client_host: string;
   redirect_host: string;
   /**
    * Loopback is true when the answer goes to a program on the user's own
@@ -2222,7 +2277,7 @@ export interface OAuthGrant {
   idle_expires_at: string;
 }
 /**
- * OAuthAccess is the state of the "Claude access" page.
+ * OAuthAccess lists the authorizations and says how to add one.
  */
 export interface OAuthAccess {
   enabled: boolean;
@@ -3401,6 +3456,397 @@ export interface GitHubRelease {
 }
 
 //////////
+// source: ups.go
+
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateUnreachable = "unreachable"; // no current reading: the last one is shown, dated
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateLowBattery = "low_battery"; // on battery and nearly empty
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateOnBattery = "on_battery";
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateOff = "off"; // the UPS does not feed its load
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateBypass = "bypass"; // fed by the mains without protection
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateOnline = "online";
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStateUnknown = "unknown"; // read, but its status says nothing usable
+/**
+ * States of a UPS, from the most to the least urgent to look at.
+ */
+export const UPSStatePaused = "paused"; // its connection is disabled
+/**
+ * Why a UPS has a reading or not.
+ */
+export const UPSCommOK = "ok";
+/**
+ * Why a UPS has a reading or not.
+ */
+export const UPSCommStale = "stale"; // upsd has no fresh data from the driver
+/**
+ * Why a UPS has a reading or not.
+ */
+export const UPSCommDriver = "driver"; // the driver is not connected to upsd
+/**
+ * Why a UPS has a reading or not.
+ */
+export const UPSCommRejected = "rejected"; // upsd refuses to answer about this UPS
+/**
+ * Why a UPS has a reading or not.
+ */
+export const UPSCommMissing = "missing"; // upsd no longer declares this UPS
+/**
+ * Why a UPS has a reading or not.
+ */
+export const UPSCommUnreachable = "unreachable"; // upsd itself does not answer
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventPowerLost = "power_lost";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventPowerRestored = "power_restored";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventLowBattery = "low_battery";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventLowBatteryCleared = "low_battery_cleared";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventReplaceBattery = "replace_battery";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventReplaceBatteryCleared = "replace_battery_cleared";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventOverload = "overload";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventOverloadCleared = "overload_cleared";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventBypass = "bypass";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventBypassCleared = "bypass_cleared";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventForcedShutdown = "forced_shutdown";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventCommLost = "comm_lost";
+/**
+ * Events recorded in the history of a UPS.
+ */
+export const UPSEventCommRestored = "comm_restored";
+/**
+ * UPSConnection is an upsd server, without its password.
+ */
+export interface UPSConnection {
+  id: string;
+  name: string;
+  host: string;
+  port: number /* int */;
+  username: string;
+  has_password: boolean;
+  enabled: boolean;
+  poll_interval_sec: number /* int */;
+  last_error_reason: string;
+  last_error: string;
+  last_error_at?: string;
+  last_success_at?: string;
+  ups_count: number /* int */;
+  created_at: string;
+  updated_at: string;
+}
+/**
+ * UPSConnectionRequest creates or updates a connection. On update, an empty
+ * password keeps the stored one and an empty username removes both.
+ */
+export interface UPSConnectionRequest {
+  name: string;
+  host: string;
+  port: number /* int */;
+  username: string;
+  password: string;
+  enabled: boolean;
+  poll_interval_sec: number /* int */;
+}
+/**
+ * UPSDetected is a UPS found while testing a connection.
+ */
+export interface UPSDetected {
+  name: string;
+  description: string;
+}
+/**
+ * UPSConnectionTest is the outcome of a test. upsd does not check credentials
+ * before a command needs them, so a success never says that they are right.
+ */
+export interface UPSConnectionTest {
+  success: boolean;
+  reason: string;
+  error: string;
+  ups: UPSDetected[];
+}
+/**
+ * UPSMetrics are the usual measures; null when the UPS does not expose one.
+ */
+export interface UPSMetrics {
+  battery_charge?: number /* float64 */;
+  runtime_sec?: number /* float64 */;
+  battery_voltage?: number /* float64 */;
+  load_percent?: number /* float64 */;
+  input_voltage?: number /* float64 */;
+  output_voltage?: number /* float64 */;
+  real_power?: number /* float64 */;
+  temperature?: number /* float64 */;
+}
+/**
+ * UPSHost is a machine fed by a UPS.
+ */
+export interface UPSHost {
+  id: string;
+  name: string;
+  status: string;
+}
+/**
+ * UPS is a UPS and its last reading.
+ */
+export interface UPS {
+  id: string;
+  connection_id: string;
+  connection_name: string;
+  name: string;
+  description: string;
+  manufacturer: string;
+  model: string;
+  state: string;
+  comm_state: string;
+  /**
+   * Flags are the words of ups.status (OL, OB, LB, RB, CHRG…), as received.
+   */
+  flags: string[];
+  alarm: string;
+  metrics: UPSMetrics;
+  on_battery_since?: string;
+  low_battery_since?: string;
+  replace_battery_since?: string;
+  comm_lost_since?: string;
+  /**
+   * LastOKAt dates the values shown; null while they are current.
+   */
+  last_ok_at?: string;
+  hosts: UPSHost[];
+}
+/**
+ * UPSVariable is one raw NUT variable.
+ */
+export interface UPSVariable {
+  name: string;
+  value: string;
+}
+/**
+ * UPSDetail is a UPS with everything it exposes.
+ */
+export interface UPSDetail extends UPS {
+  variables: UPSVariable[];
+}
+/**
+ * UPSEvent is one line of a UPS history.
+ */
+export interface UPSEvent {
+  id: number /* int64 */;
+  type: string;
+  occurred_at: string;
+  duration_sec?: number /* int64 */;
+  battery_charge?: number /* float64 */;
+  runtime_sec?: number /* float64 */;
+  username: string;
+  detail: string;
+}
+/**
+ * UPSHistoryPoint is the average of the readings of one time slice.
+ */
+export interface UPSHistoryPoint extends UPSMetrics {
+  timestamp: string;
+  on_battery: boolean;
+}
+/**
+ * UPSHistory is a curve. A slice without any reading is absent, so a hole in
+ * the points is a hole in the supervision.
+ */
+export interface UPSHistory {
+  bucket_sec: number /* int */;
+  points: UPSHistoryPoint[];
+}
+/**
+ * UPSHostsRequest replaces the machines fed by a UPS.
+ */
+export interface UPSHostsRequest {
+  host_ids: string[];
+}
+/**
+ * How much harm a change can do to the machines a UPS feeds.
+ */
+export const UPSRiskLow = "low";
+/**
+ * How much harm a change can do to the machines a UPS feeds.
+ */
+export const UPSRiskMedium = "medium";
+/**
+ * How much harm a change can do to the machines a UPS feeds.
+ */
+export const UPSRiskHigh = "high";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueEnum = "enum";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueRange = "range";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueNumber = "number";
+/**
+ * What a writable variable accepts.
+ */
+export const UPSValueText = "text";
+/**
+ * UPSControls is what an administrator can ask of a UPS.
+ */
+export interface UPSControls {
+  /**
+   * CanWrite is false while the connection has no NUT user.
+   */
+  can_write: boolean;
+  commands: UPSCommand[];
+  variables: UPSWritable[];
+  /**
+   * Blocked names what the UPS supports and ServerSupervisor never sends.
+   */
+  blocked: string[];
+}
+export interface UPSCommand {
+  name: string;
+  risk: string;
+}
+export interface UPSRange {
+  min: string;
+  max: string;
+}
+/**
+ * UPSWritable is a variable that can be changed, with the values it accepts.
+ */
+export interface UPSWritable {
+  name: string;
+  value: string;
+  description: string;
+  risk: string;
+  kind: string;
+  options: string[];
+  ranges: UPSRange[];
+  /**
+   * MaxLength is 0 when upsd gives none.
+   */
+  max_length: number /* int */;
+}
+export interface UPSCommandRequest {
+  command: string;
+  /**
+   * AcknowledgeRisk is required for anything above a low risk.
+   */
+  acknowledge_risk: boolean;
+}
+export interface UPSVariableRequest {
+  name: string;
+  value: string;
+  acknowledge_risk: boolean;
+}
+
+//////////
+// source: uptime_board.go
+
+/**
+ * UptimeSlotCount is one probe's check counts for one fixed-width time slot.
+ */
+export interface UptimeSlotCount {
+}
+/**
+ * UptimeBoardProbe is one probe with everything the monitoring board shows
+ * of it. Percentages are nil where no check ran.
+ */
+export interface UptimeBoardProbe {
+  probe: UptimeProbe;
+  /**
+   * DownSince is the first failed check of the ongoing outage, nil when the
+   * probe is not down or its start is older than the kept results.
+   */
+  down_since?: string;
+  uptime_percent_24h?: number /* float64 */;
+  avg_latency_ms_24h?: number /* float64 */;
+  uptime_percent_30d?: number /* float64 */;
+  uptime_percent_90d?: number /* float64 */;
+  /**
+   * Slots is the last 24 hours and Days the last 90 UTC days, both oldest
+   * first and ending now.
+   */
+  slots: (number /* float64 */ | undefined)[];
+  days: (number /* float64 */ | undefined)[];
+}
+/**
+ * UptimeBoardOutage is a run of consecutive failed checks of one probe.
+ */
+export interface UptimeBoardOutage {
+  probe_id: string;
+  started_at: string;
+  resolved_at?: string;
+}
+/**
+ * UptimeBoard is the response of GET /uptime/board: every probe at once, for
+ * the signed-in counterpart of the public status page.
+ */
+export interface UptimeBoard {
+  generated_at: string;
+  slot_start: string; // start of the first slot
+  slot_minutes: number /* int */;
+  probes: UptimeBoardProbe[];
+  /**
+   * Outages of the last 7 days, newest first.
+   */
+  outages: UptimeBoardOutage[];
+}
+
+//////////
 // source: user.go
 
 export interface User {
@@ -3413,7 +3859,7 @@ export interface User {
   mfa_enabled: boolean;
   must_change_password: boolean;
   /**
-   * CanAuthorizeMCP is the right to let Claude read the inventory.
+   * CanAuthorizeMCP is the right to authorize an MCP client.
    */
   can_authorize_mcp: boolean;
   created_at: string;
@@ -3688,6 +4134,13 @@ export interface WSNetworkSnapshot {
   containers: NetworkContainer[];
   config?: NetworkTopologyConfig;
   updated_at: string;
+}
+/**
+ * WSUPSSnapshot is broadcast on the ups endpoint (type "ups").
+ */
+export interface WSUPSSnapshot {
+  type: string;
+  ups: UPS[];
 }
 /**
  * WSAptSnapshot is broadcast on the apt endpoint (type "apt").

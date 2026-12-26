@@ -2,18 +2,23 @@ import { describe, expect, inject, it } from 'vitest'
 import { withPage } from './helpers'
 import { ROLES, type Role } from './setup'
 
-const { hosts, nodes, guests, probes, certificates, targets } = inject('entities')
+const { hosts, nodes, guests, probes, certificates, targets, ups } = inject('entities')
 
 const EVERYONE = [
   '/', '/docker', '/network', '/security/policy', '/logs', '/security', '/security/exposure', '/security/firewall',
-  '/inventory', '/apt', '/alerts', '/account', '/scheduled-tasks', '/proxmox', '/monitoring', '/npm',
-  '/claude-access', '/status', '/oauth/consent',
+  '/inventory', '/apt', '/alerts', '/account', '/scheduled-tasks', '/proxmox', '/monitoring', '/monitoring/board', '/npm',
+  '/status', '/oauth/consent',
   `/hosts/${hosts[0]!.id}`, `/proxmox/nodes/${nodes[0]!.id}`, `/proxmox/guests/${guests[0]!.id}`,
   `/monitoring/probes/${probes[0]!.id}`, `/monitoring/ssl/${certificates[0]!.id}`, '/monitoring/host/unknown',
-  `/inventory/${targets[0]!.id}`,
+  `/inventory/${targets[0]!.id}`, '/ups', `/ups/${ups[0]!.id}`,
 ]
 const OPERATORS = ['/audit']
 const ADMINS = ['/hosts/new', '/traffic', '/security/threats', '/users', '/settings', '/git-webhooks', '/git-webhooks/unknown', '/release-trackers/unknown', '/runbooks']
+
+/** Addresses that only lead to another page. */
+const REDIRECTS: Record<string, Record<Role, string>> = {
+  '/connected-apps': { viewer: '/account?tab=api-keys', operator: '/account?tab=api-keys', admin: '/settings?tab=integrations' },
+}
 
 /** Pages the role cannot open: nothing may link to them. */
 const CLOSED: Record<Role, string[]> = {
@@ -46,6 +51,19 @@ describe.concurrent.each(ROLES)('every route, as %s', (role) => {
     })
   })
 
+  it('is led to a page the role can open', async ({ expect }) => {
+    await withPage(role, async ({ page, errors, failures }) => {
+      for (const [from, to] of Object.entries(REDIRECTS)) {
+        await page.goto(from, { waitUntil: 'load' })
+        await page.locator('main').first().waitFor()
+        await page.waitForTimeout(400)
+        const { pathname, search } = new URL(page.url())
+        expect.soft(pathname + search, from).toBe(to[role])
+        expect.soft([...errors.splice(0), ...failures.splice(0).filter((f) => f.startsWith('403'))], from).toEqual([])
+      }
+    })
+  })
+
   it.runIf(role !== 'admin')('says that administration pages are closed', async ({ expect }) => {
     await withPage(role, async ({ page }) => {
       for (const path of ADMINS) {
@@ -61,7 +79,7 @@ it('lists every route of the router', async () => {
   const manifests = import.meta.glob<string>('../src/modules/*/manifest.ts', { query: '?raw', import: 'default', eager: true })
   const source = [(await import('../src/router/index.ts?raw')).default, ...Object.values(manifests)].join('\n')
   const declared = [...source.matchAll(/path: '(\/[^']*)'/g)].map((m) => m[1]!).filter((p) => !p.includes('pathMatch') && p !== '/login')
-  const covered = [...EVERYONE, ...OPERATORS, ...ADMINS]
+  const covered = [...EVERYONE, ...OPERATORS, ...ADMINS, ...Object.keys(REDIRECTS)]
   const missing = declared.filter((route) => !covered.some((path) => new RegExp(`^${route.replace(/:[a-z]+/g, '[^/]+')}$`).test(path)))
   expect(missing).toEqual([])
 })

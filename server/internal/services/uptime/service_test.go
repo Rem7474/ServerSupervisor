@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/models"
@@ -25,6 +26,24 @@ type fakeRepo struct {
 	dailyDays  int
 	dailyErr   error
 	listErr    error
+	listCalls  int
+	slots      []models.UptimeSlotCount
+	slotSince  time.Time
+	downSince  map[string]time.Time
+	periods    []models.UptimeDownPeriod
+}
+
+func (f *fakeRepo) GetUptimeSlotCounts(_ context.Context, _ []string, since time.Time, _ time.Duration) ([]models.UptimeSlotCount, error) {
+	f.slotSince = since
+	return f.slots, nil
+}
+
+func (f *fakeRepo) GetUptimeDownSince(context.Context) (map[string]time.Time, error) {
+	return f.downSince, nil
+}
+
+func (f *fakeRepo) ListUptimeDownPeriods(context.Context, []string, time.Time, int) ([]models.UptimeDownPeriod, error) {
+	return f.periods, nil
 }
 
 func (f *fakeRepo) GetUptimeDailyCounts(_ context.Context, ids []string, days int) ([]models.UptimeDailyCount, error) {
@@ -33,6 +52,7 @@ func (f *fakeRepo) GetUptimeDailyCounts(_ context.Context, ids []string, days in
 }
 
 func (f *fakeRepo) ListUptimeProbes(context.Context) ([]models.UptimeProbe, error) {
+	f.listCalls++
 	return f.listProbe, f.listErr
 }
 func (f *fakeRepo) GetUptimeProbe(_ context.Context, _ string) (*models.UptimeProbe, error) {

@@ -81,6 +81,7 @@
           :rules="rules"
           :hosts="hosts"
           :host-groups="hostGroups"
+          :ups="capabilities?.ups"
           :loading="loading"
           :fetched="fetched"
           :error="saveError"

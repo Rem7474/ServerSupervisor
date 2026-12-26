@@ -83,6 +83,11 @@ const (
 	CodeAlertTargetTagsRequired          = "ALERT_TARGET_TAGS_REQUIRED"
 	CodeAlertTargetTypeInvalid           = "ALERT_TARGET_TYPE_INVALID"
 	CodeAlertSyntheticMetricRequired     = "ALERT_SYNTHETIC_METRIC_REQUIRED"
+	CodeAlertUPSMetricRequired           = "ALERT_UPS_METRIC_REQUIRED"
+	CodeAlertUPSSourceRequired           = "ALERT_UPS_SOURCE_REQUIRED"
+	CodeAlertUPSThresholdInvalid         = "ALERT_UPS_THRESHOLD_INVALID"
+	CodeAlertUPSNoCommand                = "ALERT_UPS_NO_COMMAND"
+	CodeAlertUPSNotFound                 = "ALERT_UPS_NOT_FOUND"
 
 	// Host groups (internal/services/hostgroup)
 	CodeHostGroupNotFound         = "HOST_GROUP_NOT_FOUND"
@@ -150,6 +155,9 @@ const (
 	CodeDiscoveryScanDisabled         = "DISCOVERY_SCAN_DISABLED"
 	CodeDiscoverySNMPInvalid          = "DISCOVERY_SNMP_INVALID"
 	CodeDiscoveryJobActive            = "DISCOVERY_JOB_ACTIVE"
+
+	// Network map
+	CodeTopologyChanged = "TOPOLOGY_CHANGED"
 	CodeSettingsWebhookURLInvalid     = "SETTINGS_WEBHOOK_URL_INVALID"
 	CodeSettingsWebhookNotConfigured  = "SETTINGS_WEBHOOK_NOT_CONFIGURED"
 	CodeSettingsWebhookSendFailed     = "SETTINGS_WEBHOOK_SEND_FAILED"
@@ -179,12 +187,13 @@ const (
 	CodeInventorySearchTooShort  = "INVENTORY_SEARCH_TOO_SHORT"
 	CodeInventorySinceInvalid    = "INVENTORY_SINCE_INVALID"
 
-	// Claude access (internal/services/oauth) and the second factor it asks
+	// MCP access (internal/services/oauth) and the second factor it asks
 	CodeSecondFactorInvalid = "SECOND_FACTOR_INVALID"
 	CodeSecondFactorBlocked = "SECOND_FACTOR_BLOCKED"
 	CodeOAuthRequestGone    = "OAUTH_REQUEST_GONE"
 	CodeOAuthNotAllowed     = "OAUTH_NOT_ALLOWED"
 	CodeOAuthMFARequired    = "OAUTH_MFA_REQUIRED"
+	CodeOAuthNoScope        = "OAUTH_NO_SCOPE"
 	CodeOAuthGrantNotFound  = "OAUTH_GRANT_NOT_FOUND"
 	CodeUserNotFound        = "USER_NOT_FOUND"
 
@@ -193,6 +202,32 @@ const (
 	CodeLogDetectionKeyTaken = "LOG_DETECTION_KEY_TAKEN"
 	CodeLogDetectionInvalid  = "LOG_DETECTION_INVALID"
 	CodeLogDetectionBuiltin  = "LOG_DETECTION_BUILTIN"
+
+	// UPS supervised through NUT (internal/services/ups)
+	CodeUPSConnectionNotFound  = "UPS_CONNECTION_NOT_FOUND"
+	CodeUPSConnectionExists    = "UPS_CONNECTION_EXISTS"
+	CodeUPSNotFound            = "UPS_NOT_FOUND"
+	CodeUPSNameInvalid         = "UPS_NAME_INVALID"
+	CodeUPSAddressInvalid      = "UPS_ADDRESS_INVALID"
+	CodeUPSIntervalInvalid     = "UPS_INTERVAL_INVALID"
+	CodeUPSCredentialsInvalid  = "UPS_CREDENTIALS_INVALID"
+	CodeUPSUsernameRequired    = "UPS_USERNAME_REQUIRED"
+	CodeUPSPasswordRequired    = "UPS_PASSWORD_REQUIRED"
+	CodeUPSUnknownHost         = "UPS_UNKNOWN_HOST"
+	CodeUPSStillDeclared       = "UPS_STILL_DECLARED"
+	CodeUPSConnectionDisabled  = "UPS_CONNECTION_DISABLED"
+	CodeUPSOutcomeUnknown      = "UPS_OUTCOME_UNKNOWN"
+	CodeUPSNoCredentials       = "UPS_NO_CREDENTIALS"
+	CodeUPSAccessDenied        = "UPS_ACCESS_DENIED"
+	CodeUPSRejected            = "UPS_REJECTED"
+	CodeUPSUnreachable         = "UPS_UNREACHABLE"
+	CodeUPSCommandBlocked      = "UPS_COMMAND_BLOCKED"
+	CodeUPSCommandUnsupported  = "UPS_COMMAND_UNSUPPORTED"
+	CodeUPSTestNotNow          = "UPS_TEST_NOT_NOW"
+	CodeUPSRiskNotAcknowledged = "UPS_RISK_NOT_ACKNOWLEDGED"
+	CodeUPSVariableBlocked     = "UPS_VARIABLE_BLOCKED"
+	CodeUPSVariableUnsupported = "UPS_VARIABLE_UNSUPPORTED"
+	CodeUPSValueInvalid        = "UPS_VALUE_INVALID"
 )
 
 // DefaultLanguage is what GetMessage falls back to for a language it has no
@@ -354,8 +389,8 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeAlertMetricUnsupportedForLogs: {"en": "metric not supported for logs", "fr": "métrique non supportée pour les logs"},
 	CodeAlertMetricRequiresProxmox:    {"en": "this metric requires a Proxmox source", "fr": "la métrique requiert une source Proxmox"},
 	CodeAlertTemplateMetricNotHostScoped: {
-		"en": "Docker, Proxmox and synthetic metrics cannot be used in a template — they do not apply host by host",
-		"fr": "les métriques Docker, Proxmox ou synthétiques ne peuvent pas être utilisées dans un template — elles ne s'appliquent pas hôte par hôte",
+		"en": "Docker, Proxmox, synthetic and UPS metrics cannot be used in a template — they do not apply host by host",
+		"fr": "les métriques Docker, Proxmox, synthétiques ou d'onduleur ne peuvent pas être utilisées dans un template — elles ne s'appliquent pas hôte par hôte",
 	},
 	CodeAlertTemplateNotFound:    {"en": "template not found", "fr": "modèle introuvable"},
 	CodeAlertHostGroupNotFound:   {"en": "host group not found for this rule", "fr": "groupe d'hôtes introuvable pour cette règle"},
@@ -367,6 +402,11 @@ var ErrorCatalog = map[string]ErrorMessage{
 		"en": "the metric {metric} is not a synthetic monitoring metric",
 		"fr": "la métrique {metric} n'est pas une métrique de supervision synthétique",
 	},
+	CodeAlertUPSMetricRequired:    {"en": "the metric {metric} is not a UPS metric", "fr": "la métrique {metric} n'est pas une métrique d'onduleur"},
+	CodeAlertUPSSourceRequired:    {"en": "the metric {metric} needs the UPS source", "fr": "la métrique {metric} est réservée à la source Onduleurs"},
+	CodeAlertUPSThresholdInvalid:  {"en": "a UPS rule uses the operator >= with a threshold of 1 (fires) or 2 (never fires)", "fr": "une règle d'onduleur utilise l'opérateur >= avec un seuil de 1 (se déclenche) ou 2 (jamais)"},
+	CodeAlertUPSNoCommand:         {"en": "a UPS rule cannot run a command: a UPS is not a host", "fr": "une règle d'onduleur ne peut pas lancer de commande : un onduleur n'est pas un hôte"},
+	CodeAlertUPSNotFound:          {"en": "UPS not found for this rule", "fr": "onduleur introuvable pour cette règle"},
 	CodeHostGroupNotFound:         {"en": "host group not found", "fr": "groupe d'hôtes introuvable"},
 	CodeHostGroupNameRequired:     {"en": "the group name is required", "fr": "le nom du groupe est requis"},
 	CodeHostGroupFieldTooLong:     {"en": "the group name and OS filter must not exceed 100 characters", "fr": "le nom du groupe et le filtre d'OS ne doivent pas dépasser 100 caractères"},
@@ -413,6 +453,30 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeProxmoxVNCQemuOnly:            {"en": "the VNC console is only available for QEMU VMs", "fr": "la console VNC n'est disponible que pour les VM QEMU"},
 	CodeProxmoxConsoleAdminOnly:       {"en": "the Proxmox console is restricted to administrators", "fr": "la console Proxmox est réservée aux administrateurs"},
 	CodeProxmoxGuestNotFound:          {"en": "Proxmox guest not found", "fr": "invité Proxmox introuvable"},
+	CodeUPSConnectionNotFound:         {"en": "NUT connection not found", "fr": "connexion NUT introuvable"},
+	CodeUPSConnectionExists:           {"en": "this upsd server is already configured", "fr": "ce serveur upsd est déjà configuré"},
+	CodeUPSNotFound:                   {"en": "UPS not found", "fr": "onduleur introuvable"},
+	CodeUPSNameInvalid:                {"en": "the name is required (255 characters at most)", "fr": "le nom est obligatoire (255 caractères au plus)"},
+	CodeUPSAddressInvalid:             {"en": "the address must be a host name or an IP, without http://, and the port between 1 and 65535", "fr": "l'adresse doit être un nom d'hôte ou une IP, sans http://, et le port entre 1 et 65535"},
+	CodeUPSIntervalInvalid:            {"en": "the poll interval must be between {min} and {max} seconds", "fr": "l'intervalle de lecture doit être compris entre {min} et {max} secondes"},
+	CodeUPSCredentialsInvalid:         {"en": "the NUT user or password is too long or contains characters upsd cannot read", "fr": "l'utilisateur ou le mot de passe NUT est trop long ou contient des caractères illisibles pour upsd"},
+	CodeUPSUsernameRequired:           {"en": "a password needs a NUT user", "fr": "un mot de passe demande un utilisateur NUT"},
+	CodeUPSPasswordRequired:           {"en": "type the NUT password: none is stored for this user and address", "fr": "saisissez le mot de passe NUT : aucun n'est enregistré pour cet utilisateur et cette adresse"},
+	CodeUPSUnknownHost:                {"en": "one of the hosts does not exist", "fr": "l'un des hôtes n'existe pas"},
+	CodeUPSStillDeclared:              {"en": "upsd still declares this UPS: remove it from ups.conf first", "fr": "upsd déclare encore cet onduleur : retirez-le d'abord de ups.conf"},
+	CodeUPSConnectionDisabled:         {"en": "this NUT connection is disabled: enable it first", "fr": "cette connexion NUT est désactivée : réactivez-la d'abord"},
+	CodeUPSOutcomeUnknown:             {"en": "upsd did not answer after the request was sent: the UPS may have carried it out. Check its state before trying again.", "fr": "upsd n'a pas répondu après l'envoi : l'onduleur a peut-être exécuté la demande. Vérifiez son état avant de recommencer."},
+	CodeUPSNoCredentials:              {"en": "this connection has no NUT user: add one to send commands", "fr": "cette connexion n'a pas d'utilisateur NUT : ajoutez-en un pour envoyer des commandes"},
+	CodeUPSAccessDenied:               {"en": "upsd refused: wrong NUT user or password, or missing right in upsd.users", "fr": "upsd a refusé : utilisateur ou mot de passe NUT incorrect, ou droit manquant dans upsd.users"},
+	CodeUPSRejected:                   {"en": "upsd refused the request ({reason})", "fr": "upsd a refusé la demande ({reason})"},
+	CodeUPSUnreachable:                {"en": "the NUT server cannot be reached: nothing was sent", "fr": "le serveur NUT est injoignable : rien n'a été envoyé"},
+	CodeUPSCommandBlocked:             {"en": "ServerSupervisor never sends this command, it could cut the power of running machines", "fr": "ServerSupervisor n'envoie jamais cette commande : elle pourrait couper des machines en service"},
+	CodeUPSCommandUnsupported:         {"en": "this UPS does not support this command", "fr": "cet onduleur ne prend pas en charge cette commande"},
+	CodeUPSTestNotNow:                 {"en": "a battery test needs mains power and a charged battery: try again later", "fr": "un test de batterie demande le secteur et une batterie chargée : réessayez plus tard"},
+	CodeUPSRiskNotAcknowledged:        {"en": "this change can cut the power of the machines: confirm the risk", "fr": "ce changement peut couper les machines alimentées : confirmez le risque"},
+	CodeUPSVariableBlocked:            {"en": "ServerSupervisor never changes this variable, it could cut the power of running machines", "fr": "ServerSupervisor ne modifie jamais cette variable : elle pourrait couper des machines en service"},
+	CodeUPSVariableUnsupported:        {"en": "this UPS does not let this variable be changed", "fr": "cet onduleur ne permet pas de modifier cette variable"},
+	CodeUPSValueInvalid:               {"en": "the UPS does not accept this value", "fr": "l'onduleur n'accepte pas cette valeur"},
 	CodeTrackerComposeTargetRequired:  {"en": "compose mode: configure a target VM and a compose project to trigger manually", "fr": "mode compose : configurez une VM cible et un projet compose pour déclencher manuellement"},
 	CodeTrackerNoInitialCheck:         {"en": "no initial check has run yet: wait for the next polling cycle before triggering manually", "fr": "aucune vérification initiale effectuée — attendez le prochain cycle de polling avant de déclencher manuellement"},
 	CodeTrackerWatchOnly:              {"en": "tracker is watch-only: configure a target VM and a task to trigger manually", "fr": "tracker en mode surveillance seule — configurez une VM cible et une tâche pour déclencher manuellement"},
@@ -430,6 +494,10 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeDiscoveryAgentUnsupported:     {"en": "this host's agent does not support network discovery: update the agent", "fr": "l'agent de cet hôte ne prend pas en charge la découverte réseau : mettez l'agent à jour"},
 	CodeDiscoveryScanDisabled:         {"en": "active scanning is disabled on this agent: set allow_network_scan: true in its configuration", "fr": "le scan actif est désactivé sur cet agent : ajoutez allow_network_scan: true à sa configuration"},
 	CodeDiscoverySNMPInvalid:          {"en": "invalid or missing SNMP parameter: {field}", "fr": "paramètre SNMP invalide ou manquant : {field}"},
+	CodeTopologyChanged: {
+		"en": "the network map was changed by someone else since you opened it: reload it, then make your change again",
+		"fr": "la carte réseau a été modifiée par quelqu'un d'autre depuis son ouverture : rechargez-la, puis refaites votre modification",
+	},
 	CodeDiscoveryJobActive:            {"en": "a discovery job is already running on this agent: wait for it to finish or cancel it", "fr": "une découverte est déjà en cours sur cet agent : attendez sa fin ou annulez-la"},
 	CodeAPIKeyInvalid:                 {"en": "invalid API key", "fr": "clé API invalide"},
 	CodeAPIKeyExpired:                 {"en": "API key expired", "fr": "clé API expirée"},
@@ -459,9 +527,10 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeInventorySinceInvalid:         {"en": "invalid start date", "fr": "date de début invalide"},
 	CodeSecondFactorInvalid:           {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
 	CodeSecondFactorBlocked:           {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
-	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from Claude", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis Claude"},
-	CodeOAuthNotAllowed:               {"en": "your account may not authorize Claude: ask an administrator", "fr": "votre compte ne peut pas autoriser Claude : demandez à un administrateur"},
+	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from the application", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application"},
+	CodeOAuthNotAllowed:               {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
 	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
+	CodeOAuthNoScope:                  {"en": "choose at least one right to give", "fr": "choisissez au moins un droit à donner"},
 	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
 	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},

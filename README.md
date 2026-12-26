@@ -14,7 +14,9 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 |---|---|
 | [Proxmox](https://github.com/Rem7474/ServerSupervisor/wiki/Proxmox) | Connecter un cluster Proxmox VE (token API, permissions, actions en écriture) |
 | [NPM](https://github.com/Rem7474/ServerSupervisor/wiki/NPM) | Connecter Nginx Proxy Manager (sync, monitoring auto par proxy host) |
-| [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude) | Inventaire des versions, connecteur Claude (OAuth), Nginx Proxy Manager et CrowdSec |
+| [UPS](https://github.com/Rem7474/ServerSupervisor/wiki/UPS) | Superviser les onduleurs avec NUT (configuration d'`upsd`, droits, alertes, commandes) |
+| [Inventory](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory) | Inventaire des versions installées (agents, Proxmox Backup Server, états des relevés) |
+| [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP) | Serveur MCP pour Claude, un éditeur ou un agent (OAuth, reverse proxy, droits, révocation) |
 | [Git-Webhooks-and-Releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
 | [Runbooks-and-Scheduled-Tasks](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks) | Runbooks multi-étapes vs tâches planifiées par hôte |
 | [Restic-Backups](https://github.com/Rem7474/ServerSupervisor/wiki/Restic-Backups) | Sauvegardes Restic (installation, resticprofile, déclenchement) |
@@ -87,14 +89,14 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 - **Vue d'ensemble** : tous les hôtes avec statut temps réel (CPU, RAM, uptime, version agent)
 - **Détail par hôte** : graphiques CPU/RAM historiques (24h / 7j / 30j), disques, conteneurs, APT, historique de commandes toutes sources confondues
 - **Docker** : vue globale de tous les conteneurs et projets docker-compose sur toute l'infrastructure
-- **Network** : topologie réseau avec liens Docker (réseaux, env vars), override manuel des services
+- **Topologie** : graphe des accès (Internet, proxy, authentification) vers chaque machine, cartes par machine, liste des domaines, services et ports réglables à la main
 - **APT** : gestion centralisée des mises à jour avec actions groupées et console live streamée
 - **Détail hôte** : exécution à distance de commandes systemd (start/stop/restart/enable/disable), logs journalctl streamés, snapshot des processus — directement depuis la page hôte
 - **Streaming commandes** : affichage en temps réel de la sortie des commandes longues via WebSocket
 - **Versions** : suivi des releases GitHub/GitLab/Gitea et des digests d'images Docker, notification ou déclenchement automatique (script ou `compose pull && up -d`) — voir [Git Webhooks & Suivi de releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases)
 - **Webhooks Git** : endpoint public HMAC-authentifié déclenché par un push/tag/release, exécute une tâche `tasks.yaml` avec le contexte du commit injecté — voir [Git Webhooks & Suivi de releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases)
 - **Runbooks** : séquences admin-only de plusieurs étapes de commandes multi-hôtes, whitelist stricte côté serveur — voir [Runbooks & Tâches planifiées](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks)
-- **Monitoring** : sondes HTTP/TCP/ICMP synthétiques (uptime) — le check ICMP couvre les équipements non-agentables (switch, imprimante, caméra IP…) — et suivi d'expiration des certificats SSL/TLS, historique et stats par sonde sur `/monitoring`, objectif de disponibilité (SLO) par sonde avec fenêtres 7/30/90 jours et budget d'erreur restant, page de statut publique optionnelle sur `/status` (services choisis par l'admin, nom public, aucun détail technique exposé) — voir [Monitoring](https://github.com/Rem7474/ServerSupervisor/wiki/Monitoring)
+- **Monitoring** : sondes HTTP/TCP/ICMP synthétiques (uptime) — le check ICMP couvre les équipements non-agentables (switch, imprimante, caméra IP…) — et suivi d'expiration des certificats SSL/TLS, historique et stats par sonde sur `/monitoring`, objectif de disponibilité (SLO) par sonde avec fenêtres 7/30/90 jours et budget d'erreur restant, tableau `/monitoring/board` qui affiche toutes les sondes et tous les certificats sur plusieurs colonnes, page de statut publique optionnelle sur `/status` (services choisis par l'admin, nom public, aucun détail technique exposé) — voir [Monitoring](https://github.com/Rem7474/ServerSupervisor/wiki/Monitoring)
 - **Découverte réseau** : scan ping ICMP d'un sous-réseau IPv4 (`/24` à `/30`) sur la page « Ajouter un hôte » — liste les adresses qui répondent, marque celles déjà enregistrées, ajout en masse des nouvelles avec récupération des clés API en un clic ; depuis un agent du réseau cible : lecture de la table ARP, scan de ports TCP borné (plages privées uniquement, `/24` au plus) et sonde SNMP v2c/v3, les sondes actives exigeant `allow_network_scan: true` côté agent — voir [Host-Discovery](https://github.com/Rem7474/ServerSupervisor/wiki/Host-Discovery)
 - **Audit → Commandes** : historique paginé de toutes les commandes (apt/docker/systemd/journal/processus), toutes sources
 - **Audit → Connexions** : logs de connexion avec statistiques et IPs bloquées (admin)
@@ -147,6 +149,21 @@ connexions (admin) + liste des proxy hosts importés.
 Guide complet (authentification, cadence de sync réelle, sémantique des
 interrupteurs de monitoring, dépannage) : **[NPM](https://github.com/Rem7474/ServerSupervisor/wiki/NPM)**.
 
+### Onduleurs (NUT)
+
+Le serveur interroge directement un ou plusieurs serveurs `upsd` ([Network UPS
+Tools](https://networkupstools.org/)), sans passer par l'agent : détection des
+onduleurs déclarés, état (secteur, batterie, injoignable), charge, autonomie,
+tensions, courbes et historique des événements, liaison aux hôtes alimentés.
+Quatre conditions d'alerte : sur batterie, batterie faible, batterie à remplacer,
+communication perdue. Les administrateurs peuvent tester la batterie, régler le
+bip et modifier les variables inscriptibles, avec confirmation et audit ; les
+commandes qui coupent la sortie (`load.*`, `shutdown.*`) sont toujours refusées.
+L'extinction des machines reste gérée par `upsmon`. Vue `/ups`.
+
+Guide complet (`upsd.conf`, `upsd.users`, dépannage) :
+**[UPS](https://github.com/Rem7474/ServerSupervisor/wiki/UPS)**.
+
 ### Git Webhooks & Suivi de releases
 
 Deux façons de réagir à un événement Git : le **suivi de releases**
@@ -192,11 +209,11 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - Rapport de résultat des commandes autonomes au démarrage (ex: `apt update`)
 - Binaire unique sans dépendances, multi-architecture (amd64/arm64/armv7/armv6)
 
-### Inventaire des versions et accès de Claude
+### Inventaire des versions et serveur MCP
 - Versions réellement installées, datées et sourcées : système, noyau, paquets, Docker, conteneurs, nginx de Nginx Proxy Manager, applications Nextcloud, paquets des nœuds Proxmox. Une valeur illisible est « inconnue », jamais devinée
 - Vue d'ensemble des machines à jour, incomplètes, périmées ou muettes, et historique des changements de version (400 jours)
 - Un jeton par agent, haché, révocable, limité à l'envoi de son propre inventaire ; mode `inventory_only` pour une machine sans supervision (Proxmox Backup Server)
-- **Connecteur Claude** (optionnel, désactivé par défaut) : serveur MCP en lecture seule sur `/mcp`, protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude)
+- **Serveur MCP** (optionnel, désactivé par défaut) : lecture seule sur `/mcp` pour toute application compatible (Claude, éditeur, agent) : inventaire, machines, conteneurs, alertes, onduleurs, sondes et certificats, chacun étant un droit distinct ; protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP)
 
 ### Interface multilingue
 - **Français et anglais**, sélecteur disponible sur la page de connexion et dans le menu utilisateur — voir [Internationalisation](https://github.com/Rem7474/ServerSupervisor/wiki/Internationalization)
@@ -425,15 +442,15 @@ dérive : voir le guide complet **[Git-Webhooks-and-Releases](https://github.com
 | `ADMIN_USER` | Nom du compte admin initial | `admin` |
 | `ADMIN_PASSWORD` | Mot de passe admin initial (généré et affiché dans les logs au 1er boot si omis) | _Auto-généré_ |
 
-#### Accès de Claude (`/mcp`)
+#### Serveur MCP (`/mcp`)
 | Variable | Description | Défaut |
 |---|---|---|
 | `MCP_ENABLED` | Active `/mcp` et le parcours d'autorisation. Exige `OAUTH_TOKEN_KEY` et une `BASE_URL` en HTTPS | `false` |
 | `OAUTH_TOKEN_KEY` | Clé des empreintes de codes et de jetons, 32 caractères au moins (`openssl rand -hex 32`) | `` |
 | `OAUTH_TOKEN_KEY_PREVIOUS` | Ancienne clé, encore acceptée pendant un remplacement | `` |
-| `MCP_CLIENT_IDS` | Seuls clients acceptés | Claude et Claude Code |
+| `MCP_CLIENT_IDS` | Adresses des seules applications acceptées, séparées par des virgules ; vide, toute application peut demander un accès | `` |
 
-Installation complète : [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude).
+Installation complète : [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP).
 
 #### Rate limiting
 | Variable | Description | Défaut |
@@ -996,6 +1013,7 @@ Permissions par hôte (voir [RBAC](#rbac)) :
 | `GET` | `/api/v1/alert-rules/capabilities/proxmox` | Métriques Proxmox disponibles | Admin |
 | `GET` | `/api/v1/alert-rules/capabilities/synthetic` | Métriques synthétiques (uptime/SSL) disponibles | Admin |
 | `GET` | `/api/v1/alert-rules/capabilities/docker` | Métriques Docker disponibles | Admin |
+| `GET` | `/api/v1/alert-rules/capabilities/ups` | Métriques et onduleurs disponibles | Admin |
 | `GET` | `/api/v1/alert-rule-templates` | Modèles de règles réutilisables | Authentifié |
 | `POST` | `/api/v1/alert-rule-templates` | Créer un modèle | Admin |
 | `PATCH` | `/api/v1/alert-rule-templates/:id` | Modifier un modèle | Admin |
@@ -1055,6 +1073,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `PUT` | `/api/v1/uptime/probes/:id` | Modifier une sonde | Admin |
 | `DELETE` | `/api/v1/uptime/probes/:id` | Supprimer une sonde | Admin |
 | `POST` | `/api/v1/uptime/probes/:id/check-now` | Vérification immédiate | Admin |
+| `GET` | `/api/v1/uptime/board` | Toutes les sondes avec leur disponibilité (24 h, 30 j, 90 j) et les pannes des 7 derniers jours, en une réponse | Authentifié |
 | `GET` | `/api/v1/uptime/sla` | SLA par sonde (fenêtres 7/30/90 j, budget d'erreur, couverture réelle) | Authentifié |
 | `GET` | `/api/v1/status-page` | Configuration de la page de statut publique | Admin |
 | `PUT` | `/api/v1/status-page` | Activer/désactiver la page, choisir les services publiés et leur nom public | Admin |
@@ -1192,6 +1211,27 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 > Les consoles LXC et VNC sont des WebSockets, pas des routes REST — voir la section
 > [WebSocket](#websocket-streaming-temps-réel).
 
+#### Onduleurs (NUT)
+> Guide complet : [UPS](https://github.com/Rem7474/ServerSupervisor/wiki/UPS)
+
+| Méthode | Endpoint | Description | Rôle |
+|---|---|---|---|
+| `GET` | `/api/v1/ups` | Onduleurs et leur dernier état | Authentifié |
+| `GET` | `/api/v1/ups/:id` | Détail avec toutes les variables | Authentifié |
+| `GET` | `/api/v1/ups/:id/history` | Courbes (`?hours=`, 720 au plus) | Authentifié |
+| `GET` | `/api/v1/ups/:id/events` | Événements (`?before=`, `?limit=`) | Authentifié |
+| `GET` | `/api/v1/hosts/:id/ups` | Onduleurs qui alimentent un hôte | Authentifié |
+| `PUT` | `/api/v1/ups/:id/hosts` | Hôtes alimentés | Admin |
+| `DELETE` | `/api/v1/ups/:id` | Oublier un onduleur qu'`upsd` ne déclare plus | Admin |
+| `GET` | `/api/v1/ups/:id/controls` | Commandes et variables modifiables | Admin |
+| `POST` | `/api/v1/ups/:id/commands` | Test de batterie ou bip | Admin |
+| `PUT` | `/api/v1/ups/:id/variables` | Modifier une variable | Admin |
+| `GET/POST` | `/api/v1/ups/connections` | Lister (sans mot de passe) / créer une connexion | Admin |
+| `PUT/DELETE` | `/api/v1/ups/connections/:id` | Modifier / supprimer une connexion | Admin |
+| `POST` | `/api/v1/ups/connections/test` | Tester sans sauvegarder | Admin |
+| `POST` | `/api/v1/ups/connections/:id/test` | Tester une connexion existante | Admin |
+| `POST` | `/api/v1/ups/connections/:id/poll-now` | Lire immédiatement | Admin |
+
 #### Settings
 | Méthode | Endpoint | Description | Rôle |
 |---|---|---|---|
@@ -1206,6 +1246,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | Endpoint | Description |
 |---|---|
 | `/api/v1/ws/dashboard` | Flux dashboard global |
+| `/api/v1/ws/ups` | État des onduleurs |
 | `/api/v1/ws/hosts/:id` | Flux détail hôte (métriques, conteneurs, APT…) |
 | `/api/v1/ws/docker` | Flux conteneurs Docker |
 | `/api/v1/ws/network` | Flux réseau |

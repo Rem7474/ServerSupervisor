@@ -62,6 +62,22 @@ func (s *DockerMetricScope) EffectiveContainerIDs() []string {
 	return nil
 }
 
+// UPSMetricScope names the UPS a rule watches; a rule without one watches all.
+type UPSMetricScope struct {
+	UPSID string `json:"ups_id"`
+}
+
+// UPSTargetPrefix starts the target id of a UPS in incidents ("ups:<id>").
+const UPSTargetPrefix = "ups:"
+
+// Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+const (
+	MetricUPSOnBattery      = "ups_on_battery"
+	MetricUPSLowBattery     = "ups_low_battery"
+	MetricUPSReplaceBattery = "ups_replace_battery"
+	MetricUPSCommLost       = "ups_comm_lost"
+)
+
 type AlertSourceType string
 
 const (
@@ -71,6 +87,8 @@ const (
 	// AlertSourceSynthetic covers the uptime/SSL metrics, evaluated once per
 	// rule rather than per host.
 	AlertSourceSynthetic AlertSourceType = "synthetic"
+	// AlertSourceUPS covers the conditions of the UPS read through NUT.
+	AlertSourceUPS AlertSourceType = "ups"
 )
 
 // ===== Alert capability discovery (metric catalogs + scope options) =====
@@ -151,6 +169,12 @@ type AlertDockerCapabilities struct {
 	Hosts   []AlertDockerHostScope  `json:"hosts"`
 }
 
+// AlertUPSCapabilities is the UPS capabilities response (metrics + UPS to pick).
+type AlertUPSCapabilities struct {
+	Metrics []AlertMetricCapability `json:"metrics"`
+	UPS     []AlertScopeOption      `json:"ups"`
+}
+
 // AlertActions holds the consolidated notification configuration for an alert rule.
 // Stored as a single JSONB column in the database.
 type AlertActions struct {
@@ -183,6 +207,7 @@ type AlertRule struct {
 	TargetTags         []string            `json:"target_tags,omitempty" db:"target_tags"`
 	ProxmoxScope       *ProxmoxMetricScope `json:"proxmox_scope,omitempty" db:"proxmox_scope"`
 	DockerScope        *DockerMetricScope  `json:"docker_scope,omitempty" db:"docker_scope"`
+	UPSScope           *UPSMetricScope     `json:"ups_scope,omitempty" db:"ups_scope"`
 	Metric             string              `json:"metric" db:"metric"`
 	Operator           string              `json:"operator" db:"operator"`
 	ThresholdWarn      *float64            `json:"threshold_warn" db:"threshold_warn"`
@@ -328,6 +353,7 @@ type AlertRuleCreate struct {
 	TargetTags         []string            `json:"target_tags"`
 	ProxmoxScope       *ProxmoxMetricScope `json:"proxmox_scope"`
 	DockerScope        *DockerMetricScope  `json:"docker_scope"`
+	UPSScope           *UPSMetricScope     `json:"ups_scope"`
 	Metric             string              `json:"metric" binding:"required"`
 	Operator           string              `json:"operator" binding:"required"`
 	ThresholdWarn      float64             `json:"threshold_warn" binding:"required"`
@@ -403,18 +429,20 @@ type AlertRuleUpdate struct {
 	HostID     *string          `json:"host_id"`
 	// TargetType, when set, replaces the whole target at once: HostID,
 	// HostGroupID and TargetTags are taken as sent (nil clears them).
-	TargetType         *string             `json:"target_type"`
-	HostGroupID        *string             `json:"host_group_id"`
-	TargetTags         []string            `json:"target_tags"`
-	ProxmoxScope       *ProxmoxMetricScope `json:"proxmox_scope"`
-	DockerScope        *DockerMetricScope  `json:"docker_scope"`
-	Metric             *string             `json:"metric"`
-	Operator           *string             `json:"operator"`
-	ThresholdWarn      *float64            `json:"threshold_warn"`
-	ThresholdCrit      *float64            `json:"threshold_crit"`
-	ThresholdClearWarn *float64            `json:"threshold_clear_warn"`
-	ThresholdClearCrit *float64            `json:"threshold_clear_crit"`
-	Duration           *int                `json:"duration"`
+	TargetType   *string             `json:"target_type"`
+	HostGroupID  *string             `json:"host_group_id"`
+	TargetTags   []string            `json:"target_tags"`
+	ProxmoxScope *ProxmoxMetricScope `json:"proxmox_scope"`
+	DockerScope  *DockerMetricScope  `json:"docker_scope"`
+	// UPSScope with an empty ups_id makes the rule watch every UPS.
+	UPSScope           *UPSMetricScope `json:"ups_scope"`
+	Metric             *string         `json:"metric"`
+	Operator           *string         `json:"operator"`
+	ThresholdWarn      *float64        `json:"threshold_warn"`
+	ThresholdCrit      *float64        `json:"threshold_crit"`
+	ThresholdClearWarn *float64        `json:"threshold_clear_warn"`
+	ThresholdClearCrit *float64        `json:"threshold_clear_crit"`
+	Duration           *int            `json:"duration"`
 	// BaselineWindowSeconds — see AlertRule's field doc. A pointer-to-pointer
 	// isn't needed: nil means "leave unchanged" like every other field here,
 	// and the metric using this (bandwidth_vs_rolling_avg) always requires a
@@ -438,6 +466,16 @@ func IsDockerMetric(metric string) bool {
 func IsSyntheticMetric(metric string) bool {
 	switch metric {
 	case "uptime_down_count", "ssl_min_days_remaining":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsUPSMetric reports whether a metric is a condition of a UPS.
+func IsUPSMetric(metric string) bool {
+	switch metric {
+	case MetricUPSOnBattery, MetricUPSLowBattery, MetricUPSReplaceBattery, MetricUPSCommLost:
 		return true
 	default:
 		return false
@@ -472,6 +510,9 @@ func InferAlertSourceType(metric string) AlertSourceType {
 	}
 	if IsProxmoxMetric(metric) {
 		return AlertSourceProxmox
+	}
+	if IsUPSMetric(metric) {
+		return AlertSourceUPS
 	}
 	return AlertSourceAgent
 }
@@ -696,8 +737,39 @@ func (ar AlertRule) ResolveAgentTargets(hosts []Host, groups map[string]HostGrou
 	return out
 }
 
+// validateUPS checks a UPS rule. The metric is 0 or 1, so a threshold is either
+// 1 (this severity fires) or 2 (it never does); anything else would be a rule
+// that looks armed and stays silent.
+func (ar *AlertRule) validateUPS() error {
+	if !IsUPSMetric(ar.Metric) {
+		return apperr.Validation("not a UPS metric").I18n(apperr.CodeAlertUPSMetricRequired, map[string]string{"metric": ar.Metric})
+	}
+	one := func(v *float64) bool { return v != nil && *v == 1 }
+	two := func(v *float64) bool { return v == nil || *v == 2 }
+	warn, crit := ar.ThresholdWarn, ar.ThresholdCrit
+	if ar.Operator != ">=" || (!one(warn) && !one(crit)) || (!one(warn) && !two(warn)) || (!one(crit) && !two(crit)) {
+		return apperr.Validation("a UPS rule uses >= with a threshold of 1 (fires) or 2 (never fires)").I18n(apperr.CodeAlertUPSThresholdInvalid, nil)
+	}
+	if ar.Actions.CommandTrigger != nil {
+		return apperr.Validation("a UPS rule cannot run a command: a UPS is not a host").I18n(apperr.CodeAlertUPSNoCommand, nil)
+	}
+	ar.ThresholdClearWarn, ar.ThresholdClearCrit = nil, nil
+	if ar.UPSScope != nil {
+		if ar.UPSScope.UPSID = strings.TrimSpace(ar.UPSScope.UPSID); ar.UPSScope.UPSID == "" {
+			ar.UPSScope = nil
+		}
+	}
+	return nil
+}
+
 func (ar *AlertRule) Validate() error {
 	ar.NormalizeCompatibility()
+	if ar.SourceType != AlertSourceUPS {
+		if IsUPSMetric(ar.Metric) {
+			return apperr.Validation("this metric needs the UPS source").I18n(apperr.CodeAlertUPSSourceRequired, map[string]string{"metric": ar.Metric})
+		}
+		ar.UPSScope = nil
+	}
 
 	switch ar.SourceType {
 	case AlertSourceAgent:
@@ -733,6 +805,13 @@ func (ar *AlertRule) Validate() error {
 	case AlertSourceSynthetic:
 		if !IsSyntheticMetric(ar.Metric) {
 			return apperr.Validation("not a synthetic metric").I18n(apperr.CodeAlertSyntheticMetricRequired, map[string]string{"metric": ar.Metric})
+		}
+		ar.clearAgentTarget()
+		ar.ProxmoxScope = nil
+		ar.DockerScope = nil
+	case AlertSourceUPS:
+		if err := ar.validateUPS(); err != nil {
+			return err
 		}
 		ar.clearAgentTarget()
 		ar.ProxmoxScope = nil

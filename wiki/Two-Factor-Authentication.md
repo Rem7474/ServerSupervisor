@@ -52,6 +52,7 @@ domaine visité), pas par une erreur explicite.
 | Code TOTP toujours refusé alors qu'il semble correct | Horloge de l'appareil ou du serveur désynchronisée — TOTP est sensible au décalage de temps (±quelques dizaines de secondes de tolérance seulement) |
 | Perte de l'appareil TOTP et des codes de secours | Aucune procédure de contournement automatisée — un admin doit désactiver le MFA du compte concerné directement en base (`DisableMFA` exige le mot de passe, qui reste le prérequis même en cas de perte du second facteur) |
 | Cérémonie WebAuthn échoue systématiquement en environnement multi-domaine | Vérifiez `WEBAUTHN_RP_ID`/`WEBAUTHN_RP_ORIGINS` (§2) — la déduction automatique depuis `BASE_URL` suppose frontend et API sur la même origine |
+| « La connexion avec la clé d'accès n'a pas abouti » | Le serveur a refusé la clé : la raison figure dans ses journaux, ligne `webauthn sign-in refused` (origine non déclarée, clé inconnue…) |
 | Bouton clé de sécurité grisé ou absent | Navigateur sans support WebAuthn, ou contexte non sécurisé (HTTPS requis, comme pour le Web Push — voir [Notifications](Notifications.md#activer-côté-navigateur)) |
 
 ## Pour aller plus loin

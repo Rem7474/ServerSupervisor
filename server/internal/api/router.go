@@ -16,6 +16,7 @@ import (
 	"github.com/serversupervisor/server/internal/events"
 	"github.com/serversupervisor/server/internal/handlers"
 	"github.com/serversupervisor/server/internal/logstore"
+	"github.com/serversupervisor/server/internal/mcpserver"
 	"github.com/serversupervisor/server/internal/metrics"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/networkview"
@@ -55,6 +56,7 @@ import (
 	sslsvc "github.com/serversupervisor/server/internal/services/ssl"
 	statuspagesvc "github.com/serversupervisor/server/internal/services/statuspage"
 	systemsvc "github.com/serversupervisor/server/internal/services/system"
+	upssvc "github.com/serversupervisor/server/internal/services/ups"
 	uptimesvc "github.com/serversupervisor/server/internal/services/uptime"
 	usersvc "github.com/serversupervisor/server/internal/services/user"
 	weblogssvc "github.com/serversupervisor/server/internal/services/weblogs"
@@ -64,7 +66,7 @@ import (
 // SetupRouter wires all handlers and registers route groups.
 // The caller is responsible for starting long-running poller services after this function returns.
 // The returned cleanup func must be called on shutdown to stop background goroutines (rate limiters).
-func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, func()) {
+func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, *handlers.UPSHandler, func()) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	configureTrustedProxies(r, cfg.TrustedProxyCIDRs)
@@ -149,6 +151,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		BuildDockerTargets: func(ctx context.Context, rule models.AlertRule) []models.Host {
 			return alerts.BuildDockerTestTargets(ctx, db, rule)
 		},
+		UPSTargets: func(ctx context.Context, rule models.AlertRule) ([]models.Host, error) {
+			return alerts.UPSTargets(ctx, db, rule)
+		},
 		FetchProxmoxLogs: func(ctx context.Context, rule models.AlertRule) ([]string, time.Time) {
 			return alerts.FetchProxmoxAuthFailureLogs(ctx, db, rule)
 		},
@@ -177,6 +182,8 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	inventoryRateLimiter := newInventoryRateLimiter()
 	// Authorization and token requests: a client sends a handful an hour.
 	oauthRateLimiter := NewIPRateLimiter(2, 20)
+	// A client registers once per installation.
+	oauthRegisterRateLimiter := NewIPRateLimiter(1, 10)
 	// Reading a whole inventory takes a few dozen calls in a row.
 	mcpRateLimiter := NewIPRateLimiter(5, 60)
 	oauthSvc := oauthsvc.NewService(db, cfg, authnService, oauthsvc.NewChannelNotifier(cfg, pushSvc))
@@ -192,14 +199,17 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	proxmoxH := handlers.NewProxmoxHandler(proxmoxService)
 	hostPermH := handlers.NewHostPermissionHandler(hostpermsvc.NewService(db))
 	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
-	uptimeH := handlers.NewUptimeHandler(uptimesvc.NewService(db))
-	sslH := handlers.NewSSLHandler(sslsvc.NewService(db))
+	uptimeService, sslService := uptimesvc.NewService(db), sslsvc.NewService(db)
+	uptimeH := handlers.NewUptimeHandler(uptimeService)
+	sslH := handlers.NewSSLHandler(sslService)
 	netPolicySvc := netpolicysvc.NewService(db)
 	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
+	upsService := upssvc.NewService(db, bus)
+	upsH := handlers.NewUPSHandler(upsService)
 	netPolicySvc.EnableNPM(db, netpolicysvc.DNSResolver(), 0)
 	netPolicySvc.EnableCompliance(db)
 	npmH.SetAfterPoll(func(ctx context.Context) {
@@ -245,8 +255,10 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerWebLogsRoutes(v1, webLogsH)
 	registerExposureRoutes(v1, exposureH)
 	registerInventoryRoutes(v1, inventoryH)
-	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter)
-	registerMCPRoute(r, cfg, inventoryH.Service(), oauthSvc, mcpRateLimiter)
+	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter, oauthRegisterRateLimiter)
+	registerMCPRoute(r, cfg, mcpserver.Sources{
+		Inventory: inventoryH.Service(), Hosts: db, Containers: db, Alerts: db, UPS: upsService, Probes: uptimeService, Certs: sslService,
+	}, oauthSvc, mcpRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH)
 		registerLogDetectionRoutes(v1, handlers.NewLogDetectionHandler(logdetect.NewService(db, logstore.New(cfg.VictoriaLogsURL))))
@@ -275,6 +287,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerStatusPageRoutes(v1, statusPageH)
 	registerBackupRoutes(v1, backupH)
 	registerNPMRoutes(v1, npmH)
+	registerUPSRoutes(v1, upsH)
 	registerDashboardRoutes(v1, dashboardH)
 	v1.GET("/dashboard/init", wsH.DashboardInit)
 
@@ -285,13 +298,14 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		agentRateLimiter.Stop()
 		inventoryRateLimiter.Stop()
 		oauthRateLimiter.Stop()
+		oauthRegisterRateLimiter.Stop()
 		mcpRateLimiter.Stop()
 		apiKeyRateLimiter.Stop()
 		webhookRateLimiter.Stop()
 		statusPageRateLimiter.Stop()
 		stopDiscoverySweep()
 	}
-	return r, releaseTrackerH, proxmoxH, npmH, cleanup
+	return r, releaseTrackerH, proxmoxH, npmH, upsH, cleanup
 }
 
 func registerPublicRoutes(r *gin.Engine, h *handlers.AuthHandler, oidcH *handlers.OIDCHandler, db *database.DB) {
@@ -345,6 +359,7 @@ func registerWSRoutes(r *gin.Engine, h *ws.WSHandler, cfg *config.Config) {
 	g.GET("/docker", h.Docker)
 	g.GET("/network", h.Network)
 	g.GET("/apt", h.Apt)
+	g.GET("/ups", h.UPS)
 	g.GET("/commands/stream/:command_id", h.CommandStream)
 	g.GET("/proxmox/console/:guest_id", h.ProxmoxConsole)
 	g.GET("/proxmox/vnc/:guest_id", h.ProxmoxVNC)
@@ -589,6 +604,7 @@ func registerAlertRoutes(g *gin.RouterGroup, rulesH *handlers.AlertRulesHandler)
 	admin.GET("/alert-rules/capabilities/agent", rulesH.GetAgentAlertRuleCapabilities)
 	admin.GET("/alert-rules/capabilities/proxmox", rulesH.GetProxmoxAlertRuleCapabilities)
 	admin.GET("/alert-rules/capabilities/synthetic", rulesH.GetSyntheticAlertRuleCapabilities)
+	admin.GET("/alert-rules/capabilities/ups", rulesH.GetUPSAlertRuleCapabilities)
 	admin.GET("/alert-rules/capabilities/docker", rulesH.GetDockerAlertRuleCapabilities)
 	admin.GET("/hosts/:id/capabilities", rulesH.GetHostAlertMetrics)
 	admin.GET("/alert-rules/:id", rulesH.GetAlertRule)
@@ -819,6 +835,7 @@ func registerUptimeRoutes(g *gin.RouterGroup, h *handlers.UptimeHandler) {
 	g.GET("/uptime/probes/:id/history/buckets", h.HistoryBuckets)
 	g.GET("/uptime/probes/:id/stats", h.Stats)
 	g.GET("/uptime/sla", h.SLA)
+	g.GET("/uptime/board", h.Board)
 
 	// Write endpoints: admin only
 	admin := g.Group("")
@@ -910,6 +927,32 @@ func registerNPMRoutes(g *gin.RouterGroup, h *handlers.NPMHandler) {
 	admin.POST("/npm/connections/:id/refresh-now", h.RefreshNow)
 	admin.PATCH("/npm/proxy-hosts/:id", h.UpdateProxyHost)
 	admin.PATCH("/npm/proxy-hosts/:id/npm-enabled", h.SetNPMEnabled)
+}
+
+// registerUPSRoutes: everyone sees the state of the UPS (the machines they feed
+// are limited to those the caller may see); the upsd servers and every change
+// are for administrators.
+func registerUPSRoutes(g *gin.RouterGroup, h *handlers.UPSHandler) {
+	g.GET("/ups", h.List)
+	g.GET("/ups/:id", h.Get)
+	g.GET("/ups/:id/events", h.Events)
+	g.GET("/ups/:id/history", h.History)
+	g.GET("/hosts/:id/ups", h.ListByHost)
+
+	admin := g.Group("/ups")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/connections", h.ListConnections)
+	admin.POST("/connections", h.CreateConnection)
+	admin.POST("/connections/test", h.TestConnection)
+	admin.PUT("/connections/:id", h.UpdateConnection)
+	admin.DELETE("/connections/:id", h.DeleteConnection)
+	admin.POST("/connections/:id/test", h.TestConnectionByID)
+	admin.POST("/connections/:id/poll-now", h.PollNow)
+	admin.PUT("/:id/hosts", h.SetHosts)
+	admin.DELETE("/:id", h.Delete)
+	admin.GET("/:id/controls", h.Controls)
+	admin.POST("/:id/commands", h.RunCommand)
+	admin.PUT("/:id/variables", h.SetVariable)
 }
 
 type assetCacheWriter struct {

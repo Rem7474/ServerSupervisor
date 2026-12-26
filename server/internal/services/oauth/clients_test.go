@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -105,5 +106,15 @@ func TestCacheTTL(t *testing.T) {
 		if got := cacheTTL(header); got != want {
 			t.Errorf("cacheTTL(%q) = %s, want %s", header, got, want)
 		}
+	}
+}
+
+func TestClientCacheIsBounded(t *testing.T) {
+	s := newClientStore(nil)
+	for i := range clientCacheSize + 50 {
+		s.store("https://c.example/"+strconv.Itoa(i), cachedClient{expires: time.Now().Add(time.Hour)})
+	}
+	if len(s.cache) != clientCacheSize {
+		t.Errorf("%d clients kept, want %d", len(s.cache), clientCacheSize)
 	}
 }

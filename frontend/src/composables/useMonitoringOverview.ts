@@ -2,76 +2,22 @@ import { computed, ref, watch } from 'vue'
 import { useUptimeProbes } from './useUptimeProbes'
 import { useSslCertificates } from './useSslCertificates'
 import { usePagination } from './usePagination'
-import type { UptimeProbe } from '../types/uptime'
-import type { SSLCertificate } from '../types/ssl'
-
-export interface MonitoringRow {
-  id: string
-  name: string
-  npmProxyHostId?: string
-  npmProxyHostDomain?: string
-  probe?: UptimeProbe
-  cert?: SSLCertificate
-}
+import { matchesMonitoringSearch, mergeMonitoringRows, type MonitoringRow } from '../utils/monitoringRows'
 
 const PAGE_SIZE = 25
 
 // Merges the Monitoring page's two previously-separate tabs (uptime probes,
-// SSL certificates) into one table. A probe and a cert only have a reliable
-// shared identity when the same NPM proxy host's monitoring toggle created
-// both (npm_proxy_host_id) — anything manually created stays its own row,
-// since guessing a pairing by hostname text could match the wrong two
-// entities. This composable owns only the merging/sorting/pagination layer;
-// all fetching/CRUD/modal state stays in useUptimeProbes/useSslCertificates
-// so nothing is duplicated.
+// SSL certificates) into one table. This composable owns only the
+// sorting/pagination layer; all fetching/CRUD/modal state stays in
+// useUptimeProbes/useSslCertificates so nothing is duplicated.
 export function useMonitoringOverview() {
   const uptime = useUptimeProbes()
   const ssl = useSslCertificates()
 
-  const mergedRows = computed<MonitoringRow[]>(() => {
-    const rows: MonitoringRow[] = []
-    const certByHost = new Map<string, SSLCertificate>()
-    for (const c of ssl.certs.value) {
-      if (c.npm_proxy_host_id) certByHost.set(c.npm_proxy_host_id, c)
-    }
-    const usedCertIds = new Set<string>()
-
-    for (const p of uptime.probes.value) {
-      const pairedCert = p.npm_proxy_host_id ? certByHost.get(p.npm_proxy_host_id) : undefined
-      if (pairedCert) usedCertIds.add(pairedCert.id)
-      rows.push({
-        id: p.id,
-        name: p.npm_proxy_host_domain || p.name,
-        npmProxyHostId: p.npm_proxy_host_id,
-        npmProxyHostDomain: p.npm_proxy_host_domain,
-        probe: p,
-        cert: pairedCert,
-      })
-    }
-    for (const c of ssl.certs.value) {
-      if (usedCertIds.has(c.id)) continue
-      rows.push({
-        id: c.id,
-        name: c.npm_proxy_host_domain || c.name,
-        npmProxyHostId: c.npm_proxy_host_id,
-        npmProxyHostDomain: c.npm_proxy_host_domain,
-        cert: c,
-      })
-    }
-    return rows
-  })
+  const mergedRows = computed<MonitoringRow[]>(() => mergeMonitoringRows(uptime.probes.value, ssl.certs.value))
 
   const search = ref('')
-  const filteredRows = computed(() => {
-    const q = search.value.trim().toLowerCase()
-    if (!q) return mergedRows.value
-    return mergedRows.value.filter((r) =>
-      r.name.toLowerCase().includes(q) ||
-      r.npmProxyHostDomain?.toLowerCase().includes(q) ||
-      r.probe?.target.toLowerCase().includes(q) ||
-      r.cert?.host.toLowerCase().includes(q)
-    )
-  })
+  const filteredRows = computed(() => mergedRows.value.filter((r) => matchesMonitoringSearch(r, search.value)))
 
   type RowCol = 'name' | 'status' | 'uptime' | 'ssl_days' | 'last_checked'
   const rowSort = ref<{ col: RowCol; dir: 'asc' | 'desc' }>({ col: 'status', dir: 'asc' })

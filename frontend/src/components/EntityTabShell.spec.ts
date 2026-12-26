@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import EntityTabShell from './EntityTabShell.vue'
 
@@ -58,5 +58,24 @@ describe('EntityTabShell', () => {
     expect(wrapper.emitted('update:modelValue')?.[3]).toEqual(['overview'])
 
     wrapper.unmount()
+  })
+
+  it('keeps the active tab in sight while the tabs load, until the reader moves the strip', async () => {
+    let right = 80
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { right: this.tagName === 'UL' ? 300 : right } as DOMRect
+    })
+    const wrapper = mount(EntityTabShell, { props: { modelValue: 'settings', tabs } })
+    const strip = wrapper.find('ul')
+    expect(strip.element.scrollLeft).toBe(0)
+
+    right = 500
+    await wrapper.setProps({ tabs: [...tabs] })
+    expect(strip.element.scrollLeft).toBe(200)
+
+    await strip.trigger('touchmove')
+    await wrapper.setProps({ tabs: [...tabs] })
+    expect(strip.element.scrollLeft).toBe(200)
+    rect.mockRestore()
   })
 })

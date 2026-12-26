@@ -310,6 +310,7 @@ import { subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'
 import { useCommandPalette } from './composables/useCommandPalette'
 import { useAttentionCenter } from './composables/useAttentionCenter'
 import apiClient from './api'
+import { claimLoginRedirect } from './api/client'
 import { visibleSidebarNav } from './config/navigation'
 
 const { t } = useI18n()
@@ -416,6 +417,7 @@ function isItemActive(to: string): boolean {
 
 async function handleLogout(): Promise<void> {
   userMenuOpen.value = false
+  claimLoginRedirect()
   // Remove push subscription before clearing auth token so the DELETE /push/subscribe call succeeds
   if ('serviceWorker' in navigator && 'PushManager' in window) {
     try {

@@ -2,9 +2,11 @@ package network
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 
+	"github.com/serversupervisor/server/internal/apperr"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -80,6 +82,29 @@ func TestSaveTopologyConfig(t *testing.T) {
 	a := repo.audits[0]
 	if a.username != "alice" || a.action != "update_network_config" || a.ip != "10.0.0.1" || a.status != "success" {
 		t.Errorf("unexpected audit entry: %+v", a)
+	}
+}
+
+func TestSaveTopologyConfig_RefusesAStaleVersion(t *testing.T) {
+	repo := &fakeRepo{saveErr: sql.ErrNoRows}
+	err := NewService(repo, nil, nil).SaveTopologyConfig(context.Background(), &models.NetworkTopologyConfig{}, "alice", "10.0.0.1")
+	if e := apperr.From(err); err == nil || e.HTTPStatus != 409 {
+		t.Fatalf("want a 409, got %v", err)
+	}
+	if len(repo.audits) != 0 {
+		t.Errorf("nothing was changed, nothing should be audited: %+v", repo.audits)
+	}
+}
+
+func TestSaveTopologyConfig_RefusesUnreadableFields(t *testing.T) {
+	for _, cfg := range []models.NetworkTopologyConfig{
+		{HostOverrides: "{}"}, {ManualServices: "[oops"}, {NodePositions: "[]"},
+	} {
+		repo := &fakeRepo{}
+		err := NewService(repo, nil, nil).SaveTopologyConfig(context.Background(), &cfg, "alice", "10.0.0.1")
+		if err == nil || apperr.From(err).HTTPStatus != 400 || repo.saved != nil {
+			t.Errorf("%+v: want a 400 and no write, got %v", cfg, err)
+		}
 	}
 }
 

@@ -13,7 +13,7 @@ import (
 const alertRuleAPISelectCols = `
 id, name, enabled, source_type, host_id, proxmox_scope, docker_scope, metric, operator, threshold_warn, threshold_crit,
 threshold_clear_warn, threshold_clear_crit, duration_seconds, actions, last_fired, created_at, updated_at, baseline_window_seconds,
-target_type, host_group_id, target_tags::text`
+target_type, host_group_id, target_tags::text, ups_scope`
 
 // scanAlertRuleAPI scans one alert rule row in alertRuleAPISelectCols order.
 func scanAlertRuleAPI(row interface {
@@ -22,7 +22,7 @@ func scanAlertRuleAPI(row interface {
 	var rule models.AlertRule
 	var name, hostID, sourceType sql.NullString
 	var thresholdWarn, thresholdCrit, thresholdClearWarn, thresholdClearCrit sql.NullFloat64
-	var actionsJSON, proxmoxScopeJSON, dockerScopeJSON []byte
+	var actionsJSON, proxmoxScopeJSON, dockerScopeJSON, upsScopeJSON []byte
 	var lastFired, updatedAt sql.NullTime
 	var baselineWindowSeconds sql.NullInt64
 	var hostGroupID sql.NullString
@@ -32,7 +32,7 @@ func scanAlertRuleAPI(row interface {
 		&rule.ID, &name, &rule.Enabled, &sourceType, &hostID, &proxmoxScopeJSON, &dockerScopeJSON, &rule.Metric,
 		&rule.Operator, &thresholdWarn, &thresholdCrit, &thresholdClearWarn, &thresholdClearCrit, &rule.DurationSeconds,
 		&actionsJSON, &lastFired, &rule.CreatedAt, &updatedAt, &baselineWindowSeconds,
-		&rule.TargetType, &hostGroupID, &targetTagsJSON,
+		&rule.TargetType, &hostGroupID, &targetTagsJSON, &upsScopeJSON,
 	); err != nil {
 		return rule, err
 	}
@@ -77,6 +77,9 @@ func scanAlertRuleAPI(row interface {
 	}
 	if len(dockerScopeJSON) > 0 {
 		_ = json.Unmarshal(dockerScopeJSON, &rule.DockerScope)
+	}
+	if len(upsScopeJSON) > 0 {
+		_ = json.Unmarshal(upsScopeJSON, &rule.UPSScope)
 	}
 	if rule.Actions.Channels == nil {
 		rule.Actions.Channels = []string{}

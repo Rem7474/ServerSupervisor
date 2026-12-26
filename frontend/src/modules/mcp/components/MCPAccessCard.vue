@@ -1,0 +1,188 @@
+<template>
+  <div class="card mb-4">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title mb-0">
+          {{ t('mcp.title') }}
+        </h3>
+        <div class="text-secondary small">
+          {{ t('mcp.subtitle') }}
+        </div>
+      </div>
+    </div>
+    <div
+      v-if="loadError || message"
+      class="alert m-3 mb-0"
+      :class="loadError || !message?.ok ? 'alert-danger' : 'alert-success'"
+      :role="loadError || !message?.ok ? 'alert' : 'status'"
+    >
+      {{ loadError || message?.text }}
+    </div>
+    <LoadingSkeleton
+      v-if="loading"
+      variant="list"
+    />
+    <EmptyState
+      v-else-if="access && !access.enabled"
+      :icon="IconPlugConnected"
+      :title="t('mcp.disabledTitle')"
+      :subtitle="t('mcp.disabledHint')"
+    />
+    <template v-else-if="access">
+      <div class="card-body">
+        <label
+          class="form-label"
+          :for="`${uid}-url`"
+        >{{ t('mcp.serverUrl') }}</label>
+        <div class="input-group connector-url">
+          <input
+            :id="`${uid}-url`"
+            type="text"
+            class="form-control font-monospace"
+            readonly
+            :value="access.connector_url"
+            data-test="connector-url"
+          >
+          <button
+            type="button"
+            class="btn"
+            @click="copy"
+          >
+            {{ copied ? t('mcp.copied') : t('mcp.copy') }}
+          </button>
+        </div>
+        <div class="form-hint mt-2">
+          {{ t('mcp.connectHint') }}
+        </div>
+        <div
+          v-if="!access.can_authorize || !access.has_mfa"
+          class="alert alert-warning mt-3 mb-0"
+          data-test="access-missing"
+        >
+          {{ access.can_authorize ? t('mcp.needsMfa') : t('mcp.needsRight') }}
+          <router-link
+            v-if="access.can_authorize"
+            to="/account?tab=logins"
+          >
+            {{ t('mcp.openAccount') }}
+          </router-link>
+          <router-link
+            v-else-if="can('users.manage')"
+            to="/users"
+          >
+            {{ t('mcp.openUsers') }}
+          </router-link>
+        </div>
+      </div>
+      <div
+        v-if="!grants.length"
+        class="card-body border-top text-secondary"
+        data-test="no-grants"
+      >
+        {{ t('mcp.noGrants') }}
+      </div>
+      <div
+        v-else
+        class="list-group list-group-flush border-top"
+      >
+        <div
+          v-for="g in grants"
+          :key="g.id"
+          class="list-group-item"
+          data-test="grant"
+        >
+          <div class="row align-items-center g-3">
+            <div class="col-12 col-md">
+              <div class="fw-medium text-break">
+                {{ g.client_name }}
+                <span
+                  v-if="endsSoon(g)"
+                  class="badge bg-warning-lt text-warning ms-1"
+                >{{ t('mcp.endsSoon') }}</span>
+              </div>
+              <div class="small text-secondary text-break">
+                {{ t('mcp.authorizedBy', { user: g.username, host: g.redirect_host }) }}
+              </div>
+              <div
+                class="small text-secondary"
+                data-test="grant-rights"
+              >
+                {{ t('mcp.reads', { rights: rights(g) }) }}
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="small text-secondary">
+                {{ t('mcp.lastUse') }}
+              </div>
+              <div :title="g.last_used_ip">
+                {{ g.last_used_at ? formatRelativeTime(g.last_used_at) : t('common.never') }}
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="small text-secondary">
+                {{ t('mcp.endsOn') }}
+              </div>
+              <div :title="t('mcp.idleHint', { date: day(g.idle_expires_at) })">
+                {{ day(g.expires_at) }}
+              </div>
+            </div>
+            <div class="col-12 col-md-auto">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                :aria-label="t('mcp.revokeAria', { client: g.client_name, user: g.username })"
+                @click="revoke(g)"
+              >
+                {{ t('mcp.revoke') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { IconPlugConnected } from '@tabler/icons-vue'
+import EmptyState from '../../../components/EmptyState.vue'
+import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import { formatRelativeTime } from '../../../composables/useDateFormatter'
+import { can } from '../../../shared/auth'
+import type { OAuthGrant } from '../../../types/generated'
+import { dataScopes, scopeKey } from '../lib/scopes'
+import { useMCPAccess } from '../lib/useMCPAccess'
+
+const SOON_MS = 30 * 24 * 3600 * 1000
+
+const props = defineProps<{
+  /** Only the accesses given by the signed-in account. */
+  own?: boolean
+}>()
+
+const uid = useId()
+const { t, locale } = useI18n()
+const { access, grants, loading, loadError, message, revoke } = useMCPAccess(() => props.own)
+
+const day = (iso: string): string => new Date(iso).toLocaleDateString(locale.value, { dateStyle: 'long' })
+const rights = (g: OAuthGrant): string => dataScopes(g.scope).map((s) => t(`mcp.scopes.${scopeKey(s)}`)).join(', ')
+const endsSoon = (g: OAuthGrant): boolean => new Date(g.expires_at).getTime() - Date.now() < SOON_MS
+
+const copied = ref(false)
+async function copy(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(access.value?.connector_url ?? '')
+    copied.value = true
+  } catch {
+    copied.value = false // the field stays selectable
+  }
+}
+</script>
+
+<style scoped>
+.connector-url {
+  max-width: 36rem;
+}
+</style>

@@ -17,7 +17,7 @@ passe quand ils sont franchis.
 
 | Champ | Rôle |
 |---|---|
-| `source_type` | `agent` (métriques d'un hôte), `proxmox` (cluster/nœud/guest) ou `synthetic` (sondes uptime / certificats SSL) |
+| `source_type` | `agent` (métriques d'un hôte), `proxmox` (cluster/nœud/guest), `synthetic` (sondes uptime / certificats SSL) ou `ups` ([onduleurs](UPS.md#4-alertes)) |
 | `target_type` (+ `host_id` / `host_group_id` / `target_tags`) | La cible d'une règle agent : un hôte, tous les hôtes, un groupe d'hôtes ou des tags — voir [§8](#8-ciblage-des-règles-agent--hôte-groupe-tags) |
 | `proxmox_scope` / `docker_scope` | La cible d'une règle Proxmox ou Docker. Une règle Docker est forcément rattachée à un hôte ; une règle Proxmox est au niveau cluster |
 | `metric` + `operator` | Ce qu'on mesure (`cpu_usage`, `memory_usage`, `status_offline`, …) et la comparaison (`>`, `>=`, `<`, `<=`) |
@@ -30,11 +30,11 @@ passe quand ils sont franchis.
 
 Les métriques réellement disponibles ne sont pas une liste figée dans la doc :
 elles dépendent de ce que la source sait produire, et sont exposées par
-`GET /api/v1/alert-rules/capabilities/{agent,proxmox,synthetic,docker}` —
+`GET /api/v1/alert-rules/capabilities/{agent,proxmox,synthetic,docker,ups}` —
 c'est ce que le formulaire de création utilise pour peupler ses menus.
 
 **Cadence.** Le job `alert-eval` évalue toutes les règles **toutes les 60
-secondes**, plus une passe immédiate au démarrage du serveur (pour que des
+secondes**, dès qu'un onduleur change d'état, plus une passe immédiate au démarrage du serveur (pour que des
 incidents restés ouverts après un redémarrage se referment sans attendre le
 premier tick).
 

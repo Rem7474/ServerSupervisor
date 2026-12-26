@@ -85,7 +85,7 @@ Docker déjà définie, pas l'inverse.
 | `MCP_ENABLED` | `MCP_ENABLED` | Serveur | bool | `false` | Non | Oui | Active `/mcp` et le parcours d'autorisation (ENV-only ; exige `OAUTH_TOKEN_KEY` et une `BASE_URL` en HTTPS) |
 | `OAUTH_TOKEN_KEY` | `OAUTH_TOKEN_KEY` | Serveur | string | `""` | Oui | Oui | Clé des empreintes de codes et de jetons, 32 caractères au moins (ENV-only) |
 | `OAUTH_TOKEN_KEY_PREVIOUS` | `OAUTH_TOKEN_KEY_PREVIOUS` | Serveur | string | `""` | Oui | Oui | Clé encore acceptée pendant un remplacement de `OAUTH_TOKEN_KEY` (ENV-only) |
-| `MCP_CLIENT_IDS` | `MCP_CLIENT_IDS` | Serveur | string | Claude et Claude Code | Non | Oui | Adresses des documents décrivant les seuls clients autorisables (ENV-only) |
+| `MCP_CLIENT_IDS` | `MCP_CLIENT_IDS` | Serveur | string | `""` | Non | Oui | Adresses des documents décrivant les seuls clients autorisables ; vide, tout client peut demander un accès (ENV-only) |
 | `TZ` | `TZ` | Serveur | string | `UTC` | Non | Oui | Fuseau horaire pour crons et affichage |
 | `LOGS_ENABLED` | `LOGS_ENABLED` | Logging | bool | `false` | Non | Oui | Active la réception et la consultation des logs centralisés (ENV-only ; exige VictoriaLogs) |
 | `VICTORIALOGS_URL` | `VICTORIALOGS_URL` | Logging | string | `http://victorialogs:9428` | Non | Oui | Adresse interne de VictoriaLogs (ENV-only) |

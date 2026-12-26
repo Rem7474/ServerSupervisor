@@ -26,7 +26,7 @@ func (f *fakeAuth) Authenticate(_ context.Context, token, ip string) (*oauth.Pri
 	f.ip = ip
 	switch token {
 	case "good":
-		return &oauth.Principal{HostIDs: []string{"h1"}}, nil
+		return &oauth.Principal{HostIDs: []string{"h1"}, Scopes: []string{oauth.ScopeInventory}}, nil
 	case "narrow":
 		return nil, oauth.ErrInsufficientScope
 	case "broken":
@@ -87,7 +87,7 @@ func (f *fakeInventory) Changes(_ context.Context, _ inventory.Viewer, q invento
 func (f *fakeInventory) IsStale(at time.Time) bool { return at.IsZero() }
 
 func handler(inv *fakeInventory, a *fakeAuth) http.Handler {
-	return NewHandler(inv, a, func(*http.Request) string { return "192.0.2.9" })
+	return NewHandler(Sources{Inventory: inv}, a, func(*http.Request) string { return "192.0.2.9" })
 }
 
 func send(h http.Handler, method, token, body string, headers ...string) *httptest.ResponseRecorder {
@@ -108,7 +108,7 @@ func send(h http.Handler, method, token, body string, headers ...string) *httpte
 const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 
 func TestRefusals(t *testing.T) {
-	const metadata = `resource_metadata="https://ss.example.org/.well-known/oauth-protected-resource/mcp", scope="inventory:read"`
+	const metadata = `resource_metadata="https://ss.example.org/.well-known/oauth-protected-resource/mcp", scope="inventory:read hosts:read containers:read alerts:read ups:read monitoring:read"`
 	a := &fakeAuth{}
 	h := handler(&fakeInventory{}, a)
 	for _, tc := range []struct {

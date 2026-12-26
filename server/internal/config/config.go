@@ -59,7 +59,8 @@ type Config struct {
 	// MCP server and its OAuth authorization server. Disabled by default: /mcp,
 	// /oauth/* and their metadata then answer 404. OAuthTokenKey keys the hashes
 	// of the codes and tokens; OAuthTokenKeyPrevious stays accepted while the key
-	// is being replaced. MCPClientIDs lists the only accepted clients. Env-only.
+	// is being replaced. MCPClientIDs, when set, lists the only
+	// accepted clients; empty accepts any. Env-only.
 	MCPEnabled            bool
 	MCPClientIDs          []string
 	OAuthTokenKey         string
@@ -264,7 +265,7 @@ func Load() *Config {
 		LogsHostRate:      getIntEnv("LOGS_HOST_RATE", 500),
 
 		MCPEnabled:            getBoolEnv("MCP_ENABLED", false),
-		MCPClientIDs:          getCSVEnvOrDefault("MCP_CLIENT_IDS", strings.Split(DefaultMCPClientIDs, ",")),
+		MCPClientIDs:          getCSVEnvOrDefault("MCP_CLIENT_IDS", nil),
 		OAuthTokenKey:         getEnv("OAUTH_TOKEN_KEY", ""),
 		OAuthTokenKeyPrevious: getEnv("OAUTH_TOKEN_KEY_PREVIOUS", ""),
 
@@ -698,10 +699,6 @@ func (c *Config) ValidateDiscovery() error {
 	}
 	return nil
 }
-
-// DefaultMCPClientIDs are the metadata documents of Claude (web, desktop,
-// mobile and scheduled tasks) and Claude Code.
-const DefaultMCPClientIDs = "https://claude.ai/oauth/mcp-oauth-client-metadata,https://claude.ai/oauth/claude-code-client-metadata"
 
 // ValidateMCP refuses to start the MCP server without what protects it: a key
 // for the token hashes, and a public address over HTTPS.

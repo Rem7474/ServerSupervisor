@@ -46,7 +46,7 @@ services:
       LOGS_ENABLED: ${LOGS_ENABLED:-false}
       VICTORIALOGS_URL: ${VICTORIALOGS_URL:-http://victorialogs:9428}
 
-      # Claude's read access to the inventory (opt-in). See wiki/Inventory-and-Claude.md.
+      # Read-only MCP server (opt-in). See wiki/MCP.md.
       MCP_ENABLED: ${MCP_ENABLED:-false}
       OAUTH_TOKEN_KEY: ${OAUTH_TOKEN_KEY:-}
       OAUTH_TOKEN_KEY_PREVIOUS: ${OAUTH_TOKEN_KEY_PREVIOUS:-}

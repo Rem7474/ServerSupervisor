@@ -19,17 +19,17 @@ import (
 	"github.com/serversupervisor/server/internal/opaquetoken"
 )
 
-// scopeOffline is accepted from clients that ask for it. Refresh tokens are
-// issued either way.
-const scopeOffline = "offline_access"
-
 // Metadata describes this authorization server (RFC 8414).
 func (s *Service) Metadata() any {
-	iss := s.Issuer()
+	iss, register := s.Issuer(), ""
+	if s.clients.open() {
+		register = iss + RegistrationPath
+	}
 	return struct {
 		Issuer                string   `json:"issuer"`
 		AuthorizationEndpoint string   `json:"authorization_endpoint"`
 		TokenEndpoint         string   `json:"token_endpoint"`
+		RegistrationEndpoint  string   `json:"registration_endpoint,omitempty"`
 		ScopesSupported       []string `json:"scopes_supported"`
 		ResponseTypes         []string `json:"response_types_supported"`
 		ResponseModes         []string `json:"response_modes_supported"`
@@ -39,8 +39,8 @@ func (s *Service) Metadata() any {
 		IssParameter          bool     `json:"authorization_response_iss_parameter_supported"`
 		ClientIDMetadata      bool     `json:"client_id_metadata_document_supported"`
 	}{
-		iss, iss + AuthorizePath, iss + TokenPath,
-		[]string{ScopeRead, scopeOffline},
+		iss, iss + AuthorizePath, iss + TokenPath, register,
+		append(Scopes(), scopeOffline),
 		[]string{"code"},
 		[]string{"query"},
 		[]string{"authorization_code", "refresh_token"},
@@ -58,7 +58,7 @@ func (s *Service) ResourceMetadata() any {
 		AuthorizationServers []string `json:"authorization_servers"`
 		ScopesSupported      []string `json:"scopes_supported"`
 		BearerMethods        []string `json:"bearer_methods_supported"`
-	}{s.Resource(), "ServerSupervisor", []string{s.Issuer()}, []string{ScopeRead}, []string{"header"}}
+	}{s.Resource(), "ServerSupervisor", []string{s.Issuer()}, Scopes(), []string{"header"}}
 }
 
 // Handler serves the authorization and token endpoints. The library decodes and
@@ -74,6 +74,9 @@ func (s *Service) Handler() http.Handler {
 		if err := strictRequest(r); err != nil {
 			op.WriteError(w, r, err, nil)
 			return
+		}
+		if s.clients.open() {
+			w = &noForeignRedirect{ResponseWriter: w, consent: s.Issuer() + ConsentPath}
 		}
 		h.ServeHTTP(w, r.WithContext(op.ContextWithIssuer(r.Context(), s.Issuer())))
 	})
@@ -135,9 +138,12 @@ func (p *protocolServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oi
 		p.s.audit(ctx, "", "oauth_authorize", auditDetails(r.Data.ClientID, "reason", reason), "failed")
 		return nil, err
 	}
-	c, err := p.s.clients.get(ctx, r.Data.ClientID)
-	if errors.Is(err, errClientNotAllowed) {
+	c, err := p.s.client(ctx, r.Data.ClientID)
+	switch {
+	case errors.Is(err, errClientNotAllowed):
 		return refuse(unauthorizedClient("this client is not accepted"), "client_not_allowed")
+	case errors.Is(err, errClientUnknown):
+		return refuse(unauthorizedClient("this client is not registered: remove the connection in the application and add it again"), "client_unknown")
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "oauth client document refused",
@@ -148,16 +154,7 @@ func (p *protocolServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oi
 		return refuse(oidc.ErrInvalidRequestRedirectURI().WithDescription("redirect_uri is not registered for this client"), "redirect_uri")
 	}
 
-	// Unknown scopes are ignored (RFC 6749 section 3.3); a request that names
-	// some but not ours is left empty, which the library refuses.
-	asked := r.Data.Scopes
-	r.Data.Scopes = nil
-	if len(asked) == 0 || slices.Contains(asked, ScopeRead) {
-		r.Data.Scopes = append(r.Data.Scopes, ScopeRead)
-		if slices.Contains(asked, scopeOffline) {
-			r.Data.Scopes = append(r.Data.Scopes, scopeOffline)
-		}
-	}
+	r.Data.Scopes = requestedScopes(r.Data.Scopes)
 	return &op.ClientRequest[oidc.AuthRequest]{Request: r, Client: c}, nil
 }
 
@@ -165,7 +162,8 @@ func (p *protocolServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oi
 func (p *protocolServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRequest]) (*op.Redirect, error) {
 	d := r.Data
 	switch {
-	case r.Form.Get("resource") != p.s.Resource():
+	// A client that names no audience gets the only one there is.
+	case r.Form.Has("resource") && r.Form.Get("resource") != p.s.Resource():
 		return nil, oidc.ErrInvalidTarget().WithDescription("resource must be %s", p.s.Resource())
 	case d.CodeChallengeMethod != oidc.CodeChallengeMethodS256 || !validChallenge(d.CodeChallenge):
 		return nil, oidc.ErrInvalidRequest().WithDescription("PKCE with S256 is required")
@@ -196,12 +194,20 @@ func validChallenge(c string) bool {
 	return err == nil && len(raw) == 32
 }
 
-// VerifyClient accepts the listed public clients. It reads no document: the
-// code or refresh token names the client it was issued to.
+// VerifyClient accepts public clients. It reads no document: the code or
+// refresh token names the client it was issued to. A registration that no longer
+// exists is an invalid client, which tells the client to register again.
 func (p *protocolServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCredentials]) (op.Client, error) {
 	if !p.s.clients.isAllowed(r.Data.ClientID) || r.Data.ClientSecret != "" || r.Data.ClientAssertion != "" {
 		p.s.audit(ctx, "", "oauth_token", auditDetails(r.Data.ClientID, "reason", "client"), "failed")
 		return nil, unauthorizedClient("this client is not accepted")
+	}
+	if strings.HasPrefix(r.Data.ClientID, registeredPrefix) {
+		if _, err := p.s.client(ctx, r.Data.ClientID); errors.Is(err, errClientUnknown) {
+			return nil, unauthorizedClient("this client is not registered")
+		} else if err != nil {
+			return nil, internal(ctx, err)
+		}
 	}
 	return &client{id: r.Data.ClientID}, nil
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"log/slog"
 	"net/url"
 	"os"
@@ -269,6 +270,23 @@ func (s *Service) DeleteWebAuthnCredential(ctx context.Context, username, creden
 	return nil
 }
 
+var errChallengeExpired = errors.New("challenge unknown or expired")
+
+// logWebAuthnRefusal records why a sign-in with a key was refused. The client
+// only gets a generic answer, so this line is the one place that tells a wrong
+// origin from a changed backup flag or an unknown key.
+func logWebAuthnRefusal(ctx context.Context, err error) {
+	if err == nil {
+		return
+	}
+	attrs := []any{slog.String("reason", logging.Sanitize(err.Error()))}
+	var protocolErr *protocol.Error
+	if errors.As(err, &protocolErr) && protocolErr.DevInfo != "" {
+		attrs = append(attrs, slog.String("detail", logging.Sanitize(protocolErr.DevInfo)))
+	}
+	slog.WarnContext(ctx, "webauthn sign-in refused", attrs...)
+}
+
 // ===== login (public — the MFA step of Authenticate) =====
 
 // BeginWebAuthnLogin starts an assertion ceremony for the MFA step of a login
@@ -323,6 +341,7 @@ func (s *Service) FinishWebAuthnLogin(ctx context.Context, username, sessionToke
 	}
 	session, ok := s.webauthnSessions.take(sessionToken)
 	if !ok {
+		logWebAuthnRefusal(ctx, errChallengeExpired)
 		return nil, apperr.Unauthorized("login challenge expired, please retry")
 	}
 	user, err := s.repo.GetUserByUsername(ctx, username)
@@ -338,11 +357,13 @@ func (s *Service) FinishWebAuthnLogin(ctx context.Context, username, sessionToke
 
 	parsed, err := protocol.ParseCredentialRequestResponseBody(bytes.NewReader(rawResponse))
 	if err != nil {
+		logWebAuthnRefusal(ctx, err)
 		s.recordFailure(ctx, username, ip, userAgent)
 		return nil, apperr.Unauthorized("invalid credential response")
 	}
 	updatedCred, err := s.wa.ValidateLogin(waUser, session, parsed)
 	if err != nil {
+		logWebAuthnRefusal(ctx, err)
 		s.recordFailure(ctx, username, ip, userAgent)
 		return nil, apperr.Unauthorized("security key verification failed")
 	}
@@ -396,10 +417,12 @@ func (s *Service) FinishDiscoverableLogin(ctx context.Context, sessionToken stri
 	}
 	session, ok := s.webauthnSessions.take(sessionToken)
 	if !ok {
+		logWebAuthnRefusal(ctx, errChallengeExpired)
 		return nil, apperr.Unauthorized("login challenge expired, please retry")
 	}
 	parsed, err := protocol.ParseCredentialRequestResponseBody(bytes.NewReader(rawResponse))
 	if err != nil {
+		logWebAuthnRefusal(ctx, err)
 		return nil, apperr.Unauthorized("invalid credential response")
 	}
 
@@ -423,6 +446,7 @@ func (s *Service) FinishDiscoverableLogin(ctx context.Context, sessionToken stri
 
 	updatedCred, err := s.wa.ValidateDiscoverableLogin(handler, session, parsed)
 	if err != nil || resolved == nil {
+		logWebAuthnRefusal(ctx, err)
 		return nil, apperr.Unauthorized("security key verification failed")
 	}
 	if err := s.repo.UpdateWebAuthnCredentialUsage(ctx, updatedCred.ID, *updatedCred); err != nil {

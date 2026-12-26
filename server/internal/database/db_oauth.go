@@ -6,6 +6,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/lib/pq"
+
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -62,6 +64,41 @@ type OAuthAccessRecord struct {
 	TokenExpiresAt time.Time
 }
 
+// OAuthClient is an MCP client that registered itself.
+type OAuthClient struct {
+	ID, Name     string
+	RedirectURIs []string
+	CreatedAt    time.Time
+}
+
+// CreateOAuthClient records a client. Past maxUnused clients that nobody
+// authorized, the oldest of them are dropped: registering needs no account.
+func (db *DB) CreateOAuthClient(ctx context.Context, c OAuthClient, maxUnused int) error {
+	if _, err := db.conn.ExecContext(ctx,
+		`INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_at) VALUES ($1, $2, $3, $4)`,
+		c.ID, c.Name, pq.Array(c.RedirectURIs), c.CreatedAt); err != nil {
+		return err
+	}
+	_, err := db.conn.ExecContext(ctx, `
+		DELETE FROM oauth_clients WHERE client_id IN (
+			SELECT client_id FROM oauth_clients c
+			WHERE NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.client_id)
+			  AND NOT EXISTS (SELECT 1 FROM oauth_auth_requests r WHERE r.client_id = c.client_id)
+			ORDER BY created_at DESC OFFSET $1)`, maxUnused)
+	return err
+}
+
+// GetOAuthClient returns a registered client, or sql.ErrNoRows.
+func (db *DB) GetOAuthClient(ctx context.Context, id string) (*OAuthClient, error) {
+	var c OAuthClient
+	if err := db.conn.QueryRowContext(ctx,
+		`SELECT client_id, client_name, redirect_uris, created_at FROM oauth_clients WHERE client_id = $1`, id).
+		Scan(&c.ID, &c.Name, pq.Array(&c.RedirectURIs), &c.CreatedAt); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
 func (db *DB) CreateOAuthAuthRequest(ctx context.Context, r OAuthAuthRequest) error {
 	_, err := db.conn.ExecContext(ctx, `
 		INSERT INTO oauth_auth_requests
@@ -86,8 +123,9 @@ func (db *DB) GetPendingOAuthAuthRequest(ctx context.Context, id string, now tim
 }
 
 // DecideOAuthAuthRequest closes a pending request, with its code when it is
-// approved and nil when it is denied. Only the first decision counts.
-func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, code *OAuthSecret, now time.Time) (bool, error) {
+// approved and nil when it is denied. scope is what was accepted of it. Only the
+// first decision counts.
+func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int64, scope string, code *OAuthSecret, now time.Time) (bool, error) {
 	var prefix, hash sql.NullString
 	var expires sql.NullTime
 	if code != nil {
@@ -97,8 +135,8 @@ func (db *DB) DecideOAuthAuthRequest(ctx context.Context, id string, userID int6
 	}
 	res, err := db.conn.ExecContext(ctx, `
 		UPDATE oauth_auth_requests
-		SET user_id = $2, decided_at = $3, code_prefix = $4, code_hash = $5, code_expires_at = $6
-		WHERE id = $1 AND decided_at IS NULL AND expires_at > $3`, id, userID, now, prefix, hash, expires)
+		SET user_id = $2, decided_at = $3, code_prefix = $4, code_hash = $5, code_expires_at = $6, scope = $7
+		WHERE id = $1 AND decided_at IS NULL AND expires_at > $3`, id, userID, now, prefix, hash, expires, scope)
 	if err != nil {
 		return false, err
 	}
@@ -478,6 +516,10 @@ func (db *DB) CleanOAuth(ctx context.Context, now time.Time) error {
 		`DELETE FROM oauth_auth_requests WHERE expires_at < $1::timestamptz - INTERVAL '1 day'`,
 		`DELETE FROM oauth_access_tokens WHERE expires_at < $1::timestamptz - INTERVAL '1 day'`,
 		`DELETE FROM oauth_refresh_tokens WHERE expires_at < $1::timestamptz`,
+		// A client keeps its registration while an authorization, even ended, names it.
+		`DELETE FROM oauth_clients c WHERE created_at < $1::timestamptz - INTERVAL '30 days'
+			AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.client_id)
+			AND NOT EXISTS (SELECT 1 FROM oauth_auth_requests r WHERE r.client_id = c.client_id)`,
 		`DELETE FROM oauth_grants WHERE LEAST(expires_at, COALESCE(revoked_at, expires_at)) < $1::timestamptz - INTERVAL '90 days'`,
 	} {
 		if _, err := db.conn.ExecContext(ctx, q, now); err != nil {

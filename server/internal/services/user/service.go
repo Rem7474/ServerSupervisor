@@ -89,7 +89,7 @@ func (s *Service) UpdateRole(ctx context.Context, id int64, role string) error {
 	return s.repo.UpdateUserRole(ctx, id, role)
 }
 
-// SetMCPAccess gives or removes the right to authorize Claude. Removing it cuts
+// SetMCPAccess gives or removes the right to authorize MCP clients. Removing it cuts
 // the accesses the account had given.
 func (s *Service) SetMCPAccess(ctx context.Context, actor, ip string, id int64, allowed bool) error {
 	username, revoked, err := s.repo.SetUserMCPAccess(ctx, id, allowed)

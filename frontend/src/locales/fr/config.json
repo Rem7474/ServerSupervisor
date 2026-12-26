@@ -395,12 +395,12 @@
       "description": "Lignes par seconde acceptées en continu par hôte ; au-delà le serveur répond 429 et l'agent réessaie. Modifiable uniquement via ENV."
     },
     "MCP_ENABLED": {
-      "label": "Accès de Claude à l'inventaire",
+      "label": "Serveur MCP",
       "description": "Active /mcp et le parcours d'autorisation. Exige OAUTH_TOKEN_KEY et une BASE_URL en HTTPS. Modifiable uniquement via ENV."
     },
     "OAUTH_TOKEN_KEY": {
       "label": "Clé des jetons d'accès",
-      "description": "Clé (32 caractères au moins) des empreintes de codes et de jetons donnés à Claude. Modifiable uniquement via ENV."
+      "description": "Clé (32 caractères au moins) des empreintes de codes et de jetons donnés aux clients MCP. Modifiable uniquement via ENV."
     },
     "OAUTH_TOKEN_KEY_PREVIOUS": {
       "label": "Clé précédente des jetons d'accès",
