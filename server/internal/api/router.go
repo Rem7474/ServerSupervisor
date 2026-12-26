@@ -150,6 +150,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		BuildDockerTargets: func(ctx context.Context, rule models.AlertRule) []models.Host {
 			return alerts.BuildDockerTestTargets(ctx, db, rule)
 		},
+		UPSTargets: func(ctx context.Context, rule models.AlertRule) ([]models.Host, error) {
+			return alerts.UPSTargets(ctx, db, rule)
+		},
 		FetchProxmoxLogs: func(ctx context.Context, rule models.AlertRule) ([]string, time.Time) {
 			return alerts.FetchProxmoxAuthFailureLogs(ctx, db, rule)
 		},
@@ -593,6 +596,7 @@ func registerAlertRoutes(g *gin.RouterGroup, rulesH *handlers.AlertRulesHandler)
 	admin.GET("/alert-rules/capabilities/agent", rulesH.GetAgentAlertRuleCapabilities)
 	admin.GET("/alert-rules/capabilities/proxmox", rulesH.GetProxmoxAlertRuleCapabilities)
 	admin.GET("/alert-rules/capabilities/synthetic", rulesH.GetSyntheticAlertRuleCapabilities)
+	admin.GET("/alert-rules/capabilities/ups", rulesH.GetUPSAlertRuleCapabilities)
 	admin.GET("/alert-rules/capabilities/docker", rulesH.GetDockerAlertRuleCapabilities)
 	admin.GET("/hosts/:id/capabilities", rulesH.GetHostAlertMetrics)
 	admin.GET("/alert-rules/:id", rulesH.GetAlertRule)

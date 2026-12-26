@@ -145,7 +145,7 @@ func main() {
 	} else {
 		bg.Add(background.NewHostStatusJob(db, eventBus))
 	}
-	bg.Add(background.NewAlertEvalJob(db, cfg, dispatcher, notifHub, pushSvc))
+	bg.Add(background.NewAlertEvalJob(db, cfg, dispatcher, notifHub, pushSvc, eventBus))
 	// Metric downsampling is handled by the TimescaleDB continuous aggregate
 	// (system_metrics_5min); metric retention/compression by Timescale policies.
 	// The remaining job only trims release-tracker tag digests.

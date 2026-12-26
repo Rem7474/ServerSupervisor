@@ -32,6 +32,7 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 	"GET /api/v1/alert-rules/capabilities/docker":              true,
 	"GET /api/v1/alert-rules/capabilities/proxmox":             true,
 	"GET /api/v1/alert-rules/capabilities/synthetic":           true,
+	"GET /api/v1/alert-rules/capabilities/ups":                 true,
 	"POST /api/v1/alert-rules/test":                            true,
 	"POST /api/v1/alert-rules/test/logs":                       true,
 	"POST /api/v1/alerts/incidents/:id/resolve":                true,

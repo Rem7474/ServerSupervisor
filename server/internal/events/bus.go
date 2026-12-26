@@ -21,6 +21,9 @@ const (
 	TopicExposure  = "exposure"
 	TopicInventory = "inventory"
 	TopicUPS       = "ups"
+	// TopicUPSEvent fires on a transition (power lost, back, contact lost…),
+	// where TopicUPS fires at each poll.
+	TopicUPSEvent = "ups-event"
 )
 
 // HostTopic returns the per-host topic for the host-detail view of hostID.

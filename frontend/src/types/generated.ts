@@ -48,6 +48,32 @@ export interface DockerMetricScope {
   warn_states?: string[]; // container states triggering warn
   crit_states?: string[]; // container states triggering crit
 }
+/**
+ * UPSMetricScope names the UPS a rule watches; a rule without one watches all.
+ */
+export interface UPSMetricScope {
+  ups_id: string;
+}
+/**
+ * UPSTargetPrefix starts the target id of a UPS in incidents ("ups:<id>").
+ */
+export const UPSTargetPrefix = "ups:";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSOnBattery = "ups_on_battery";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSLowBattery = "ups_low_battery";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSReplaceBattery = "ups_replace_battery";
+/**
+ * Conditions of a UPS an alert rule can watch: 1 while it holds, 0 otherwise.
+ */
+export const MetricUPSCommLost = "ups_comm_lost";
 export type AlertSourceType = string;
 export const AlertSourceAgent: AlertSourceType = "agent";
 export const AlertSourceProxmox: AlertSourceType = "proxmox";
@@ -57,6 +83,10 @@ export const AlertSourceDocker: AlertSourceType = "docker";
  * rule rather than per host.
  */
 export const AlertSourceSynthetic: AlertSourceType = "synthetic";
+/**
+ * AlertSourceUPS covers the conditions of the UPS read through NUT.
+ */
+export const AlertSourceUPS: AlertSourceType = "ups";
 /**
  * AlertMetricCapability describes a metric the UI can build a rule on.
  */
@@ -145,6 +175,13 @@ export interface AlertDockerCapabilities {
   hosts: AlertDockerHostScope[];
 }
 /**
+ * AlertUPSCapabilities is the UPS capabilities response (metrics + UPS to pick).
+ */
+export interface AlertUPSCapabilities {
+  metrics: AlertMetricCapability[];
+  ups: AlertScopeOption[];
+}
+/**
  * AlertActions holds the consolidated notification configuration for an alert rule.
  * Stored as a single JSONB column in the database.
  */
@@ -181,6 +218,7 @@ export interface AlertRule {
   target_tags?: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
+  ups_scope?: UPSMetricScope;
   metric: string;
   operator: string;
   threshold_warn?: number /* float64 */;
@@ -322,6 +360,7 @@ export interface AlertRuleCreate {
   target_tags: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
+  ups_scope?: UPSMetricScope;
   metric: string;
   operator: string;
   threshold_warn: number /* float64 */;
@@ -411,6 +450,10 @@ export interface AlertRuleUpdate {
   target_tags: string[];
   proxmox_scope?: ProxmoxMetricScope;
   docker_scope?: DockerMetricScope;
+  /**
+   * UPSScope with an empty ups_id makes the rule watch every UPS.
+   */
+  ups_scope?: UPSMetricScope;
   metric?: string;
   operator?: string;
   threshold_warn?: number /* float64 */;

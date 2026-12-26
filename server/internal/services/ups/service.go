@@ -578,6 +578,10 @@ func (s *Service) readServer(ctx context.Context, conn *database.UPSConnectionFu
 func (s *Service) save(ctx context.Context, u *database.UPSRecord, evs []models.UPSEvent, sample *models.UPSHistoryPoint) {
 	if err := s.repo.SaveUPS(ctx, *u, evs, sample); err != nil {
 		slog.ErrorContext(ctx, "ups: cannot store a reading", slog.String("ups_id", u.ID), slog.Any("err", err))
+		return
+	}
+	if len(evs) > 0 {
+		s.bus.Publish(events.TopicUPSEvent)
 	}
 }
 

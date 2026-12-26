@@ -83,6 +83,23 @@ func (s *Service) SyntheticCapabilities() []models.AlertMetricCapability {
 	}
 }
 
+// UPSCapabilities returns the UPS conditions and the UPS a rule can name.
+func (s *Service) UPSCapabilities(ctx context.Context) (models.AlertUPSCapabilities, error) {
+	list, err := s.repo.ListAlertUPS(ctx)
+	if err != nil {
+		return models.AlertUPSCapabilities{}, err
+	}
+	metric := func(name, label, icon, badge string) models.AlertMetricCapability {
+		return models.AlertMetricCapability{Metric: name, Label: label, Icon: icon, BadgeClass: badge, SupportsDuration: true}
+	}
+	return models.AlertUPSCapabilities{UPS: list, Metrics: []models.AlertMetricCapability{
+		metric(models.MetricUPSOnBattery, "Onduleur sur batterie", "\U0001f50b", "bg-orange-lt text-orange"),
+		metric(models.MetricUPSLowBattery, "Batterie faible", "\U0001faab", "bg-red-lt text-red"),
+		metric(models.MetricUPSReplaceBattery, "Batterie à remplacer", "\U0001f527", "bg-yellow-lt text-yellow"),
+		metric(models.MetricUPSCommLost, "Communication perdue", "\U0001f50c", "bg-secondary-lt text-secondary"),
+	}}, nil
+}
+
 func dockerMetrics() []models.AlertMetricCapability {
 	return []models.AlertMetricCapability{
 		{Metric: "docker_container_state", Label: "État d'un container", Unit: "", Icon: "🐳", BadgeClass: "bg-blue-lt text-blue", SupportsThreshold: true, SupportsDuration: true, SupportsHostFilter: false},

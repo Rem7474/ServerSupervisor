@@ -330,3 +330,21 @@ func (db *DB) SetUPSHosts(ctx context.Context, upsID string, hostIDs []string) e
 	}
 	return tx.Commit()
 }
+
+// UPSExists tells whether a UPS is known; id comes from a request, as is.
+func (db *DB) UPSExists(ctx context.Context, id string) (bool, error) {
+	return db.exists(ctx, `SELECT EXISTS(SELECT 1 FROM ups_devices WHERE id::text = $1)`, id)
+}
+
+// ListAlertUPS returns the UPS an alert rule can name.
+func (db *DB) ListAlertUPS(ctx context.Context) ([]models.AlertScopeOption, error) {
+	list, err := db.ListUPS(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.AlertScopeOption, 0, len(list))
+	for _, u := range list {
+		out = append(out, models.AlertScopeOption{ID: u.ID, Label: u.Name + " (" + u.ConnectionName + ")"})
+	}
+	return out, nil
+}

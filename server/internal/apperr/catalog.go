@@ -83,6 +83,11 @@ const (
 	CodeAlertTargetTagsRequired          = "ALERT_TARGET_TAGS_REQUIRED"
 	CodeAlertTargetTypeInvalid           = "ALERT_TARGET_TYPE_INVALID"
 	CodeAlertSyntheticMetricRequired     = "ALERT_SYNTHETIC_METRIC_REQUIRED"
+	CodeAlertUPSMetricRequired           = "ALERT_UPS_METRIC_REQUIRED"
+	CodeAlertUPSSourceRequired           = "ALERT_UPS_SOURCE_REQUIRED"
+	CodeAlertUPSThresholdInvalid         = "ALERT_UPS_THRESHOLD_INVALID"
+	CodeAlertUPSNoCommand                = "ALERT_UPS_NO_COMMAND"
+	CodeAlertUPSNotFound                 = "ALERT_UPS_NOT_FOUND"
 
 	// Host groups (internal/services/hostgroup)
 	CodeHostGroupNotFound         = "HOST_GROUP_NOT_FOUND"
@@ -367,8 +372,8 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeAlertMetricUnsupportedForLogs: {"en": "metric not supported for logs", "fr": "métrique non supportée pour les logs"},
 	CodeAlertMetricRequiresProxmox:    {"en": "this metric requires a Proxmox source", "fr": "la métrique requiert une source Proxmox"},
 	CodeAlertTemplateMetricNotHostScoped: {
-		"en": "Docker, Proxmox and synthetic metrics cannot be used in a template — they do not apply host by host",
-		"fr": "les métriques Docker, Proxmox ou synthétiques ne peuvent pas être utilisées dans un template — elles ne s'appliquent pas hôte par hôte",
+		"en": "Docker, Proxmox, synthetic and UPS metrics cannot be used in a template — they do not apply host by host",
+		"fr": "les métriques Docker, Proxmox, synthétiques ou d'onduleur ne peuvent pas être utilisées dans un template — elles ne s'appliquent pas hôte par hôte",
 	},
 	CodeAlertTemplateNotFound:    {"en": "template not found", "fr": "modèle introuvable"},
 	CodeAlertHostGroupNotFound:   {"en": "host group not found for this rule", "fr": "groupe d'hôtes introuvable pour cette règle"},
@@ -380,6 +385,11 @@ var ErrorCatalog = map[string]ErrorMessage{
 		"en": "the metric {metric} is not a synthetic monitoring metric",
 		"fr": "la métrique {metric} n'est pas une métrique de supervision synthétique",
 	},
+	CodeAlertUPSMetricRequired:    {"en": "the metric {metric} is not a UPS metric", "fr": "la métrique {metric} n'est pas une métrique d'onduleur"},
+	CodeAlertUPSSourceRequired:    {"en": "the metric {metric} needs the UPS source", "fr": "la métrique {metric} est réservée à la source Onduleurs"},
+	CodeAlertUPSThresholdInvalid:  {"en": "a UPS rule uses the operator >= with a threshold of 1 (fires) or 2 (never fires)", "fr": "une règle d'onduleur utilise l'opérateur >= avec un seuil de 1 (se déclenche) ou 2 (jamais)"},
+	CodeAlertUPSNoCommand:         {"en": "a UPS rule cannot run a command: a UPS is not a host", "fr": "une règle d'onduleur ne peut pas lancer de commande : un onduleur n'est pas un hôte"},
+	CodeAlertUPSNotFound:          {"en": "UPS not found for this rule", "fr": "onduleur introuvable pour cette règle"},
 	CodeHostGroupNotFound:         {"en": "host group not found", "fr": "groupe d'hôtes introuvable"},
 	CodeHostGroupNameRequired:     {"en": "the group name is required", "fr": "le nom du groupe est requis"},
 	CodeHostGroupFieldTooLong:     {"en": "the group name and OS filter must not exceed 100 characters", "fr": "le nom du groupe et le filtre d'OS ne doivent pas dépasser 100 caractères"},

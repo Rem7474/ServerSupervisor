@@ -18,12 +18,13 @@ func (db *DB) CreateAlertRule(ctx context.Context, rule *models.AlertRule) error
 	actionsJSON, _ := json.Marshal(rule.Actions)
 	proxmoxScopeJSON, _ := json.Marshal(rule.ProxmoxScope)
 	dockerScopeJSON, _ := json.Marshal(rule.DockerScope)
+	upsScopeJSON, _ := json.Marshal(rule.UPSScope)
 	return db.conn.QueryRowContext(ctx,
-		`INSERT INTO alert_rules (name, source_type, host_id, proxmox_scope, docker_scope, metric, operator, threshold_warn, threshold_crit, threshold_clear_warn, threshold_clear_crit, duration_seconds, actions, enabled, baseline_window_seconds, target_type, host_group_id, target_tags)
- VALUES ($1,$2,$3,CAST($4 AS JSONB),CAST($5 AS JSONB),$6,$7,$8,$9,$10,$11,$12,CAST($13 AS JSONB),$14,$15,$16,$17,CAST($18 AS JSONB))
+		`INSERT INTO alert_rules (name, source_type, host_id, proxmox_scope, docker_scope, metric, operator, threshold_warn, threshold_crit, threshold_clear_warn, threshold_clear_crit, duration_seconds, actions, enabled, baseline_window_seconds, target_type, host_group_id, target_tags, ups_scope)
+ VALUES ($1,$2,$3,CAST($4 AS JSONB),CAST($5 AS JSONB),$6,$7,$8,$9,$10,$11,$12,CAST($13 AS JSONB),$14,$15,$16,$17,CAST($18 AS JSONB),CAST($19 AS JSONB))
  RETURNING id, created_at, updated_at`,
 		rule.Name, rule.SourceType, rule.HostID, string(proxmoxScopeJSON), string(dockerScopeJSON), rule.Metric, rule.Operator, rule.ThresholdWarn, rule.ThresholdCrit, rule.ThresholdClearWarn, rule.ThresholdClearCrit, rule.DurationSeconds, string(actionsJSON), rule.Enabled, rule.BaselineWindowSeconds,
-		rule.TargetType, rule.HostGroupID, marshalTags(rule.TargetTags),
+		rule.TargetType, rule.HostGroupID, marshalTags(rule.TargetTags), string(upsScopeJSON),
 	).Scan(&rule.ID, &rule.CreatedAt, &rule.UpdatedAt)
 }
 
@@ -32,6 +33,7 @@ func (db *DB) UpdateAlertRule(ctx context.Context, rule *models.AlertRule) error
 	actionsJSON, _ := json.Marshal(rule.Actions)
 	proxmoxScopeJSON, _ := json.Marshal(rule.ProxmoxScope)
 	dockerScopeJSON, _ := json.Marshal(rule.DockerScope)
+	upsScopeJSON, _ := json.Marshal(rule.UPSScope)
 	_, err := db.conn.ExecContext(ctx,
 		`UPDATE alert_rules SET
 name = $1,
@@ -52,10 +54,11 @@ baseline_window_seconds = $15,
 target_type = $16,
 host_group_id = $17,
 target_tags = CAST($18 AS JSONB),
+ups_scope = CAST($20 AS JSONB),
 updated_at = NOW()
  WHERE id = $19`,
 		rule.Name, rule.SourceType, rule.HostID, string(proxmoxScopeJSON), string(dockerScopeJSON), rule.Metric, rule.Operator, rule.ThresholdWarn, rule.ThresholdCrit, rule.ThresholdClearWarn, rule.ThresholdClearCrit, rule.DurationSeconds, string(actionsJSON), rule.Enabled, rule.BaselineWindowSeconds,
-		rule.TargetType, rule.HostGroupID, marshalTags(rule.TargetTags), rule.ID,
+		rule.TargetType, rule.HostGroupID, marshalTags(rule.TargetTags), rule.ID, string(upsScopeJSON),
 	)
 	return err
 }
@@ -119,7 +122,7 @@ func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
 		`SELECT ar.id, ar.name, ar.source_type, ar.host_id, ar.proxmox_scope, ar.docker_scope, ar.metric, ar.operator,
         ar.threshold_warn, ar.threshold_crit, ar.threshold_clear_warn, ar.threshold_clear_crit,
         ar.duration_seconds, ar.actions, ar.last_fired, ar.enabled, ar.created_at, ar.updated_at,
-        ar.baseline_window_seconds, ar.target_type, ar.host_group_id, ar.target_tags::text,
+        ar.baseline_window_seconds, ar.target_type, ar.host_group_id, ar.target_tags::text, ar.ups_scope,
         COALESCE(ic.active_count, 0)
  FROM alert_rules ar
  LEFT JOIN (
@@ -140,7 +143,7 @@ func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
 		var r models.AlertRule
 		var name, hostID, sourceType sql.NullString
 		var thresholdWarn, thresholdCrit, thresholdClearWarn, thresholdClearCrit sql.NullFloat64
-		var actionsJSON, proxmoxScopeJSON, dockerScopeJSON []byte
+		var actionsJSON, proxmoxScopeJSON, dockerScopeJSON, upsScopeJSON []byte
 		var lastFired, updatedAt sql.NullTime
 		var baselineWindowSeconds sql.NullInt64
 		var hostGroupID sql.NullString
@@ -150,7 +153,7 @@ func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
 			&r.ID, &name, &sourceType, &hostID, &proxmoxScopeJSON, &dockerScopeJSON, &r.Metric, &r.Operator, &thresholdWarn, &thresholdCrit,
 			&thresholdClearWarn, &thresholdClearCrit, &r.DurationSeconds,
 			&actionsJSON, &lastFired, &r.Enabled, &r.CreatedAt, &updatedAt,
-			&baselineWindowSeconds, &r.TargetType, &hostGroupID, &targetTagsJSON,
+			&baselineWindowSeconds, &r.TargetType, &hostGroupID, &targetTagsJSON, &upsScopeJSON,
 			&r.ActiveIncidentCount,
 		); err != nil {
 			continue
@@ -196,6 +199,9 @@ func (db *DB) GetAlertRules(ctx context.Context) ([]models.AlertRule, error) {
 		}
 		if len(dockerScopeJSON) > 0 {
 			_ = json.Unmarshal(dockerScopeJSON, &r.DockerScope)
+		}
+		if len(upsScopeJSON) > 0 {
+			_ = json.Unmarshal(upsScopeJSON, &r.UPSScope)
 		}
 		if r.Actions.Channels == nil {
 			r.Actions.Channels = []string{}

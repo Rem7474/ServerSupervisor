@@ -5,7 +5,7 @@ export interface AlertMetricMeta {
   unit: string
   icon: string
   badgeClass: string
-  category: 'host' | 'proxmox' | 'synthetic' | 'docker'
+  category: 'host' | 'proxmox' | 'synthetic' | 'docker' | 'ups'
 }
 
 type AlertMetricStaticMeta = Omit<AlertMetricMeta, 'label'>
@@ -179,6 +179,30 @@ export const ALERT_METRICS: Record<string, AlertMetricStaticMeta> = {
     badgeClass: 'bg-yellow-lt text-yellow',
     category: 'synthetic',
   },
+  ups_on_battery: {
+    unit: '',
+    icon: '🔋',
+    badgeClass: 'bg-orange-lt text-orange',
+    category: 'ups',
+  },
+  ups_low_battery: {
+    unit: '',
+    icon: '🪫',
+    badgeClass: 'bg-red-lt text-red',
+    category: 'ups',
+  },
+  ups_replace_battery: {
+    unit: '',
+    icon: '🔧',
+    badgeClass: 'bg-yellow-lt text-yellow',
+    category: 'ups',
+  },
+  ups_comm_lost: {
+    unit: '',
+    icon: '🔌',
+    badgeClass: 'bg-secondary-lt text-secondary',
+    category: 'ups',
+  },
 }
 
 export const ALERT_METRIC_ORDER = [
@@ -210,7 +234,16 @@ export const ALERT_METRIC_ORDER = [
   'docker_compose_degraded_services',
   'uptime_down_count',
   'ssl_min_days_remaining',
+  'ups_on_battery',
+  'ups_low_battery',
+  'ups_replace_battery',
+  'ups_comm_lost',
 ]
+
+/** A UPS metric is a condition: 1 while it holds, 0 otherwise. */
+export function isUPSMetric(metric: string): boolean {
+  return getAlertMetricMeta(metric).category === 'ups'
+}
 
 function metricLabelFor(metric: string): string {
   const key = `alerts.metricLabels.${metric}`
