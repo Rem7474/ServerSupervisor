@@ -28,7 +28,7 @@
       >
         {{ t('ups.noUserHint') }}
         <router-link
-          to="/ups?tab=connections"
+          to="/settings?tab=integrations"
           class="alert-link"
         >
           {{ t('ups.openConnections') }}

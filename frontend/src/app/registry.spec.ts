@@ -21,6 +21,10 @@ vi.mock('./manifests', () => {
         key: 'trial', label: 'Trial tab', order: 25,
         component: async () => ({ default: defineComponent({ props: { hostId: { type: String, required: true } }, setup: (p) => () => h('p', `trial of ${p.hostId}`) }) }),
       }],
+      settingsSections: [
+        { tab: 'integrations', order: 15, component: async () => ({ default: defineComponent({ render: () => h('p', 'trial card') }) }) },
+        { tab: 'integrations', order: 16, action: 'users.manage', component: async () => ({ default: defineComponent({ render: () => h('p', 'reserved card') }) }) },
+      ],
       search: { label: 'Trial results', items: async () => [{ key: 'a', label: 'Alpha', sublabel: '', icon, to: '/trial/a', keywords: ['needle'] }] },
     })],
   }
@@ -33,6 +37,7 @@ import { visibleNavSections } from '../config/navigation'
 import { useCommandPalette, paletteGroupLabel } from '../composables/useCommandPalette'
 import { useHostTabs } from '../composables/useHostTabs'
 import router from '../router'
+import SettingsView from '../views/SettingsView.vue'
 import { moduleHostTabs } from './registry'
 
 beforeEach(() => {
@@ -66,6 +71,24 @@ it('places its tab in the host page and gives it the host', async () => {
   const w = mount({ render: () => h('div', h(moduleHostTabs[0]!.component, { hostId: 'h1' })) })
   await flushPromises()
   expect(w.text()).toBe('trial of h1')
+})
+
+it('places its card in the settings while its tab is open, for the accounts it is granted to', async () => {
+  signIn('viewer')
+  await router.push('/trial/7')
+  const card = { template: '<p>own card</p>' }
+  const empty = { template: '<i />' }
+  const w = mount(SettingsView, { global: { plugins: [router], stubs: {
+    SettingsProxmoxCard: card, SettingsNPMCard: card, SettingsRegistryCredentialsCard: card,
+    SettingsSystemInfoCard: empty, SettingsDatabaseCard: empty, SettingsSmtpCard: empty, SettingsNotificationsCard: empty,
+    SettingsChatWebhooksCard: empty, SettingsHostGroupsCard: empty, SettingsLogsCard: empty, SettingsRetentionCard: empty,
+    SettingsThreatDetectionCard: empty, SettingsAdvancedConfigCard: empty, SettingsMaintenanceCard: empty,
+  } } })
+  expect(w.text()).not.toContain('trial card')
+  await w.findAll('.list-group-item')[2]!.trigger('click')
+  await flushPromises()
+  expect(w.text()).toMatch(/own card\s*trial card\s*own card\s*own card/)
+  expect(w.text()).not.toContain('reserved card')
 })
 
 it('finds its items under its own heading', async () => {

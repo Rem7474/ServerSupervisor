@@ -21,6 +21,7 @@ vi.mock('../../../composables/useWebSocket', () => ({
 }))
 
 import HostUPSTab from '../components/HostUPSTab.vue'
+import UPSConnectionsPanel from '../components/UPSConnectionsPanel.vue'
 import { searchItems } from '../search'
 import UPSDetailView from './UPSDetailView.vue'
 import UPSListView from './UPSListView.vue'
@@ -42,7 +43,7 @@ async function mountAt(view: Component, url: string, role = 'admin', props = {})
   const stub = { template: '<div />' }
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/ups', '/ups/:id', '/hosts/:id'].map((path) => ({ path, component: stub })),
+    routes: ['/ups', '/ups/:id', '/hosts/:id', '/settings'].map((path) => ({ path, component: stub })),
   })
   await router.push(url)
   const w = mount(view, { props, global: { plugins: [router] } })
@@ -103,10 +104,10 @@ describe('overview', () => {
     expect(failed.text()).not.toContain('Aucun onduleur')
   })
 
-  it('keeps the connections from other accounts, and does not ask for them', async () => {
-    const { w } = await mountAt(UPSListView, '/ups?tab=connections', 'operator')
-    expect(w.text()).not.toContain('Connexions NUT')
-    expect(api.connections).not.toHaveBeenCalled()
+  it('sends to the settings the accounts that may add a connection, and only them', async () => {
+    const link = 'a[href="/settings?tab=integrations"]'
+    expect((await mountAt(UPSListView, '/ups')).w.find(link).exists()).toBe(true)
+    expect((await mountAt(UPSListView, '/ups', 'operator')).w.find(link).exists()).toBe(false)
   })
 
   it('is found by the search', async () => {
@@ -119,7 +120,7 @@ describe('connections', () => {
   it('adds one after a test that does not vouch for the credentials, and reads it at once', async () => {
     api.testNewConnection.mockResolvedValue({ data: { success: true, reason: '', error: '', ups: [{ name: 'rack', description: 'Baie' }] } })
     api.createConnection.mockResolvedValue({ data: connection({ id: 'new' }) })
-    const { w } = await mountAt(UPSListView, '/ups?tab=connections')
+    const { w } = await mountAt(UPSConnectionsPanel, '/settings?tab=integrations')
     await w.find('[data-test="add-connection"]').trigger('click')
     const [name, host] = w.findAll('.modal input[type="text"]')
     await name!.setValue('nas')
@@ -139,7 +140,7 @@ describe('connections', () => {
   })
 
   it('offers only the intervals the server accepts', async () => {
-    const { w } = await mountAt(UPSListView, '/ups?tab=connections')
+    const { w } = await mountAt(UPSConnectionsPanel, '/settings?tab=integrations')
     await w.find('[data-test="add-connection"]').trigger('click')
     const interval = w.findAll<HTMLInputElement>('.modal input[type="number"]').find((i) => i.element.value === '10')
     expect(interval?.attributes()).toMatchObject({ min: '5', max: '300' })
@@ -147,13 +148,13 @@ describe('connections', () => {
 
   it('explains a failed reading in plain words', async () => {
     api.connections.mockResolvedValue({ data: [connection({ last_error_reason: 'refused', last_error: 'dial tcp: connectex' })] })
-    const { w } = await mountAt(UPSListView, '/ups?tab=connections')
+    const { w } = await mountAt(UPSConnectionsPanel, '/settings?tab=integrations')
     expect(w.find('[data-test="connection-nas"]').text()).toContain('upsd n\'écoute pas')
     expect(w.text()).not.toContain('connectex')
   })
 
   it('names what a deletion takes away, and does nothing when refused', async () => {
-    const { w } = await mountAt(UPSListView, '/ups?tab=connections')
+    const { w } = await mountAt(UPSConnectionsPanel, '/settings?tab=integrations')
     const dialog = useConfirmDialog()
     await w.find('[aria-label="Supprimer nas"]').trigger('click')
     expect(dialog.message.value).toContain('« nas » et 1 onduleur')
