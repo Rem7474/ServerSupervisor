@@ -2,6 +2,7 @@ package database_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -145,6 +146,47 @@ func TestListUptimeDownPeriods(t *testing.T) {
 	}
 	if none, err := db.ListUptimeDownPeriods(ctx, nil, base, 10); err != nil || len(none) != 0 {
 		t.Fatalf("no probe ids must return no periods, got %+v (%v)", none, err)
+	}
+}
+
+func TestUptimeBoardQueries(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+	down := newSLAProbe(t, db, "down", 99.9).ID
+	up := newSLAProbe(t, db, "up", 99.9).ID
+	never := newSLAProbe(t, db, "never-worked", 99.9).ID
+	since := time.Now().UTC().Add(-3 * time.Hour).Truncate(time.Second)
+
+	recordCheck(t, db, down, since.Add(-time.Second), false) // before the window
+	recordCheck(t, db, down, since, true)
+	recordCheck(t, db, down, since.Add(10*time.Minute), false)
+	recordCheck(t, db, down, since.Add(30*time.Minute), false)
+	recordCheck(t, db, up, since.Add(29*time.Minute), false)
+	recordCheck(t, db, up, since.Add(65*time.Minute), true)
+	recordCheck(t, db, never, since.Add(time.Minute), false)
+
+	slots, err := db.GetUptimeSlotCounts(ctx, []string{down, up}, since, 30*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]map[int][2]int{down: {}, up: {}}
+	for _, s := range slots {
+		got[s.ProbeID][s.Slot] = [2]int{s.UpChecks, s.TotalChecks}
+		if (s.AvgLatencyMs != nil) != (s.UpChecks > 0) {
+			t.Errorf("latency must cover successful checks only, got %+v", s)
+		}
+	}
+	want := map[string]map[int][2]int{down: {0: {1, 2}, 1: {0, 1}}, up: {0: {0, 1}, 2: {1, 1}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("slots = %v, want %v", got, want)
+	}
+
+	downSince, err := db.GetUptimeDownSince(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(downSince) != 1 || !downSince[down].Equal(since.Add(10*time.Minute)) {
+		t.Fatalf("only the probe that worked once has a known start, got %v", downSince)
 	}
 }
 

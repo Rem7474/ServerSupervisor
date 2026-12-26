@@ -83,6 +83,7 @@ var readsWithoutHostData = map[string]string{
 	"/uptime/probes/:id/history":         "what is watched from outside: addresses and certificates, not hosts",
 	"/uptime/probes/:id/history/buckets": "what is watched from outside: addresses and certificates, not hosts",
 	"/uptime/probes/:id/stats":           "what is watched from outside: addresses and certificates, not hosts",
+	"/uptime/board":                      "what is watched from outside: addresses and certificates, not hosts",
 	"/uptime/sla":                        "what is watched from outside: addresses and certificates, not hosts",
 	"/network/policy":                    "the network policy: zones and rules of the whole network",
 	"/network/policy/seed":               "the network policy: zones and rules of the whole network",

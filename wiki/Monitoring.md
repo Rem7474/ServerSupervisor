@@ -100,7 +100,24 @@ qui ont réellement des données, et la sonde indique `data_since`. Sur une inst
 l'historique disponible commence à la plus ancienne donnée brute encore présente (30 jours au
 plus) : la fenêtre de 90 jours affiche alors par exemple « 30 j sur 90 ».
 
-## 7. Page de statut publique
+## 7. Tableau de surveillance
+
+`/monitoring/board` (bouton **Tout afficher** de `/monitoring`) affiche toutes les sondes et tous
+les certificats, sans rien à configurer. La page demande d'être connecté et n'a pas de menu : la
+grille prend autant de colonnes que l'écran en contient.
+
+- Les éléments en panne viennent d'abord, puis ceux à surveiller (certificat qui expire dans
+  30 jours ou moins, ou illisible), puis les autres par nom.
+- Chaque carte montre l'état, la cible, la latence, la disponibilité sur 24 h, 30 j et 90 j, et
+  l'erreur en cours avec la date de début de la panne. Elle ouvre la page de détail.
+- La barre couvre 24 heures (tranches de 30 minutes) ou 90 jours. L'affichage compact ne garde
+  que le nom, la latence et la barre. Ces choix et la recherche sont dans l'adresse de la page.
+- Les pannes des 7 derniers jours (60 au plus) sont listées sous la grille.
+
+La page se rafraîchit toutes les 30 s. Les sondes viennent de `GET /api/v1/uptime/board`, dont la
+réponse est partagée 15 s entre les lecteurs, les certificats de `GET /api/v1/ssl/certificates`.
+
+## 8. Page de statut publique
 
 Une page de statut en lecture seule, accessible sans authentification sur `/status`, présente
 l'état des services choisis par un administrateur. Elle est **désactivée par défaut** : tant
