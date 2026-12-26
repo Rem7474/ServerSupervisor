@@ -43,6 +43,11 @@ const upsConnectionCols = `c.id, c.name, c.host, c.port, c.username, c.password 
 	c.last_error_reason, c.last_error, c.last_error_at, c.last_success_at, c.created_at, c.updated_at,
 	(SELECT COUNT(*) FROM ups_devices d WHERE d.connection_id = c.id)`
 
+const (
+	listUPSConnectionsQuery = `SELECT ` + upsConnectionCols + ` FROM ups_connections c ORDER BY c.name, c.id`
+	getUPSConnectionQuery   = `SELECT ` + upsConnectionCols + `, c.password FROM ups_connections c WHERE c.id = $1`
+)
+
 func upsConnectionDest(c *models.UPSConnection) []any {
 	return []any{&c.ID, &c.Name, &c.Host, &c.Port, &c.Username, &c.HasPassword, &c.Enabled, &c.PollIntervalSec,
 		&c.LastErrorReason, &c.LastError, &c.LastErrorAt, &c.LastSuccessAt, &c.CreatedAt, &c.UpdatedAt, &c.UPSCount}
@@ -90,7 +95,7 @@ func (db *DB) DeleteUPSConnection(ctx context.Context, id string) error {
 
 // ListUPSConnections returns every connection, without passwords.
 func (db *DB) ListUPSConnections(ctx context.Context) ([]models.UPSConnection, error) {
-	rows, err := db.conn.QueryContext(ctx, `SELECT `+upsConnectionCols+` FROM ups_connections c ORDER BY c.name, c.id`)
+	rows, err := db.conn.QueryContext(ctx, listUPSConnectionsQuery)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +114,7 @@ func (db *DB) ListUPSConnections(ctx context.Context) ([]models.UPSConnection, e
 // GetUPSConnection returns a connection with its password, nil when unknown.
 func (db *DB) GetUPSConnection(ctx context.Context, id string) (*UPSConnectionFull, error) {
 	var c UPSConnectionFull
-	err := db.conn.QueryRowContext(ctx, `SELECT `+upsConnectionCols+`, c.password FROM ups_connections c WHERE c.id = $1`, id).
+	err := db.conn.QueryRowContext(ctx, getUPSConnectionQuery, id).
 		Scan(append(upsConnectionDest(&c.UPSConnection), &c.Password)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -130,12 +135,20 @@ func (db *DB) SetUPSConnectionResult(ctx context.Context, id, reason, detail str
 	return err
 }
 
-const upsRecordQuery = `
+const upsRecordSelect = `
 	SELECT d.id, d.connection_id, c.name, c.enabled, d.name, d.description, d.comm_state, d.status, d.variables,
 		d.on_battery_since, d.low_battery_since, d.replace_battery_since, d.comm_lost_since, d.last_ok_at,
 		COALESCE((SELECT json_agg(json_build_object('id', h.id, 'name', h.name, 'status', h.status) ORDER BY h.name, h.id)
 			FROM ups_hosts l JOIN hosts h ON h.id = l.host_id WHERE l.ups_id = d.id), '[]')
 	FROM ups_devices d JOIN ups_connections c ON c.id = d.connection_id`
+
+const (
+	upsRecordOrder           = ` ORDER BY c.name, d.name, d.id`
+	listUPSQuery             = upsRecordSelect + upsRecordOrder
+	listUPSByConnectionQuery = upsRecordSelect + ` WHERE d.connection_id = $1` + upsRecordOrder
+	listUPSByHostQuery       = upsRecordSelect + ` WHERE d.id IN (SELECT ups_id FROM ups_hosts WHERE host_id = $1)` + upsRecordOrder
+	getUPSQuery              = upsRecordSelect + ` WHERE d.id = $1`
+)
 
 func scanUPSRecord(row interface{ Scan(...any) error }) (UPSRecord, error) {
 	var (
@@ -153,8 +166,9 @@ func scanUPSRecord(row interface{ Scan(...any) error }) (UPSRecord, error) {
 	return u, json.Unmarshal(hosts, &u.Hosts)
 }
 
-func (db *DB) queryUPS(ctx context.Context, where string, args ...any) ([]UPSRecord, error) {
-	rows, err := db.conn.QueryContext(ctx, upsRecordQuery+` `+where+` ORDER BY c.name, d.name, d.id`, args...)
+// queryUPS runs one of the constants above.
+func (db *DB) queryUPS(ctx context.Context, query string, args ...any) ([]UPSRecord, error) {
+	rows, err := db.conn.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -171,21 +185,21 @@ func (db *DB) queryUPS(ctx context.Context, where string, args ...any) ([]UPSRec
 }
 
 // ListUPS returns every UPS.
-func (db *DB) ListUPS(ctx context.Context) ([]UPSRecord, error) { return db.queryUPS(ctx, ``) }
+func (db *DB) ListUPS(ctx context.Context) ([]UPSRecord, error) { return db.queryUPS(ctx, listUPSQuery) }
 
 // ListUPSByConnection returns the UPS of one upsd server.
 func (db *DB) ListUPSByConnection(ctx context.Context, connectionID string) ([]UPSRecord, error) {
-	return db.queryUPS(ctx, `WHERE d.connection_id = $1`, connectionID)
+	return db.queryUPS(ctx, listUPSByConnectionQuery, connectionID)
 }
 
 // ListUPSByHost returns the UPS that feed a host.
 func (db *DB) ListUPSByHost(ctx context.Context, hostID string) ([]UPSRecord, error) {
-	return db.queryUPS(ctx, `WHERE d.id IN (SELECT ups_id FROM ups_hosts WHERE host_id = $1)`, hostID)
+	return db.queryUPS(ctx, listUPSByHostQuery, hostID)
 }
 
 // GetUPS returns a UPS, nil when unknown.
 func (db *DB) GetUPS(ctx context.Context, id string) (*UPSRecord, error) {
-	list, err := db.queryUPS(ctx, `WHERE d.id = $1`, id)
+	list, err := db.queryUPS(ctx, getUPSQuery, id)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
