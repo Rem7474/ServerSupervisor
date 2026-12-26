@@ -5,6 +5,8 @@
         role="tablist"
         class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
         :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
+        @touchmove.passive="stripMoved = true"
+        @wheel.passive="stripMoved = true"
       >
         <li
           v-for="(t, idx) in tabs"
@@ -53,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { onMounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
 
 export interface EntityTabBadge {
   value: number | string
@@ -149,6 +151,24 @@ watch(() => props.modelValue, (key) => {
   visited.value.add(key)
   tabButtonRefs.get(key)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
 }, { immediate: true })
+
+// The strip may open on a tab beyond its edge (?tab= in the address). Only the
+// strip scrolls: scrollIntoView would also move a page whose shell is lower down.
+const stripMoved = ref(false)
+function revealActive(): void {
+  if (stripMoved.value) return
+  const button = tabButtonRefs.get(props.modelValue)
+  const strip = button?.closest('ul')
+  if (!button || !strip) return
+  const tab = button.getBoundingClientRect()
+  const view = strip.getBoundingClientRect()
+  if (tab.right > view.right) strip.scrollLeft += tab.right - view.right
+}
+
+// Badges and optional tabs come with the data and push the active tab away, so
+// it is followed until the reader moves the strip.
+onMounted(revealActive)
+watch(() => props.tabs, revealActive, { flush: 'post' })
 </script>
 
 <style scoped>

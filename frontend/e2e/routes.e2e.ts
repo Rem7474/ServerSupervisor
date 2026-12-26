@@ -2,7 +2,7 @@ import { describe, expect, inject, it } from 'vitest'
 import { withPage } from './helpers'
 import { ROLES, type Role } from './setup'
 
-const { hosts, nodes, guests, probes, certificates, targets } = inject('entities')
+const { hosts, nodes, guests, probes, certificates, targets, ups } = inject('entities')
 
 const EVERYONE = [
   '/', '/docker', '/network', '/security/policy', '/logs', '/security', '/security/exposure', '/security/firewall',
@@ -10,7 +10,7 @@ const EVERYONE = [
   '/claude-access', '/status', '/oauth/consent',
   `/hosts/${hosts[0]!.id}`, `/proxmox/nodes/${nodes[0]!.id}`, `/proxmox/guests/${guests[0]!.id}`,
   `/monitoring/probes/${probes[0]!.id}`, `/monitoring/ssl/${certificates[0]!.id}`, '/monitoring/host/unknown',
-  `/inventory/${targets[0]!.id}`,
+  `/inventory/${targets[0]!.id}`, '/ups', `/ups/${ups[0]!.id}`,
 ]
 const OPERATORS = ['/audit']
 const ADMINS = ['/hosts/new', '/traffic', '/security/threats', '/users', '/settings', '/git-webhooks', '/git-webhooks/unknown', '/release-trackers/unknown', '/runbooks']

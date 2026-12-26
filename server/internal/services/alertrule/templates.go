@@ -9,14 +9,14 @@ import (
 	"github.com/serversupervisor/server/internal/models"
 )
 
-// isTemplatableMetric rejects Docker/Proxmox/synthetic metrics: Docker scope
+// isTemplatableMetric rejects Docker/Proxmox/synthetic/UPS metrics: Docker scope
 // requires a host_id per rule, Proxmox scope is cluster-level already (no
 // per-host axis), and the two synthetic metrics (uptime_down_count,
 // ssl_min_days_remaining) evaluate globally, once per rule, not per host
-// (see internal/alerts/engine.go's isSyntheticMetric) — none of the three
-// fit "apply the same recipe to N hosts."
+// (see internal/alerts/engine.go's isSyntheticMetric); a UPS is not a host — none
+// of them fit "apply the same recipe to N hosts."
 func isTemplatableMetric(metric string) bool {
-	if models.IsDockerMetric(metric) || models.IsProxmoxMetric(metric) {
+	if models.IsDockerMetric(metric) || models.IsProxmoxMetric(metric) || models.IsUPSMetric(metric) {
 		return false
 	}
 	return metric != "uptime_down_count" && metric != "ssl_min_days_remaining"
@@ -27,7 +27,7 @@ func validateTemplateRequest(req *models.AlertRuleTemplateRequest) error {
 		return err
 	}
 	if !isTemplatableMetric(req.Metric) {
-		return apperr.Validation("Docker, Proxmox and synthetic metrics cannot be used in a template").I18n(apperr.CodeAlertTemplateMetricNotHostScoped, nil)
+		return apperr.Validation("Docker, Proxmox, synthetic and UPS metrics cannot be used in a template").I18n(apperr.CodeAlertTemplateMetricNotHostScoped, nil)
 	}
 	if err := validateBaselineWindow(req.Metric, req.BaselineWindowSeconds); err != nil {
 		return err

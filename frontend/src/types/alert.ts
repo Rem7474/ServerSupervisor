@@ -2,7 +2,7 @@
 // AlertRulePayload is a relaxed (all-optional) create/update body that the rule
 // form builds incrementally — the generated AlertRuleCreate requires every field,
 // so it isn't a drop-in replacement and stays defined here.
-import type { AlertSourceType, ProxmoxMetricScope, AlertActions, AlertMetricCapability, AlertProxmoxScope } from './generated'
+import type { AlertSourceType, ProxmoxMetricScope, AlertActions, AlertMetricCapability, AlertProxmoxScope, AlertScopeOption, UPSMetricScope } from './generated'
 
 export type {
   AlertRule,
@@ -16,6 +16,8 @@ export type {
   AlertProxmoxScope,
   AlertSplitCapabilities,
   AlertDockerCapabilities,
+  AlertUPSCapabilities,
+  UPSMetricScope,
   AlertDockerHostScope,
   AlertHostCapabilities,
 } from './generated'
@@ -36,6 +38,8 @@ export interface AlertRuleCapabilities {
   synthetic_metrics: AlertMetricCapability[]
   docker_metrics: AlertMetricCapability[]
   proxmox_scope: AlertProxmoxScope
+  /** The UPS a rule can name. */
+  ups: AlertScopeOption[]
 }
 
 export interface AlertRulePayload {
@@ -48,6 +52,7 @@ export interface AlertRulePayload {
   host_group_id?: string | null
   target_tags?: string[]
   proxmox_scope?: ProxmoxMetricScope
+  ups_scope?: UPSMetricScope
   metric?: string
   operator?: string
   threshold_warn?: number

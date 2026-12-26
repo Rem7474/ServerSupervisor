@@ -15,6 +15,7 @@ type EngineFuncs struct {
 	MetricValue        func(ctx context.Context, host models.Host, rule models.AlertRule) (float64, bool)
 	MatchRule          func(rule models.AlertRule, host models.Host, value float64) bool
 	BuildDockerTargets func(ctx context.Context, rule models.AlertRule) []models.Host
+	UPSTargets         func(ctx context.Context, rule models.AlertRule) ([]models.Host, error)
 	FetchProxmoxLogs   func(ctx context.Context, rule models.AlertRule) ([]string, time.Time)
 	// LogDetectionRules lists the enabled log detection rules offered as alert
 	// metrics; nil when centralized logs are disabled.
@@ -31,6 +32,7 @@ type TestRunInput struct {
 	TargetTags         []string                   `json:"target_tags"`
 	ProxmoxScope       *models.ProxmoxMetricScope `json:"proxmox_scope"`
 	DockerScope        *models.DockerMetricScope  `json:"docker_scope"`
+	UPSScope           *models.UPSMetricScope     `json:"ups_scope"`
 	Metric             string                     `json:"metric" binding:"required"`
 	Operator           string                     `json:"operator" binding:"required"`
 	ThresholdWarn      float64                    `json:"threshold_warn" binding:"required"`
@@ -59,6 +61,7 @@ func (in TestRunInput) toRule() models.AlertRule {
 		TargetTags:         in.TargetTags,
 		ProxmoxScope:       in.ProxmoxScope,
 		DockerScope:        in.DockerScope,
+		UPSScope:           in.UPSScope,
 		Metric:             in.Metric,
 		Operator:           in.Operator,
 		ThresholdWarn:      &in.ThresholdWarn,
@@ -92,10 +95,10 @@ func (s *Service) TestRun(ctx context.Context, in TestRunInput) ([]TestRunResult
 		return nil, false, err
 	}
 
-	// Staleness only applies to the auth-failures metric; everything else is
-	// evaluated against the latest value regardless of duration.
+	// The duration only counts for the auth-failures metric and the UPS
+	// conditions; everything else is evaluated against the latest value.
 	ruleNoStaleness := rule
-	if rule.Metric != "proxmox_auth_failures_recent" {
+	if rule.Metric != "proxmox_auth_failures_recent" && !models.IsUPSMetric(rule.Metric) {
 		ruleNoStaleness.DurationSeconds = 0
 	}
 
@@ -123,6 +126,14 @@ func (s *Service) TestRun(ctx context.Context, in TestRunInput) ([]TestRunResult
 		eval(models.Host{ID: targetID, Name: targetLabel, Status: "online", LastSeen: time.Now()})
 	case models.AlertSourceDocker:
 		for _, target := range s.engine.BuildDockerTargets(ctx, rule) {
+			eval(target)
+		}
+	case models.AlertSourceUPS:
+		targets, err := s.engine.UPSTargets(ctx, rule)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, target := range targets {
 			eval(target)
 		}
 	case models.AlertSourceSynthetic:

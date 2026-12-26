@@ -57,6 +57,7 @@ func main() {
 		{"uptime_ssl", seedUptimeSSL},
 		{"proxmox", seedProxmox},
 		{"topology", seedTopology},
+		{"ups", seedUPS},
 	}
 
 	for _, s := range steps {

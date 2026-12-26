@@ -404,7 +404,11 @@
     "docker_container_state": "Container state",
     "docker_compose_degraded_services": "Degraded Compose services",
     "uptime_down_count": "Down uptime probes",
-    "ssl_min_days_remaining": "SSL cert — days remaining"
+    "ssl_min_days_remaining": "SSL cert — days remaining",
+    "ups_on_battery": "UPS on battery",
+    "ups_low_battery": "Low battery",
+    "ups_replace_battery": "Battery to replace",
+    "ups_comm_lost": "Contact lost"
   },
   "templatesLoadError": "Could not load rule templates",
   "templateCreateError": "Could not create the template",
@@ -447,5 +451,17 @@
   "targetRestrictedGroupHint": "Host group details are visible to administrators only",
   "targetRestrictedGroupLabel": "hidden group",
   "targetUnknownGroupLabel": "unknown host group",
-  "targetTagsLabel": "tags {tags}"
+  "targetTagsLabel": "tags {tags}",
+  "sourceTypeUPSLabel": "UPS",
+  "sourceUPSLabel": "UPS",
+  "sourceNoUPSHint": "No UPS known: add a NUT connection on the UPS page first.",
+  "upsAllLabel": "Every UPS",
+  "upsOneLabel": "One UPS",
+  "upsUnknownLabel": "Deleted UPS",
+  "upsConditionActive": "Active",
+  "upsConditionOver": "Inactive",
+  "conditionsUPSSeverityLabel": "Alert severity",
+  "conditionsUPSDurationHint": "How long the condition must hold. 0 = alert as soon as it is seen.",
+  "conditionsUPSUnknownHint": "If the UPS goes out of contact, an open alert stays open: nothing says that the condition ended. Create a “Contact lost” rule as well.",
+  "presetUPSOnBatteryLabel": "Power cut"
 }

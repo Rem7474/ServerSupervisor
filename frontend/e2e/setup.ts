@@ -12,7 +12,7 @@ declare module 'vitest' {
     /** `limited` is an operator who only holds the first host of `entities`. */
     sessions: Record<Role | 'limited', StorageState>
     account: { username: string; password: string }
-    entities: Record<'hosts' | 'nodes' | 'guests' | 'probes' | 'certificates' | 'targets', Named[]>
+    entities: Record<'hosts' | 'nodes' | 'guests' | 'probes' | 'certificates' | 'targets' | 'ups', Named[]>
   }
 }
 
@@ -85,6 +85,7 @@ export default async function setup({ provide }: TestProject): Promise<void> {
       probes: await list('/uptime/probes'),
       certificates: await list('/ssl/certificates'),
       targets: await list('/inventory/targets'),
+      ups: await list('/ups'),
     })
   } finally {
     await browser.close()

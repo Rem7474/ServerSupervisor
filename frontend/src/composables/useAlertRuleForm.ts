@@ -1,5 +1,5 @@
 import { ref, Ref } from 'vue'
-import { getAlertMetricMeta } from '../utils/alertMetrics'
+import { getAlertMetricMeta, isUPSMetric } from '../utils/alertMetrics'
 
 function isProxmoxMetric(metric: string): boolean {
   return getAlertMetricMeta(metric).category === 'proxmox'
@@ -24,6 +24,11 @@ function isProxmoxDiskMetric(metric: string): boolean {
 function isProxmoxCountMetric(metric: string): boolean {
   const meta = getAlertMetricMeta(metric)
   return meta.category === 'proxmox' && meta.unit === '' && metric !== 'proxmox_auth_failures_recent'
+}
+
+/** Why the thresholds of a UPS rule are 1 or 2: the metric is 0 or 1, so 1 fires and 2 never does. */
+export function upsThresholds(severity: 'warn' | 'crit'): Pick<AlertRuleFormData, 'threshold_warn' | 'threshold_crit'> {
+  return { threshold_warn: 1, threshold_crit: severity === 'crit' ? 1 : 2 }
 }
 
 interface CommandTrigger {
@@ -70,16 +75,20 @@ export interface DockerScope {
  */
 export type AgentTargetType = 'host' | 'all' | 'group' | 'tag'
 
+export type AlertRuleSource = 'agent' | 'proxmox' | 'synthetic' | 'docker' | 'ups'
+
 export interface AlertRuleFormData {
   name: string
   enabled: boolean
-  source_type: 'agent' | 'proxmox' | 'synthetic' | 'docker'
+  source_type: AlertRuleSource
   target_type: AgentTargetType
   host_id: string | null
   host_group_id: string | null
   target_tags: string[]
   proxmox_scope: ProxmoxScope
   docker_scope: DockerScope
+  // An empty ups_id watches every UPS.
+  ups_scope: { ups_id: string }
   metric: string
   operator: string
   threshold_warn: number
@@ -97,7 +106,7 @@ export interface AlertRuleFormData {
 export interface AlertRuleInput {
   name?: string
   enabled?: boolean
-  source_type?: 'agent' | 'proxmox' | 'synthetic' | 'docker'
+  source_type?: AlertRuleSource
   target_type?: string
   host_id?: string | null
   host_group_id?: string | null
@@ -105,6 +114,7 @@ export interface AlertRuleInput {
   metric?: string
   proxmox_scope?: Partial<ProxmoxScope>
   docker_scope?: Partial<DockerScope>
+  ups_scope?: { ups_id?: string }
   operator?: string
   threshold_warn?: number
   threshold_crit?: number
@@ -122,13 +132,14 @@ export interface AlertRuleInput {
   }
 }
 
-interface AlertRulePayload extends Omit<AlertRuleFormData, 'proxmox_scope' | 'docker_scope' | 'threshold_clear_warn' | 'threshold_clear_crit' | 'target_type' | 'host_group_id' | 'target_tags'> {
+interface AlertRulePayload extends Omit<AlertRuleFormData, 'proxmox_scope' | 'docker_scope' | 'ups_scope' | 'threshold_clear_warn' | 'threshold_clear_crit' | 'target_type' | 'host_group_id' | 'target_tags'> {
   // Only sent for agent rules; Docker/Proxmox/synthetic rules carry their own scope.
   target_type?: AgentTargetType
   host_group_id?: string | null
   target_tags?: string[]
   proxmox_scope: ProxmoxScope | null
   docker_scope: DockerScope | null
+  ups_scope: { ups_id: string } | null
   threshold_clear_warn: number | null
   threshold_clear_crit: number | null
 }
@@ -199,6 +210,7 @@ export function useAlertRuleForm(): AlertRuleFormApi {
       warn_states: [],
       crit_states: [],
     },
+    ups_scope: { ups_id: '' },
     operator: '>',
     threshold_warn: 70,
     threshold_crit: 85,
@@ -217,8 +229,11 @@ export function useAlertRuleForm(): AlertRuleFormApi {
   })
 
   const form: Ref<AlertRuleFormData> = ref(defaultForm())
+  // The thresholds of a UPS rule mean nothing on another metric.
+  let hasUPSThresholds = false
 
   function hydrateFormFromRule(rule: AlertRuleInput | null): void {
+    hasUPSThresholds = isUPSMetric(rule?.metric ?? '')
     if (!rule) {
       form.value = defaultForm()
       channelSmtp.value = false
@@ -240,7 +255,7 @@ export function useAlertRuleForm(): AlertRuleFormApi {
       enabled: rule.enabled ?? true,
       source_type:
         rule.source_type ||
-        (isDockerMetric(metric) ? 'docker' : isProxmoxMetric(metric) ? 'proxmox' : isSyntheticMetric(metric) ? 'synthetic' : 'agent'),
+        (isUPSMetric(metric) ? 'ups' : isDockerMetric(metric) ? 'docker' : isProxmoxMetric(metric) ? 'proxmox' : isSyntheticMetric(metric) ? 'synthetic' : 'agent'),
       target_type: resolveTargetType(rule),
       host_id: rule.host_id ?? null,
       host_group_id: rule.host_group_id ?? null,
@@ -272,6 +287,7 @@ export function useAlertRuleForm(): AlertRuleFormApi {
         warn_states: dscope.warn_states || [],
         crit_states: dscope.crit_states || [],
       },
+      ups_scope: { ups_id: rule.ups_scope?.ups_id || '' },
       operator: rule.operator ?? '>',
       threshold_warn: rule.threshold_warn ?? 70,
       threshold_crit: rule.threshold_crit ?? 85,
@@ -303,6 +319,28 @@ export function useAlertRuleForm(): AlertRuleFormApi {
   }
 
   function onMetricChange(): void {
+    if (isUPSMetric(form.value.metric)) {
+      form.value.source_type = 'ups'
+      form.value.host_id = null
+      form.value.operator = '>='
+      form.value.threshold_clear_warn = undefined
+      form.value.threshold_clear_crit = undefined
+      form.value.baseline_window_seconds = undefined
+      if (!hasUPSThresholds) {
+        Object.assign(form.value, upsThresholds('crit'), { duration: 0 })
+        // The silence covers the whole rule: it would hide a second power cut, or a second UPS.
+        form.value.actions.cooldown = 0
+      }
+      hasUPSThresholds = true
+      return
+    }
+    if (hasUPSThresholds) {
+      hasUPSThresholds = false
+      const { operator, threshold_warn, threshold_crit, duration } = defaultForm()
+      Object.assign(form.value, { operator, threshold_warn, threshold_crit, duration })
+      form.value.actions.cooldown = defaultForm().actions.cooldown
+    }
+
     if (form.value.metric === 'heartbeat_timeout') {
       form.value.source_type = 'agent'
       form.value.operator = '>'
@@ -418,7 +456,8 @@ export function useAlertRuleForm(): AlertRuleFormApi {
       channels,
     }
 
-    if (!commandTriggerEnabled.value) {
+    // A UPS is not a host: there is nowhere to run a command.
+    if (!commandTriggerEnabled.value || form.value.source_type === 'ups') {
       delete actions.command_trigger
     }
 
@@ -444,6 +483,7 @@ export function useAlertRuleForm(): AlertRuleFormApi {
       source_type: form.value.source_type,
       proxmox_scope: isProxmoxMetric(form.value.metric) ? { ...form.value.proxmox_scope } : null,
       docker_scope: isDockerMetric(form.value.metric) ? { ...form.value.docker_scope } : null,
+      ups_scope: isUPSMetric(form.value.metric) ? { ...form.value.ups_scope } : null,
       actions,
     }
   }

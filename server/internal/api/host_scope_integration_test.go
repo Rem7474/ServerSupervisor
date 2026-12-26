@@ -61,6 +61,8 @@ var readsWithoutHostData = map[string]string{
 	"/proxmox/backup-runs":               "the Proxmox cluster, not a supervised host",
 	"/proxmox/summary":                   "the Proxmox cluster, not a supervised host",
 	"/proxmox/tasks":                     "the Proxmox cluster, not a supervised host",
+	"/ups/:id/events":                    "the UPS itself: power cuts and battery, not a supervised host",
+	"/ups/:id/history":                   "the UPS itself: power cuts and battery, not a supervised host",
 	"/push/vapid-public-key":             "the same for everyone",
 	"/openapi.json":                      "the same for everyone",
 	"/alert-rule-templates":              "the same for everyone",
@@ -91,7 +93,7 @@ var readsWithoutHostData = map[string]string{
 	"/npm/proxy-hosts":                   "the reverse proxy: published domains and their target",
 }
 
-type hostObjects struct{ task, command, tracker, webhook, backupRun, link, guest, node string }
+type hostObjects struct{ task, command, tracker, webhook, backupRun, link, guest, node, ups string }
 
 func seedHostData(t *testing.T, db *database.DB, i int, host, connID string) hostObjects {
 	t.Helper()
@@ -183,6 +185,11 @@ func seedHostData(t *testing.T, db *database.DB, i int, host, connID string) hos
 			must(db.SetProxmoxNodeSensorSource(ctx, n.ID, host))
 		}
 	}
+	upsConn, err := db.CreateUPSConnection(ctx, models.UPSConnectionRequest{Name: fmt.Sprintf("nut%d", i), Host: "192.0.2.20", Port: 3492 + i, Enabled: true, PollIntervalSec: 10})
+	must(err)
+	o.ups, err = db.CreateUPS(ctx, upsConn, fmt.Sprintf("ups%d", i), "")
+	must(err)
+	must(db.SetUPSHosts(ctx, o.ups, []string{host}))
 	return o
 }
 
@@ -217,7 +224,7 @@ func TestHostScopeReads(t *testing.T) {
 	cfg.LogsEnabled, cfg.VictoriaLogsURL = true, fakeLogStore(t).URL
 	ctx := context.Background()
 	disp := dispatch.New(db)
-	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 	must := func(err error) {
 		t.Helper()
@@ -266,7 +273,7 @@ func TestHostScopeReads(t *testing.T) {
 		for prefix, id := range map[string]string{
 			"/hosts/:id": host, "/audit/logs/host/:host_id": host, "/scheduled-tasks/:id": o.task, "/commands/:id": o.command,
 			"/release-trackers/:id": o.tracker, "/webhooks/git/:id": o.webhook, "/backup/runs/:runId": o.backupRun,
-			"/proxmox/links/:id": o.link, "/proxmox/nodes/:id": o.node, "/inventory/targets/:id": host, "/proxmox/guests/:id": o.guest, "/ws/hosts/:id": host, "/ws/commands/stream/:command_id": o.command,
+			"/proxmox/links/:id": o.link, "/proxmox/nodes/:id": o.node, "/inventory/targets/:id": host, "/proxmox/guests/:id": o.guest, "/ups/:id": o.ups, "/ws/hosts/:id": host, "/ws/commands/stream/:command_id": o.command,
 		} {
 			if rest, ok := strings.CutPrefix(path, prefix); ok && (rest == "" || rest[0] == '/') {
 				path, own = prefix[:strings.Index(prefix, ":")]+id+rest, true
@@ -282,7 +289,7 @@ func TestHostScopeReads(t *testing.T) {
 		if path == "/inventory/search" {
 			segments = append(segments[:len(segments)-1], "search?name=package")
 		}
-		return "/api/v1" + strings.Join(segments, "/"), own && !strings.HasPrefix(path, "/proxmox/nodes/") && !strings.HasSuffix(path, "/link")
+		return "/api/v1" + strings.Join(segments, "/"), own && !strings.HasPrefix(path, "/proxmox/nodes/") && !strings.HasPrefix(path, "/ups/") && !strings.HasSuffix(path, "/link")
 	}
 
 	listed := map[string]bool{}

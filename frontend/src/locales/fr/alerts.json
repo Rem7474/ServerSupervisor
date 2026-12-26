@@ -404,7 +404,11 @@
     "docker_container_state": "État d'un container",
     "docker_compose_degraded_services": "Services Compose dégradés",
     "uptime_down_count": "Sondes uptime down",
-    "ssl_min_days_remaining": "Cert SSL — jours restants"
+    "ssl_min_days_remaining": "Cert SSL — jours restants",
+    "ups_on_battery": "Onduleur sur batterie",
+    "ups_low_battery": "Batterie faible",
+    "ups_replace_battery": "Batterie à remplacer",
+    "ups_comm_lost": "Communication perdue"
   },
   "templatesLoadError": "Impossible de charger les modèles de règles",
   "templateCreateError": "Impossible de créer le modèle",
@@ -447,5 +451,17 @@
   "targetRestrictedGroupHint": "Le détail des groupes d'hôtes est réservé aux administrateurs",
   "targetRestrictedGroupLabel": "groupe masqué",
   "targetUnknownGroupLabel": "groupe d'hôtes introuvable",
-  "targetTagsLabel": "tags {tags}"
+  "targetTagsLabel": "tags {tags}",
+  "sourceTypeUPSLabel": "Onduleurs",
+  "sourceUPSLabel": "Onduleur",
+  "sourceNoUPSHint": "Aucun onduleur connu : ajoutez d'abord une connexion NUT dans la page Onduleurs.",
+  "upsAllLabel": "Tous les onduleurs",
+  "upsOneLabel": "Un onduleur",
+  "upsUnknownLabel": "Onduleur supprimé",
+  "upsConditionActive": "Actif",
+  "upsConditionOver": "Inactif",
+  "conditionsUPSSeverityLabel": "Gravité de l'alerte",
+  "conditionsUPSDurationHint": "Durée pendant laquelle la condition doit rester vraie. 0 = alerte dès qu'elle est constatée.",
+  "conditionsUPSUnknownHint": "Si l'onduleur devient injoignable, une alerte ouverte le reste : rien ne dit que la condition a cessé. Créez aussi une règle « Communication perdue ».",
+  "presetUPSOnBatteryLabel": "Coupure de courant"
 }
