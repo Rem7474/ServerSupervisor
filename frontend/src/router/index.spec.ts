@@ -76,4 +76,8 @@ describe('router navigation guards', () => {
     await router.push('/audit?tab=audit-log')
     expect(router.currentRoute.value.path).toBe('/audit')
   })
+
+  it('keeps the sign-in page out of the app shell, which appears before the next page has loaded', () => {
+    expect(router.resolve('/login').meta.standalone).toBe(true)
+  })
 })

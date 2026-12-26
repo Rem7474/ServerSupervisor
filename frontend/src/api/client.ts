@@ -77,6 +77,14 @@ function isStateChangingMethod(method?: string): boolean {
   return m === 'POST' || m === 'PUT' || m === 'PATCH' || m === 'DELETE'
 }
 
+/**
+ * A sign-in endpoint answers 401 to refuse what was presented, not because a
+ * session ended: the form shows the reason, so the page must not reload.
+ */
+function isSignInRequest(url?: string): boolean {
+  return url === '/auth/login' || !!url?.startsWith('/auth/webauthn/login/')
+}
+
 let redirectingToLogin = false
 
 function hardRedirectToLogin(): void {
@@ -159,6 +167,7 @@ api.interceptors.response.use(
     }
     const status = error.response?.status ?? null
     if (status === 401) {
+      if (isSignInRequest(error.config?.url)) return Promise.reject(error)
       void useAuthStore().logout().then(hardRedirectToLogin)
     } else if (status === 403) {
       // A refused read says nothing about what the user just did: the screen that
