@@ -32,6 +32,8 @@ type Repository interface {
 	ProxmoxStorageExists(ctx context.Context, id string) (bool, error)
 	ProxmoxGuestExists(ctx context.Context, id string) (bool, error)
 	ProxmoxDiskExists(ctx context.Context, id string) (bool, error)
+	UPSExists(ctx context.Context, id string) (bool, error)
+	ListAlertUPS(ctx context.Context) ([]models.AlertScopeOption, error)
 	ResolveOpenAlertIncidentsByRule(ctx context.Context, ruleID int64) (int64, error)
 	ResolveAlertIncident(ctx context.Context, id int64) error
 	AcknowledgeAlertIncident(ctx context.Context, id int64, username string) error
@@ -126,6 +128,7 @@ func (s *Service) Create(ctx context.Context, req models.AlertRuleCreate) (*mode
 		TargetTags:            req.TargetTags,
 		ProxmoxScope:          req.ProxmoxScope,
 		DockerScope:           req.DockerScope,
+		UPSScope:              req.UPSScope,
 		Metric:                req.Metric,
 		Operator:              req.Operator,
 		ThresholdWarn:         &req.ThresholdWarn,
@@ -218,6 +221,9 @@ func (s *Service) Update(ctx context.Context, id int64, req models.AlertRuleUpda
 	}
 	if req.DockerScope != nil {
 		next.DockerScope = req.DockerScope
+	}
+	if req.UPSScope != nil {
+		next.UPSScope = req.UPSScope
 	}
 
 	if err := validateAlertRuleMetricOperator(next.Metric, next.Operator); err != nil {
@@ -321,6 +327,17 @@ func (s *Service) validateScope(ctx context.Context, rule *models.AlertRule) err
 		return s.validateProxmoxScope(ctx, rule.ProxmoxScope)
 	case models.AlertSourceDocker:
 		return s.validateDockerScope(ctx, rule.DockerScope)
+	case models.AlertSourceUPS:
+		if rule.UPSScope == nil {
+			return nil
+		}
+		ok, err := s.repo.UPSExists(ctx, rule.UPSScope.UPSID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return apperr.Validation("UPS not found for this rule").I18n(apperr.CodeAlertUPSNotFound, nil)
+		}
 	case models.AlertSourceAgent:
 		if rule.TargetType == models.AlertTargetGroup && rule.HostGroupID != nil {
 			g, err := s.getHostGroup(ctx, *rule.HostGroupID)
@@ -456,6 +473,8 @@ var validAlertMetrics = map[string]bool{
 	"bandwidth_vs_rolling_avg":   true,
 	"pve_firewall_findings_open": true, "pve_firewall_max_severity": true,
 	"exposure_max_severity": true, "exposure_new_listener": true,
+	models.MetricUPSOnBattery: true, models.MetricUPSLowBattery: true,
+	models.MetricUPSReplaceBattery: true, models.MetricUPSCommLost: true,
 	"uptime_down_count": true, "ssl_min_days_remaining": true,
 }
 

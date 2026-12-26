@@ -101,6 +101,13 @@ var Actions = []Action{
 	}},
 	// Also the LXC and VNC consoles, which are WebSockets.
 	{Name: "proxmox.guests", Role: models.RoleAdmin, Routes: []string{"POST /proxmox/guests/:id/action"}},
+	{Name: "ups.manage", Role: models.RoleAdmin, Routes: []string{
+		"GET /ups/connections", "POST /ups/connections", "POST /ups/connections/*", "PUT /ups/connections/:id",
+		"DELETE /ups/connections/:id", "PUT /ups/:id/hosts", "DELETE /ups/:id",
+	}},
+	{Name: "ups.command", Role: models.RoleAdmin, Routes: []string{
+		"GET /ups/:id/controls", "POST /ups/:id/commands", "PUT /ups/:id/variables",
+	}},
 	{Name: "weblogs.read", Role: models.RoleAdmin, Routes: []string{"GET /security/web-logs", "GET /security/web-logs/*"}},
 	{Name: "weblogs.ban", Role: models.RoleAdmin, Routes: []string{
 		"POST /security/web-logs/ip/:ip/decisions", "DELETE /security/web-logs/ip/:ip/decisions",

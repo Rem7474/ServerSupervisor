@@ -29,7 +29,7 @@ func TestAPIKeys_EndToEnd(t *testing.T) {
 	cfg.RateLimitRPS = 1000
 	cfg.RateLimitBurst = 1000
 	disp := dispatch.New(db)
-	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 
 	ctx := context.Background()

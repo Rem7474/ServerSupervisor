@@ -64,6 +64,12 @@ type WSNetworkSnapshot struct {
 	UpdatedAt  time.Time              `json:"updated_at"`
 }
 
+// WSUPSSnapshot is broadcast on the ups endpoint (type "ups").
+type WSUPSSnapshot struct {
+	Type string `json:"type"`
+	UPS  []UPS  `json:"ups"`
+}
+
 // WSAptSnapshot is broadcast on the apt endpoint (type "apt").
 type WSAptSnapshot struct {
 	Type         string                           `json:"type"`

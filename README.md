@@ -14,6 +14,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 |---|---|
 | [Proxmox](https://github.com/Rem7474/ServerSupervisor/wiki/Proxmox) | Connecter un cluster Proxmox VE (token API, permissions, actions en écriture) |
 | [NPM](https://github.com/Rem7474/ServerSupervisor/wiki/NPM) | Connecter Nginx Proxy Manager (sync, monitoring auto par proxy host) |
+| [UPS](https://github.com/Rem7474/ServerSupervisor/wiki/UPS) | Superviser les onduleurs avec NUT (configuration d'`upsd`, droits, alertes, commandes) |
 | [Inventory-and-Claude](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory-and-Claude) | Inventaire des versions, connecteur Claude (OAuth), Nginx Proxy Manager et CrowdSec |
 | [Git-Webhooks-and-Releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
 | [Runbooks-and-Scheduled-Tasks](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks) | Runbooks multi-étapes vs tâches planifiées par hôte |
@@ -146,6 +147,21 @@ connexions (admin) + liste des proxy hosts importés.
 
 Guide complet (authentification, cadence de sync réelle, sémantique des
 interrupteurs de monitoring, dépannage) : **[NPM](https://github.com/Rem7474/ServerSupervisor/wiki/NPM)**.
+
+### Onduleurs (NUT)
+
+Le serveur interroge directement un ou plusieurs serveurs `upsd` ([Network UPS
+Tools](https://networkupstools.org/)), sans passer par l'agent : détection des
+onduleurs déclarés, état (secteur, batterie, injoignable), charge, autonomie,
+tensions, courbes et historique des événements, liaison aux hôtes alimentés.
+Quatre conditions d'alerte : sur batterie, batterie faible, batterie à remplacer,
+communication perdue. Les administrateurs peuvent tester la batterie, régler le
+bip et modifier les variables inscriptibles, avec confirmation et audit ; les
+commandes qui coupent la sortie (`load.*`, `shutdown.*`) sont toujours refusées.
+L'extinction des machines reste gérée par `upsmon`. Vue `/ups`.
+
+Guide complet (`upsd.conf`, `upsd.users`, dépannage) :
+**[UPS](https://github.com/Rem7474/ServerSupervisor/wiki/UPS)**.
 
 ### Git Webhooks & Suivi de releases
 
@@ -996,6 +1012,7 @@ Permissions par hôte (voir [RBAC](#rbac)) :
 | `GET` | `/api/v1/alert-rules/capabilities/proxmox` | Métriques Proxmox disponibles | Admin |
 | `GET` | `/api/v1/alert-rules/capabilities/synthetic` | Métriques synthétiques (uptime/SSL) disponibles | Admin |
 | `GET` | `/api/v1/alert-rules/capabilities/docker` | Métriques Docker disponibles | Admin |
+| `GET` | `/api/v1/alert-rules/capabilities/ups` | Métriques et onduleurs disponibles | Admin |
 | `GET` | `/api/v1/alert-rule-templates` | Modèles de règles réutilisables | Authentifié |
 | `POST` | `/api/v1/alert-rule-templates` | Créer un modèle | Admin |
 | `PATCH` | `/api/v1/alert-rule-templates/:id` | Modifier un modèle | Admin |
@@ -1192,6 +1209,27 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 > Les consoles LXC et VNC sont des WebSockets, pas des routes REST — voir la section
 > [WebSocket](#websocket-streaming-temps-réel).
 
+#### Onduleurs (NUT)
+> Guide complet : [UPS](https://github.com/Rem7474/ServerSupervisor/wiki/UPS)
+
+| Méthode | Endpoint | Description | Rôle |
+|---|---|---|---|
+| `GET` | `/api/v1/ups` | Onduleurs et leur dernier état | Authentifié |
+| `GET` | `/api/v1/ups/:id` | Détail avec toutes les variables | Authentifié |
+| `GET` | `/api/v1/ups/:id/history` | Courbes (`?hours=`, 720 au plus) | Authentifié |
+| `GET` | `/api/v1/ups/:id/events` | Événements (`?before=`, `?limit=`) | Authentifié |
+| `GET` | `/api/v1/hosts/:id/ups` | Onduleurs qui alimentent un hôte | Authentifié |
+| `PUT` | `/api/v1/ups/:id/hosts` | Hôtes alimentés | Admin |
+| `DELETE` | `/api/v1/ups/:id` | Oublier un onduleur qu'`upsd` ne déclare plus | Admin |
+| `GET` | `/api/v1/ups/:id/controls` | Commandes et variables modifiables | Admin |
+| `POST` | `/api/v1/ups/:id/commands` | Test de batterie ou bip | Admin |
+| `PUT` | `/api/v1/ups/:id/variables` | Modifier une variable | Admin |
+| `GET/POST` | `/api/v1/ups/connections` | Lister (sans mot de passe) / créer une connexion | Admin |
+| `PUT/DELETE` | `/api/v1/ups/connections/:id` | Modifier / supprimer une connexion | Admin |
+| `POST` | `/api/v1/ups/connections/test` | Tester sans sauvegarder | Admin |
+| `POST` | `/api/v1/ups/connections/:id/test` | Tester une connexion existante | Admin |
+| `POST` | `/api/v1/ups/connections/:id/poll-now` | Lire immédiatement | Admin |
+
 #### Settings
 | Méthode | Endpoint | Description | Rôle |
 |---|---|---|---|
@@ -1206,6 +1244,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | Endpoint | Description |
 |---|---|
 | `/api/v1/ws/dashboard` | Flux dashboard global |
+| `/api/v1/ws/ups` | État des onduleurs |
 | `/api/v1/ws/hosts/:id` | Flux détail hôte (métriques, conteneurs, APT…) |
 | `/api/v1/ws/docker` | Flux conteneurs Docker |
 | `/api/v1/ws/network` | Flux réseau |

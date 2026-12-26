@@ -19,7 +19,7 @@
         {{ t('alerts.sourceDataLabel') }}
       </div>
       <div
-        class="btn-group w-100"
+        class="btn-group w-100 flex-wrap"
         role="group"
         :aria-label="t('common.sourceType')"
       >
@@ -54,6 +54,14 @@
           @click="emit('set-source-type', 'docker')"
         >
           🐳 {{ t('alerts.sourceTypeDockerLabel') }}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          :class="form.source_type === 'ups' ? 'btn-primary' : 'btn-outline-primary'"
+          @click="emit('set-source-type', 'ups')"
+        >
+          {{ t('alerts.sourceTypeUPSLabel') }}
         </button>
       </div>
     </div>
@@ -547,6 +555,43 @@
     </div>
 
     <div
+      v-if="form.source_type === 'ups'"
+      class="mt-3"
+    >
+      <label
+        for="alert-source-ups"
+        class="form-label"
+      >{{ t('alerts.sourceUPSLabel') }}</label>
+      <select
+        id="alert-source-ups"
+        class="form-select"
+        :value="form.ups_scope.ups_id"
+        @change="updateForm('ups_scope', { ups_id: ($event.target as HTMLSelectElement).value })"
+      >
+        <option value="">
+          {{ t('alerts.upsAllLabel') }}
+        </option>
+        <option
+          v-for="u in ups"
+          :key="u.id"
+          :value="u.id"
+        >
+          {{ u.label }}
+        </option>
+        <option
+          v-if="form.ups_scope.ups_id && !(ups ?? []).some((u) => u.id === form.ups_scope.ups_id)"
+          :value="form.ups_scope.ups_id"
+        >
+          {{ t('alerts.upsUnknownLabel') }}
+        </option>
+      </select>
+      <small
+        v-if="!ups?.length"
+        class="form-hint"
+      >{{ t('alerts.sourceNoUPSHint') }}</small>
+    </div>
+
+    <div
       v-if="form.metric === 'proxmox_storage_percent'"
       class="text-secondary small mt-2"
     >
@@ -570,7 +615,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { AgentTargetType, AlertRuleFormData, DockerScope } from '../../composables/useAlertRuleForm'
+import type { AgentTargetType, AlertRuleFormData, AlertRuleSource, DockerScope } from '../../composables/useAlertRuleForm'
 import { collectHostTags, hostHasTag } from '../../utils/tags'
 import { getAlertMetricMeta } from '../../utils/alertMetrics'
 import { getEntityStateLabel } from '../../utils/statusClasses'
@@ -602,12 +647,13 @@ const props = defineProps<{
   proxmoxGuests: AlertScopeOption[]
   proxmoxDisks: AlertScopeOption[]
   dockerHosts: AlertDockerHostScope[]
+  ups?: AlertScopeOption[]
   dockerCapabilitiesLoading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'select-metric', value: string): void
-  (e: 'set-source-type', value: 'agent' | 'proxmox' | 'synthetic' | 'docker'): void
+  (e: 'set-source-type', value: AlertRuleSource): void
   (e: 'update:form', value: AlertRuleFormData): void
 }>()
 

@@ -197,6 +197,19 @@ func (db *DB) enrichNotificationSource(ctx context.Context, item *models.Notific
 		return
 	}
 
+	if id, ok := strings.CutPrefix(item.HostID, models.UPSTargetPrefix); ok {
+		item.SourceType = "ups"
+		var name, conn string
+		if err := db.conn.QueryRowContext(ctx, `
+			SELECT d.name, c.name FROM ups_devices d JOIN ups_connections c ON c.id = d.connection_id
+			WHERE d.id::text = $1`, id).Scan(&name, &conn); err == nil {
+			item.HostName, item.SourceLabel = name, conn+" / "+name
+		} else {
+			item.HostName, item.SourceLabel = "Onduleur supprimé", "Onduleur supprimé"
+		}
+		return
+	}
+
 	item.SourceType = "agent"
 	item.SourceLabel = item.HostName
 

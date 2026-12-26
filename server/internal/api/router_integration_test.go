@@ -24,12 +24,12 @@ func TestSetupRouter_WiresProxmoxConsoleRoute(t *testing.T) {
 	bus := events.NewBus()
 	notifHub := ws.NewNotificationHub()
 
-	r, releaseTrackerH, proxmoxH, npmH, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
+	r, releaseTrackerH, proxmoxH, npmH, upsH, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
 	t.Cleanup(cleanup)
 
-	if r == nil || releaseTrackerH == nil || proxmoxH == nil || npmH == nil {
-		t.Fatalf("SetupRouter returned a nil handler: router=%v releaseTracker=%v proxmox=%v npm=%v",
-			r, releaseTrackerH, proxmoxH, npmH)
+	if r == nil || releaseTrackerH == nil || proxmoxH == nil || npmH == nil || upsH == nil {
+		t.Fatalf("SetupRouter returned a nil handler: router=%v releaseTracker=%v proxmox=%v npm=%v ups=%v",
+			r, releaseTrackerH, proxmoxH, npmH, upsH)
 	}
 
 	// A plain (non-upgrade) GET against the console route must reach the
@@ -60,7 +60,7 @@ func TestStaticFiles_HEADAndCacheHeaders(t *testing.T) {
 	bus := events.NewBus()
 	notifHub := ws.NewNotificationHub()
 
-	r, _, _, _, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
+	r, _, _, _, _, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
 	t.Cleanup(cleanup)
 
 	// 1. HEAD / should return 200 or 404 depending on index.html presence, but must NOT return "method not allowed"

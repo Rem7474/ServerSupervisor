@@ -31,6 +31,7 @@ const capabilities: AlertRuleCapabilities = {
   synthetic_metrics: [],
   docker_metrics: [],
   proxmox_scope: { modes: [], connections: [], nodes: [], storages: [], guests: [], disks: [] },
+  ups: [],
 }
 
 function mountModal(props: Record<string, unknown> = {}) {
@@ -258,5 +259,46 @@ describe('AlertRuleModal — agent rule target', () => {
     await nextTick()
     expect((wrapper.find('#alert-source-host-id').element as HTMLSelectElement).value).toBe('h1')
     expect(await submitPayload(wrapper)).toMatchObject({ target_type: 'host', host_id: 'h1' })
+  })
+})
+
+describe('AlertRuleModal — UPS source', () => {
+  const upsMetrics = ['ups_on_battery', 'ups_comm_lost'].map((key) => ({ ...metric(key, key), unit: '', supports_host_filter: false }))
+  const withUPS: AlertRuleCapabilities = { ...capabilities, metrics: [...agentMetrics, ...upsMetrics], ups: [{ id: 'u1', label: 'rack (salle)' }] }
+
+  beforeEach(() => setLocale('fr'))
+
+  function button(wrapper: ReturnType<typeof mountModal>, text: string) {
+    return wrapper.findAll('button').find((b) => b.text() === text)!
+  }
+
+  it('creates a warning on one UPS, without any threshold to type', async () => {
+    const wrapper = mountModal({ capabilities: withUPS })
+    await button(wrapper, 'Onduleurs').trigger('click')
+    await wrapper.find('#alert-source-name').setValue('Coupure')
+    await wrapper.find('#alert-source-ups').setValue('u1')
+    await button(wrapper, 'Suivant →').trigger('click')
+    expect(wrapper.find('#alert-cond-operator').exists()).toBe(false)
+    await button(wrapper, 'Avertissement').trigger('click')
+    await wrapper.find('#alert-cond-ups-duration').setValue('30')
+    await button(wrapper, 'Suivant →').trigger('click')
+    expect(wrapper.findComponent({ name: 'AlertRuleCommandTrigger' }).exists()).toBe(false)
+    await button(wrapper, 'Créer').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('submit')![0][0]).toMatchObject({
+      source_type: 'ups', metric: 'ups_on_battery', operator: '>=', threshold_warn: 1, threshold_crit: 2, duration: 30, ups_scope: { ups_id: 'u1' },
+    })
+  })
+
+  it('says that the UPS of an existing rule is gone instead of showing "every UPS"', async () => {
+    const wrapper = mountModal({ capabilities: withUPS, rule: { id: 1, name: 'x', source_type: 'ups', metric: 'ups_comm_lost', operator: '>=', threshold_warn: 1, threshold_crit: 1, ups_scope: { ups_id: 'gone' }, actions: { channels: [] } } })
+    await nextTick()
+    const select = wrapper.find<HTMLSelectElement>('#alert-source-ups').element
+    expect(select.selectedOptions[0].text.trim()).toBe('Onduleur supprimé')
+  })
+
+  it('offers the power cut preset only when a UPS is known', () => {
+    expect(mountModal().text()).not.toContain('Coupure de courant')
+    expect(mountModal({ capabilities: withUPS }).text()).toContain('Coupure de courant')
   })
 })
