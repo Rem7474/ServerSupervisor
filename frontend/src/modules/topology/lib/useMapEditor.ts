@@ -14,7 +14,7 @@ const isConflict = (error: unknown): boolean =>
  * version it was made from, so that the server can refuse to undo somebody
  * else's change.
  */
-export function useMapEditor(stored: Ref<NetworkTopologyConfig | undefined>, reload: () => Promise<{ data?: NetworkTopologyConfig }>) {
+export function useMapEditor(stored: Ref<NetworkTopologyConfig | undefined>, reload: () => Promise<{ data?: NetworkTopologyConfig; isError: boolean }>) {
   const { t } = useI18n()
   const saving = useSaveMapConfig()
   const base = shallowRef<NetworkTopologyConfig>()
@@ -50,8 +50,10 @@ export function useMapEditor(stored: Ref<NetworkTopologyConfig | undefined>, rel
     }
   }
   async function takeStored(): Promise<void> {
-    const { data } = await reload()
-    if (data) start(data)
+    // A failed read still gives the last version known: the draft is worth more.
+    const { data, isError } = await reload()
+    if (data && !isError) start(data)
+    else error.value = t('topology.takeStoredError')
   }
 
   const portSetting = (hostId: string, port: number): PortSetting => draft.value.ports[hostId]?.[port] ?? defaultPortSetting()

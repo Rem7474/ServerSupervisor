@@ -64,7 +64,8 @@ export function useTopology() {
     inventoryLoading: inventory.isPending,
     inventoryFailed: inventory.isError,
     configLoading: stored.isPending,
-    configFailed: stored.isError,
+    // Never read; a later failure leaves the last version on screen.
+    configFailed: stored.isLoadingError,
     storedConfig: stored.data,
     reload: () => { void Promise.all([snapshot.refetch(), stored.refetch(), inventory.refetch()]) },
     reloadConfig: stored.refetch,

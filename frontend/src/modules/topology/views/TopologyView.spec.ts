@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { setLocale } from '../../../i18n'
 import { signIn } from '../../../shared/auth/testing'
+import { useAuthStore } from '../../../stores/auth'
 import { useConfirmDialog } from '../../../composables/useConfirmDialog'
 import type { NetworkTopologyConfig, WSNetworkSnapshot } from '../../../types/generated'
 import { defaultPortSetting } from '../lib/config'
@@ -163,6 +164,23 @@ describe('configuration', () => {
     expect(label().element.value).toBe('Theirs')
     expect(w.find('[data-test="save-bar"]').exists()).toBe(false)
   })
+  it('keeps the draft when the current version cannot be read', async () => {
+    const { w } = await open('/network?tab=config')
+    await label().setValue('Mine')
+    api.saveConfig.mockRejectedValue(conflict)
+    await save()
+    api.getConfig.mockRejectedValue(new Error('x'))
+    const take = () => w.findAll('button').find((b) => b.text() === 'Charger la version actuelle')!
+    await take().trigger('click')
+    await flushPromises()
+    expect(label().element.value).toBe('Mine')
+    expect(w.find('[data-test="save-bar"]').text()).toContain("La version actuelle n'a pas pu être lue")
+    expect(w.text()).not.toContain('ni affichée ni modifiable')
+    api.getConfig.mockResolvedValue({ data: storedConfig({ root_label: 'Theirs', updated_at: 'later' }) })
+    await take().trigger('click')
+    await flushPromises()
+    expect(label().element.value).toBe('Theirs')
+  })
   it('sets one port through its dialog', async () => {
     const { w } = await open('/network?tab=config')
     await w.find('[data-test="config-host"]').setValue('web')
@@ -208,5 +226,19 @@ describe('configuration', () => {
     dialog.onCancel()
     await leaving
     expect(router.currentRoute.value.path).toBe('/network')
+  })
+  it('warns before the tab closes on unsaved changes, and only then', async () => {
+    await open('/network?tab=config')
+    const closing = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    expect(closing()).toBe(false)
+    await label().setValue('x')
+    expect(closing()).toBe(true)
+    // Signing out drops the draft: nothing can be saved any more.
+    useAuthStore().$patch({ access: null })
+    expect(closing()).toBe(false)
+    signIn('admin')
+    expect(closing()).toBe(true)
+    wrapper.unmount()
+    expect(closing()).toBe(false)
   })
 })

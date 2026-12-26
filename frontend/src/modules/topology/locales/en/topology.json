@@ -148,6 +148,7 @@
   "saved": "Configuration saved",
   "discard": "Discard",
   "takeStored": "Load the current version",
+  "takeStoredError": "The current version could not be read. Your changes are kept here.",
   "leaveTitle": "Leave without saving?",
   "leaveMessage": "The changes to the network configuration will be lost.",
   "leave": "Leave",

@@ -148,6 +148,7 @@
   "saved": "Configuration enregistrée",
   "discard": "Abandonner",
   "takeStored": "Charger la version actuelle",
+  "takeStoredError": "La version actuelle n'a pas pu être lue. Vos modifications sont conservées ici.",
   "leaveTitle": "Quitter sans enregistrer ?",
   "leaveMessage": "Les modifications de la configuration réseau seront perdues.",
   "leave": "Quitter",

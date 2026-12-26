@@ -107,6 +107,11 @@ describe('what an administrator wrote', () => {
     expect(only(machines)).toMatchObject({ routes: [], ports: [{ hidden: true }] })
     expect(domains).toMatchObject([{ machineId: 'host:web' }])
   })
+  it('applies a setting to every protocol of the port, not to the same number inside a container', () => {
+    const dns = [container('web', 'dns', [bind(53), bind(53, 53, '0.0.0.0', 'udp')]), container('web', 'other', [bind(0, 53)])]
+    const { machines } = build({ containers: dns, config: { ports: { web: { 53: setting({ name: 'DNS', enabled: false }) } } } })
+    expect(only(machines).ports.map((p) => [p.key, p.name, p.hidden])).toEqual([['53-tcp', 'DNS', true], ['53-udp', 'DNS', true], ['internal-53-tcp', '', false]])
+  })
   it('draws a manual service on a port the agent does not see', () => {
     const service = { ...newService('web'), name: 'NAS', domain: 'nas.test', internalPort: 5001 }
     const { machines, domains } = build({ config: { services: [service] } })

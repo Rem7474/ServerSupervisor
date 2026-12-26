@@ -209,8 +209,12 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
       // A setting left on a port that is gone says nothing, unless it draws a route.
       if (!linked && !machine.ports.some((p) => p.port === Number(number))) continue
       const port = portOf(machine, Number(number))
-      port.name ||= setting.name
-      port.hidden = !setting.enabled
+      // A setting is about a number: TCP and UDP alike, but not a port kept inside a container beside it.
+      for (const p of machine.ports) {
+        if (p.port !== port.port || (p.scope === 'internal') !== (port.scope === 'internal')) continue
+        p.name ||= setting.name
+        p.hidden = !setting.enabled
+      }
       if (linked && !port.hidden && !port.route) addRoute(machine, port, `port:${machine.id}:${number}`, setting, 'config')
     }
   }

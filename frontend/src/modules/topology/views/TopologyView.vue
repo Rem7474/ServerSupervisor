@@ -167,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
 import EntityTabShell, { type EntityTab } from '../../../components/EntityTabShell.vue'
@@ -223,6 +223,13 @@ onBeforeRouteLeave(async () => {
   if (!editor.dirty.value) return true
   return dialog.confirm({ title: t('topology.leaveTitle'), message: t('topology.leaveMessage'), okLabel: t('topology.leave') })
 })
+// Closing or reloading the tab does not go through the router. Once signed out,
+// nothing can be saved any more: no warning then.
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+  if (editor.dirty.value && editor.editable.value) event.preventDefault()
+}
+onMounted(() => { window.addEventListener('beforeunload', onBeforeUnload) })
+onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnload) })
 </script>
 
 <style scoped>
