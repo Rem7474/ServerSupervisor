@@ -30,9 +30,9 @@ const (
 	hiddenHost = "zz-hidden"
 )
 
-// aggregateReads answer with numbers computed over the visible hosts: the two
-// accounts must read different ones.
-var aggregateReads = []string{"/metrics/summary", "/apt/summary", "/exposure/summary", "/dashboard/attention", "/logs/hits"}
+// aggregateReads answer with numbers or flags computed over the visible hosts:
+// the two accounts must read different ones.
+var aggregateReads = []string{"/metrics/summary", "/apt/summary", "/exposure/summary", "/dashboard/attention", "/logs/hits", "/features"}
 
 // readsWithoutHostData are the reads open to a limited account that say nothing
 // about a supervised host, and why. TestHostScopeReads fails on a read that
@@ -240,6 +240,8 @@ func TestHostScopeReads(t *testing.T) {
 		shownHost:  seedHostData(t, db, 1, shownHost, connID),
 		hiddenHost: seedHostData(t, db, 2, hiddenHost, connID),
 	}
+	// Only the hidden host reads web logs: /features must not say so to the limited account.
+	must(db.UpdateHostCollectors(ctx, hiddenHost, `{"web_logs":true}`))
 	must(db.SaveNetworkTopologyConfig(ctx, &models.NetworkTopologyConfig{
 		RootHostID: hiddenHost, RootLabel: "proxy " + hiddenHost, ServiceMap: "{}",
 		HostOverrides:  fmt.Sprintf(`[{"hostId":%q},{"hostId":%q}]`, shownHost, hiddenHost),

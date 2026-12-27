@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import type { Action } from './auth/actions'
+import type { Feature } from './data/features'
 
 /** Sections of the menu, in config/navigation.ts. */
 export type NavSectionKey = 'control' | 'fleet' | 'observe' | 'security' | 'network' | 'automation' | 'admin'
@@ -20,6 +21,8 @@ export interface ModuleNavItem extends Placed {
   icon: Component
   /** Right needed to see the entry: the one of its route. */
   action?: Action
+  /** Sources of what the screen shows: left out of the menu while none is in use. */
+  feature?: readonly Feature[]
 }
 
 /** A tab of the host page. Its component is loaded when the tab is opened, and receives `hostId`. */

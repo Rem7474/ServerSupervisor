@@ -312,6 +312,7 @@ import { useAttentionCenter } from './composables/useAttentionCenter'
 import apiClient from './api'
 import { claimLoginRedirect } from './api/client'
 import { visibleSidebarNav } from './config/navigation'
+import { useFeatures } from './shared/data/features'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -387,7 +388,8 @@ function handlePageShow(event: PageTransitionEvent): void {
   }
 }
 
-const sidebarNav = computed(() => visibleSidebarNav(can, t))
+const { has: hasFeature } = useFeatures(() => auth.isAuthenticated)
+const sidebarNav = computed(() => visibleSidebarNav(can, t, hasFeature))
 
 function isPathPrefix(base: string, path: string): boolean {
   return path === base || path.startsWith(base + '/')

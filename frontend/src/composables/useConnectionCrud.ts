@@ -1,6 +1,7 @@
 import { ref, onMounted, type Ref, type UnwrapRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getApiErrorMessage } from '../api/client'
+import { refreshFeatures } from '../shared/data/features'
 import { useConfirmDialog } from './useConfirmDialog'
 
 interface ConnectionCrudOptions<TItem extends { id: string; name: string }, TForm extends object> {
@@ -83,6 +84,7 @@ export function useConnectionCrud<TItem extends { id: string; name: string }, TF
       else await options.create(current)
       formMsg.value = t(wasEditing ? options.keys.updated : options.keys.created)
       formOk.value = true
+      void refreshFeatures()
       await load()
       showForm.value = false
       editingId.value = null
@@ -103,6 +105,7 @@ export function useConnectionCrud<TItem extends { id: string; name: string }, TF
     if (!confirmed) return
     try {
       await options.remove(item.id)
+      void refreshFeatures()
       await load()
       listMsg.value = t(options.keys.deleted)
       listOk.value = true

@@ -1433,6 +1433,24 @@ export interface HostExposureSurface {
 }
 
 //////////
+// source: features.go
+
+/**
+ * Features tells which sections of the interface have something to show: a
+ * connection is configured, or a visible host reports the data.
+ */
+export interface Features {
+  proxmox: boolean;
+  npm: boolean;
+  ups: boolean;
+  logs: boolean;
+  docker: boolean;
+  apt: boolean;
+  web_logs: boolean;
+  exposure: boolean;
+}
+
+//////////
 // source: host.go
 
 /**
