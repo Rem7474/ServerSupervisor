@@ -247,6 +247,8 @@ func TestCollectSSHD_StoppedServiceIsInformation(t *testing.T) {
 		{"service stopped", missing, `printf 'inactive\ninactive\n'; exit 3`, DiagnosticInfo},
 		{"service failed", missing, `printf 'failed\nunknown\n'; exit 3`, DiagnosticInfo},
 		{"service running", missing, `printf 'active\ninactive\n'; exit 3`, DiagnosticWarning},
+		{"started on demand by its socket", missing,
+			`for u in "$@"; do case $u in is-active) ;; ssh.socket) echo active ;; *) echo inactive ;; esac; done; exit 3`, DiagnosticWarning},
 		{"systemd does not answer", missing, `exit 1`, DiagnosticWarning},
 		{"other failure, service stopped", `echo "no hostkeys available" >&2; exit 1`, `printf 'inactive\n'; exit 3`, DiagnosticWarning},
 	} {

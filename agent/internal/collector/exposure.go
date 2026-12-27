@@ -106,8 +106,9 @@ func setSSHDStopped(s string) {
 }
 
 // sshServiceStopped is true only when systemd says that no SSH service runs:
-// without an answer the failure stays a warning. The unit is named ssh on
-// Debian and sshd elsewhere.
+// without an answer the failure stays a warning. A listening socket counts as
+// running: SSH is then reachable while its service is inactive. The unit is
+// named ssh on Debian and sshd elsewhere.
 func sshServiceStopped(ctx context.Context) bool {
 	systemctl, err := exec.LookPath("systemctl")
 	if err != nil {
@@ -116,7 +117,7 @@ func sshServiceStopped(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, sshdTimeout)
 	defer cancel()
 	// is-active exits non-zero unless every unit runs: only its lines count.
-	out, _ := exec.CommandContext(ctx, systemctl, "is-active", "ssh.service", "sshd.service").Output()
+	out, _ := exec.CommandContext(ctx, systemctl, "is-active", "ssh.service", "sshd.service", "ssh.socket", "sshd.socket").Output()
 	states := strings.Fields(string(out))
 	if len(states) == 0 {
 		return false
