@@ -241,6 +241,7 @@
   "newKeyGeneratedTitle": "Nouvelle clé générée",
   "copyNowWarning": "Copiez-la maintenant, elle ne sera plus affichée.",
   "copiedLabel": "Copié",
+  "installCmdAutoCopied": "Copiée dans le presse-papiers",
   "copyLabel": "Copier",
   "installCommandLabel": "Commande d'installation (à exécuter sur l'hôte cible) :",
   "agentConfigLabel": "Configuration agent :",

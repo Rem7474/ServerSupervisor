@@ -241,6 +241,7 @@
   "newKeyGeneratedTitle": "New key generated",
   "copyNowWarning": "Copy it now, it will not be shown again.",
   "copiedLabel": "Copied",
+  "installCmdAutoCopied": "Copied to clipboard",
   "copyLabel": "Copy",
   "installCommandLabel": "Install command (to run on the target host):",
   "agentConfigLabel": "Agent configuration:",
