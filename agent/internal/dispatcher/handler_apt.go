@@ -120,10 +120,14 @@ func (d *Dispatcher) runApt(ctx context.Context, s *sender.Sender, action string
 	if action == "update" {
 		var byStream string
 		output, byStream, err = d.apt.update(stream)
-		d.repos.Observe(ctx, byStream)
+		if d.repos != nil {
+			d.repos.Observe(ctx, byStream)
+		}
 	} else {
 		output, err = d.apt.execute(action, stream)
-		d.repos.Invalidate()
+		if d.repos != nil {
+			d.repos.Invalidate()
+		}
 	}
 	status := "completed"
 	if err != nil {

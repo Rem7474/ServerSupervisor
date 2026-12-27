@@ -69,7 +69,7 @@ type Dispatcher struct {
 	composeMu sync.Map // project name -> *sync.Mutex (serialize compose updates per project)
 
 	apt        aptOps
-	repos      *aptrepo.Tracker     // nil reads no repository
+	repos      repoTracker          // nil reads no repository
 	startDelay func() time.Duration // before the refresh at the start of the service
 
 	discoveryOnce sync.Once
@@ -78,7 +78,11 @@ type Dispatcher struct {
 
 // SetAptRepositories gives the dispatcher the tracker it shares with the
 // report loop. Call it before any command is processed.
-func (d *Dispatcher) SetAptRepositories(t *aptrepo.Tracker) { d.repos = t }
+func (d *Dispatcher) SetAptRepositories(t *aptrepo.Tracker) {
+	if t != nil {
+		d.repos = t
+	}
+}
 
 // lockCompose serializes compose updates for a single project. Concurrent
 // pull/up on the same project can corrupt container state, so each project gets

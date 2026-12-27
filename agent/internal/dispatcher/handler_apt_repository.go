@@ -38,6 +38,15 @@ func parseRepair(payload string) (repairRequest, error) {
 	return req, nil
 }
 
+// repoTracker is what the dispatcher asks of the apt repositories; replaced in
+// tests.
+type repoTracker interface {
+	Observe(ctx context.Context, byStream string)
+	Invalidate()
+	Refresh(ctx context.Context) (*aptrepo.Report, error)
+	Fix(ctx context.Context, id, fix string, env aptrepo.Env) error
+}
+
 // repairRepository corrects one apt repository. The caller holds aptMu.
 func (d *Dispatcher) repairRepository(ctx context.Context, s *sender.Sender, cmd sender.PendingCommand, stream func(string)) {
 	reportRunning(ctx, s, cmd)

@@ -752,3 +752,88 @@ func TestAnAddressWithAPasswordIsNeverAsked(t *testing.T) {
 		t.Fatal("concluded something without asking")
 	}
 }
+
+// Whatever keeps a correction from being checked or undone leaves the file as
+// it was.
+func TestACorrectionThatCannotBeSecuredChangesNothing(t *testing.T) {
+	const file = "etc/apt/sources.list.d/docker.list"
+	const before = "deb " + docker + " bionic stable\n"
+	changed := func(m *machine) bool { return m.read(file) != before }
+	for name, breakIt := range map[string]func(m *machine, tr *Tracker, env *Env){
+		"apt-get update cannot run": func(_ *machine, _ *Tracker, env *Env) {
+			env.Update = func(...string) string { return "" }
+		},
+		"no copy can be kept": func(m *machine, tr *Tracker, _ *Env) {
+			m.write("blocked", "")
+			tr.statePath = m.path("blocked/state.json")
+		},
+		"the change cannot be checked": func(m *machine, _ *Tracker, env *Env) {
+			env.Update = func(options ...string) string {
+				if changed(m) {
+					return ""
+				}
+				return m.update(options...)
+			}
+		},
+		"apt stops reading its sources": func(m *machine, tr *Tracker, _ *Env) {
+			run := tr.run
+			tr.run = func(ctx context.Context, name string, args ...string) (string, error) {
+				if args[0] == "indextargets" && changed(m) {
+					return "", errors.New("exit status 100")
+				}
+				return run(ctx, name, args...)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t, "jammy")
+			m.list("docker.list", before)
+			m.published[dockerDir] = releaseFile
+			tr := m.tracker()
+			p := one(t, refresh(t, tr))
+			env := m.env()
+			breakIt(m, tr, &env)
+			if err := tr.Fix(context.Background(), p.ID, p.Fix, env); err == nil {
+				t.Fatal("no error")
+			}
+			if changed(m) {
+				t.Errorf("modified: %q", m.read(file))
+			}
+		})
+	}
+}
+
+// An acceptance that apt does not honour is reported as a failure.
+func TestARefusedReleaseInfoAcceptanceIsAFailure(t *testing.T) {
+	const ppa = "https://ppa.example/php"
+	const refusal = "E: Repository '" + ppa + " jammy InRelease' changed its 'Label' value from 'a' to 'b'"
+	for name, c := range map[string]struct {
+		refuses func(options []string) bool
+		want    string
+	}{
+		"for this repository alone": {func(o []string) bool { return len(o) > 0 }, "not accepted"},
+		"at the next full update":   {func(o []string) bool { return len(o) == 0 }, "still fails"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t, "jammy")
+			m.list("php.list", "deb "+ppa+" jammy main\n")
+			m.failing[ppa+" jammy"] = refusal
+			tr := m.tracker()
+			tr.Observe(context.Background(), m.update())
+			p := one(t, refresh(t, tr))
+			accepted := false
+			env := m.env()
+			env.Update = func(options ...string) string {
+				accepted = accepted || len(options) > 0
+				if accepted && !c.refuses(options) {
+					return "Hit:1 " + ppa + " jammy InRelease\n"
+				}
+				return "Hit:1 http://archive.example jammy InRelease\n" + refusal + "\n"
+			}
+			err := tr.Fix(context.Background(), p.ID, p.Fix, env)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("%v", err)
+			}
+		})
+	}
+}
