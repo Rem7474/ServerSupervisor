@@ -1,6 +1,12 @@
 import type { NetworkTopologyConfig } from '../../../types/generated'
 
-/** What an administrator said about one port of a host. */
+/** What an administrator says of the access to one domain, against what is detected. */
+export interface AccessOverride {
+  internet?: boolean
+  auth?: boolean
+}
+
+/** What an administrator said about one port of a machine. */
 export interface PortSetting {
   name: string
   domain: string
@@ -10,6 +16,10 @@ export interface PortSetting {
   linkToAuthelia: boolean
   exposedToInternet: boolean
   externalPort: number | null
+  /** Reached without the proxy, beside what the proxy does. */
+  direct: boolean
+  /** By domain, in lower case. */
+  access?: Record<string, AccessOverride>
 }
 
 /** A service declared by hand: the agent does not see it. */
@@ -25,6 +35,7 @@ export interface ManualService {
   linkToProxy: boolean
   linkToAuthelia: boolean
   exposedToInternet: boolean
+  direct: boolean
 }
 
 /** Settings by host, then by port number. */
@@ -51,13 +62,13 @@ export interface MapConfig {
 }
 
 export const defaultPortSetting = (): PortSetting => ({
-  name: '', domain: '', path: '/', enabled: true, linkToProxy: false, linkToAuthelia: false, exposedToInternet: false, externalPort: null,
+  name: '', domain: '', path: '/', enabled: true, linkToProxy: false, linkToAuthelia: false, exposedToInternet: false, externalPort: null, direct: false,
 })
 
 export const newService = (hostId = ''): ManualService => ({
   id: crypto.randomUUID?.() ?? `svc-${Date.now()}`,
   name: '', domain: '', path: '/', internalPort: null, externalPort: null, hostId, tags: '',
-  linkToProxy: true, linkToAuthelia: false, exposedToInternet: false,
+  linkToProxy: true, linkToAuthelia: false, exposedToInternet: false, direct: false,
 })
 
 /** Writes a port under the first key of its machine, and forgets what another key said of it. */
@@ -114,7 +125,7 @@ export function parseConfig(config: NetworkTopologyConfig | undefined): MapConfi
 
 const isDefault = (setting: PortSetting): boolean => {
   const reference = defaultPortSetting() as unknown as Record<string, unknown>
-  return Object.entries(setting).every(([key, value]) => value === reference[key])
+  return Object.entries(setting).every(([key, value]) => (key === 'access' ? !Object.keys(value ?? {}).length : value === reference[key]))
 }
 
 /**

@@ -27,6 +27,8 @@
         v-else-if="!incomplete"
         :title="t('topology.noRoute')"
         :subtitle="t('topology.noRouteHint')"
+        :cta-label="npmSettings ? t('topology.npmSettings') : ''"
+        :cta-to="npmSettings"
         :icon="IconTopologyStar3"
       />
 
@@ -220,6 +222,7 @@ import { useI18n } from 'vue-i18n'
 import { IconArrowsShuffle, IconChevronDown, IconChevronUp, IconLock, IconTopologyStar3, IconWorld } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import { layoutGraph, type Box } from '../lib/layout'
+import { npmSettingsAddress } from '../lib/npmSettings'
 import { laneOf, type TopologyEntry, type TopologyMachine } from '../lib/topology'
 import MachineState from './MachineState.vue'
 import RouteFlags from './RouteFlags.vue'
@@ -228,6 +231,7 @@ const props = defineProps<{ machines: TopologyMachine[]; entries: TopologyEntry[
 const emit = defineEmits<{ select: [id: string] }>()
 const { t } = useI18n()
 
+const npmSettings = computed(npmSettingsAddress)
 const ENTRY_ICONS = { internet: IconWorld, proxy: IconArrowsShuffle, auth: IconLock }
 
 const routed = computed(() => props.machines.filter((m) => m.routes.length))

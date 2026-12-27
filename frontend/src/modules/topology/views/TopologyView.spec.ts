@@ -290,6 +290,50 @@ describe('editing from a machine', () => {
     expect(saved().updated_at).toBe(`${storedConfig().updated_at}+1`)
     expect(saved().host_overrides).toContain('Console')
   })
+  describe('on a port the proxy leads to', () => {
+    const tick = async (field: string) => {
+      dialog().querySelector<HTMLInputElement>(`[data-test="field-${field}"]`)!.click()
+      await flushPromises()
+    }
+    const stored = () => JSON.parse(saved().host_overrides)[0].ports[8080]
+    // Two domains of one port, one of them behind the sign-in page.
+    const twoDomains = () => {
+      network.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [], npm_hosts: [proxyHost('shop.test', '10.0.0.3', 8080, onHost('web')), proxyHost('Admin.test', '10.0.0.3', 8080, onHost('web'))] } })
+      api.getConfig.mockResolvedValue({ data: storedConfig({ host_overrides: JSON.stringify([{ hostId: 'web', ports: { 8080: { ...defaultPortSetting(), domain: 'admin.test', linkToAuthelia: true } } }]) }) })
+    }
+
+    it('keeps only what differs from what is detected, and drops it when set back', async () => {
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      await tick('internet')
+      await submit()
+      expect(stored().access).toEqual({ 'shop.test': { internet: true } })
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      await tick('internet')
+      await submit()
+      expect(JSON.parse(saved().host_overrides)).toEqual([])
+    })
+    it('leaves the access of each domain alone when only the name changes', async () => {
+      twoDomains()
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      await fill(0, 'Boutique')
+      await submit()
+      expect(stored()).toMatchObject({ name: 'Boutique', linkToAuthelia: true, domain: 'admin.test' })
+      expect(stored().access).toBeUndefined()
+    })
+    it('applies a change made from the port to each of its domains, against what each had', async () => {
+      twoDomains()
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      // The box shows the first route, the protected one: unticking it opens both.
+      expect(dialog().querySelector<HTMLInputElement>('[data-test="field-auth"]')!.checked).toBe(true)
+      await tick('auth')
+      await submit()
+      // shop.test never asked for it: only the other needs to be told.
+      expect(stored().access).toEqual({ 'admin.test': { auth: false } })
+    })
+  })
   it('offers nothing to edit to an account that cannot change the map', async () => {
     const { w } = await open('/network?node=host:web', 'viewer')
     expect(w.find('[data-test="drawer"] [aria-label^="Modifier"]').exists()).toBe(false)

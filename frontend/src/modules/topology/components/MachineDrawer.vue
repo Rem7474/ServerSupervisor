@@ -120,7 +120,7 @@
               class="btn btn-icon btn-sm btn-ghost-secondary flex-shrink-0"
               :aria-label="t('topology.editPort', { port: route.port })"
               :title="t('topology.editPort', { port: route.port })"
-              @click="edit(route.port)"
+              @click="edit(route.port, route)"
             >
               <IconPencil :size="16" />
             </button>
@@ -199,6 +199,7 @@
       :title="editing.title"
       :value="editing.value"
       :is-port="editing.isPort"
+      :served="editing.served"
       :error="error"
       :saving="editor.saving.value"
       @close="close()"

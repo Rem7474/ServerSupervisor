@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconArrowsShuffle, IconLock, IconWorld } from '@tabler/icons-vue'
+import { IconArrowRight, IconArrowsShuffle, IconLock, IconWorld } from '@tabler/icons-vue'
 import type { TopologyRoute } from '../lib/topology'
 
 /** How a service is reached: through the proxy, behind the sign-in page, from the Internet. */
@@ -32,6 +32,7 @@ const { t } = useI18n()
 const flags = computed(() => {
   const { proxy, auth, internet, externalPort } = props.route
   return [
+    !proxy && !internet && { key: 'local', icon: IconArrowRight, color: 'text-secondary', label: t('topology.flagLocal') },
     proxy && { key: 'proxy', icon: IconArrowsShuffle, color: 'text-primary', label: t('topology.flagProxy') },
     auth && { key: 'auth', icon: IconLock, color: 'text-purple', label: t('topology.flagAuth') },
     internet && {

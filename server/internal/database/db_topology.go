@@ -16,8 +16,8 @@ func (db *DB) GetNetworkTopologyConfig(ctx context.Context) (*models.NetworkTopo
 	var excludedPortsJSON []byte
 	err := db.conn.QueryRowContext(ctx, 
 		`SELECT id, root_label, root_ip, excluded_ports, service_map, host_overrides, manual_services,
-		        COALESCE(authelia_label, 'Authelia'), COALESCE(authelia_ip, ''),
-		        COALESCE(internet_label, 'Internet'), COALESCE(internet_ip, ''),
+		        COALESCE(authelia_label, ''), COALESCE(authelia_ip, ''),
+		        COALESCE(internet_label, ''), COALESCE(internet_ip, ''),
 		        COALESCE(node_positions::text, '{}'),
 		        COALESCE(root_host_id, ''), COALESCE(authelia_host_id, ''),
 		        COALESCE(root_port_id, ''), COALESCE(authelia_port_id, ''),
@@ -33,13 +33,10 @@ func (db *DB) GetNetworkTopologyConfig(ctx context.Context) (*models.NetworkTopo
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return &models.NetworkTopologyConfig{
-				RootLabel:      "Infrastructure",
 				ExcludedPorts:  []int{},
 				ServiceMap:     "{}",
 				HostOverrides:  "[]",
 				ManualServices: "[]",
-				AutheliaLabel:  "Authelia",
-				InternetLabel:  "Internet",
 				NodePositions:  "{}",
 				RootPortID:     "",
 				AutheliaPortID: "",

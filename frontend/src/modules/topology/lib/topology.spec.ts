@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NetworkContainer, NetworkHost, NetworkNPMEntry, NetworkProxmoxGuestIP } from '../../../types/generated'
 import { defaultPortSetting, newService, parseConfig, type MapConfig } from './config'
 import { bind, container, guest, host, onHost, proxyHost } from './fixtures'
-import { buildTopology, filterMachines, machineState, nextTraffic, type TopologyMachine } from './topology'
+import { buildTopology, filterMachines, machineState, nextTraffic, type TopologyMachine, laneOf } from './topology'
 
 function build(o: { hosts?: NetworkHost[]; containers?: NetworkContainer[]; guests?: NetworkProxmoxGuestIP[]; npm?: NetworkNPMEntry[]; config?: Partial<MapConfig> } = {}) {
   return buildTopology({
@@ -97,8 +97,23 @@ describe('what an administrator wrote', () => {
     const { machines } = build({ containers, npm: [...npm, proxyHost('b.test', '10.0.0.3', 80, onHost('web'))], config: { ports: { web: { 80: setting({ linkToAuthelia: true }) } } } })
     expect(only(machines).routes).toMatchObject([{ domains: ['a.test', 'b.test'], auth: true }])
   })
+  it('opens the route of the proxy to the Internet rather than drawing another', () => {
+    const { machines } = build({ containers, npm, config: { ports: { web: { 80: setting({ exposedToInternet: true }) } } } })
+    expect(only(machines).routes).toMatchObject([{ proxy: true, internet: true, domains: ['a.test'] }])
+  })
+  it('lets what is said of a domain win over what its port declares', () => {
+    const both = [...npm, proxyHost('B.test', '10.0.0.3', 80, onHost('web'))]
+    const { machines } = build({ containers, npm: both, config: { ports: { web: { 80: setting({ linkToAuthelia: true, access: { 'b.test': { auth: false, internet: true } } }) } } } })
+    expect(only(machines).routes.map((r) => [r.domains, r.auth, r.internet]).sort()).toEqual([[['B.test'], false, true], [['a.test'], true, false]])
+  })
+  it('keeps a direct access without a domain off the lanes of the graph', () => {
+    const { machines, entries } = build({ containers, config: { ports: { web: { 80: setting({ direct: true }) } } } })
+    expect(only(machines).routes).toMatchObject([{ proxy: false, internet: false }])
+    expect(only(machines).routes.map(laneOf)).toEqual([undefined])
+    expect(entries).toEqual([])
+  })
   it('still shows a port as open without the proxy when the proxy leads to it too', () => {
-    const { machines, entries } = build({ containers, npm, config: { ports: { web: { 80: setting({ domain: 'a.test', exposedToInternet: true }) } } } })
+    const { machines, entries } = build({ containers, npm, config: { ports: { web: { 80: setting({ direct: true, exposedToInternet: true }) } } } })
     expect(only(machines).routes.map((r) => [r.internet, r.proxy]).sort()).toEqual([[false, true], [true, false]])
     expect(entries.map((e) => e.key)).toEqual(['internet', 'proxy'])
   })

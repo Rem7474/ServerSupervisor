@@ -23,6 +23,8 @@ export interface TopologyPort {
 export type RouteSource = 'npm' | 'config' | 'manual'
 
 /** A way into a service: what reaches which port of which machine. */
+export interface ProxyBase { domain: string; internet: boolean; auth: boolean }
+
 export interface TopologyRoute {
   id: string
   machineId: string
@@ -35,6 +37,8 @@ export interface TopologyRoute {
   internet: boolean
   externalPort: number | null
   sources: RouteSource[]
+  /** For a route of the proxy: the domain each proxy host is known by, and its access with nothing set for it. */
+  npm?: ProxyBase[]
 }
 
 export interface TopologyMachine {
@@ -182,40 +186,53 @@ function buildMachines(hosts: NetworkHost[], containers: NetworkContainer[], gue
   return machines
 }
 
+/** A way in that a setting or an added port describes. */
+interface Declaration {
+  id: string
+  machine: TopologyMachine
+  port: TopologyPort
+  setting: PortSetting
+  source: RouteSource
+  /** Said of what the proxy does. */
+  used: boolean
+}
+
+/** Null when the setting says nothing of how the port is reached. */
+function accessOf(s: PortSetting): Pick<TopologyRoute, 'proxy' | 'auth' | 'internet'> | null {
+  // The sign-in page sits behind the proxy. A published domain is reached through it, unless said open without.
+  const proxy = !s.direct && (s.linkToProxy || s.linkToAuthelia || (Boolean(s.domain) && !s.exposedToInternet))
+  return proxy || s.direct || s.exposedToInternet ? { proxy, auth: !s.direct && s.linkToAuthelia, internet: s.exposedToInternet } : null
+}
+
 /** The whole map, from what the agents, Proxmox and the proxy report and from what an administrator wrote. */
 export function buildTopology({ hosts, containers, inventory, config }: TopologyInput): Topology {
   const machines = buildMachines(hosts, containers, inventory?.proxmox_guests ?? [])
   const domains: TopologyDomain[] = []
+  const declarations: Declaration[] = []
   const machineByKey = (key: string) => machines.find((m) => m.settingKeys.includes(key))
 
-  function addRoute(machine: TopologyMachine, port: TopologyPort, id: string, s: PortSetting, source: RouteSource): TopologyRoute {
-    const route: TopologyRoute = {
-      id, machineId: machine.id, port: port.port, name: s.name, domains: s.domain ? [s.domain] : [], path: s.path || '/',
-      // The sign-in page sits behind the proxy.
-      proxy: s.linkToProxy || s.linkToAuthelia, auth: s.linkToAuthelia, internet: s.exposedToInternet, externalPort: s.externalPort || null,
-      sources: [source],
-    }
-    machine.routes.push(route)
-    port.route ??= route
-    return route
+  function addRoute(machine: TopologyMachine, port: TopologyPort, route: Omit<TopologyRoute, 'machineId' | 'port'>): TopologyRoute {
+    const added: TopologyRoute = { machineId: machine.id, port: port.port, ...route }
+    machine.routes.push(added)
+    port.route ??= added
+    return added
   }
 
-  // Written by hand first: it wins over what is detected on the same port.
+  // Added by hand first: it wins over a setting left on the same port.
   for (const service of config.services) {
     const machine = machineByKey(service.hostId)
     const number = Number(service.internalPort)
     if (!machine || !number) continue
     const port = portOf(machine, number)
-    const setting: PortSetting = { ...service, enabled: true }
     port.name ||= service.name
-    if (setting.linkToProxy || setting.linkToAuthelia || setting.exposedToInternet) addRoute(machine, port, `manual:${service.id}`, setting, 'manual')
+    declarations.push({ id: `manual:${service.id}`, machine, port, setting: { ...service, enabled: true }, source: 'manual', used: false })
   }
   for (const machine of machines) {
     for (const [number, setting] of Object.entries(portSettings(config, machine))) {
       if (!Number(number) || (!setting.enabled && !machine.ports.some((p) => p.port === Number(number)))) continue
-      const linked = setting.linkToProxy || setting.linkToAuthelia || setting.exposedToInternet
+      const says = Boolean(accessOf(setting))
       // A setting left on a port that is gone says nothing, unless it draws a route.
-      if (!linked && !machine.ports.some((p) => p.port === Number(number))) continue
+      if (!says && !machine.ports.some((p) => p.port === Number(number))) continue
       const port = portOf(machine, Number(number))
       // A setting is about a number: TCP and UDP alike, but not a port kept inside a container beside it.
       for (const p of machine.ports) {
@@ -223,12 +240,12 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
         p.name ||= setting.name
         p.hidden = !setting.enabled
       }
-      if (linked && !port.hidden && !port.route) addRoute(machine, port, `port:${machine.id}:${number}`, setting, 'config')
+      if (says && !port.hidden && !declarations.some((d) => d.port === port)) {
+        declarations.push({ id: `port:${machine.id}:${number}`, machine, port, setting, source: 'config', used: false })
+      }
     }
   }
 
-  // A setting with a domain speaks for that domain alone; without one, for whatever reaches the port.
-  const wholePort = new Set(machines.flatMap((m) => m.routes).filter((r) => !r.domains.length))
   for (const entry of inventory?.npm_hosts ?? []) {
     const names = entry.domain_names ?? []
     const target = findTarget(entry, machines, config.proxy.hostId)
@@ -239,21 +256,52 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
     if (!target || !entry.enabled) continue
     const port = portOf(target.machine, target.port)
     if (port.hidden) continue
-    // A port open to the Internet without the proxy stays so when the proxy leads to it too.
-    const onPort = target.machine.routes.filter((r) => r.port === port.port && (r.proxy || !r.internet))
-    const named = onPort.find((r) => r.domains.some((d) => names.some((n) => same(d, n))))
-    // The other names of the same proxy host lead to the same place, by the same way.
-    let route = named ?? onPort.find((r) => wholePort.has(r))
+
+    // What is said of the port without the proxy left aside; a setting with a domain speaks for that domain alone.
+    const said = declarations.filter((d) => d.machine === target.machine && d.port.port === port.port && !d.setting.direct
+      && (!d.setting.domain || names.some((n) => same(d.setting.domain, n))))
+    const base = { auth: false, internet: false }
+    let name = ''
+    let externalPort: number | null = null
+    const sources: RouteSource[] = []
+    for (const d of said) {
+      d.used = true
+      const access = accessOf(d.setting)
+      base.auth ||= Boolean(access?.auth)
+      base.internet ||= Boolean(access?.internet)
+      name ||= d.setting.name
+      externalPort ||= d.setting.externalPort || null
+      addMissing(sources, [d.source])
+    }
+    addMissing(sources, ['npm'])
+
+    const override = portSettings(config, target.machine)[port.port]?.access?.[names[0]?.toLowerCase() ?? '']
+    const access = { proxy: true, auth: override?.auth ?? base.auth, internet: override?.internet ?? base.internet }
+    name ||= port.name
+
+    // The other names that lead to the same place, by the same way, share the route.
+    let route = target.machine.routes.find((r) => r.npm && r.port === port.port && r.auth === access.auth && r.internet === access.internet && r.externalPort === externalPort)
     if (route) {
       addMissing(route.domains, names.filter((n) => !route!.domains.some((d) => same(d, n))))
-      addMissing(route.sources, ['npm'])
+      route.npm!.push({ domain: names[0] ?? '', ...base })
+      addMissing(route.sources, sources)
     } else {
-      route = addRoute(target.machine, port, `npm:${entry.id}`, { name: port.name, domain: '', path: '/', enabled: true, linkToProxy: true, linkToAuthelia: false, exposedToInternet: false, externalPort: null }, 'npm')
-      route.domains = [...names]
-      wholePort.add(route)
+      route = addRoute(target.machine, port, {
+        id: `npm:${entry.id}`, name, domains: [...names], path: said[0]?.setting.path || '/', ...access, externalPort, sources, npm: [{ domain: names[0] ?? '', ...base }],
+      })
     }
     line.route = route
     line.sources = route.sources
+  }
+
+  // What the proxy does not do: a way of its own.
+  for (const d of declarations) {
+    const access = accessOf(d.setting)
+    if (d.used || !access || d.port.hidden) continue
+    addRoute(d.machine, d.port, {
+      id: d.id, name: d.setting.name, domains: d.setting.domain ? [d.setting.domain] : [], path: d.setting.path || '/', ...access,
+      externalPort: d.setting.externalPort || null, sources: [d.source],
+    })
   }
 
   for (const machine of machines) {
@@ -318,8 +366,9 @@ export function filterMachines(machines: TopologyMachine[], search: string, filt
   })
 }
 
-/** The lane a route comes in by, in the graph. */
-export const laneOf = (route: Pick<TopologyRoute, 'proxy' | 'auth'>): TopologyEntry['key'] => (route.auth ? 'auth' : route.proxy ? 'proxy' : 'internet')
+/** The entry point a route comes in by, in the graph; none for one that stays on the network. */
+export const laneOf = (route: Pick<TopologyRoute, 'proxy' | 'auth' | 'internet'>): TopologyEntry['key'] | undefined =>
+  (route.auth ? 'auth' : route.proxy ? 'proxy' : route.internet ? 'internet' : undefined)
 
 export interface TrafficSample {
   at: number

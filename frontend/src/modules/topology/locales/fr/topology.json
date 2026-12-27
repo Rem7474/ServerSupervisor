@@ -125,7 +125,6 @@
   "fieldName": "Nom",
   "fieldDomain": "Domaine",
   "fieldPath": "Chemin",
-  "fieldAccess": "Accès",
   "fieldExternalPort": "Port côté Internet",
   "fieldVisible": "Afficher ce port sur la carte",
   "notSupervised": "Aucune machine supervisée",
@@ -148,5 +147,12 @@
   "openExposure": "Voir l'exposition",
   "addPort": "Ajouter un port",
   "orphans": "Ports de machines disparues",
-  "orphansHint": "Ajoutés à la main sur une machine qui n'existe plus"
+  "orphansHint": "Ajoutés à la main sur une machine qui n'existe plus",
+  "flagLocal": "Sur le réseau local",
+  "accessQuestion": "Comment y accède-t-on ?",
+  "accessDetected": "Par le proxy, comme détecté",
+  "accessNone": "Aucun accès déclaré",
+  "accessDirect": "Directement, sans proxy",
+  "accessAlsoDirect": "Aussi directement, sans le proxy",
+  "npmSettings": "Connecter Nginx Proxy Manager"
 }

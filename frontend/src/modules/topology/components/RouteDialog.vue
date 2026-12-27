@@ -82,83 +82,102 @@
                 {{ t('topology.portInvalid') }}
               </div>
             </div>
-            <div class="row g-3 mb-3">
-              <div class="col-sm-8">
-                <label
-                  class="form-label"
-                  :for="`${id}-domain`"
-                >{{ t('topology.fieldDomain') }}</label>
-                <input
-                  :id="`${id}-domain`"
-                  v-model.trim="form.domain"
-                  type="text"
-                  class="form-control"
-                  placeholder="app.example.com"
-                >
-              </div>
-              <div class="col-sm-4">
-                <label
-                  class="form-label"
-                  :for="`${id}-path`"
-                >{{ t('topology.fieldPath') }}</label>
-                <input
-                  :id="`${id}-path`"
-                  v-model.trim="form.path"
-                  type="text"
-                  class="form-control"
-                >
-              </div>
-            </div>
-            <fieldset>
+            <fieldset class="mb-3">
               <legend class="form-label">
-                {{ t('topology.fieldAccess') }}
+                {{ t('topology.accessQuestion') }}
               </legend>
-              <label class="form-check">
+              <label
+                v-for="choice in choices"
+                :key="choice.key"
+                class="form-check"
+              >
                 <input
-                  v-model="form.linkToProxy"
-                  type="checkbox"
+                  v-model="access"
+                  type="radio"
                   class="form-check-input"
+                  :value="choice.key"
+                  :data-test="`access-${choice.key}`"
                 >
-                <span class="form-check-label">{{ t('topology.flagProxy') }}</span>
+                <span class="form-check-label">{{ choice.label }}</span>
+                <span
+                  v-if="choice.hint"
+                  class="form-check-description"
+                >{{ choice.hint }}</span>
               </label>
+            </fieldset>
+            <template v-if="access !== 'auto'">
+              <div class="row g-3 mb-3">
+                <div class="col-sm-8">
+                  <label
+                    class="form-label"
+                    :for="`${id}-domain`"
+                  >{{ t('topology.fieldDomain') }}</label>
+                  <input
+                    :id="`${id}-domain`"
+                    v-model.trim="form.domain"
+                    type="text"
+                    class="form-control"
+                    placeholder="app.example.com"
+                  >
+                </div>
+                <div class="col-sm-4">
+                  <label
+                    class="form-label"
+                    :for="`${id}-path`"
+                  >{{ t('topology.fieldPath') }}</label>
+                  <input
+                    :id="`${id}-path`"
+                    v-model.trim="form.path"
+                    type="text"
+                    class="form-control"
+                  >
+                </div>
+              </div>
+            </template>
+            <template v-if="access !== 'auto' || served">
               <label class="form-check">
                 <input
-                  v-model="form.linkToAuthelia"
+                  v-model="flags.internet"
                   type="checkbox"
                   class="form-check-input"
-                >
-                <span class="form-check-label">{{ t('topology.flagAuth') }}</span>
-              </label>
-              <label class="form-check">
-                <input
-                  v-model="form.exposedToInternet"
-                  type="checkbox"
-                  class="form-check-input"
+                  data-test="field-internet"
                 >
                 <span class="form-check-label">{{ t('topology.flagInternet') }}</span>
               </label>
-            </fieldset>
-            <div v-if="form.exposedToInternet">
               <label
-                class="form-label"
-                :for="`${id}-external`"
-              >{{ t('topology.fieldExternalPort') }}</label>
-              <input
-                :id="`${id}-external`"
-                v-model.number="form.externalPort"
-                type="number"
-                min="1"
-                max="65535"
-                class="form-control"
-                :class="{ 'is-invalid': tried && externalInvalid }"
+                v-if="access !== 'direct'"
+                class="form-check"
               >
-              <div
-                v-if="tried && externalInvalid"
-                class="invalid-feedback"
-              >
-                {{ t('topology.portInvalid') }}
+                <input
+                  v-model="flags.auth"
+                  type="checkbox"
+                  class="form-check-input"
+                  data-test="field-auth"
+                >
+                <span class="form-check-label">{{ t('topology.flagAuth') }}</span>
+              </label>
+              <div v-if="flags.internet && access !== 'auto'">
+                <label
+                  class="form-label"
+                  :for="`${id}-external`"
+                >{{ t('topology.fieldExternalPort') }}</label>
+                <input
+                  :id="`${id}-external`"
+                  v-model.number="form.externalPort"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="form-control"
+                  :class="{ 'is-invalid': tried && externalInvalid }"
+                >
+                <div
+                  v-if="tried && externalInvalid"
+                  class="invalid-feedback"
+                >
+                  {{ t('topology.portInvalid') }}
+                </div>
               </div>
-            </div>
+            </template>
           </div>
           <div
             v-if="error"
@@ -204,29 +223,79 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, useId } from 'vue'
+import { computed, onMounted, ref, useId, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalChrome } from '../../../composables/useModalChrome'
-import type { RouteForm } from '../lib/useMachineEditing'
+import type { ProxyAccess, RouteForm, Served } from '../lib/useMachineEditing'
 
 /** The settings of a detected port, or of a port added by hand, which has a number to give. */
-const props = defineProps<{ title: string; value: RouteForm; isPort: boolean; error?: string; saving?: boolean }>()
-const emit = defineEmits<{ close: []; apply: [value: RouteForm]; remove: [] }>()
+const props = defineProps<{ title: string; value: RouteForm; isPort: boolean; served?: Served; error?: string; saving?: boolean }>()
+const emit = defineEmits<{ close: []; apply: [value: RouteForm, access?: ProxyAccess]; remove: [] }>()
 const { t } = useI18n()
 const id = useId()
 
 const form = ref<RouteForm>({ ...props.value })
 const tried = ref(false)
+
+/** `auto` says nothing of the port: what is detected stands. */
+type Access = 'auto' | 'proxy' | 'direct'
+function initialAccess(): Access {
+  const v = props.value
+  if (v.direct) return 'direct'
+  // A port the proxy leads to already goes through it.
+  if (props.served) return 'auto'
+  if (v.linkToProxy || v.linkToAuthelia || (v.domain && !v.exposedToInternet)) return 'proxy'
+  return v.exposedToInternet ? 'direct' : 'auto'
+}
+const initial = initialAccess()
+const access = ref<Access>(initial)
+// The access declared for the port, and that of the domains of the proxy: two different things.
+const declared = reactive({ internet: props.value.exposedToInternet, auth: props.value.linkToAuthelia })
+const detected = reactive({ internet: props.served?.internet ?? false, auth: props.served?.auth ?? false })
+const flags = computed(() => (props.served && access.value === 'auto' ? detected : declared))
+
+const choices = computed(() => [
+  props.served
+    ? { key: 'auto', label: t('topology.accessDetected'), hint: props.served.domains.join(', ') }
+    : { key: 'auto', label: t('topology.accessNone'), hint: '' },
+  ...(props.served ? [] : [{ key: 'proxy', label: t('topology.flagProxy'), hint: '' }]),
+  { key: 'direct', label: t(props.served ? 'topology.accessAlsoDirect' : 'topology.accessDirect'), hint: '' },
+])
 const isPortNumber = (value: unknown): boolean => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 65535
 const nameMissing = computed(() => !props.isPort && !form.value.name.trim())
-const externalInvalid = computed(() => form.value.exposedToInternet && Boolean(form.value.externalPort) && !isPortNumber(form.value.externalPort))
+const externalInvalid = computed(() => access.value !== 'auto' && declared.internet && Boolean(form.value.externalPort) && !isPortNumber(form.value.externalPort))
+
+/** The settings of the port for the access chosen. */
+function accessSettings() {
+  const v = form.value
+  switch (access.value) {
+    case 'proxy':
+      return { linkToProxy: true, linkToAuthelia: declared.auth, exposedToInternet: declared.internet, direct: false }
+    case 'direct':
+      return { linkToProxy: false, linkToAuthelia: false, exposedToInternet: declared.internet, direct: true }
+    default:
+      // Leaving an access takes back what it said; else nothing is touched.
+      return initial === 'auto' ? {} : { linkToProxy: false, linkToAuthelia: false, exposedToInternet: false, direct: false, domain: '', path: '/', externalPort: v.externalPort && null }
+  }
+}
+
+/** What was changed of the access to the domains of the proxy. */
+function changedAccess(): ProxyAccess | undefined {
+  const served = props.served
+  if (!served || access.value !== 'auto') return undefined
+  return {
+    ...(detected.internet !== served.internet && { internet: detected.internet }),
+    ...(detected.auth !== served.auth && { auth: detected.auth }),
+  }
+}
 
 function submit(): void {
   tried.value = true
   if (nameMissing.value || externalInvalid.value) return
   if (!props.isPort && !isPortNumber(form.value.internalPort)) return
-  const { exposedToInternet, externalPort, path, name } = form.value
-  emit('apply', { ...form.value, name: name.trim(), path: path || '/', externalPort: (exposedToInternet && externalPort) || null })
+  const value = { ...form.value, ...accessSettings() }
+  const externalPort = (value.exposedToInternet && value.externalPort) || null
+  emit('apply', { ...value, name: value.name.trim(), path: value.path || '/', externalPort }, changedAccess())
 }
 
 const dialog = ref<HTMLElement | null>(null)

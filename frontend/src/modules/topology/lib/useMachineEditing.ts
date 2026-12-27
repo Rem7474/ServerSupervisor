@@ -1,18 +1,31 @@
 import { ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfirmDialog } from '../../../composables/useConfirmDialog'
-import { defaultPortSetting, dropService, newService, writePort, writeService, type ManualService } from './config'
-import { portSettings, type TopologyMachine } from './topology'
+import { defaultPortSetting, dropService, newService, writePort, writeService, type ManualService, type AccessOverride } from './config'
+import { portSettings, type ProxyBase, type TopologyMachine, type TopologyRoute } from './topology'
 import type { MapEditor } from './useMapEditor'
 
 /** A port of the machine, or a port added by hand: what the dialog edits. */
 export type RouteForm = ManualService & { enabled: boolean }
 
+/** How the proxy leads to the port being edited. */
+export interface Served {
+  domains: string[]
+  internet: boolean
+  auth: boolean
+  /** One per proxy host: what is set applies to each. */
+  hosts: ProxyBase[]
+}
+
 export interface Editing {
   title: string
   isPort: boolean
   value: RouteForm
+  served?: Served
 }
+
+/** What was changed in the access to the domains of the proxy. */
+export type ProxyAccess = AccessOverride
 
 /** What can be changed from the details of a machine. */
 export function useMachineEditing(machine: Ref<TopologyMachine>, editor: MapEditor) {
@@ -29,30 +42,59 @@ export function useMachineEditing(machine: Ref<TopologyMachine>, editor: MapEdit
   const serviceAt = (port: number): ManualService | undefined =>
     editor.current.value.services.find((s) => machine.value.settingKeys.includes(s.hostId) && Number(s.internalPort) === port)
 
-  function edit(port: number): void {
+  /** How the proxy leads to a port: all its domains, or those of one route. */
+  function servedOf(port: number, only?: TopologyRoute): Served | undefined {
+    const routes = (only?.npm ? [only] : machine.value.routes).filter((r) => r.port === port && r.npm)
+    const first = routes[0]
+    return first && {
+      domains: routes.flatMap((r) => r.domains), internet: first.internet, auth: first.auth, hosts: routes.flatMap((r) => r.npm!),
+    }
+  }
+
+  function edit(port: number, route?: TopologyRoute): void {
+    const served = servedOf(port, route)
     const service = serviceAt(port)
     if (service) {
-      open({ title: t('topology.editNamed', { name: service.name }), isPort: false, value: { ...service, enabled: true } })
+      open({ title: t('topology.editNamed', { name: service.name }), isPort: false, value: { ...service, enabled: true }, served })
       return
     }
     const setting = portSettings(editor.current.value, machine.value)[port] ?? defaultPortSetting()
-    open({ title: t('topology.editPort', { port }), isPort: true, value: { id: '', tags: '', hostId: machine.value.settingKeys[0]!, internalPort: port, ...setting } })
+    open({ title: t('topology.editPort', { port }), isPort: true, value: { id: '', tags: '', hostId: machine.value.settingKeys[0]!, internalPort: port, ...setting }, served })
   }
 
   function add(): void {
     open({ title: t('topology.addPort'), isPort: false, value: { ...newService(machine.value.settingKeys[0]), linkToProxy: false, enabled: true } })
   }
 
-  async function apply(value: RouteForm): Promise<void> {
-    const isPort = editing.value?.isPort
+  async function apply(value: RouteForm, proxyAccess?: ProxyAccess): Promise<void> {
+    const { isPort, served } = editing.value!
     const { enabled, ...service } = value
+    const number = Number(value.internalPort)
     error.value = await editor.commit((map) => {
-      if (!isPort) {
-        writeService(map, service)
-        return
+      const stored = portSettings(map, machine.value)[number]
+      const access = { ...stored?.access }
+      if (served && proxyAccess) {
+        for (const host of served.hosts) {
+          const key = host.domain.toLowerCase()
+          const override = { ...access[key] }
+          for (const field of ['internet', 'auth'] as const) {
+            const said = proxyAccess[field]
+            if (said === undefined) continue
+            // Only what differs is kept: the rest goes on following what is detected.
+            if (said === host[field]) delete override[field]
+            else override[field] = said
+          }
+          if (Object.keys(override).length) access[key] = override
+          else delete access[key]
+        }
       }
-      const { id: _id, tags: _tags, hostId: _host, internalPort, ...setting } = service
-      writePort(map, machine.value.settingKeys, Number(internalPort), { ...setting, enabled })
+      if (isPort) {
+        const { id: _id, tags: _tags, hostId: _host, internalPort: _port, access: _access, ...setting } = service as typeof service & { access?: unknown }
+        writePort(map, machine.value.settingKeys, number, { ...setting, enabled, ...(Object.keys(access).length && { access }) })
+      } else {
+        writeService(map, service)
+        if (served && proxyAccess) writePort(map, machine.value.settingKeys, number, { ...defaultPortSetting(), ...stored, access: Object.keys(access).length ? access : undefined })
+      }
     })
     if (!error.value) editing.value = null
   }
