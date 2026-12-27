@@ -552,6 +552,101 @@ export interface APIKeyCreated {
 }
 
 //////////
+// source: apt_repository.go
+
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindWrongSuite = "wrong_suite";
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindReleaseInfo = "release_info_changed";
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindSignature = "signature";
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindNotFound = "not_found";
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindNetwork = "network";
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindFailed = "update_failed";
+/**
+ * Kinds of apt repository problem an agent reports, mirroring
+ * agent/internal/aptrepo.
+ */
+export const AptKindStaleLists = "stale_lists";
+/**
+ * Corrections an agent can apply, a closed set: with a problem identifier, one
+ * of these is everything the server ever tells an agent to do to a repository.
+ */
+export const AptFixReplaceSuite = "replace_suite";
+/**
+ * Corrections an agent can apply, a closed set: with a problem identifier, one
+ * of these is everything the server ever tells an agent to do to a repository.
+ */
+export const AptFixDisable = "disable";
+/**
+ * Corrections an agent can apply, a closed set: with a problem identifier, one
+ * of these is everything the server ever tells an agent to do to a repository.
+ */
+export const AptFixAcceptReleaseInfo = "accept_release_info";
+/**
+ * AptRepositoryAction is the apt command action that applies a correction.
+ */
+export const AptRepositoryAction = "repair_repository";
+/**
+ * AptRepositoryFixRequest is the body of POST /hosts/:id/apt/repositories/fix.
+ */
+export interface AptRepositoryFixRequest {
+  problem_id: string;
+  fix: string;
+}
+/**
+ * AptRepositoryChange is one release field a repository publishes with a new value.
+ */
+export interface AptRepositoryChange {
+  field: string;
+  old: string;
+  new: string;
+}
+/**
+ * AptRepositoryProblem is one repository that cannot be relied on.
+ */
+export interface AptRepositoryProblem {
+  id: string;
+  kind: string;
+  repository: string; // URI without credentials
+  suite: string;
+  expected?: string; // codename of the machine
+  new_suite?: string; // what replace_suite writes
+  message?: string; // apt's own words
+  changes?: AptRepositoryChange[];
+  lists_updated_at?: string;
+  files?: string[];
+  fix?: string;
+}
+/**
+ * AptRepositoryReport is a whole reading of the repositories of a machine.
+ */
+export interface AptRepositoryReport {
+  problems: AptRepositoryProblem[];
+}
+
+//////////
 // source: audit.go
 
 /**
@@ -725,6 +820,11 @@ export interface CommandResult {
   status: string; // running | completed | failed
   output: string;
   apt_status?: AptStatus; // Full APT status after update/upgrade
+  /**
+   * AptRepositories is the reading of the repositories after an apt update or a
+   * repository correction.
+   */
+  apt_repositories?: AptRepositoryReport;
   /**
    * UnattendedUpgrades is a fresh CollectUnattendedUpgrades() snapshot bundled
    * into the terminal report of install_uu/toggle_uu/configure_uu/run_uu, the
@@ -1132,6 +1232,11 @@ export interface AptStatus {
    * from "CVE detail is fresh".
    */
   cve_updated_at?: string;
+  /**
+   * Repositories says which apt repositories cannot be relied on, which makes
+   * the counts above incomplete. Nil when the agent does not report it.
+   */
+  repositories?: AptRepositoryReport;
 }
 /**
  * AptCVESummary aggregates CVE severity counts across all hosts.
@@ -2743,6 +2848,11 @@ export interface AgentReport {
    * live-dispatched apt command — see agent/internal/reporter's AptStatus doc.
    */
   apt_status?: AptStatus;
+  /**
+   * AptRepositories is nil when the agent does not read the repositories or
+   * has not read them yet: that is "unknown", unlike an empty list.
+   */
+  apt_repositories?: AptRepositoryReport;
   web_logs?: WebLogReport;
   docker_networks?: DockerNetwork[];
   compose_projects?: ComposeProject[];
