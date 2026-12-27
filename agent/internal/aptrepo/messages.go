@@ -16,6 +16,9 @@ type aptError struct {
 var (
 	changedRe = regexp.MustCompile(`changed its '([A-Za-z-]+)' value from '(.*?)' to '(.*)'`)
 	errLineRe = regexp.MustCompile(`^Err:\d+ (.*)$`)
+	// apt prints the status code, two spaces, then whatever reason phrase the
+	// server chose.
+	notFoundRe = regexp.MustCompile(`(?m)(?:^\s*|\s{2})404(?:\s|$)`)
 )
 
 // updateRan reports that the output is the one of an update that looked at the
@@ -55,7 +58,7 @@ func classify(line string) string {
 	switch {
 	case changedRe.MatchString(line):
 		return KindReleaseInfo
-	case has("404  Not Found"):
+	case notFoundRe.MatchString(line):
 		return KindNotFound
 	case has("GPG error", "NO_PUBKEY", "EXPKEYSIG", "REVKEYSIG", "signatures were invalid", "couldn't be verified"):
 		return KindSignature

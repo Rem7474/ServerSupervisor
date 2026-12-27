@@ -75,7 +75,7 @@ func probeRelease(ctx context.Context, fetch fetcher, dir string) (release, erro
 		dest := filepath.Join(tmp, name)
 		out, err := fetch(ctx, dir+name, dest)
 		if err != nil {
-			if strings.Contains(out, "404  Not Found") {
+			if notFoundRe.MatchString(out) {
 				missing++
 				continue
 			}

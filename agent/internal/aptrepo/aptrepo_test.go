@@ -704,3 +704,29 @@ func TestProbeRefusesWhatIsNotAReleaseFile(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestNotFoundWhateverTheReasonPhrase(t *testing.T) {
+	for _, line := range []string{"404  Not Found [IP: 1.2.3.4 443]", "404  File not found [IP: 1.2.3.4 80]", "404  ",
+		"Failed to fetch http://a.invalid/dists/x/InRelease  404  Unknown [IP: 1.2.3.4 80]"} {
+		if kind := classify(line); kind != KindNotFound {
+			t.Errorf("classify(%q) = %q", line, kind)
+		}
+	}
+	for _, line := range []string{"403  Forbidden [IP: 1.2.3.4 443]", "Could not connect to 10.0.0.404:80"} {
+		if kind := classify(line); kind == KindNotFound {
+			t.Errorf("classify(%q) = %q", line, kind)
+		}
+	}
+	// A repository that only has a Release file, behind a server with its own
+	// wording for the missing InRelease.
+	fetch := func(_ context.Context, url, dest string) (string, error) {
+		if strings.HasSuffix(url, "/InRelease") {
+			return "  404  File not found [IP: 1.2.3.4 80]", errors.New("exit status 100")
+		}
+		return "", os.WriteFile(dest, []byte("Components: main\nArchitectures: amd64\n"), 0o600)
+	}
+	res, err := probeRelease(t.Context(), fetch, "http://a.invalid/dists/noble/")
+	if err != nil || !res.serves([]string{"main"}, []string{"amd64"}) {
+		t.Fatalf("release = %+v, err = %v", res, err)
+	}
+}
