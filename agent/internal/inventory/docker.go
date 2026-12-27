@@ -13,6 +13,7 @@ import (
 
 	docker "github.com/fsouza/go-dockerclient"
 
+	"github.com/serversupervisor/agent/internal/apt"
 	"github.com/serversupervisor/agent/internal/boundedbuf"
 )
 
@@ -119,7 +120,7 @@ func (e engine) list(ctx context.Context) (dockerAPI, []container, error) {
 		out = append(out, c)
 	}
 	if ctx.Err() != nil {
-		return nil, nil, errors.New("Docker answers too slowly") //nolint:staticcheck // Docker is a name
+		return nil, nil, apt.TimeoutError("Docker answers too slowly")
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return api, out, nil
@@ -217,7 +218,7 @@ func (e engine) apps(ctx context.Context) (reading, error) {
 				continue
 			}
 			if !e.appProbes {
-				return reading{}, errors.New("reading inside containers is off (inventory_app_probes)")
+				return reading{}, excluded("reading inside containers is off (inventory_app_probes)")
 			}
 			if !c.running {
 				return reading{}, fmt.Errorf("container %s is not running", c.name)
@@ -248,7 +249,7 @@ func execIn(api dockerAPI, id string) execFunc {
 		out := boundedbuf.New(commandOutput)
 		err = api.StartExec(ex.ID, docker.StartExecOptions{OutputStream: out, ErrorStream: out, Context: ctx})
 		if ctx.Err() != nil {
-			return "", fmt.Errorf("%s timed out", cmd[0])
+			return "", apt.TimeoutError(cmd[0] + " timed out")
 		}
 		if err != nil {
 			return "", fmt.Errorf("%s failed", cmd[0])

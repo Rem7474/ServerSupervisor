@@ -3,14 +3,22 @@ package inventory
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
 
 	docker "github.com/fsouza/go-dockerclient"
 
+	"github.com/serversupervisor/agent/internal/apt"
 	"github.com/serversupervisor/agent/internal/config"
 )
+
+// excluded says the agent configuration leaves a section out: it is unknown,
+// and nothing is wrong.
+type excluded string
+
+func (e excluded) Error() string { return string(e) }
 
 // maxComponents leaves room under the server's limit of 10,000.
 const maxComponents = 9000
@@ -36,7 +44,7 @@ func sections(s system, e engine) []section {
 // Collect reads every section. One that fails is reported as unknown with its
 // reason and does not affect the others.
 func Collect(ctx context.Context, cfg *config.Config, version string, client func() (*docker.Client, error)) Report {
-	s := system{root: "/", run: run, now: time.Now}
+	s := system{root: "/", run: run, simulate: apt.Run, now: time.Now}
 	e := engine{appProbes: cfg.InventoryAppProbes, connect: func() (dockerAPI, error) { return connect(cfg, client) }}
 	return collect(ctx, version, sections(s, e), time.Now)
 }
@@ -48,7 +56,7 @@ func connect(cfg *config.Config, client func() (*docker.Client, error)) (dockerA
 		}
 	}
 	if !cfg.CollectDocker {
-		return nil, errors.New("Docker is excluded by the agent configuration (collect_docker)") //nolint:staticcheck // Docker is a name
+		return nil, excluded("Docker is excluded by the agent configuration (collect_docker)")
 	}
 	return client()
 }
@@ -66,11 +74,18 @@ func collect(ctx context.Context, version string, list []section, now func() tim
 			err = errors.New("too many items to report")
 		}
 		var na notApplicable
+		var off excluded
 		switch {
 		case errors.As(err, &na):
 			out.Status, out.Reason = statusNotApplicable, reasonOf(err)
 		case err != nil:
 			out.Status, out.Reason = statusUnknown, reasonOf(err)
+			level := slog.LevelWarn
+			if errors.As(err, &off) {
+				level = slog.LevelDebug
+			}
+			slog.Log(ctx, level, "inventory section not read", "section", sec.name, "reason", out.Reason)
+			r.timedOut = r.timedOut || errors.Is(err, apt.ErrTimeout) || errors.Is(err, context.DeadlineExceeded)
 		default:
 			out.Components = got.components
 			total += len(got.components)

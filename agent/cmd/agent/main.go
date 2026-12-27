@@ -213,8 +213,13 @@ func main() {
 	}
 	go agentws.Run(ctx, cfg, pollNow)
 	logship.Start(ctx, cfg, s, collector.SharedDockerClient)
+	aptRefreshed := disp.StartAptRefresh(ctx, s)
 	if cfg.CollectInventory {
-		go inventory.NewPusher(cfg, Version, collector.SharedDockerClient).Run(ctx)
+		p := inventory.NewPusher(cfg, Version, collector.SharedDockerClient)
+		if aptRefreshed != nil {
+			p.WaitFor(aptRefreshed)
+		}
+		go p.Run(ctx)
 	}
 
 	rep.Send(ctx, s, commandQueue)
@@ -233,6 +238,9 @@ func main() {
 			slog.Info("agent shutting down")
 			close(commandQueue)
 			workerWg.Wait()
+			if aptRefreshed != nil {
+				<-aptRefreshed
+			}
 			return
 		}
 	}

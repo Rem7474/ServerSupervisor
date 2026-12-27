@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/serversupervisor/agent/internal/boundedbuf"
+	"github.com/serversupervisor/agent/internal/apt"
 )
 
 const (
 	commandTimeout = 20 * time.Second
-	commandOutput  = 4 << 20
+	commandOutput  = 4 << 20 // output kept of a command run in a container
 
 	// Past this age, "no pending update" says nothing: the lists are too old.
 	maxListsAge = 7 * 24 * time.Hour
@@ -35,35 +35,20 @@ type notApplicable string
 func (e notApplicable) Error() string { return string(e) }
 
 // runner executes one of the fixed commands of this package.
-type runner func(ctx context.Context, name string, args ...string) (string, error)
+type runner = apt.Runner
 
+// run is the runner of the inventory's quick commands; the apt simulations have
+// their own, longer bound.
 func run(ctx context.Context, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
-	defer cancel()
-	out := boundedbuf.New(commandOutput)
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
-	cmd.Stdout = out
-	cmd.WaitDelay = time.Second
-	err := cmd.Run()
-	switch {
-	case ctx.Err() != nil:
-		return "", fmt.Errorf("%s timed out", filepath.Base(name))
-	case errors.Is(err, exec.ErrNotFound):
-		return "", err
-	case err != nil:
-		return "", fmt.Errorf("%s failed: %w", filepath.Base(name), err)
-	case out.Truncated():
-		return "", fmt.Errorf("%s output is too large", filepath.Base(name))
-	}
-	return out.String(), nil
+	return apt.Exec(ctx, commandTimeout, name, args...)
 }
 
 // system reads the machine under root ("/" outside tests).
 type system struct {
-	root string
-	run  runner
-	now  func() time.Time
+	root     string
+	run      runner
+	simulate runner // apt-get simulations
+	now      func() time.Time
 }
 
 func (s system) path(p string) string { return filepath.Join(s.root, p) }
@@ -216,10 +201,6 @@ func (s system) listsUpdatedAt() (time.Time, error) {
 	return at, nil
 }
 
-// "Inst nginx [1.18.0-6] (1.18.0-7 Ubuntu:22.04/jammy-security [amd64])"; the
-// installed version is absent for a package pulled in by an update.
-var instLine = regexp.MustCompile(`^Inst (\S+)(?: \[([^\]]+)\])? \((\S+) (.*) \[([^\]]+)\]\)`)
-
 func (s system) securityUpdates(ctx context.Context) (reading, error) {
 	if !s.exists("var/lib/apt") {
 		return reading{}, notApplicable("this system does not use apt")
@@ -233,50 +214,18 @@ func (s system) securityUpdates(ctx context.Context) (reading, error) {
 	if s.now().Sub(at) > maxListsAge {
 		return reading{details: d}, fmt.Errorf("the package lists date from %s", at.Format(time.DateOnly))
 	}
-	// Simulations: nothing is downloaded, installed or locked. The second one
-	// looks at the security repository alone: once a newer version is out
-	// elsewhere, the first one no longer says that a security fix is pending.
-	comps, seen := []Component{}, map[string]bool{}
-	for _, only := range [][]string{nil, {"-t", "/-security$/"}} {
-		args := append([]string{"--simulate", "--ignore-hold", "-o", "Debug::NoLocking=1"}, only...)
-		out, err := s.run(ctx, "apt-get", append(args, "dist-upgrade")...)
-		if errors.Is(err, exec.ErrNotFound) {
-			return reading{}, notApplicable("this system does not use apt")
-		}
-		if err != nil {
-			return reading{details: d}, err
-		}
-		found, err := parseSecurityUpdates(out)
-		if err != nil {
-			return reading{details: d}, err
-		}
-		for _, c := range found {
-			if k := c.Name + ":" + c.Arch; !seen[k] {
-				seen[k] = true
-				comps = append(comps, c)
-			}
-		}
+	found, err := apt.SecurityUpdates(ctx, s.simulate, s.root)
+	if errors.Is(err, exec.ErrNotFound) {
+		return reading{}, notApplicable("this system does not use apt")
+	}
+	if err != nil {
+		return reading{details: d}, err
+	}
+	comps := make([]Component, 0, len(found))
+	for _, p := range found {
+		comps = append(comps, Component{Kind: "security_update", Name: p.Name, Arch: p.Arch, Version: p.Version, InstalledVersion: p.Installed})
 	}
 	return reading{details: d, components: comps}, nil
-}
-
-func parseSecurityUpdates(out string) ([]Component, error) {
-	comps := []Component{}
-	for line := range strings.Lines(out) {
-		if !strings.HasPrefix(line, "Inst ") {
-			continue
-		}
-		m := instLine.FindStringSubmatch(line)
-		if m == nil {
-			return nil, errors.New("apt-get output was not understood")
-		}
-		if !strings.Contains(strings.ToLower(m[4]), "security") {
-			continue
-		}
-		name, _, _ := strings.Cut(m[1], ":") // "libc6:i386"
-		comps = append(comps, Component{Kind: "security_update", Name: name, Arch: m[5], Version: m[3], InstalledVersion: m[2]})
-	}
-	return comps, nil
 }
 
 // reasonOf makes an error fit to be sent: one line, bounded, no control

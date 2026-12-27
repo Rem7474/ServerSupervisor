@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os/exec"
 	"time"
 
 	"github.com/serversupervisor/agent/internal/collector"
@@ -17,7 +18,7 @@ import (
 // that could otherwise run for tens of minutes.
 const aptStatusRefreshTimeout = 5 * time.Minute
 
-func handleApt(ctx context.Context, _ *Dispatcher, s *sender.Sender, cmd sender.PendingCommand) {
+func handleApt(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sender.PendingCommand) {
 	stream := boundedStream(ctx, s, cmd.ID)
 
 	switch cmd.Action {
@@ -64,70 +65,94 @@ func handleApt(ctx context.Context, _ *Dispatcher, s *sender.Sender, cmd sender.
 	// Default: standard apt action (update/upgrade/full-upgrade/autoremove…)
 	reportRunning(ctx, s, cmd)
 
-	output, err := collector.ExecuteAptCommandWithStreaming(cmd.Action, stream)
+	d.runApt(ctx, s, cmd.Action, stream, func(status, output string, fast *collector.AptStatus) {
+		result := &sender.CommandResult{CommandID: cmd.ID, Status: status, Output: output}
+		// The server applies AptStatus at once: the pending count the UI shows
+		// follows the command without waiting for the CVE enrichment.
+		if fast != nil {
+			result.AptStatus = fast
+		}
+		if err := s.ReportCommandResult(ctx, result); err != nil {
+			slog.Warn("failed to report apt command result", "err", err)
+		}
+	})
+}
+
+// aptOps is what an apt action does to the machine; replaced in tests.
+type aptOps struct {
+	available func() bool
+	execute   func(action string, stream func(string)) (string, error)
+	fast      func(context.Context) (*collector.AptStatus, error)
+	full      func(context.Context) (*collector.AptStatus, error)
+}
+
+func machineApt() aptOps {
+	return aptOps{
+		available: func() bool {
+			_, err := exec.LookPath("apt-get")
+			return err == nil
+		},
+		execute: collector.ExecuteAptCommandWithStreaming,
+		fast:    collector.CollectAPTFast,
+		full: func(ctx context.Context) (*collector.AptStatus, error) {
+			return collector.CollectAPT(ctx, true)
+		},
+	}
+}
+
+// runApt is the one apt operation, behind a command from the server and behind
+// the refresh at the start of the service: run the action, read the pending
+// count, report, then push the security and CVE detail. The caller holds aptMu.
+// The returned channel is closed once that detail has been pushed or given up.
+func (d *Dispatcher) runApt(ctx context.Context, s *sender.Sender, action string, stream func(string),
+	report func(status, output string, fast *collector.AptStatus)) <-chan struct{} {
+	output, err := d.apt.execute(action, stream)
 	status := "completed"
 	if err != nil {
 		status = "failed"
 		output = decorateErrorOutput(err, output)
-		slog.Error("apt command failed", "action", cmd.Action, "err", err)
+		slog.Error("apt command failed", "action", action, "err", err)
 	} else {
-		slog.Info("apt command completed", "action", cmd.Action)
+		slog.Info("apt command completed", "action", action)
 	}
 
-	// Bundle a fast, CVE-free package count into the terminal report itself —
-	// collector.CollectAPTFast is a single bounded apt-get upgrade --simulate
-	// call (no per-package apt-cache/CVE lookups), so it stays quick even on a
-	// large backlog. The server applies CommandResult.AptStatus synchronously
-	// (server/internal/services/agent/service.go), so this is what makes the
-	// UI's pending-package count update the instant the command completes,
-	// instead of only ever being set by the slower goroutine below.
-	fastStatus, fastErr := collector.CollectAPTFast(ctx)
+	fast, fastErr := d.apt.fast(ctx)
 	if fastErr != nil {
-		slog.Warn("fast apt status collection failed", "action", cmd.Action, "err", fastErr)
+		slog.Warn("fast apt status collection failed", "action", action, "err", fastErr)
+		output += unreadCount(fastErr)
+		fast = nil
 	}
 
-	// Report the terminal status (with the fast package count above), before
-	// the (slow, network-bound) CVE enrichment below. The CVE-enriched
-	// snapshot is pushed separately via /api/agent/apt-status, so the
-	// command's completion is never delayed by — nor falsely timed-out
-	// because of — the Ubuntu CVE API round-trips on a fresh host.
-	if err := s.ReportCommandResult(ctx, &sender.CommandResult{
-		CommandID: cmd.ID,
-		Status:    status,
-		Output:    output,
-		AptStatus: fastStatus,
-	}); err != nil {
-		slog.Warn("failed to report apt command result", "err", err)
-	}
+	// Reported before the (slow, network-bound) CVE enrichment, so that the
+	// command is never delayed by it, nor timed out because of it.
+	report(status, output, fast)
 
-	// After every apt mutation we resnapshot the package list + CVEs so the server can
-	// refresh its tile immediately — without waiting for the next periodic report.
-	// This runs detached in its own goroutine, *after* handleApt has already
-	// returned the command as completed: CollectAPT(true)'s security/CVE lookups
-	// (apt-cache/apt-get changelog/Ubuntu CVE API, one round-trip per pending
-	// package) are read-only w.r.t. dpkg and don't need aptMu at all, but until
-	// this was detached they ran synchronously *inside* the aptMu-locked call —
-	// so a second apt command would sit stuck "pending" for however long CVE
-	// enrichment took (minutes, on a fresh host with a large backlog), even
-	// though the first command had already finished. ctx (execute()'s bounded
-	// per-command context) is cancelled the instant handleApt returns, so this
-	// goroutine gets its own independent, bounded context instead.
+	// The enrichment is read-only towards dpkg: it runs detached, outside aptMu,
+	// so that a following apt command does not wait for it. ctx ends with the
+	// command, hence its own context.
+	enriched := make(chan struct{})
 	go func() {
-		slog.Debug("collecting apt status with CVE extraction", "action", cmd.Action)
+		defer close(enriched)
 		collectCtx, cancel := context.WithTimeout(context.Background(), aptStatusRefreshTimeout)
-		apt, aptErr := collector.CollectAPT(collectCtx, true)
+		apt, aptErr := d.apt.full(collectCtx)
 		cancel()
 		if aptErr != nil {
-			slog.Warn("failed to collect apt status", "action", cmd.Action, "err", aptErr)
+			slog.Warn("failed to collect apt status", "action", action, "err", aptErr)
 			return
 		}
 		slog.Debug("apt status collected", "packages", apt.PendingPackages, "security", apt.SecurityUpdates)
 		sendCtx, sendCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer sendCancel()
 		if err := s.SendAptStatus(sendCtx, apt); err != nil {
-			slog.Warn("failed to push apt status", "action", cmd.Action, "err", err)
+			slog.Warn("failed to push apt status", "action", action, "err", err)
 		}
 	}()
+	return enriched
+}
+
+// unreadCount ends the output of a command whose pending count is unknown.
+func unreadCount(err error) string {
+	return fmt.Sprintf("\nWARNING: the number of pending packages could not be read again: %v\n", err)
 }
 
 func finaliseUUResult(err error, output string) (string, string) {
@@ -173,17 +198,15 @@ func reportUUTerminal(ctx context.Context, s *sender.Sender, cmd sender.PendingC
 // not something this specific staleness bug needed.
 func reportRunUUTerminal(ctx context.Context, s *sender.Sender, cmd sender.PendingCommand, status, output string) {
 	uuStatus := collector.CollectUnattendedUpgrades()
-	fastStatus, fastErr := collector.CollectAPTFast(ctx)
-	if fastErr != nil {
+	result := &sender.CommandResult{CommandID: cmd.ID, Status: status, UnattendedUpgrades: uuStatus}
+	if fastStatus, fastErr := collector.CollectAPTFast(ctx); fastErr != nil {
 		slog.Warn("fast apt status collection failed", "action", cmd.Action, "err", fastErr)
+		output += unreadCount(fastErr)
+	} else {
+		result.AptStatus = fastStatus
 	}
-	if err := s.ReportCommandResult(ctx, &sender.CommandResult{
-		CommandID:          cmd.ID,
-		Status:             status,
-		Output:             output,
-		AptStatus:          fastStatus,
-		UnattendedUpgrades: uuStatus,
-	}); err != nil {
+	result.Output = output
+	if err := s.ReportCommandResult(ctx, result); err != nil {
 		slog.Warn("failed to report uu command result", "err", err)
 	}
 }

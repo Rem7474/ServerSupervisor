@@ -12,6 +12,7 @@ package dispatcher
 import (
 	"context"
 	"log/slog"
+	"math/rand/v2"
 	"sync"
 	"time"
 
@@ -58,13 +59,16 @@ type UpdaterFunc func(s *sender.Sender, cmd sender.PendingCommand, cfgPath strin
 
 // Dispatcher executes agent commands with concurrency controls.
 type Dispatcher struct {
-	aptMu     sync.Mutex
+	aptMu     sync.Mutex // one apt operation at a time, commands and start refresh
 	cmdSem    chan struct{}
 	tasks     *config.TasksConfig
 	cfg       *config.Config
 	cfgPath   string
 	updater   UpdaterFunc
 	composeMu sync.Map // project name -> *sync.Mutex (serialize compose updates per project)
+
+	apt        aptOps
+	startDelay func() time.Duration // before the refresh at the start of the service
 
 	discoveryOnce sync.Once
 	discoveryQ    chan queuedCommand
@@ -83,11 +87,13 @@ func (d *Dispatcher) lockCompose(project string) func() {
 // New returns a ready Dispatcher. updater is called for module=agent action=update.
 func New(cfg *config.Config, cfgPath string, tasks *config.TasksConfig, updater UpdaterFunc) *Dispatcher {
 	return &Dispatcher{
-		cmdSem:  make(chan struct{}, 4),
-		tasks:   tasks,
-		cfg:     cfg,
-		cfgPath: cfgPath,
-		updater: updater,
+		cmdSem:     make(chan struct{}, 4),
+		tasks:      tasks,
+		cfg:        cfg,
+		cfgPath:    cfgPath,
+		updater:    updater,
+		apt:        machineApt(),
+		startDelay: func() time.Duration { return rand.N(startAptMaxDelay) },
 	}
 }
 

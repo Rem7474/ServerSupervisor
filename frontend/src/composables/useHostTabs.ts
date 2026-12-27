@@ -85,6 +85,8 @@ export function useHostTabs(o: Options) {
       add(70, { key: 'logs', label: t('logs.tabLabel'), lazy: true })
     }
 
+    add(75, { key: 'timeline', label: t('common.timeline'), lazy: true })
+
     add(80, {
       key: 'automation',
       label: t('host.automationTabLabel'),

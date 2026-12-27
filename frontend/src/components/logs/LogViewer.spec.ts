@@ -21,7 +21,7 @@ const lines = [
 ]
 
 function mountViewer(props: Record<string, unknown> = {}) {
-  return mount(LogViewer, { props, global: { plugins: [i18n], stubs: { EmptyState: { props: ['title', 'description'], template: '<div :data-title="title">{{ title }}</div>' } } } })
+  return mount(LogViewer, { props, global: { plugins: [i18n], stubs: { EmptyState: { props: ['title', 'description', 'ctaLabel'], emits: ['cta'], template: '<div :data-title="title">{{ title }}<button v-if="ctaLabel" @click="$emit(\'cta\')">{{ ctaLabel }}</button></div>' } } } })
 }
 
 beforeEach(() => {
@@ -75,5 +75,37 @@ describe('LogViewer', () => {
     const w = mountViewer()
     await flushPromises()
     expect(w.find('[data-test="no-logs"]').exists()).toBe(true)
+  })
+})
+
+describe('LogViewer — timeline shortcut', () => {
+  const shortcut = (w: ReturnType<typeof mountViewer>) => w.findAll('button').find((b) => b.text() === 'Voir la chronologie')
+
+  it('offers the timeline on a host page with no line, and not beside lines', async () => {
+    const full = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    expect(shortcut(full)).toBeUndefined()
+
+    api.getHostLogs.mockResolvedValue({ data: [] })
+    const empty = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    await shortcut(empty)!.trigger('click')
+    expect(empty.emitted('open-timeline')).toHaveLength(1)
+  })
+
+  it('offers the timeline when centralized logs are off', async () => {
+    api.getHostLogs.mockRejectedValue({ response: { status: 404, headers: { 'x-logs-disabled': '1' } } })
+    const w = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    expect(w.find('[data-title]').attributes('data-title')).toBe('Les logs centralisés ne sont pas activés')
+    expect(shortcut(w)).toBeDefined()
+  })
+
+  it('offers no shortcut on the cross-host page', async () => {
+    api.searchLogs.mockResolvedValue({ data: [] })
+    const w = mountViewer()
+    await flushPromises()
+    expect(w.text()).toContain('Aucune ligne')
+    expect(shortcut(w)).toBeUndefined()
   })
 })
