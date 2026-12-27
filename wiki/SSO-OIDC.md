@@ -28,11 +28,11 @@ saisie dans l'UI). Référence complète : [docs/admin-configuration.md](https:/
 | `OIDC_DISPLAY_NAME` | `SSO / OpenID Connect` | Libellé du bouton de connexion |
 | `OIDC_ISSUER_URL` | — | URL de l'émetteur |
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | — | Identifiants du client |
-| `OIDC_REDIRECT_URL` | — | URL de callback (voir ci-dessus) |
+| `OIDC_REDIRECT_URL` | — | URL de callback (voir ci-dessus). **Obligatoire** quand le SSO est activé : elle n'est pas déduite de `BASE_URL` |
 | `OIDC_SCOPES` | `openid, profile, email, groups` | Scopes demandés |
 | `OIDC_USERNAME_CLAIM` / `OIDC_EMAIL_CLAIM` / `OIDC_GROUPS_CLAIM` | `preferred_username` / `email` / `groups` | Noms des claims lus |
 | `OIDC_ADMIN_GROUP` / `OIDC_OPERATOR_GROUP` / `OIDC_VIEWER_GROUP` | `serversupervisor-admins` / `-operators` / `-viewers` | Groupes mappés aux rôles |
-| `OIDC_DEFAULT_ROLE` | `viewer` | Rôle si aucun groupe ne correspond ; `none` ou `deny` refuse la connexion |
+| `OIDC_DEFAULT_ROLE` | `viewer` | Rôle si aucun groupe ne correspond ; `none` ou `deny` refuse la connexion (valeurs acceptées par variable d'environnement seulement, l'interface propose les trois rôles) |
 | `OIDC_AUTO_CREATE_USER` | `true` | Crée le compte à la première connexion |
 | `OIDC_ALLOW_LOCAL_LOGIN` | `true` | Conserve le formulaire login/mot de passe |
 | `OIDC_INSECURE_SKIP_VERIFY` | `false` | Désactive la vérification TLS de l'émetteur (déconseillé ; lu au démarrage, redémarrage requis) |

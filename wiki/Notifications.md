@@ -6,16 +6,16 @@ depuis d'autres domaines (suivi de releases, webhooks Git) :
 
 | Mécanisme | Où | Fonctionne app fermée ? |
 |---|---|---|
-| Centre in-app | `/notifications`, alimenté en temps réel par WebSocket | Non — seulement si un onglet est ouvert |
+| Centre in-app | `/notifications`. Immédiat pour les administrateurs, relevé toutes les 30 s pour tous les comptes | Non — seulement si un onglet est ouvert |
 | Web Push (VAPID) | Notification native du navigateur/OS, via le Service Worker | Oui — c'est tout son intérêt |
 
 ## 1. Centre in-app
 
-`GET /api/v1/notifications` retourne un flux **global, partagé par tous les comptes
-authentifiés** — ce n'est pas une boîte de réception par utilisateur. Seul le marqueur "lu
-jusqu'à" (`POST /api/v1/notifications/mark-read`) est personnel, stocké par nom d'utilisateur,
-pour que le badge de non-lus reste cohérent d'un appareil à l'autre pour le même compte. Un
-opérateur ou un viewer voit donc exactement les mêmes notifications qu'un admin sur cette page.
+`GET /api/v1/notifications` retourne un flux **commun à tous les comptes**, et non une boîte de
+réception par utilisateur. Un compte limité à certains hôtes n'y voit que les notifications de
+ces hôtes ; sans cette limite, un opérateur ou un viewer voit les mêmes notifications qu'un
+admin. Seul le marqueur « lu jusqu'à » (`POST /api/v1/notifications/mark-read`) est personnel, stocké par nom d'utilisateur,
+pour que le badge de non-lus reste cohérent d'un appareil à l'autre pour le même compte.
 
 ## 2. Web Push (VAPID)
 
@@ -42,8 +42,7 @@ doit se réabonner.
 Le Web Push ne délivre **qu'aux abonnements d'un compte `admin`**, quel que soit le domaine
 d'origine (alerte, suivi de releases, webhook Git) — un opérateur ou un viewer peut s'abonner
 depuis son navigateur, l'abonnement est enregistré, mais aucune notification push ne lui sera
-jamais envoyée. C'est un choix côté code (`push.Service.Send` interroge explicitement les
-abonnements du rôle `admin`), pas une option configurable. Le centre in-app, lui (§1), reste
+jamais envoyée. Ce n'est pas une option configurable. Le centre in-app, lui (§1), reste
 visible par tous les rôles. Un abonnement à un endpoint devenu invalide (utilisateur ayant
 révoqué la permission navigateur) est purgé automatiquement à la prochaine tentative d'envoi
 échouée (HTTP 410 Gone).

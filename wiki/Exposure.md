@@ -4,8 +4,8 @@ Chaque agent remonte, à chaque rapport, une photo **passive** de la surface ré
 hôte. Le serveur en déduit des **constats** (findings) classés par sévérité, les résout tout
 seul quand la cause disparaît, et les expose à l'alerting.
 
-Ne pas confondre avec l'onglet « Exposition » historique de la fiche hôte (domaines NPM qui
-routent vers l'hôte, `GET /hosts/:id/exposure`) : c'est un autre modèle de données — ce qui
+Ne pas confondre avec les *Domaines publics* de la fiche hôte (domaines NPM qui routent vers
+l'hôte, `GET /hosts/:id/exposure`) : c'est un autre modèle de données — ce qui
 est publié *par le reverse proxy*, pas ce qui écoute *sur la machine*.
 
 ## Ce que l'agent collecte
@@ -70,7 +70,8 @@ supprimé quand le constat se résout puis revient.
 ## Pare-feu Proxmox
 
 Quand l'hôte est lié à un invité Proxmox par un lien **confirmé** et que le pare-feu de cet invité
-est lisible (voir Politique réseau), chaque constat porté par un socket (`tcp/5432`…) est confronté
+est lisible par le token (page **Sécurité › Pare-feu Proxmox**, privilèges dans
+[Proxmox](Proxmox.md#1-prérequis-côté-proxmox--créer-un-token-api)), chaque constat porté par un socket (`tcp/5432`…) est confronté
 à ce pare-feu pour une source Internet quelconque. Le constat indique le verdict (`pve_firewall` :
 `allowed`, `denied`, `unknown`, `unfiltered`). Un socket **refusé** par le pare-feu reste signalé — la
 règle peut disparaître — mais avec une sévérité réduite d'un cran. Sans lien confirmé, sans lecture
@@ -78,10 +79,10 @@ possible du pare-feu ou sans verdict sûr, rien n'est dit : un doute n'abaisse j
 
 ## Interface
 
-- **Sécurité › Exposition réseau** (`/exposure`) : compteurs par sévérité (un clic filtre), liste
+- **Sécurité › Exposition réseau** (`/security/exposure`) : compteurs par sévérité (un clic filtre), liste
   des constats de tous les hôtes accessibles, acquittement avec raison obligatoire (Operator+ sur
   l'hôte) et ré-armement.
-- **Fiche hôte › Réseau › Exposition** : trois sections — *Constats* de l'hôte, *Surface*
+- **Fiche hôte › Réseau & Exposition** : trois sections — *Constats* de l'hôte, *Surface*
   (sockets en écoute, daemon Docker, politique SSH) et *Domaines publics* (corrélation NPM).
 - **Tableau de bord** : une carte résume les constats ouverts par sévérité ; elle disparaît
   quand il n'y en a aucun.
@@ -97,7 +98,7 @@ ciblage par tags comme les autres métriques agent :
 
 Les logs de l'hôte (journald, conteneurs) se consultent depuis la page Logs ; voir [Logs](Logs.md).
 
-## Mise à jour
+## Hôte sans constat
 
-La migration `104_host_exposure.sql` s'applique au démarrage. Les agents doivent être mis à
-jour pour remonter l'exposition ; un hôte qui n'en a jamais remonté n'a simplement aucun constat.
+Un hôte dont l'agent ne remonte pas l'exposition (version trop ancienne, ou `collect_exposure:
+false`) n'a aucun constat : cela ne signifie pas que rien n'y est exposé.

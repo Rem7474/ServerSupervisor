@@ -1135,7 +1135,7 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `GET` | `/api/v1/proxmox/nodes` | Tous les nœuds (`?connection_id=` optionnel) | Authentifié |
 | `GET` | `/api/v1/proxmox/nodes/:id` | Détail nœud avec guests + stockages | Authentifié |
 | `GET` | `/api/v1/proxmox/guests` | Tous les guests (`?type=vm\|lxc`, `?status=running`) | Authentifié |
-| `POST` | `/api/v1/proxmox/guests/:id/action` | Démarrer / arrêter / redémarrer une VM ou CT (`{"action":"start\|shutdown\|reboot"}`) | Admin |
+| `POST` | `/api/v1/proxmox/guests/:id/action` | Démarrer / arrêter / redémarrer une VM ou CT (`{"action":"start\|shutdown\|reboot"}`, VM.PowerMgmt requis) | Admin |
 | `GET` | `/api/v1/proxmox/instances` | Liste des connexions (sans secrets) | Authentifié |
 | `POST` | `/api/v1/proxmox/instances` | Créer une connexion | Admin |
 | `GET` | `/api/v1/proxmox/instances/:id` | Détail d'une connexion | Admin |
@@ -1144,10 +1144,10 @@ le même mécanisme ICMP et nécessite donc la même capacité.
 | `POST` | `/api/v1/proxmox/instances/test` | Tester sans sauvegarder | Admin |
 | `POST` | `/api/v1/proxmox/instances/:id/test` | Tester une connexion existante | Admin |
 | `POST` | `/api/v1/proxmox/instances/:id/poll-now` | Déclencher un poll immédiat | Admin |
-| `POST` | `/api/v1/proxmox/nodes/:id/apt-refresh` | Déclencher `apt update` sur le nœud (Sys.Modify requis) | Authentifié |
-| `POST` | `/api/v1/proxmox/nodes/:id/guests/:vmid/migrate` | Migrer un guest vers un autre nœud (Sys.Modify requis) | Authentifié |
+| `POST` | `/api/v1/proxmox/nodes/:id/apt-refresh` | Déclencher `apt update` sur le nœud (Sys.Modify requis) | Admin |
+| `POST` | `/api/v1/proxmox/nodes/:id/guests/:vmid/migrate` | Migrer un guest vers un autre nœud (VM.Migrate requis) | Admin |
 | `GET` | `/api/v1/proxmox/nodes/:id/services` | Services systemd du nœud | Authentifié |
-| `POST` | `/api/v1/proxmox/nodes/:id/services/:service/:action` | start / stop / restart / reload d'un service de nœud (Sys.Modify requis) | Authentifié |
+| `POST` | `/api/v1/proxmox/nodes/:id/services/:service/:action` | start / stop / restart / reload d'un service de nœud (Sys.Modify requis) | Admin |
 | `GET` | `/api/v1/proxmox/nodes/:id/status` | Statut temps réel d'un nœud | Authentifié |
 | `GET` | `/api/v1/proxmox/nodes/:id/syslog` | Journaux du nœud (onglet Journaux sécurité) | Authentifié |
 | `GET` | `/api/v1/proxmox/nodes/:id/rrd` | Séries RRD natives du nœud | Authentifié |
