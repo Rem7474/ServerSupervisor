@@ -29,6 +29,7 @@ vi.mock('../api', () => ({
 }))
 
 import MonitoringHostDetailView from './MonitoringHostDetailView.vue'
+import MonitoringSectionSkeleton from '../components/monitoring/MonitoringSectionSkeleton.vue'
 
 function makeHost(overrides: Partial<NPMProxyHostEnriched> = {}): NPMProxyHostEnriched {
   return {
@@ -159,5 +160,29 @@ describe('MonitoringHostDetailView — no active tracking', () => {
     await flushPromises()
 
     expect(wrapper.find('.alert-danger').exists()).toBe(true)
+  })
+})
+
+describe('MonitoringHostDetailView — loading', () => {
+  it('shows the shape of both sections until the host is known', () => {
+    listAllProxyHosts.mockReturnValue(new Promise(() => {}))
+    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { RouterLink: true } } })
+
+    const sections = wrapper.findAllComponents(MonitoringSectionSkeleton)
+    expect(sections.map((c) => [c.props('kind'), c.props('compact')])).toEqual([['probe', true], ['cert', true]])
+    expect(wrapper.find('h1').text()).toBe('')
+  })
+
+  it('gives each section the whole width when it is alone', async () => {
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [makeHost({ uptime_probe_id: 'probe-1' })] } })
+    getUptimeProbe.mockReturnValue(new Promise(() => {}))
+    getUptimeHistory.mockReturnValue(new Promise(() => {}))
+    getUptimeStats.mockReturnValue(new Promise(() => {}))
+    getUptimeHistoryBuckets.mockReturnValue(new Promise(() => {}))
+    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+
+    const sections = wrapper.findAllComponents(MonitoringSectionSkeleton)
+    expect(sections.map((c) => [c.props('kind'), c.props('compact')])).toEqual([['probe', false]])
   })
 })
