@@ -45,3 +45,10 @@ it('orders sections from the system up, with unknown ones last', () => {
   const s = ['later', 'apps', 'os', 'packages'].map((name) => ({ name }) as InventorySection)
   expect(sortSections(s).map((x) => x.name)).toEqual(['os', 'packages', 'apps', 'later'])
 })
+
+describe('sectionCount with a repository to fix', () => {
+  it('keeps the count: it is incomplete, not unknown', () => {
+    const target = { status: 'incomplete', issues: [{ section: 'security_updates', problem: 'unreliable_repositories' }] } as never
+    expect(sectionCount(target, 'security_updates', 2)).toBe(2)
+  })
+})

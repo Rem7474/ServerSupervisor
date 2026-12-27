@@ -1,10 +1,37 @@
 <template>
-  <div v-if="errors.length || warnings.length">
+  <div v-if="errors.length || warnings.length || aptProblemCount">
     <div
-      v-if="freshnessNote"
+      v-if="freshnessNote && (errors.length || warnings.length)"
       class="text-secondary small mb-2"
     >
       {{ freshnessNote }}
+    </div>
+    <div
+      v-if="aptProblemCount"
+      class="alert alert-warning mb-2"
+      data-test="apt-banner"
+    >
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <IconAlertTriangle
+          :size="24"
+          class="flex-shrink-0"
+        />
+        <div class="flex-fill min-w-0">
+          <h4 class="alert-title mb-0">
+            {{ t('apt.repositories.badge', { count: aptProblemCount }, aptProblemCount) }}
+          </h4>
+          <div class="small">
+            {{ t('apt.repositories.intro') }}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm"
+          @click="$emit('open-apt')"
+        >
+          {{ t('apt.repositories.see') }}
+        </button>
+      </div>
     </div>
     <div
       v-if="errors.length"
@@ -85,7 +112,10 @@ const props = defineProps<{
   diagnostics: DiagnosticIssue[] | undefined
   lastSeen?: string
   hostStatus?: string
+  aptProblemCount?: number
 }>()
+
+defineEmits<{ (e: 'open-apt'): void }>()
 
 // issue.collector is the raw agent.yaml key (collect_<key>) — not meant for
 // display. Falls back to the raw key for any collector added agent-side
