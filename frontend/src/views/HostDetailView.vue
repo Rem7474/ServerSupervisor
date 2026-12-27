@@ -473,6 +473,7 @@
 
           <template #capabilities>
             <HostCapabilitiesTab
+              :host-id="hostId"
               :collectors="hostCollectors"
               :diagnostics="hostDiagnostics"
               :agent-version="hostAgentVersion"

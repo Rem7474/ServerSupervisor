@@ -338,6 +338,12 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 
 		NetworkDiscovery: true,
 		NetworkScan:      r.cfg.AllowNetworkScan,
+
+		DockerLogs:         r.cfg.CollectDocker && r.cfg.CollectDockerLogs,
+		CrowdSec:           r.cfg.CollectCrowdSecCorrelation,
+		NetworkFlowsL7:     r.cfg.CollectNetworkFlows && r.cfg.NetworkFlowsL7Capture,
+		CustomTasks:        len(customTasksList) > 0,
+		InventoryAppProbes: r.cfg.CollectInventory && r.cfg.InventoryAppProbes,
 	}
 
 	diagnostics := collector.CheckConfig(r.cfg)

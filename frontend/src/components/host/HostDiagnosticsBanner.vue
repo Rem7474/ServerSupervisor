@@ -129,6 +129,8 @@ function collectorLabel(collector: string): string {
     cpu_temperature: t('host.collectorCpuTemp'),
     web_logs: t('host.collectorWebLogs'),
     crowdsec: 'CrowdSec',
+    docker_logs: t('host.collectorDockerLogs'),
+    network_flows_l7: t('host.collectorNetworkFlowsL7'),
     restic: 'Restic',
   }
   return labels[collector] || collector
