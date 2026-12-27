@@ -10,6 +10,10 @@ import (
 	"github.com/serversupervisor/server/internal/services/logdetect"
 )
 
+// guestReadingMaxAge is the age from which a Proxmox reading no longer counts
+// toward a rule's duration: the connection is not being read any more.
+const guestReadingMaxAge = 15 * time.Minute
+
 // GetMetricValue retrieves the current value of a metric for a host according to a rule.
 func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule models.AlertRule) (float64, bool) {
 	if scopedRule, ok := proxmoxScopedRuleForSyntheticTarget(rule, host.ID); ok {
@@ -17,7 +21,6 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 	}
 
 	now := time.Now()
-	duration := time.Duration(rule.DurationSeconds) * time.Second
 
 	if key, ok := logdetect.MetricKey(rule.Metric); ok {
 		// Matches of a log detection rule on this host over the rule's window;
@@ -45,9 +48,6 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 
 	switch rule.Metric {
 	case "status_offline":
-		if rule.DurationSeconds > 0 && now.Sub(host.LastSeen) < duration {
-			return 0, false
-		}
 		if host.Status == "offline" {
 			return 1, true
 		}
@@ -62,7 +62,7 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 			if link, err := db.GetProxmoxGuestLinkByHost(ctx, host.ID); err == nil && link != nil && link.Status == "confirmed" && link.MetricsSource == "auto" {
 				cpuPct, memPct, ts, err := db.GetLatestProxmoxGuestMetricPercent(ctx, link.GuestID)
 				if err == nil {
-					if rule.DurationSeconds > 0 && now.Sub(ts) > duration {
+					if rule.DurationSeconds > 0 && now.Sub(ts) > guestReadingMaxAge {
 						return 0, false
 					}
 					if rule.Metric == "cpu" {
@@ -73,11 +73,13 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 			}
 		}
 
-		metrics, err := db.GetLatestMetrics(ctx, host.ID)
-		if err != nil {
+		// The last reading of a silent host says nothing about how long its
+		// condition has lasted.
+		if rule.DurationSeconds > 0 && host.Status == "offline" {
 			return 0, false
 		}
-		if rule.DurationSeconds > 0 && now.Sub(metrics.Timestamp) > duration {
+		metrics, err := db.GetLatestMetrics(ctx, host.ID)
+		if err != nil {
 			return 0, false
 		}
 		switch rule.Metric {

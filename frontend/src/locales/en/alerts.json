@@ -236,7 +236,7 @@
   "conditionsClearPlaceholder": "e.g. {example} — empty = auto",
   "conditionsIncoherenceMessage": "Incoherent: the resolution threshold must be {side} (otherwise the alert never resolves).",
   "conditionsGenericDurationHint": "The threshold must be exceeded for this long before triggering the alert.",
-  "conditionsGenericDurationLowWarning": "If the agent reports every 60s, a shorter duration may prevent the alert from firing.",
+  "conditionsGenericDurationLowWarning": "Rules are checked every minute: the alert fires at the next check at the earliest.",
   "conditionsNoDataResultsBold": "No data available",
   "conditionsNoDataResultsSuffix": "for one or more hosts.",
   "conditionsTestResultTitle": "Test result",

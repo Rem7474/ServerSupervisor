@@ -91,7 +91,9 @@ func ResolveStaleIncidentsForRule(ctx context.Context, db *database.DB, cfg *con
 	}
 }
 
-func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, dispatcher *dispatch.Dispatcher, pusher NotificationPusher, pushSvc *push.Service) {
+// EvaluateAlerts runs one evaluation of every rule. holds carries, from one
+// call to the next, how long each condition has been true.
+func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, dispatcher *dispatch.Dispatcher, pusher NotificationPusher, pushSvc *push.Service, holds *HoldTracker) {
 	rules, err := db.GetAlertRules(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "alerts: failed to fetch rules", slog.Any("err", err))
@@ -114,6 +116,7 @@ func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, di
 		hostByID[h.ID] = h
 	}
 
+	holds.startPass()
 	maintenanceSet, _ := db.GetHostsInMaintenance(ctx)
 	openIncidents, _ := db.ListAllOpenAlertIncidents(ctx)
 
@@ -211,6 +214,9 @@ func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, di
 			if currentSeveration != SeverityNone {
 				// Alert is triggered at current severity level
 				if !hasInc {
+					if !holds.held(rule, host, time.Now()) {
+						continue
+					}
 					// No existing incident - create new one with current severity
 					incID, err := db.CreateAlertIncident(ctx, rule.ID, host.ID, value, string(currentSeveration))
 					if err != nil {

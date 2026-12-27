@@ -125,7 +125,7 @@ Dashboard → **Git / Automatisation** → onglet **Webhooks entrants**.
 |---|---|
 | Nom | Libre |
 | Provider | `github` / `gitlab` / `gitea` / `forgejo` / `custom` |
-| Événement | `push` (défaut, **aucun filtrage** : voir [§2.5](#25-filtres-et-anti-doublon)) / `tag` (couvre aussi `create`/`tag_push`) / `release` |
+| Événement | `push` (défaut) / `tag` (couvre aussi `create`/`tag_push`) / `release` |
 | Filtre repo | Glob optionnel (ex : `myorg/*`) |
 | Filtre branche | Glob optionnel (ex : `main`) |
 | VM cible | Requis — l'hôte dont l'agent exécute la tâche |
@@ -163,7 +163,7 @@ Disponibles dans la commande/le script `tasks.yaml` déclenché :
 | `SS_COMMIT_MESSAGE` | Message du commit |
 | `SS_PUSHER` | Auteur du push |
 | `SS_WEBHOOK_NAME` | Nom du webhook ServerSupervisor |
-| `SS_EVENT_TYPE` | Type d'événement : `push`, `tag`, `release`, ou le nom envoyé par la plateforme en minuscules pour les autres (`push hook` pour un push GitLab) |
+| `SS_EVENT_TYPE` | Type d'événement : `push`, `tag` ou `release` |
 
 ### 2.5 Filtres et anti-doublon
 
@@ -172,16 +172,15 @@ Disponibles dans la commande/le script `tasks.yaml` déclenché :
 (si une exécution est déjà `pending`/`running` pour ce webhook, la nouvelle
 requête est ignorée) → dispatch de la tâche.
 
-> **Un webhook réglé sur `push` réagit à tous les événements reçus.** Le
-> filtre événement ne s'applique que pour `tag` et `release` : avec `push`, une
-> release, un tag ou un ping de la plateforme lance aussi la tâche, sauf si le
-> filtre repo ou branche l'écarte. Pour ne réagir qu'aux push, cochez uniquement
-> cet événement côté plateforme Git, ou testez `SS_EVENT_TYPE` au début du
-> script.
+Le filtre événement n'accepte que l'événement choisi : un webhook réglé sur
+`push` ignore les releases, les annonces de tag et le ping de la plateforme.
+Chez GitHub, Gitea et Forgejo, pousser un tag envoie aussi un événement
+`push` ; filtrez sur la branche pour l'écarter. Pour réagir à plusieurs
+événements, créez un webhook par événement. Une requête qui n'annonce aucun
+événement (provider `custom`) est traitée comme un `push`.
 
-Avec GitLab, le filtre `release` ne correspond à aucun événement (GitLab
-l'annonce sous le nom `Release Hook`) ; utilisez `tag`, ou `push` en ne cochant
-que les releases côté GitLab.
+Un événement `release` ne contient ni branche ni commit : `SS_BRANCH` et
+`SS_COMMIT_SHA` sont vides, et un filtre branche l'écarte.
 
 Une requête écartée par un filtre ne laisse **aucune ligne** dans
 l'historique ; la réponse HTTP, visible côté plateforme Git, en donne la raison
@@ -221,7 +220,6 @@ Commun aux deux fonctions, 20 lignes par page :
 | Tracker GitLab/Gitea sur une instance auto-hébergée ne trouve jamais de release | **URL de l'instance** vide (l'instance publique est alors interrogée), adresse refusée (`localhost`, loopback, lien-local), ou token d'accès manquant pour un dépôt privé (voir [§1.1](#11-tracker-git-github--gitlab--gitea)) |
 | Tracker Docker en mode Compose échoue silencieusement | Vérifiez `Hôte cible`/`Projet compose` (les deux sont requis ensemble) et que le projet compose existe bien sur l'agent visé |
 | Webhook reçu par la plateforme Git mais rien ne se passe côté ServerSupervisor | Vérifiez les filtres événement/repo/branche : une requête filtrée n'apparaît pas dans l'historique, la raison est dans la réponse HTTP côté plateforme. Une exécution déjà `pending`/`running` écarte aussi la requête (voir [§2.5](#25-filtres-et-anti-doublon)) |
-| La tâche se lance sur un tag ou une release alors que le webhook est réglé sur `push` | `push` ne filtre pas les événements (voir [§2.5](#25-filtres-et-anti-doublon)) |
 | Webhook renvoie une erreur de signature | Secret désynchronisé après un **Régénérer**, ou header de signature absent/mal formé côté plateforme (voir [§2.3](#23-vérification-de-signature-par-provider) pour le header attendu par provider) |
 | Payload volumineux tronqué dans "Voir le payload reçu" | Normal — seuls les 64 premiers Ko du payload sont conservés, même si jusqu'à 5 Mo sont acceptés en entrée |
 | `reconcile_drift` ne redéploie jamais malgré une dérive visible | L'option doit être explicitement activée sur le tracker — par défaut la dérive est seulement affichée, jamais corrigée automatiquement |
