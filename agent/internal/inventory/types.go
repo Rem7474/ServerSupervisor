@@ -17,6 +17,8 @@ type Report struct {
 	Schema       int       `json:"schema"`
 	AgentVersion string    `json:"agent_version"`
 	Sections     []Section `json:"sections"`
+	// timedOut: a section ran out of time and is worth reading again.
+	timedOut bool
 }
 
 // Section is one part of the inventory, read and dated on its own.
