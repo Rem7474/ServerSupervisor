@@ -1895,6 +1895,11 @@ export interface InventoryTarget {
   shared_kernel: boolean;
   reboot_required?: boolean;
   security_updates?: number /* int */;
+  /**
+   * SecurityUpdatesIncomplete: the host has apt repositories that cannot be
+   * relied on, so the count may be lower than reality.
+   */
+  security_updates_incomplete?: boolean;
   packages: number /* int */;
   containers: number /* int */;
   agent_version?: string;
