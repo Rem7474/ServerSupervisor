@@ -122,6 +122,7 @@ defineEmits<{ (e: 'open-apt'): void }>()
 // before this map is updated.
 function collectorLabel(collector: string): string {
   const labels: Record<string, string> = {
+    config: t('host.collectorConfig'),
     apt: 'APT',
     docker: 'Docker',
     smart: 'SMART',

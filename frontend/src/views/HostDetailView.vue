@@ -708,7 +708,7 @@ const networkVisibleSubTabCount = computed(
 )
 
 const capabilitiesAlertCount = computed(() => {
-  const diagCount = hostDiagnostics.value?.length ?? 0
+  const diagCount = hostDiagnostics.value?.filter((d) => d.severity !== 'info').length ?? 0
   const updatePending = hostAgentVersion.value && latestAgentVersion?.value && !isAgentUpToDate(hostAgentVersion.value) ? 1 : 0
   return diagCount + updatePending
 })

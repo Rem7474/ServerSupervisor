@@ -26,11 +26,15 @@ type AgentCapabilities struct {
 	NetworkScan      bool `json:"network_scan"`
 }
 
+// DiagnosticInfo is the severity of an issue that is not a problem.
+const DiagnosticInfo = "info"
+
 // DiagnosticIssue mirrors agent/internal/collector.DiagnosticIssue — one
 // config-vs-reality mismatch found by the agent's CheckConfig (e.g.
 // collect_restic: true with a resticconf path that doesn't exist). Severity
-// is "error" (the collector will produce zero data) or "warning" (partially
-// degraded).
+// is "error" (the collector will produce zero data), "warning" (partially
+// degraded) or DiagnosticInfo (a prerequisite the machine lacks, not counted as
+// a problem).
 type DiagnosticIssue struct {
 	Collector string `json:"collector"`
 	Severity  string `json:"severity"`
