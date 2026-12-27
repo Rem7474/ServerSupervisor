@@ -85,7 +85,8 @@ type TopologySnapshot struct {
 // addresses, correlated with a ServerSupervisor Host when a confirmed
 // proxmox_guest_links entry exists.
 type NetworkProxmoxGuestIP struct {
-	GuestID     string   `json:"guest_id"`
+	GuestID      string   `json:"guest_id"`
+	ConnectionID string   `json:"connection_id"`
 	Name        string   `json:"name"`
 	Node        string   `json:"node"`
 	GuestType   string   `json:"guest_type"` // "vm" | "lxc"

@@ -96,7 +96,8 @@ func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetw
 	ipToGuest := make(map[string]*models.NetworkProxmoxGuestIP)
 	for _, g := range guests {
 		entry := models.NetworkProxmoxGuestIP{
-			GuestID:     g.ID,
+			GuestID:      g.ID,
+			ConnectionID: g.ConnectionID,
 			Name:        g.Name,
 			Node:        g.NodeName,
 			GuestType:   g.GuestType,

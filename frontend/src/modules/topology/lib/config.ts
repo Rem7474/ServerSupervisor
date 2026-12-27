@@ -60,6 +60,22 @@ export const newService = (hostId = ''): ManualService => ({
   linkToProxy: true, linkToAuthelia: false, exposedToInternet: false,
 })
 
+/** Writes a port under the first key of its machine, and forgets what another key said of it. */
+export function writePort(map: MapConfig, keys: string[], port: number, setting: PortSetting): void {
+  for (const key of keys.slice(1)) delete map.ports[key]?.[port]
+  map.ports[keys[0]!] = { ...map.ports[keys[0]!], [port]: setting }
+}
+
+export function writeService(map: MapConfig, service: ManualService): void {
+  const index = map.services.findIndex((s) => s.id === service.id)
+  if (index < 0) map.services.push(service)
+  else map.services[index] = service
+}
+
+export function dropService(map: MapConfig, id: string): void {
+  map.services = map.services.filter((s) => s.id !== id)
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 

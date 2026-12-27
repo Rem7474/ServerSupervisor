@@ -129,6 +129,27 @@ describe('what an administrator wrote', () => {
   })
 })
 
+describe('a guest without an agent', () => {
+  const guests = [guest('g', { vmid: 700, ip_addresses: ['10.0.7.70'] })]
+  const key = 'guest:c:700'
+
+  it('takes its port settings, its added ports and the roles', () => {
+    const { machines } = build({
+      hosts: [], guests,
+      config: { ports: { [key]: { 3000: setting({ name: 'Site', linkToProxy: true, exposedToInternet: true }) } }, services: [{ ...newService(key), name: 'SSH', internalPort: 22, linkToProxy: false }], proxy: { label: '', ip: '', hostId: key, portId: '' } },
+    })
+    expect(only(machines).ports.map((p) => [p.port, p.name])).toEqual([[22, 'SSH'], [3000, 'Site']])
+    expect(only(machines)).toMatchObject({ routes: [{ port: 3000, internet: true }], roles: ['proxy'] })
+  })
+  it('keeps them once it has an agent, the settings of the host winning', () => {
+    const { machines } = build({
+      guests: [guest('g', { vmid: 700, host_id: 'web' })], containers: [container('web', 'app', [bind(80), bind(81)])],
+      config: { ports: { [key]: { 80: setting({ name: 'old' }), 81: setting({ name: 'kept' }) }, web: { 80: setting({ name: 'new' }) } } },
+    })
+    expect(only(machines).ports.map((p) => p.name)).toEqual(['new', 'kept'])
+  })
+})
+
 describe('filterMachines', () => {
   const { machines } = build({
     hosts: [host('web', { ip_address: '10.0.0.3' }), host('db', { status: 'offline', ip_address: '10.0.7.2' })],

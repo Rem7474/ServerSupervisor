@@ -45,6 +45,8 @@ export interface TopologyMachine {
   name: string
   status: string
   ips: string[]
+  /** The keys its settings may be stored under; they are written under the first. */
+  settingKeys: string[]
   /** The Proxmox guest it runs in, when known. */
   guest?: { id: string; node: string; type: string; vmid: number }
   lastSeen?: string
@@ -138,13 +140,20 @@ function findTarget(entry: NetworkNPMEntry, machines: TopologyMachine[], proxyHo
   if (named.length === 1) return { machine: named[0]!, port: entry.forward_port }
   // A container name only means something on the Docker network of the proxy: its machine goes first.
   const holders = machines.filter((m) => m.containers.some((c) => same(c.name, entry.forward_host)))
-  const machine = holders.find((m) => m.kind === 'host' && m.refId === proxyHostId) ?? (holders.length === 1 ? holders[0] : undefined)
+  const machine = holders.find((m) => m.settingKeys.includes(proxyHostId)) ?? (holders.length === 1 ? holders[0] : undefined)
   if (!machine) return undefined
   const mappings = machine.containers.find((c) => same(c.name, entry.forward_host))?.port_mappings ?? []
   // The proxy uses the port inside the container; the map shows the one of the machine.
   const mapping = mappings.find((m) => m.container_port === entry.forward_port && m.host_port) ?? mappings.find((m) => m.container_port === entry.forward_port)
   return { machine, port: mapping?.host_port || entry.forward_port }
 }
+
+/** A guest keeps its settings when it moves to another node, unlike its id. */
+const guestKey = (g: NetworkProxmoxGuestIP): string => `guest:${g.connection_id}:${g.vmid}`
+
+/** What the map says of the ports of a machine, whichever of its keys it was written under. */
+export const portSettings = (config: MapConfig, machine: Pick<TopologyMachine, 'settingKeys'>): Record<string, PortSetting> =>
+  Object.assign({}, ...[...machine.settingKeys].reverse().map((key) => config.ports[key] ?? {}))
 
 function buildMachines(hosts: NetworkHost[], containers: NetworkContainer[], guests: NetworkProxmoxGuestIP[]): TopologyMachine[] {
   const byHost = new Map<string, NetworkContainer[]>()
@@ -158,7 +167,7 @@ function buildMachines(hosts: NetworkHost[], containers: NetworkContainer[], gue
     addMissing(ips, guest?.ip_addresses ?? [])
     return {
       id: `host:${h.id}`, kind: 'host', refId: h.id, name: h.name || h.hostname || h.id, status: h.status, ips,
-      guest: guest && guestRef(guest), lastSeen: h.last_seen, containers: own, ports: containerPorts(own), routes: [], roles: [],
+      settingKeys: guest ? [h.id, guestKey(guest)] : [h.id], guest: guest && guestRef(guest), lastSeen: h.last_seen, containers: own, ports: containerPorts(own), routes: [], roles: [],
     }
   })
   // A guest with an agent is already there, as its host.
@@ -167,7 +176,7 @@ function buildMachines(hosts: NetworkHost[], containers: NetworkContainer[], gue
     if (g.host_id && known.has(g.host_id)) continue
     machines.push({
       id: `guest:${g.guest_id}`, kind: 'guest', refId: g.guest_id, name: g.name || String(g.vmid), status: g.status, ips: g.ip_addresses ?? [],
-      guest: guestRef(g), containers: [], ports: [], routes: [], roles: [],
+      settingKeys: [guestKey(g)], guest: guestRef(g), containers: [], ports: [], routes: [], roles: [],
     })
   }
   return machines
@@ -177,7 +186,7 @@ function buildMachines(hosts: NetworkHost[], containers: NetworkContainer[], gue
 export function buildTopology({ hosts, containers, inventory, config }: TopologyInput): Topology {
   const machines = buildMachines(hosts, containers, inventory?.proxmox_guests ?? [])
   const domains: TopologyDomain[] = []
-  const hostMachine = (id: string) => machines.find((m) => m.kind === 'host' && m.refId === id)
+  const machineByKey = (key: string) => machines.find((m) => m.settingKeys.includes(key))
 
   function addRoute(machine: TopologyMachine, port: TopologyPort, id: string, s: PortSetting, source: RouteSource): TopologyRoute {
     const route: TopologyRoute = {
@@ -193,7 +202,7 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
 
   // Written by hand first: it wins over what is detected on the same port.
   for (const service of config.services) {
-    const machine = hostMachine(service.hostId)
+    const machine = machineByKey(service.hostId)
     const number = Number(service.internalPort)
     if (!machine || !number) continue
     const port = portOf(machine, number)
@@ -202,8 +211,7 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
     if (setting.linkToProxy || setting.linkToAuthelia || setting.exposedToInternet) addRoute(machine, port, `manual:${service.id}`, setting, 'manual')
   }
   for (const machine of machines) {
-    if (machine.kind !== 'host') continue
-    for (const [number, setting] of Object.entries(config.ports[machine.refId] ?? {})) {
+    for (const [number, setting] of Object.entries(portSettings(config, machine))) {
       if (!Number(number) || (!setting.enabled && !machine.ports.some((p) => p.port === Number(number)))) continue
       const linked = setting.linkToProxy || setting.linkToAuthelia || setting.exposedToInternet
       // A setting left on a port that is gone says nothing, unless it draws a route.
@@ -259,13 +267,13 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
   domains.sort((a, b) => byText(a.domains[0] ?? a.target, b.domains[0] ?? b.target))
   machines.sort((a, b) => b.routes.length - a.routes.length || byText(a.name, b.name))
 
-  return { machines, domains, entries: buildEntries(machines, config, hostMachine) }
+  return { machines, domains, entries: buildEntries(machines, config, machineByKey) }
 }
 
-function buildEntries(machines: TopologyMachine[], config: MapConfig, hostMachine: (id: string) => TopologyMachine | undefined): TopologyEntry[] {
+function buildEntries(machines: TopologyMachine[], config: MapConfig, machineByKey: (key: string) => TopologyMachine | undefined): TopologyEntry[] {
   const routes = machines.flatMap((m) => m.routes)
   const entry = (key: 'proxy' | 'auth', point: EntryPoint): TopologyEntry => {
-    const machine = hostMachine(point.hostId)
+    const machine = machineByKey(point.hostId)
     machine?.roles.push(key)
     const port = machine && point.portId ? `:${point.portId.split('-')[0]}` : ''
     return { key, label: point.label, detail: machine ? machine.name + port : point.ip, machineId: machine?.id }

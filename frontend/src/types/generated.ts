@@ -2098,6 +2098,7 @@ export interface TopologySnapshot {
  */
 export interface NetworkProxmoxGuestIP {
   guest_id: string;
+  connection_id: string;
   name: string;
   node: string;
   guest_type: string; // "vm" | "lxc"

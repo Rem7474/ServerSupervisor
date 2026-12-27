@@ -11,7 +11,7 @@ export const container = (host_id: string, name: string, port_mappings: PortMapp
   id: `${host_id}-${name}`, host_id, hostname: host_id, name, image: name, image_tag: 'latest', state: 'running', status: 'Up', ports: '', port_mappings, net_rx_bytes: 0, net_tx_bytes: 0, ...o,
 })
 export const guest = (guest_id: string, o: Partial<NetworkProxmoxGuestIP> = {}): NetworkProxmoxGuestIP => ({
-  guest_id, name: guest_id, node: 'pve', guest_type: 'lxc', vmid: 100, status: 'running', ip_addresses: [], ...o,
+  guest_id, connection_id: 'c', name: guest_id, node: 'pve', guest_type: 'lxc', vmid: 100, status: 'running', ip_addresses: [], ...o,
 })
 export const proxyHost = (domain: string, forward_host: string, forward_port: number, o: Partial<NetworkNPMEntry> = {}): NetworkNPMEntry => ({
   id: domain, proxy_host_id: 1, domain_names: [domain], forward_host, forward_port, enabled: true, ...o,

@@ -150,6 +150,7 @@
             :editor="editor"
             :machines="topology.machines"
             :failed="configFailed"
+            :incomplete="inventoryLoading || inventoryFailed"
             @retry="reloadConfig()"
           />
         </template>
@@ -160,6 +161,7 @@
       v-if="selected && tab !== 'config'"
       :key="selected.id"
       :machine="selected"
+      :editor="editor"
       :traffic="traffic[selected.refId]"
       @close="node = ''"
     />

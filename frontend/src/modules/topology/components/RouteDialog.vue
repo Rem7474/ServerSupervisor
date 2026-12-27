@@ -60,54 +60,26 @@
             </div>
             <div
               v-if="!isPort"
-              class="row g-3 mb-3"
+              class="mb-3"
             >
-              <div class="col-sm-7">
-                <label
-                  class="form-label required"
-                  :for="`${id}-host`"
-                >{{ t('topology.fieldMachine') }}</label>
-                <select
-                  :id="`${id}-host`"
-                  v-model="form.hostId"
-                  class="form-select"
-                  :class="{ 'is-invalid': tried && !form.hostId }"
-                >
-                  <option
-                    v-for="host in hosts"
-                    :key="host.refId"
-                    :value="host.refId"
-                  >
-                    {{ host.name }}
-                  </option>
-                </select>
-                <div
-                  v-if="tried && !form.hostId"
-                  class="invalid-feedback"
-                >
-                  {{ t('topology.required') }}
-                </div>
-              </div>
-              <div class="col-sm-5">
-                <label
-                  class="form-label required"
-                  :for="`${id}-port`"
-                >{{ t('topology.fieldPort') }}</label>
-                <input
-                  :id="`${id}-port`"
-                  v-model.number="form.internalPort"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  class="form-control"
-                  :class="{ 'is-invalid': tried && !isPortNumber(form.internalPort) }"
-                >
-                <div
-                  v-if="tried && !isPortNumber(form.internalPort)"
-                  class="invalid-feedback"
-                >
-                  {{ t('topology.portInvalid') }}
-                </div>
+              <label
+                class="form-label required"
+                :for="`${id}-port`"
+              >{{ t('topology.fieldPort') }}</label>
+              <input
+                :id="`${id}-port`"
+                v-model.number="form.internalPort"
+                type="number"
+                min="1"
+                max="65535"
+                class="form-control"
+                :class="{ 'is-invalid': tried && !isPortNumber(form.internalPort) }"
+              >
+              <div
+                v-if="tried && !isPortNumber(form.internalPort)"
+                class="invalid-feedback"
+              >
+                {{ t('topology.portInvalid') }}
               </div>
             </div>
             <div class="row g-3 mb-3">
@@ -188,7 +160,23 @@
               </div>
             </div>
           </div>
+          <div
+            v-if="error"
+            class="alert alert-danger mx-3 mb-0"
+            role="alert"
+          >
+            {{ error }}
+          </div>
           <div class="modal-footer">
+            <button
+              v-if="value.id"
+              type="button"
+              class="btn btn-ghost-danger me-auto"
+              :disabled="saving"
+              @click="emit('remove')"
+            >
+              {{ t('common.delete') }}
+            </button>
             <button
               type="button"
               class="btn"
@@ -199,8 +187,13 @@
             <button
               type="submit"
               class="btn btn-primary"
+              :disabled="saving"
             >
-              {{ t('topology.apply') }}
+              <span
+                v-if="saving"
+                class="spinner-border spinner-border-sm me-2"
+                aria-hidden="true"
+              />{{ t('common.save') }}
             </button>
           </div>
         </form>
@@ -214,13 +207,11 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalChrome } from '../../../composables/useModalChrome'
-import type { ManualService } from '../lib/config'
-import type { TopologyMachine } from '../lib/topology'
+import type { RouteForm } from '../lib/useMachineEditing'
 
-/** The settings of a detected port, or of a service declared by hand: what differs is the target. */
-type RouteForm = ManualService & { enabled: boolean }
-const props = defineProps<{ title: string; value: RouteForm; isPort: boolean; hosts: TopologyMachine[] }>()
-const emit = defineEmits<{ close: []; apply: [value: RouteForm] }>()
+/** The settings of a detected port, or of a port added by hand, which has a number to give. */
+const props = defineProps<{ title: string; value: RouteForm; isPort: boolean; error?: string; saving?: boolean }>()
+const emit = defineEmits<{ close: []; apply: [value: RouteForm]; remove: [] }>()
 const { t } = useI18n()
 const id = useId()
 
@@ -233,7 +224,7 @@ const externalInvalid = computed(() => form.value.exposedToInternet && Boolean(f
 function submit(): void {
   tried.value = true
   if (nameMissing.value || externalInvalid.value) return
-  if (!props.isPort && (!form.value.hostId || !isPortNumber(form.value.internalPort))) return
+  if (!props.isPort && !isPortNumber(form.value.internalPort)) return
   const { exposedToInternet, externalPort, path, name } = form.value
   emit('apply', { ...form.value, name: name.trim(), path: path || '/', externalPort: (exposedToInternet && externalPort) || null })
 }
