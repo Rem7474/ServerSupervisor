@@ -358,7 +358,18 @@
           </template>
 
           <template #logs>
-            <LogViewer :host-id="hostId" />
+            <LogViewer
+              :host-id="hostId"
+              @open-timeline="navigateToTab('timeline')"
+            />
+          </template>
+
+          <template #timeline>
+            <HostTimelineTab
+              ref="timelineRef"
+              :host-id="hostId"
+              @watch-command="(openCommand as any)"
+            />
           </template>
 
           <template #automation>
@@ -406,21 +417,6 @@
                 </button>
               </li>
               <li
-                class="nav-item"
-                role="presentation"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  class="nav-link"
-                  :class="{ active: automationSubTab === 'timeline' }"
-                  :aria-selected="automationSubTab === 'timeline'"
-                  @click="selectSubTab('automation', 'timeline')"
-                >
-                  Timeline
-                </button>
-              </li>
-              <li
                 v-if="can('hosts.permissions')"
                 class="nav-item"
                 role="presentation"
@@ -457,16 +453,6 @@
                 @open-command="openCommand"
                 @tasks-count="customTasksCount = $event"
                 @history-changed="loadCmdHistoryRefresh"
-              />
-            </div>
-            <div
-              v-if="visitedSubTabs.has('timeline')"
-              v-show="automationSubTab === 'timeline'"
-            >
-              <HostTimelineTab
-                ref="timelineRef"
-                :host-id="hostId"
-                @watch-command="(openCommand as any)"
               />
             </div>
             <div
@@ -661,11 +647,11 @@ const {
   openUULog,
 } = useHostDetail()
 
-type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'automation' | 'capabilities'
+type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'timeline' | 'automation' | 'capabilities'
 type ServicesSubTab = 'docker' | 'systeme' | 'processus'
 type MaintenanceSubTab = 'apt' | 'backup'
 type NetworkSubTab = 'reseau-flux' | 'exposition'
-type AutomationSubTab = 'planifiees' | 'taches-personnalisees' | 'timeline' | 'securite'
+type AutomationSubTab = 'planifiees' | 'taches-personnalisees' | 'securite'
 
 const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   overview: { top: 'overview' },
@@ -684,7 +670,7 @@ const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   automation: { top: 'automation' },
   planifiees: { top: 'automation', sub: 'planifiees' },
   'taches-personnalisees': { top: 'automation', sub: 'taches-personnalisees' },
-  timeline: { top: 'automation', sub: 'timeline' },
+  timeline: { top: 'timeline' },
   securite: { top: 'automation', sub: 'securite' },
   capabilities: { top: 'capabilities' },
 }
@@ -825,10 +811,7 @@ function navigateToTab(tab: string): void {
   applyTabSelection(tab)
 }
 
-// "Recent commands" KPI card jumps to the Timeline sub-view pre-filtered to
-// command-type events — the Timeline tab absorbed the standalone Commands
-// tab (same underlying remote_commands data, Timeline already merged it in
-// as one of its type filters plus richer context).
+// The "Recent commands" KPI card opens the timeline filtered to commands.
 const timelineRef = ref<{ filterCommands: () => void } | null>(null)
 function goToTimelineCommands(): void {
   activeTab.value = 'timeline'

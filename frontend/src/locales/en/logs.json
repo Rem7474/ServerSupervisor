@@ -12,6 +12,7 @@
   "range": "Time range",
   "customWindow": "Window: {start} → {end}",
   "histogram": "{n} lines in the period",
+  "viewTimeline": "View timeline",
   "empty": "No log line matches these criteria.",
   "colTime": "Time",
   "colMessage": "Message",
