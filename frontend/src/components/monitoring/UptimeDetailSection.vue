@@ -173,8 +173,7 @@
           style="height: 220px;"
         >
           <ApexChart
-            v-if="chartData && chartOptions"
-            ref="chartRef"
+            v-if="chartData"
             type="area"
             height="100%"
             :options="chartOptions"
@@ -267,7 +266,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApexOptions } from 'apexcharts'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -275,7 +274,8 @@ import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
 import { formatDateTime } from '../../utils/formatters'
-import { getApexChartPalette, AsyncApexChart as ApexChart, type ApexChartInstance } from '../../utils/apexChartTheme'
+import { formatChartTimestamp } from '../../utils/chartTimeAxis'
+import { getApexChartPalette, AsyncApexChart as ApexChart } from '../../utils/apexChartTheme'
 import { useUptimeProbeDetail, STATS_WINDOWS } from '../../composables/useUptimeProbeDetail'
 import type { UptimeProbe, UptimeHistoryBucket } from '../../types/generated'
 
@@ -330,8 +330,6 @@ const currentWindowLabel = computed(() => {
   return win ? t(win.labelKey) : ''
 })
 
-const chartRef = ref<ApexChartInstance | null>(null)
-
 const {
   probe,
   results,
@@ -357,21 +355,20 @@ watch(probe, (p) => emit('loaded', p), { immediate: true })
 // most-recent of this section's and SslDetailSection's own lastUpdatedAt.
 defineExpose({ lastUpdatedAt })
 
-// Built once (on first data arrival) rather than as a `computed` over
-// `chartData`: vue3-apexcharts clones the whole `:options` prop via
-// JSON.parse(JSON.stringify(...)) on every *reactive* update after mount —
-// which silently drops every function (yaxis.labels.formatter,
-// tooltip.custom) since JSON can't represent them. Keeping this object's
-// identity stable after the initial build means later data refreshes (this
-// probe polls on a timer, see PROBE_REFRESH_SEC) flow through the
-// (function-free, always-safe) `:series` prop only; the category labels
-// (the one other thing that legitimately changes per refresh, since this
-// is a category- not datetime-axis chart) are pushed via the exposed
-// updateOptions() method directly in the watcher below (bypasses the
-// wrapper's buggy reactive watcher).
-const chartOptions = shallowRef<ApexOptions | null>(null)
+// The latency chart has a real time axis, so ApexCharts places as many labels
+// as the card can hold. The options are built once and never reassigned:
+// vue3-apexcharts JSON-clones them on a reactive update, which would drop the
+// formatters. New data flows through `:series`, and the formatters read the
+// selected window when they run.
+function formatAxisLabel(value: number | string): string {
+  return formatChartTimestamp(Number(value), statsWindow.value > 24 ? 'day' : 'time')
+}
 
-function buildChartOptions(categories: string[]): ApexOptions {
+function formatTooltipTime(value: number): string {
+  return formatChartTimestamp(value, statsWindow.value > 24 ? 'dayTime' : 'timeSeconds')
+}
+
+function buildChartOptions(): ApexOptions {
   const palette = getApexChartPalette()
   return {
     chart: { type: 'area', background: 'transparent', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false }, parentHeightOffset: 0 },
@@ -381,28 +378,22 @@ function buildChartOptions(categories: string[]): ApexOptions {
     markers: { size: 0, hover: { size: 4 } },
     dataLabels: { enabled: false },
     legend: { show: false },
-    grid: { borderColor: palette.grid },
+    // Room for the half of the last label that hangs past the plot.
+    grid: { borderColor: palette.grid, padding: { right: 24 } },
     xaxis: {
-      type: 'category',
-      categories,
-      labels: { style: { colors: palette.tickText }, rotate: 0 },
-      tickAmount: 8,
+      type: 'datetime',
+      labels: { style: { colors: palette.tickText }, datetimeUTC: false, hideOverlappingLabels: true, formatter: formatAxisLabel },
       axisBorder: { show: false },
       axisTicks: { show: false },
+      tooltip: { enabled: false },
     },
     yaxis: { min: 0, labels: { style: { colors: palette.tickText }, formatter: (v: number) => `${Math.round(v)} ms` } },
     tooltip: {
+      x: { formatter: formatTooltipTime },
       y: { formatter: (v: number) => (v != null ? `${Number(v)} ms` : '—') },
     },
   }
 }
 
-watch(() => chartData.value?.categories, (categories) => {
-  if (!categories) return
-  if (!chartOptions.value) {
-    chartOptions.value = buildChartOptions(categories)
-  } else {
-    chartRef.value?.updateOptions({ xaxis: { categories } }, false, false)
-  }
-}, { immediate: true })
+const chartOptions = buildChartOptions()
 </script>
