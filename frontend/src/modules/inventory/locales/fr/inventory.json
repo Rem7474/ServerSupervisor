@@ -1,4 +1,5 @@
 {
+  "capabilityDesc": "Système, paquets et composants relevés sur cet hôte",
   "title": "Inventaire",
   "subtitle": "Versions réellement installées sur chaque machine",
   "tabMachines": "Machines",

@@ -1,4 +1,5 @@
 {
+  "capabilityDesc": "System, packages and components read on this host",
   "title": "Inventory",
   "subtitle": "Versions actually installed on each machine",
   "tabMachines": "Machines",
