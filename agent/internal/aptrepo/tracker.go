@@ -313,6 +313,11 @@ func (t *Tracker) suiteFix(ctx context.Context, p *Problem, r repo, all []repo, 
 
 // probeSuite asks once, then remembers; false when nothing could be concluded.
 func (t *Tracker) probeSuite(ctx context.Context, r repo, suite string) (release, bool) {
+	// A password written in the address would be readable in the process list
+	// of the machine: such a repository is not asked, so nothing is offered.
+	if stripCredentials(r.rawURI) != r.rawURI {
+		return release{}, false
+	}
 	dir := releaseDir(r.rawURI, suite)
 	if c, ok := t.probes[dir]; ok && t.now().Sub(c.at) < probeTTL {
 		return c.release, true

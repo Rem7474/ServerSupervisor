@@ -730,3 +730,25 @@ func TestNotFoundWhateverTheReasonPhrase(t *testing.T) {
 		t.Fatalf("release = %+v, err = %v", res, err)
 	}
 }
+
+func TestARepositoryCannotSpeakForAnother(t *testing.T) {
+	repos := []repo{
+		{URI: "http://a.invalid/x", Suite: "jammy", base: "http://a.invalid/x/dists/jammy/"},
+		{URI: "http://a-much-longer-name.invalid/x", Suite: "jammy", base: "http://a-much-longer-name.invalid/x/dists/jammy/"},
+	}
+	out := "Hit:1 http://a.invalid/x jammy InRelease\nE: Repository 'http://a.invalid/x jammy InRelease' changed its 'Label' value from 'x' to 'http://a-much-longer-name.invalid/x jammy '\n"
+	got := parseUpdate(out, repos)
+	if _, ok := got[repos[0].key()]; !ok || len(got) != 1 {
+		t.Fatalf("errors = %+v", got)
+	}
+}
+
+func TestAnAddressWithAPasswordIsNeverAsked(t *testing.T) {
+	tracker := &Tracker{now: time.Now, probes: map[string]probed{}, fetch: func(context.Context, string, string) (string, error) {
+		t.Fatal("the address was put on a command line")
+		return "", nil
+	}}
+	if _, ok := tracker.probeSuite(t.Context(), repo{URI: "https://a.invalid", rawURI: "https://user:secret@a.invalid/", Suite: "jammy"}, "jammy"); ok {
+		t.Fatal("concluded something without asking")
+	}
+}

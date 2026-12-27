@@ -128,7 +128,10 @@ func parseUpdate(out string, repos []repo) map[string]aptError {
 				msg = stripCredentials(msg)
 				// Said of a source file, not of what it downloads.
 				if !strings.Contains(msg, "configured multiple times") {
-					add(mentions(msg, repos), msg, msg)
+					// What follows is written by the repository itself: it
+					// must not say which repository the line is about.
+					subject, _, _ := strings.Cut(msg, " changed its '")
+					add(mentions(subject, repos), msg, msg)
 				}
 			}
 		}
