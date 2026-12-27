@@ -388,7 +388,8 @@ function handlePageShow(event: PageTransitionEvent): void {
   }
 }
 
-const { has: hasFeature } = useFeatures(() => auth.isAuthenticated)
+// A standalone page has no menu, and the public one may only call its own endpoint.
+const { has: hasFeature } = useFeatures(() => auth.isAuthenticated && !isStandalone.value)
 const sidebarNav = computed(() => visibleSidebarNav(can, t, hasFeature))
 
 function isPathPrefix(base: string, path: string): boolean {
