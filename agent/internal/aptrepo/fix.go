@@ -107,12 +107,12 @@ func (t *Tracker) acceptReleaseInfo(ctx context.Context, p Problem, r repo, env 
 		options = append(options, "-o", "Acquire::AllowReleaseInfoChange::"+c.Field+"=true")
 	}
 	out := env.Update(options...)
-	if e, failed := parseUpdate(out, []repo{r})[r.key()]; failed || !updateRan(out) {
+	if e, failed := parseUpdate(out, []repo{r})[r.key()]; failed && !e.ComponentOnly || !updateRan(out) {
 		return fmt.Errorf("the change was not accepted: %s", e.Message)
 	}
 	full := env.Update()
 	t.Observe(ctx, full)
-	if e, failed := parseUpdate(full, []repo{r})[r.key()]; failed {
+	if e, failed := parseUpdate(full, []repo{r})[r.key()]; failed && !e.ComponentOnly {
 		return fmt.Errorf("the repository still fails: %s", e.Message)
 	}
 	return nil
@@ -126,12 +126,14 @@ type change struct {
 
 // editSources rewrites the declarations of r, checks the result with apt and
 // puts the files back if the repository still fails or another one started to.
+// A component the repository already lacked is not a failure of the change.
 func (t *Tracker) editSources(ctx context.Context, r repo, newSuite string, env Env) error {
 	failing := map[string]bool{}
 	t.mu.Lock()
 	for key := range t.errors {
 		failing[key] = true
 	}
+	lacked := t.errors[r.key()].Missing
 	t.mu.Unlock()
 
 	var changes []change
@@ -186,6 +188,10 @@ func (t *Tracker) editSources(ctx context.Context, r repo, newSuite string, env 
 	now := parseUpdate(output, repos)
 	for key, e := range now {
 		corrected := newSuite != "" && key == r.URI+" "+newSuite
+		if corrected && e.ComponentOnly &&
+			!slices.ContainsFunc(e.Missing, func(c string) bool { return !slices.Contains(lacked, c) }) {
+			continue
+		}
 		if corrected || !failing[key] {
 			return restore(changes, fmt.Errorf("apt reports: %s", e.Message))
 		}

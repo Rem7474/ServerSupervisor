@@ -837,3 +837,79 @@ func TestARefusedReleaseInfoAcceptanceIsAFailure(t *testing.T) {
 		})
 	}
 }
+
+// What apt says of a repository it used without trouble.
+func harmlessWarnings(suite string) []string {
+	const key = "0123456789ABCDEF0123456789ABCDEF01234567"
+	release := "W: " + docker + "/dists/" + suite + "/InRelease: "
+	return []string{
+		release + "Key is stored in legacy trusted.gpg keyring (/etc/apt/trusted.gpg), see the DEPRECATION section in apt-key(8) for details.",
+		release + "Signature by key " + key + " uses weak algorithm (rsa1024)",
+	}
+}
+
+func missingComponent(suite, component string) string {
+	return "W: Skipping acquire of configured file '" + component + "/binary-amd64/Packages' as repository '" + docker + " " + suite +
+		" InRelease' doesn't have the component '" + component + "' (component misspelt in sources.list?)"
+}
+
+func TestAWarningThatStatesNoFailureIsNotAProblem(t *testing.T) {
+	m := newMachine(t, "jammy")
+	m.list("docker.list", "deb "+docker+" jammy stable\n")
+	m.downloaded(docker, "jammy")
+	for _, warning := range harmlessWarnings("jammy") {
+		tr := m.tracker()
+		hit := "Hit:1 " + docker + " jammy InRelease\n"
+		tr.Observe(context.Background(), hit+warning+"\n")
+		if problems := refresh(t, tr); len(problems) != 0 {
+			t.Errorf("%s: %+v", warning, problems)
+		}
+		const failure = "W: Failed to fetch " + docker + "/dists/jammy/InRelease  Could not resolve 'download.docker.com'"
+		tr.Observe(context.Background(), hit+warning+"\n"+failure+"\n")
+		if p := one(t, refresh(t, tr)); p.Kind != KindNetwork || !strings.Contains(p.Message, "Could not resolve") {
+			t.Errorf("%s: %+v", warning, p)
+		}
+	}
+}
+
+// The check after a correction sees the same warnings as any update: they do
+// not cancel it. A component the repository lacked before does not either, and
+// stays reported.
+func TestWarningsDoNotCancelACorrection(t *testing.T) {
+	const file = "etc/apt/sources.list.d/docker.list"
+	legacy := harmlessWarnings("jammy")
+	for name, c := range map[string]struct {
+		before, after []string
+		kept          bool
+	}{
+		"legacy key and weak algorithm": {harmlessWarnings("bionic"), legacy, true},
+		"component already missing":     {[]string{missingComponent("bionic", "nothere")}, []string{missingComponent("jammy", "nothere")}, true},
+		"component the change loses":    {nil, []string{missingComponent("jammy", "stable")}, false},
+		"real failure beside a warning": {nil, append(legacy[:1:1], "E: Repository '"+docker+" jammy InRelease' is not signed."), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t, "jammy")
+			const before = "deb " + docker + " bionic stable nothere\n"
+			m.list("docker.list", before)
+			m.published[dockerDir] = "Origin: x\nArchitectures: amd64 arm64\nComponents: main stable contrib nothere\n"
+			tr := m.tracker()
+			env := m.env()
+			env.Update = func(...string) string {
+				suite, lines := "bionic", c.before
+				if m.read(file) != before {
+					suite, lines = "jammy", c.after
+				}
+				return "Hit:1 " + docker + " " + suite + " InRelease\n" + strings.Join(lines, "\n") + "\n"
+			}
+			tr.Observe(context.Background(), env.Update())
+			p := one(t, refresh(t, tr))
+			if p.Fix != FixReplaceSuite {
+				t.Fatalf("%+v", p)
+			}
+			err := tr.Fix(context.Background(), p.ID, p.Fix, env)
+			if c.kept != (err == nil) || c.kept == (m.read(file) == before) {
+				t.Errorf("%v %q", err, m.read(file))
+			}
+		})
+	}
+}

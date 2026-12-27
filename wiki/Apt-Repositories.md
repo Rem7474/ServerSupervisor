@@ -12,7 +12,10 @@ Il n'y a pas de liste de dépôts connus : tout se déduit du type de problème.
 | Informations modifiées (`Label`, `Origin`, `Suite`, `Codename`, `Version`) | dernier `apt-get update` | accepter les seuls changements affichés, pour ce seul dépôt |
 | Dépôt introuvable | réponse 404 confirmée | désactiver |
 | Signature, réseau, autre refus | dernier `apt-get update` | aucune : message et action à mener |
+| Composant absent du dépôt | dernier `apt-get update` | aucune : corriger la source sur la machine |
 | Liste de plus de 7 jours | date de la dernière vérification par apt | aucune : lancer `apt update` |
+
+Un avertissement d'apt sur un dépôt qu'il utilise (clé dans l'ancien trousseau `trusted.gpg`, algorithme faible) n'est pas signalé.
 
 `stable`, `testing`, les dépôts « à plat » et les noms inconnus ne sont pas signalés. Sur une distribution dérivée, le nom de code de la base (`UBUNTU_CODENAME`, `DEBIAN_CODENAME`) fait foi.
 
@@ -20,7 +23,7 @@ Il n'y a pas de liste de dépôts connus : tout se déduit du type de problème.
 
 La correction demande le même droit qu'une commande apt et une confirmation qui montre l'avant et l'après ; elle apparaît dans la chronologie de l'hôte. Elle n'est jamais automatique ni planifiable.
 
-Le serveur n'envoie que l'identifiant du problème et le type de correction. L'agent relance `apt-get update`, détecte à nouveau le problème et refuse si la situation a changé. Il modifie uniquement des fichiers ordinaires de `/etc/apt` (`.list` et `.sources`), en garde une copie dans `/var/lib/serversupervisor/apt-backup/`, vérifie avec `apt-get update` et restaure si le dépôt corrigé échoue ou si un dépôt qui fonctionnait cesse de fonctionner. Aucun paquet n'est installé, mis à jour ou supprimé, aucune clé n'est importée et aucune vérification de signature n'est désactivée. La sortie liste ensuite les mises à jour devenues disponibles et signale les changements de version majeure.
+Le serveur n'envoie que l'identifiant du problème et le type de correction. L'agent relance `apt-get update`, détecte à nouveau le problème et refuse si la situation a changé. Il modifie uniquement des fichiers ordinaires de `/etc/apt` (`.list` et `.sources`), en garde une copie dans `/var/lib/serversupervisor/apt-backup/`, vérifie avec `apt-get update` et restaure si le dépôt corrigé échoue ou si un dépôt qui fonctionnait cesse de fonctionner. Un composant qui manquait déjà avant la correction ne l'annule pas. Aucun paquet n'est installé, mis à jour ou supprimé, aucune clé n'est importée et aucune vérification de signature n'est désactivée. La sortie liste ensuite les mises à jour devenues disponibles et signale les changements de version majeure.
 
 Désactiver commente la ligne (`.list`) ou ajoute `Enabled: no` (`.sources`). Pour revenir en arrière, enlever cette marque puis lancer `apt update`.
 

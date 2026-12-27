@@ -11,6 +11,10 @@ type aptError struct {
 	Kind    string        `json:"kind"`
 	Message string        `json:"message"`
 	Changes []FieldChange `json:"changes,omitempty"`
+	// Missing lists the configured components the repository does not have;
+	// ComponentOnly says that nothing else is wrong with it.
+	Missing       []string `json:"missing,omitempty"`
+	ComponentOnly bool     `json:"component_only,omitempty"`
 }
 
 var (
@@ -18,8 +22,20 @@ var (
 	errLineRe = regexp.MustCompile(`^Err:\d+ (.*)$`)
 	// apt prints the status code, two spaces, then whatever reason phrase the
 	// server chose.
-	notFoundRe = regexp.MustCompile(`(?m)(?:^\s*|\s{2})404(?:\s|$)`)
+	notFoundRe  = regexp.MustCompile(`(?m)(?:^\s*|\s{2})404(?:\s|$)`)
+	componentRe = regexp.MustCompile(`doesn't have the component '([^']*)'`)
 )
+
+// warnsOfFailure reports that a "W:" line says apt could not use a repository.
+// apt also warns about repositories that work, a key kept in the legacy keyring
+// or a weak algorithm for instance.
+func warnsOfFailure(msg string) bool {
+	return changedRe.MatchString(msg) || slices.ContainsFunc([]string{
+		"Failed to fetch", "Failed to download", "not updated", "previous index files", "will not be applied",
+		"GPG error", "NO_PUBKEY", "EXPKEYSIG", "REVKEYSIG", "signatures were invalid", "couldn't be verified",
+		"Release file", "is not signed", "is no longer signed",
+	}, func(p string) bool { return strings.Contains(msg, p) })
+}
 
 // updateRan reports that the output is the one of an update that looked at the
 // repositories: one stopped by a lock says nothing about them.
@@ -78,6 +94,7 @@ func parseUpdate(out string, repos []repo) map[string]aptError {
 	type found struct {
 		aptError
 		unsigned string
+		other    bool // something else than a missing component
 	}
 	all := map[string]*found{}
 	add := func(key, line, message string) {
@@ -88,6 +105,11 @@ func parseUpdate(out string, repos []repo) map[string]aptError {
 		if f == nil {
 			f = &found{}
 			all[key] = f
+		}
+		if m := componentRe.FindStringSubmatch(line); m != nil {
+			f.Missing = append(f.Missing, sanitize(m[1], maxField))
+		} else {
+			f.other = true
 		}
 		if m := changedRe.FindStringSubmatch(line); m != nil {
 			c := FieldChange{Field: m[1], Old: sanitize(m[2], maxField), New: sanitize(m[3], maxField)}
@@ -126,8 +148,10 @@ func parseUpdate(out string, repos []repo) map[string]aptError {
 		for _, prefix := range []string{"E: ", "W: "} {
 			if msg, ok := strings.CutPrefix(line, prefix); ok {
 				msg = stripCredentials(msg)
-				// Said of a source file, not of what it downloads.
-				if !strings.Contains(msg, "configured multiple times") {
+				// A repeated declaration is said of a source file, not of what
+				// it downloads.
+				failure := prefix == "E: " || warnsOfFailure(msg) || componentRe.MatchString(msg)
+				if failure && !strings.Contains(msg, "configured multiple times") {
 					// What follows is written by the repository itself: it
 					// must not say which repository the line is about.
 					subject, _, _ := strings.Cut(msg, " changed its '")
@@ -147,6 +171,7 @@ func parseUpdate(out string, repos []repo) map[string]aptError {
 				f.Kind = KindFailed
 			}
 		}
+		f.ComponentOnly = !f.other
 		out2[key] = f.aptError
 	}
 	return out2
