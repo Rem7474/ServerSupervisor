@@ -22,6 +22,10 @@ func handleApt(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sender.
 	stream := boundedStream(ctx, s, cmd.ID)
 
 	switch cmd.Action {
+	case "repair_repository":
+		d.repairRepository(ctx, s, cmd, stream)
+		return
+
 	case "install_uu":
 		reportRunning(ctx, s, cmd)
 		output, err := collector.InstallUnattendedUpgrades(stream)
@@ -72,6 +76,9 @@ func handleApt(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sender.
 		if fast != nil {
 			result.AptStatus = fast
 		}
+		if action := cmd.Action; action == "update" {
+			result.AptRepositories = d.readRepositories(ctx)
+		}
 		if err := s.ReportCommandResult(ctx, result); err != nil {
 			slog.Warn("failed to report apt command result", "err", err)
 		}
@@ -82,6 +89,7 @@ func handleApt(ctx context.Context, d *Dispatcher, s *sender.Sender, cmd sender.
 type aptOps struct {
 	available func() bool
 	execute   func(action string, stream func(string)) (string, error)
+	update    func(stream func(string), options ...string) (output, byStream string, err error)
 	fast      func(context.Context) (*collector.AptStatus, error)
 	full      func(context.Context) (*collector.AptStatus, error)
 }
@@ -93,6 +101,7 @@ func machineApt() aptOps {
 			return err == nil
 		},
 		execute: collector.ExecuteAptCommandWithStreaming,
+		update:  collector.RunAptUpdate,
 		fast:    collector.CollectAPTFast,
 		full: func(ctx context.Context) (*collector.AptStatus, error) {
 			return collector.CollectAPT(ctx, true)
@@ -106,7 +115,16 @@ func machineApt() aptOps {
 // The returned channel is closed once that detail has been pushed or given up.
 func (d *Dispatcher) runApt(ctx context.Context, s *sender.Sender, action string, stream func(string),
 	report func(status, output string, fast *collector.AptStatus)) <-chan struct{} {
-	output, err := d.apt.execute(action, stream)
+	var output string
+	var err error
+	if action == "update" {
+		var byStream string
+		output, byStream, err = d.apt.update(stream)
+		d.repos.Observe(ctx, byStream)
+	} else {
+		output, err = d.apt.execute(action, stream)
+		d.repos.Invalidate()
+	}
 	status := "completed"
 	if err != nil {
 		status = "failed"
@@ -127,9 +145,13 @@ func (d *Dispatcher) runApt(ctx context.Context, s *sender.Sender, action string
 	// command is never delayed by it, nor timed out because of it.
 	report(status, output, fast)
 
-	// The enrichment is read-only towards dpkg: it runs detached, outside aptMu,
-	// so that a following apt command does not wait for it. ctx ends with the
-	// command, hence its own context.
+	return d.pushAptStatus(s, action)
+}
+
+// pushAptStatus reads the security and CVE detail and sends it. It is read-only
+// towards dpkg: it runs detached, outside aptMu, so that a following apt command
+// does not wait for it. The command's context ends with it, hence its own.
+func (d *Dispatcher) pushAptStatus(s *sender.Sender, action string) <-chan struct{} {
 	enriched := make(chan struct{})
 	go func() {
 		defer close(enriched)

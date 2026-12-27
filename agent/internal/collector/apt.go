@@ -142,7 +142,29 @@ func newAptGetCmd(command string) (*exec.Cmd, error) {
 		return nil, fmt.Errorf("unknown apt command: %s", command)
 	}
 	cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	if command == "update" {
+		// Its errors are read by repository: they must not be translated.
+		cmd.Env = append(cmd.Env, "LC_ALL=C")
+	}
 	return cmd, nil
+}
+
+// RunAptUpdate runs "apt-get <options> update", streaming it. output is what
+// was streamed; byStream is the same with standard output and standard error
+// kept apart, so that no line is cut by one of the other.
+func RunAptUpdate(streamCallback func(chunk string), options ...string) (output, byStream string, err error) {
+	cmd, err := newAptGetCmd("update")
+	if err != nil {
+		return "", "", err
+	}
+	cmd.Args = append(append([]string{cmd.Args[0]}, options...), cmd.Args[1:]...)
+	var stdout, stderr boundedbuf.Buffer
+	slog.Info("executing apt-get command", "command", "update")
+	output, err = runCommandWithStreaming(cmd, streamCallback, aptCommandIdleTimeout, &stdout, &stderr)
+	if err != nil {
+		err = fmt.Errorf("apt-get update failed: %w\nOutput: %s", err, output)
+	}
+	return output, stdout.String() + "\n" + stderr.String(), err
 }
 
 // ExecuteAptCommandWithStreaming runs an apt-get command with real-time output streaming
@@ -194,7 +216,8 @@ func runDpkgConfigureAll(streamCallback func(chunk string)) (string, error) {
 }
 
 // runCommandWithStreaming executes a command and streams output via callback
-func runCommandWithStreaming(cmd *exec.Cmd, streamCallback func(chunk string), idleTimeout time.Duration) (string, error) {
+// tees, if given, receive standard output and standard error separately.
+func runCommandWithStreaming(cmd *exec.Cmd, streamCallback func(chunk string), idleTimeout time.Duration, tees ...io.Writer) (string, error) {
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return "", err
@@ -258,6 +281,9 @@ func runCommandWithStreaming(cmd *exec.Cmd, streamCallback func(chunk string), i
 		for {
 			n, err := stdout.Read(buf)
 			if n > 0 {
+				if len(tees) > 0 {
+					_, _ = tees[0].Write(buf[:n])
+				}
 				handleChunk(string(buf[:n]))
 			}
 			if err != nil {
@@ -272,6 +298,9 @@ func runCommandWithStreaming(cmd *exec.Cmd, streamCallback func(chunk string), i
 		for {
 			n, err := stderr.Read(buf)
 			if n > 0 {
+				if len(tees) > 1 {
+					_, _ = tees[1].Write(buf[:n])
+				}
 				handleChunk(string(buf[:n]))
 			}
 			if err != nil {
