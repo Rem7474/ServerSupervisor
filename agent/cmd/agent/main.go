@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/serversupervisor/agent/internal/agentws"
+	"github.com/serversupervisor/agent/internal/aptrepo"
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/dispatcher"
@@ -183,6 +184,11 @@ func main() {
 	var skipMetrics atomic.Bool
 	rep := reporter.New(cfg, tc, &skipMetrics, Version)
 	disp := dispatcher.New(cfg, *configPath, tc, startDetachedAgentUpdate)
+	if cfg.CollectAPT && !cfg.InventoryOnly {
+		repos := aptrepo.New()
+		rep.SetAptRepositories(repos)
+		disp.SetAptRepositories(repos)
+	}
 
 	// ctx is cancelled on SIGINT/SIGTERM — stops the periodic report loop.
 	// Command execution uses context.Background() so in-flight commands complete.

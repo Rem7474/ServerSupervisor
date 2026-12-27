@@ -207,6 +207,7 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - **Sauvegardes Restic** (optionnelle) : supervision passive de l'état Restic local + déclenchement de backup à la demande ou planifié, sans jamais faire remonter les credentials au serveur (voir [Sauvegardes Restic](#sauvegardes-restic))
 - Streaming temps réel de la sortie des commandes longues (chunk par chunk)
 - `apt-get update` à chaque démarrage de l'agent (après un délai aléatoire de 0 à 5 min), tracé dans la chronologie de l'hôte
+- Dépôts apt à corriger (autre version du système, informations modifiées, introuvables, listes anciennes) signalés par hôte, avec correction confirmée en un clic quand elle est sûre — voir [Dépôts apt](https://github.com/Rem7474/ServerSupervisor/wiki/Apt-Repositories)
 - Binaire unique sans dépendances, multi-architecture (amd64/arm64/armv7/armv6)
 
 ### Inventaire des versions et serveur MCP

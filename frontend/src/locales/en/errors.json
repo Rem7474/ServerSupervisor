@@ -107,6 +107,7 @@
   "PROXMOX_GUEST_NOT_FOUND": "Proxmox guest not found",
   "TRACKER_COMPOSE_TARGET_REQUIRED": "compose mode: configure a target VM and a compose project to trigger manually",
   "TRACKER_NO_INITIAL_CHECK": "no initial check has run yet: wait for the next polling cycle before triggering manually",
+  "APT_REPOSITORY_CHANGED": "this repository problem has changed since it was read: check it again",
   "TRACKER_WATCH_ONLY": "tracker is watch-only: configure a target VM and a task to trigger manually",
   "TRACKER_NO_INITIAL_RELEASE": "no initial release recorded: wait for the next polling cycle before triggering manually",
   "DISCOVERY_CIDR_INVALID": "invalid CIDR address",

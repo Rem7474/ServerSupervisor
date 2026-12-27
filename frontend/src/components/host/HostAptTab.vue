@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
       <h3 class="card-title">
         {{ t('host.aptTitle') }}
       </h3>
@@ -56,6 +56,14 @@
       v-if="aptStatus"
       class="card-body"
     >
+      <AptRepositoryProblems
+        v-if="problems.length"
+        :problems="problems"
+        :can-fix="canRunApt"
+        :loading="aptCmdLoading"
+        @fix="$emit('fix-repository', $event)"
+      />
+
       <div class="row row-cards">
         <div class="col-md-4">
           <div class="card card-sm">
@@ -80,6 +88,10 @@
               </div>
               <div class="text-secondary small">
                 {{ t('host.aptSecurityUpdatesLabel') }}
+                <span
+                  v-if="problems.length"
+                  class="badge bg-warning-lt text-warning ms-1"
+                >{{ t('apt.repositories.incomplete') }}</span>
               </div>
             </div>
           </div>
@@ -386,6 +398,9 @@ import { IconList } from '@tabler/icons-vue'
 import dayjs from '../../utils/dayjs'
 import CVEList from '../apt/CVEList.vue'
 import AptPendingPackagesList from '../apt/AptPendingPackagesList.vue'
+import AptRepositoryProblems from '../apt/AptRepositoryProblems.vue'
+import type { AptRepositoryProblem } from '../../types/generated'
+import { repositoryProblems } from '../../utils/aptRepositories'
 
 const uid = useId()
 
@@ -425,6 +440,7 @@ interface UUForm {
 
 defineEmits<{
   (e: 'run-apt-command', action: string): void
+  (e: 'fix-repository', problem: AptRepositoryProblem): void
   (e: 'uu-install'): void
   (e: 'uu-configure', form: UUForm): void
   (e: 'uu-run-now'): void
@@ -450,6 +466,8 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+
+const problems = computed(() => repositoryProblems(props.aptStatus))
 
 const pendingPackages = computed<string[]>(() => {
   const raw = props.aptStatus?.package_list

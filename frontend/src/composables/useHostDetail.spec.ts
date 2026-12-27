@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 const {
   getHostComplete, getHostProxmoxLink, getUUStatus, getUURuns, getNotifications, updateUU,
-  openCommandStream, closeStream, collectCommandOutput,
+  openCommandStream, closeStream, collectCommandOutput, fixAptRepository,
 } = vi.hoisted(() => ({
   getHostComplete: vi.fn(),
   getHostProxmoxLink: vi.fn(),
@@ -15,6 +15,7 @@ const {
   openCommandStream: vi.fn(),
   closeStream: vi.fn(),
   collectCommandOutput: vi.fn(),
+  fixAptRepository: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
@@ -23,7 +24,7 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('../api', () => ({
-  default: { getHostComplete, getHostProxmoxLink, getUUStatus, getUURuns, getNotifications, updateUU },
+  default: { getHostComplete, getHostProxmoxLink, getUUStatus, getUURuns, getNotifications, updateUU, fixAptRepository },
   getApiErrorMessage: (e: unknown) => String(e),
 }))
 
@@ -45,6 +46,7 @@ vi.mock('./useCommandStream', () => ({
 }))
 
 import { useHostDetail } from './useHostDetail'
+import { useConfirmDialog } from './useConfirmDialog'
 
 function mockEmptyBackend() {
   getHostComplete.mockResolvedValue({ data: {} })
@@ -182,5 +184,51 @@ describe('useHostDetail — effectiveMetrics CPU core count', () => {
     await flushPromises()
 
     expect(api.effectiveMetrics.value?.cpu_cores).toBe(2)
+  })
+})
+
+describe('useHostDetail — apt repository correction', () => {
+  const problem = {
+    id: '0123456789abcdef',
+    kind: 'not_found',
+    repository: 'https://a.invalid/x',
+    suite: 'jammy',
+    fix: 'disable',
+  }
+
+  const dialog = useConfirmDialog()
+
+  async function correct(confirmed: boolean) {
+    const { api } = mountUseHostDetail()
+    const done = api.fixAptRepository(problem)
+    const asked = dialog.variant.value
+    if (confirmed) dialog.onConfirm()
+    else dialog.onCancel()
+    await flushPromises()
+    return { done, asked }
+  }
+
+  it('sends nothing when the confirmation is dismissed', async () => {
+    const { done, asked } = await correct(false)
+    await done
+    expect(asked).toBe('danger')
+    expect(fixAptRepository).not.toHaveBeenCalled()
+  })
+
+  it('sends the problem and its correction once confirmed, then follows the command', async () => {
+    fixAptRepository.mockResolvedValue({ data: { command_id: 'cmd-1' } })
+    collectCommandOutput.mockResolvedValue({ status: 'completed', output: '' })
+    const { done } = await correct(true)
+    await done
+    expect(fixAptRepository).toHaveBeenCalledWith('h1', problem.id, 'disable')
+    expect(openCommandStream).toHaveBeenCalled()
+  })
+
+  it('shows why the server refused', async () => {
+    fixAptRepository.mockRejectedValue(new Error('outdated'))
+    const { done } = await correct(true)
+    expect(dialog.message.value).toBe('Error: outdated')
+    dialog.onConfirm()
+    await done
   })
 })

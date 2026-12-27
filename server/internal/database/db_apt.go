@@ -64,6 +64,9 @@ func (db *DB) GetAptStatus(ctx context.Context, hostID string) (*models.AptStatu
 	if cveUpdatedAt.Valid {
 		s.CVEUpdatedAt = &cveUpdatedAt.Time
 	}
+	if s.Repositories, err = db.GetAptRepositoryHealth(ctx, hostID); err != nil {
+		return nil, err
+	}
 	return &s, nil
 }
 
@@ -291,6 +294,10 @@ func (db *DB) GetUURuns(ctx context.Context, hostID string, limit int) ([]models
 }
 
 func (db *DB) GetAptStatusAll(ctx context.Context) (map[string]*models.AptStatus, error) {
+	repositories, err := db.GetAptRepositoryHealthAll(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := db.conn.QueryContext(ctx, `
 		SELECT id, host_id, last_update, last_upgrade, pending_packages, package_list, security_updates, cve_list, updated_at, cve_updated_at
 		FROM apt_status`)
@@ -307,6 +314,7 @@ func (db *DB) GetAptStatusAll(ctx context.Context) (map[string]*models.AptStatus
 			if cveUpdatedAt.Valid {
 				s.CVEUpdatedAt = &cveUpdatedAt.Time
 			}
+			s.Repositories = repositories[s.HostID]
 			res[s.HostID] = &s
 		}
 	}

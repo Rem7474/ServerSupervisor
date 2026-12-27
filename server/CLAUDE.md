@@ -22,6 +22,10 @@ A user-facing error also carries a catalog key: `apperr.Validation("...").I18n(a
 
 Never start a bare `go func(){...}()`. Use `internal/safego` (`safego.Go`, `.Recover`, `.RecoverErr`) instead — Go has no way for one goroutine to recover another's panic, so an unprotected goroutine takes down the entire process, not just itself. Use `RecoverErr` specifically when the goroutine reports back over a channel another goroutine is blocked reading (e.g. a fan-out joined via `select` on N channels) — a bare `Recover` would just log and leave that reader blocked forever.
 
+## Apt repository corrections
+
+`apt_repository_health` holds what each agent last reported (no row = unknown, empty list = fine); what an agent sends is re-bounded by `models.AptRepositoryReport.Bounded`. `POST /hosts/:id/apt/repositories/fix` takes a problem identifier and a fix from a closed set, checks them against that row and dispatches `apt repair_repository` with those two values only. Never add a URL, a suite, a path or file content to that request, and keep the action out of scheduled tasks, runbooks and alert triggers.
+
 ## Request hardening
 
 - The client IP is `c.ClientIP()`, never a header read by hand: `configureTrustedProxies` ([client_ip.go](internal/api/client_ip.go)) is the only place that decides when `X-Forwarded-For` counts.

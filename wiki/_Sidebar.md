@@ -5,6 +5,7 @@
 - [NPM](NPM.md)
 - [UPS](UPS.md)
 - [Inventory](Inventory.md)
+- [Apt-Repositories](Apt-Repositories.md)
 - [MCP](MCP.md)
 - [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md)
 

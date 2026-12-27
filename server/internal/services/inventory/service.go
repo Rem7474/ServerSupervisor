@@ -58,6 +58,7 @@ type Repository interface {
 	ListInventorySections(ctx context.Context, hostIDs []string, targetID string) (map[string][]models.InventorySection, error)
 	ListInventoryComponents(ctx context.Context, f database.InventoryFilter) ([]models.InventoryComponent, error)
 	ListInventoryChanges(ctx context.Context, f database.InventoryChangeFilter) ([]models.InventoryChange, error)
+	GetAptRepositoryHealthAll(ctx context.Context) (map[string]*models.AptRepositoryReport, error)
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
 }
 
@@ -353,6 +354,20 @@ func evaluate(t *models.InventoryTarget, sections []models.InventorySection, now
 	}
 }
 
+// markUnreliableUpdates says that the security update count of a host cannot be
+// complete while some of its apt repositories cannot be relied on. Only a
+// supervised host says anything about its repositories.
+func markUnreliableUpdates(t *models.InventoryTarget, repositories *models.AptRepositoryReport) {
+	if t.Kind != models.InventoryTargetHost || repositories == nil || len(repositories.Problems) == 0 {
+		return
+	}
+	t.SecurityUpdatesIncomplete = true
+	t.Issues = append(t.Issues, models.InventoryIssue{Section: models.InventorySectionSecurityUpdates, Problem: "unreliable_repositories"})
+	if t.Status == models.InventoryStatusCurrent {
+		t.Status = models.InventoryStatusIncomplete
+	}
+}
+
 // Targets returns the overview of every visible target.
 func (s *Service) Targets(ctx context.Context, v Viewer) ([]models.InventoryTarget, error) {
 	targets, err := s.repo.ListInventoryTargets(ctx, v.hostIDs())
@@ -363,9 +378,14 @@ func (s *Service) Targets(ctx context.Context, v Viewer) ([]models.InventoryTarg
 	if err != nil {
 		return nil, err
 	}
+	repositories, err := s.repo.GetAptRepositoryHealthAll(ctx)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now()
 	for i := range targets {
 		evaluate(&targets[i], sections[targets[i].ID], now)
+		markUnreliableUpdates(&targets[i], repositories[targets[i].ID])
 	}
 	return targets, nil
 }
@@ -386,7 +406,12 @@ func (s *Service) Target(ctx context.Context, v Viewer, id string) (*models.Inve
 		if err != nil {
 			return nil, err
 		}
+		repositories, err := s.repo.GetAptRepositoryHealthAll(ctx)
+		if err != nil {
+			return nil, err
+		}
 		evaluate(t, sections[id], s.now())
+		markUnreliableUpdates(t, repositories[id])
 		t.Sections = sections[id]
 		if t.Sections == nil {
 			t.Sections = []models.InventorySection{}

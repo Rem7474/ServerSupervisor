@@ -114,6 +114,11 @@ func Pending(ctx context.Context, run Runner) ([]Package, error) {
 	return simulate(ctx, run, "upgrade")
 }
 
+// Upgradable returns everything a "dist-upgrade" would install.
+func Upgradable(ctx context.Context, run Runner) ([]Package, error) {
+	return simulate(ctx, run, "dist-upgrade")
+}
+
 // SecurityUpdates returns the pending updates coming from a security
 // repository, which may include packages "upgrade" leaves aside. root is "/"
 // outside tests.
