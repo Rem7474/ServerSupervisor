@@ -2805,6 +2805,15 @@ export interface AgentCapabilities {
    */
   network_discovery: boolean;
   network_scan: boolean;
+  /**
+   * Pointers: an agent that does not report one of these must leave it absent,
+   * not switched off, in the host's collectors.
+   */
+  docker_logs?: boolean;
+  crowdsec?: boolean;
+  network_flows_l7?: boolean;
+  custom_tasks?: boolean;
+  inventory_app_probes?: boolean;
 }
 /**
  * DiagnosticInfo is the severity of an issue that is not a problem.

@@ -43,6 +43,13 @@ type Capabilities struct {
 	// scan and SNMP probes).
 	NetworkDiscovery bool `json:"network_discovery"`
 	NetworkScan      bool `json:"network_scan"`
+	// Options that live inside another collector, reported so the interface can
+	// tell each of them apart.
+	DockerLogs         bool `json:"docker_logs"`
+	CrowdSec           bool `json:"crowdsec"`
+	NetworkFlowsL7     bool `json:"network_flows_l7"`
+	CustomTasks        bool `json:"custom_tasks"`
+	InventoryAppProbes bool `json:"inventory_app_probes"`
 }
 
 // DockerPayload is the "docker" section of a report. The server decodes it into

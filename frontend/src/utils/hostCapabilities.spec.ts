@@ -67,6 +67,36 @@ describe('evaluateHostCapabilities', () => {
   })
 })
 
+describe('evaluateHostCapabilities — options inside another collector', () => {
+  const byKey = (opts: Parameters<typeof evaluateHostCapabilities>[0]) =>
+    Object.fromEntries(evaluateHostCapabilities(opts).map((c) => [c.key, c]))
+
+  it('reads them as unavailable, not off, on an agent that does not report them', () => {
+    const caps = byKey({ collectors: { docker: true, web_logs: true } })
+    for (const key of ['docker_logs', 'crowdsec', 'network_flows_l7', 'custom_tasks', 'inventory_app_probes']) {
+      expect(caps[key].status, key).toBe('unavailable')
+    }
+  })
+
+  it('reads "no task declared" as off, even on an agent behind the latest version', () => {
+    const caps = byKey({ collectors: { custom_tasks: false }, isUpToDate: false })
+    expect(caps.custom_tasks.status).toBe('disabled')
+  })
+
+  it('files each diagnostic under its own row, leaving the parent collector as it is', () => {
+    const caps = byKey({
+      collectors: { docker: true, docker_logs: true, web_logs: true, crowdsec: true, network_flows: true, network_flows_l7: true },
+      diagnostics: [
+        { collector: 'docker_logs', severity: 'warning', message: 'a' },
+        { collector: 'crowdsec', severity: 'warning', message: 'b' },
+        { collector: 'network_flows_l7', severity: 'warning', message: 'c' },
+      ],
+    })
+    expect([caps.docker.status, caps.web_logs.status, caps.network_flows.status]).toEqual(['enabled', 'enabled', 'enabled'])
+    expect([caps.docker_logs.status, caps.crowdsec.status, caps.network_flows_l7.status]).toEqual(['warning', 'warning', 'warning'])
+  })
+})
+
 describe('resolveHostTabVisibility', () => {
   it('shows all tabs while collectors are not yet reported', () => {
     const vis = resolveHostTabVisibility({

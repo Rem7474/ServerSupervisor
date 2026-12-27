@@ -24,6 +24,13 @@ type AgentCapabilities struct {
 	// (port scan, SNMP).
 	NetworkDiscovery bool `json:"network_discovery"`
 	NetworkScan      bool `json:"network_scan"`
+	// Pointers: an agent that does not report one of these must leave it absent,
+	// not switched off, in the host's collectors.
+	DockerLogs         *bool `json:"docker_logs,omitempty"`
+	CrowdSec           *bool `json:"crowdsec,omitempty"`
+	NetworkFlowsL7     *bool `json:"network_flows_l7,omitempty"`
+	CustomTasks        *bool `json:"custom_tasks,omitempty"`
+	InventoryAppProbes *bool `json:"inventory_app_probes,omitempty"`
 }
 
 // DiagnosticInfo is the severity of an issue that is not a problem.

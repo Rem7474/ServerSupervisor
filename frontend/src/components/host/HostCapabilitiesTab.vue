@@ -66,6 +66,21 @@
             </button>
           </div>
         </div>
+
+        <div
+          v-if="hasOptionToEnable"
+          class="border-top mt-3 pt-3 small text-secondary"
+          data-test="capabilities-how-to"
+        >
+          <div>{{ t('host.capabilitiesConfigHowTo') }}</div>
+          <div class="d-flex align-items-center gap-1 mt-1">
+            <code>{{ RESTART_COMMAND }}</code>
+            <CopyButton
+              :text="RESTART_COMMAND"
+              data-test="capabilities-copy-restart"
+            />
+          </div>
+        </div>
       </div>
     </div>
 
@@ -81,7 +96,7 @@
         </h3>
       </div>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table">
+        <table class="table table-vcenter card-table capability-table">
           <thead>
             <tr>
               <th scope="col">
@@ -127,7 +142,7 @@
                   {{ t(statusLabelKey(item.status)) }}
                 </span>
               </td>
-              <td>
+              <td class="capability-details">
                 <template v-if="item.diagnostics.length">
                   <div
                     v-for="(diag, idx) in item.diagnostics"
@@ -136,11 +151,6 @@
                     :class="diagnosticClass[diag.severity] ?? 'text-secondary'"
                   >
                     {{ diag.message }}
-                  </div>
-                </template>
-                <template v-else-if="item.status === 'disabled' && item.hintKey">
-                  <div class="small text-secondary">
-                    {{ t(item.hintKey) }}
                   </div>
                 </template>
                 <template v-else-if="item.status === 'unavailable'">
@@ -152,20 +162,39 @@
                     {{ t('host.capabilitiesUpdateRequiredHint') }}
                   </div>
                 </template>
-                <template v-else-if="item.status === 'disabled' && item.configKey">
-                  <div class="small text-secondary">
+                <template v-else-if="item.status === 'disabled' && (item.configKey || item.hintKey)">
+                  <div
+                    v-if="item.configKey"
+                    class="d-flex flex-wrap align-items-center gap-1 small text-secondary"
+                  >
                     {{ t('host.capabilitiesConfigHint') }}
-                    <code>{{ item.configKey }}: true</code>
+                    <!-- Kept together: the button must not wrap away from its line. -->
+                    <span class="d-inline-flex align-items-center gap-1">
+                      <code>{{ item.configKey }}: true</code>
+                      <CopyButton
+                        :text="`${item.configKey}: true`"
+                        :data-test="`capability-copy-${item.key}`"
+                      />
+                    </span>
+                  </div>
+                  <div
+                    v-if="item.hintKey"
+                    class="small text-secondary"
+                  >
+                    {{ t(item.hintKey) }}
                   </div>
                 </template>
                 <template v-else-if="item.configKey">
                   <code class="small">{{ item.configKey }}: true</code>
                 </template>
+                <template v-else-if="item.configFile">
+                  <code class="small">{{ item.configFile }}</code>
+                </template>
                 <template v-else-if="item.category !== 'modules'">
                   <span class="text-secondary small">{{ t('host.capabilitiesBuiltinLabel') }}</span>
                 </template>
               </td>
-              <td class="text-end text-nowrap">
+              <td class="capability-actions text-end text-nowrap">
                 <button
                   v-if="item.tabTarget && (isActiveStatus(item.status) || item.category === 'modules')"
                   type="button"
@@ -175,6 +204,14 @@
                 >
                   {{ t('host.capabilitiesOpenTab') }}
                 </button>
+                <RouterLink
+                  v-else-if="item.link && isActiveStatus(item.status) && can(item.link.action)"
+                  class="btn btn-sm"
+                  :data-test="`capability-link-${item.key}`"
+                  :to="{ path: item.link.path, query: hostId ? { host_id: hostId } : {} }"
+                >
+                  {{ t('host.capabilitiesOpenScreen') }}
+                </RouterLink>
               </td>
             </tr>
           </tbody>
@@ -187,6 +224,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import CopyButton from '../CopyButton.vue'
+import { can } from '../../shared/auth'
 import type { DiagnosticIssue, DiagnosticSeverity } from '../../types/host'
 import {
   evaluateHostCapabilities,
@@ -196,6 +235,7 @@ import {
 } from '../../utils/hostCapabilities'
 
 const props = withDefaults(defineProps<{
+  hostId?: string
   collectors?: Record<string, boolean> | null
   diagnostics?: DiagnosticIssue[] | null
   agentVersion?: string
@@ -206,6 +246,7 @@ const props = withDefaults(defineProps<{
   /** What the modules use on this host, listed after the agent's collectors. */
   modules?: HostCapabilityItem[]
 }>(), {
+  hostId: '',
   collectors: undefined,
   diagnostics: undefined,
   agentVersion: '',
@@ -241,6 +282,10 @@ const items = computed<HostCapabilityItem[]>(() => [
   }),
   ...props.modules,
 ])
+
+const RESTART_COMMAND = 'systemctl restart serversupervisor-agent'
+
+const hasOptionToEnable = computed(() => items.value.some((i) => i.status === 'disabled' && i.configKey))
 
 const groupedCapabilities = computed(() =>
   CATEGORY_ORDER.map((group) => ({
@@ -298,3 +343,47 @@ function statusLabelKey(status: CapabilityStatus): string {
   }
 }
 </script>
+
+<style scoped>
+/* Narrow screens: one block per capability, so the line to copy is never cut. */
+@media (max-width: 767px) {
+  .capability-table,
+  .capability-table tbody {
+    display: block;
+  }
+
+  .capability-table thead {
+    display: none;
+  }
+
+  .capability-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: var(--tblr-border-width) solid var(--tblr-border-color);
+  }
+
+  .capability-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .capability-table tbody td {
+    display: block;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .capability-table tbody .capability-details,
+  .capability-table tbody .capability-actions {
+    grid-column: 1 / -1;
+  }
+
+  .capability-table tbody .capability-actions:empty {
+    display: none;
+  }
+}
+</style>

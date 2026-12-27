@@ -147,7 +147,7 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 		if cfg.NetworkFlowsL7Capture {
 			if reason := L7CaptureError(); reason != "" {
 				issues = append(issues, DiagnosticIssue{
-					Collector: "network_flows", Severity: DiagnosticWarning,
+					Collector: "network_flows_l7", Severity: DiagnosticWarning,
 					Message: "network_flows_l7_capture est activé mais " + reason,
 				})
 			}

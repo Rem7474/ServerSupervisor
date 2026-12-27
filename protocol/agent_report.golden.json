@@ -13,7 +13,12 @@
     "network_flows": true,
     "exposure": true,
     "network_discovery": true,
-    "network_scan": true
+    "network_scan": true,
+    "docker_logs": true,
+    "crowdsec": true,
+    "network_flows_l7": true,
+    "custom_tasks": true,
+    "inventory_app_probes": true
   },
   "diagnostics": [
     {
