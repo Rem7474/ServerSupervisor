@@ -196,11 +196,41 @@ describe('AddHostView — submission', () => {
     await wrapper.find('form').trigger('submit.prevent')
     await flushPromises()
 
-    const copyButtons = wrapper.findAll('button').filter((b) => b.text() === 'Copier')
+    const copyButtons = wrapper.findAll('button').filter((b) => b.attributes('aria-label') === 'Copier')
     expect(copyButtons.length).toBe(3)
     await copyButtons[1].trigger('click')
     await flushPromises()
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('secret-key')
-    expect(wrapper.text()).toContain('Copié')
+    expect(wrapper.findAll('button').some((b) => b.attributes('aria-label') === 'Copié')).toBe(true)
+  })
+
+  it('copies the install command as soon as the host is registered', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    registerHost.mockResolvedValue({ data: { id: 'h1', api_key: 'secret-key' } })
+    const wrapper = mount(AddHostView, mountOpts)
+    await fillValidForm(wrapper)
+    await wrapper.find('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('--api-key "secret-key"'))
+    expect(wrapper.text()).toContain('Copiée dans le presse-papiers')
+
+    // Copying something else replaces the command: the notice must not stay.
+    await wrapper.findAll('button').filter((b) => b.attributes('aria-label') === 'Copier')[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Copiée dans le presse-papiers')
+  })
+
+  it('claims no copy when the browser refuses the clipboard', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    registerHost.mockResolvedValue({ data: { id: 'h1', api_key: 'secret-key' } })
+    const wrapper = mount(AddHostView, mountOpts)
+    await fillValidForm(wrapper)
+    await wrapper.find('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Hôte enregistré')
+    expect(wrapper.text()).not.toContain('Copiée dans le presse-papiers')
   })
 })

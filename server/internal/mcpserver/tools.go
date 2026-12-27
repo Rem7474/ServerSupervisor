@@ -183,24 +183,27 @@ func paginate[T any](items []T, in pageIn, id func(T) string, out func(page []T,
 // --- Answers --------------------------------------------------------------
 
 type host struct {
-	ID              string     `json:"id"`
-	Name            string     `json:"name"`
-	Kind            string     `json:"kind"`
-	Status          string     `json:"status"`
-	Issues          []string   `json:"issues,omitempty"`
-	OS              *string    `json:"os"`
-	Kernel          *string    `json:"kernel"`
-	SharedKernel    bool       `json:"kernel_shared_with_its_host,omitempty"`
-	RebootRequired  *bool      `json:"reboot_required"`
-	SecurityUpdates *int       `json:"security_updates"`
-	CollectedAt     *time.Time `json:"collected_at"`
-	LastContactAt   *time.Time `json:"last_contact_at"`
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Kind            string   `json:"kind"`
+	Status          string   `json:"status"`
+	Issues          []string `json:"issues,omitempty"`
+	OS              *string  `json:"os"`
+	Kernel          *string  `json:"kernel"`
+	SharedKernel    bool     `json:"kernel_shared_with_its_host,omitempty"`
+	RebootRequired  *bool    `json:"reboot_required"`
+	SecurityUpdates *int     `json:"security_updates"`
+	// The count may be lower than reality: some apt repositories cannot be relied on.
+	SecurityUpdatesIncomplete bool       `json:"security_updates_incomplete,omitempty"`
+	CollectedAt               *time.Time `json:"collected_at"`
+	LastContactAt             *time.Time `json:"last_contact_at"`
 }
 
 func toHost(t models.InventoryTarget) host {
 	h := host{
 		ID: t.ID, Name: t.Name, Kind: t.Kind, Status: t.Status, OS: t.OS, Kernel: t.Kernel, SharedKernel: t.SharedKernel,
-		RebootRequired: t.RebootRequired, SecurityUpdates: t.SecurityUpdates, CollectedAt: t.CollectedAt, LastContactAt: t.LastContactAt,
+		RebootRequired: t.RebootRequired, SecurityUpdates: t.SecurityUpdates,
+		SecurityUpdatesIncomplete: t.SecurityUpdatesIncomplete, CollectedAt: t.CollectedAt, LastContactAt: t.LastContactAt,
 	}
 	for _, i := range t.Issues {
 		text := i.Section

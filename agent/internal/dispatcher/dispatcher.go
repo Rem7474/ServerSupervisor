@@ -12,9 +12,11 @@ package dispatcher
 import (
 	"context"
 	"log/slog"
+	"math/rand/v2"
 	"sync"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/aptrepo"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/sender"
 )
@@ -58,7 +60,7 @@ type UpdaterFunc func(s *sender.Sender, cmd sender.PendingCommand, cfgPath strin
 
 // Dispatcher executes agent commands with concurrency controls.
 type Dispatcher struct {
-	aptMu     sync.Mutex
+	aptMu     sync.Mutex // one apt operation at a time, commands and start refresh
 	cmdSem    chan struct{}
 	tasks     *config.TasksConfig
 	cfg       *config.Config
@@ -66,8 +68,20 @@ type Dispatcher struct {
 	updater   UpdaterFunc
 	composeMu sync.Map // project name -> *sync.Mutex (serialize compose updates per project)
 
+	apt        aptOps
+	repos      repoTracker          // nil reads no repository
+	startDelay func() time.Duration // before the refresh at the start of the service
+
 	discoveryOnce sync.Once
 	discoveryQ    chan queuedCommand
+}
+
+// SetAptRepositories gives the dispatcher the tracker it shares with the
+// report loop. Call it before any command is processed.
+func (d *Dispatcher) SetAptRepositories(t *aptrepo.Tracker) {
+	if t != nil {
+		d.repos = t
+	}
 }
 
 // lockCompose serializes compose updates for a single project. Concurrent
@@ -83,11 +97,13 @@ func (d *Dispatcher) lockCompose(project string) func() {
 // New returns a ready Dispatcher. updater is called for module=agent action=update.
 func New(cfg *config.Config, cfgPath string, tasks *config.TasksConfig, updater UpdaterFunc) *Dispatcher {
 	return &Dispatcher{
-		cmdSem:  make(chan struct{}, 4),
-		tasks:   tasks,
-		cfg:     cfg,
-		cfgPath: cfgPath,
-		updater: updater,
+		cmdSem:     make(chan struct{}, 4),
+		tasks:      tasks,
+		cfg:        cfg,
+		cfgPath:    cfgPath,
+		updater:    updater,
+		apt:        machineApt(),
+		startDelay: func() time.Duration { return rand.N(startAptMaxDelay) },
 	}
 }
 

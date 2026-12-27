@@ -253,3 +253,13 @@ type erroringDispatcher struct{ err error }
 func (e *erroringDispatcher) Create(context.Context, dispatch.Request) (*dispatch.Result, error) {
 	return nil, e.err
 }
+
+func TestCreate_RefusesRepositoryCorrection(t *testing.T) {
+	r := req("apt")
+	r.Action = models.AptRepositoryAction
+	_, err := NewService(&fakeRepo{}, &fakeScheduler{}, &fakeDispatcher{}).Create(context.Background(), "h1", "alice", r)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.HTTPStatus != 400 {
+		t.Fatalf("a repository correction must not be schedulable, got %v", err)
+	}
+}

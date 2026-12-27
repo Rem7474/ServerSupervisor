@@ -1,6 +1,7 @@
 {
   "title": "UPS",
   "one": "UPS",
+  "capabilityDesc": "Power supplied to this host by a monitored UPS",
   "hostTab": "UPS",
   "subtitle": "State of the UPS read from the NUT servers (upsd)",
   "tabOverview": "Overview",

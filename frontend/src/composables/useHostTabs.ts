@@ -3,9 +3,13 @@ import { useI18n } from 'vue-i18n'
 import type { EntityTab } from '../components/EntityTabShell.vue'
 import type { HostRecord } from '../types/hostDetail'
 import type { HostTabVisibility } from '../utils/hostCapabilities'
-import { moduleHostTabs, placed } from '../app/registry'
+import { placed } from '../app/registry'
+import type { ModuleHostTabs } from './useModuleHostTabs'
 
 interface Options {
+  moduleTabs: ModuleHostTabs
+  /** The tab on screen: it stays listed even with nothing to show. */
+  openTab: Ref<string>
   aptStatus: Ref<HostRecord | null>
   containers: Ref<HostRecord[]>
   hostActiveIncidents: Ref<HostRecord[]>
@@ -23,7 +27,7 @@ export function useHostTabs(o: Options) {
   // is active on the agent (or before collectors have been reported). The
   // Capabilities tab is always shown so the user can inspect disabled or
   // version-gated collectors at any time. The tabs of the modules are placed
-  // among these, which are at 10, 20, 30…
+  // among these, which are at 10, 20, 30…, when they have something to show.
   return computed<EntityTab[]>(() => {
     const securityUpdates = o.aptStatus.value?.security_updates || 0
     const pendingPackages = o.aptStatus.value?.pending_packages || 0
@@ -31,7 +35,8 @@ export function useHostTabs(o: Options) {
     const vis = o.visibility?.value
     const capAlerts = o.capabilitiesAlertCount?.value ?? 0
 
-    const tabs: { order: number; entry: EntityTab }[] = moduleHostTabs
+    const tabs: { order: number; entry: EntityTab }[] = o.moduleTabs
+      .filter((tab) => tab.listed.value || o.openTab.value === tab.key)
       .map(({ order, key, label }) => ({ order, entry: { key, label: t(label), lazy: true } }))
     const add = (order: number, entry: EntityTab): void => { tabs.push({ order, entry }) }
 
@@ -79,6 +84,8 @@ export function useHostTabs(o: Options) {
     if (!vis || vis.logs) {
       add(70, { key: 'logs', label: t('logs.tabLabel'), lazy: true })
     }
+
+    add(75, { key: 'timeline', label: t('common.timeline'), lazy: true })
 
     add(80, {
       key: 'automation',

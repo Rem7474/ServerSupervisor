@@ -88,5 +88,55 @@
   "kpiPendingPackages": "Paquets en attente",
   "kpiSecurityUpdates": "Mises à jour sécurité",
   "kpiCriticalCves": "CVE critiques",
-  "kpiRebootRequired": "Redémarrages requis"
+  "kpiRebootRequired": "Redémarrages requis",
+  "repositories": {
+    "title": "Dépôts à corriger",
+    "intro": "Tant que ces dépôts ne sont pas corrigés, les mises à jour affichées peuvent être incomplètes.",
+    "incomplete": "incomplet",
+    "incompleteCount": "Liste incomplète : un dépôt est à corriger",
+    "badge": "{count} dépôt à corriger | {count} dépôts à corriger",
+    "see": "Voir les dépôts",
+    "commandLabel": "correction de dépôt",
+    "kind": {
+      "wrong_suite": "Prévu pour une autre version",
+      "release_info_changed": "Le dépôt a changé ses informations",
+      "signature": "Signature non vérifiée",
+      "not_found": "Dépôt introuvable",
+      "network": "Dépôt injoignable",
+      "update_failed": "Actualisation refusée",
+      "stale_lists": "Liste trop ancienne"
+    },
+    "detail": {
+      "wrong_suite": "Ce dépôt vise « {suite} » alors que la machine est en « {expected} ».",
+      "release_info_changed": "apt refuse ce dépôt tant que ces changements ne sont pas acceptés.",
+      "signature": "apt ne peut pas vérifier que le contenu vient bien de l'éditeur.",
+      "not_found": "L'adresse ne propose rien pour « {suite} ».",
+      "network": "La machine n'a pas pu contacter ce dépôt.",
+      "update_failed": "La dernière actualisation de ce dépôt a échoué.",
+      "stale_lists": "La liste des paquets de ce dépôt date du {date}."
+    },
+    "todo": {
+      "replace_suite": "Passez-le sur « {newSuite} ».",
+      "disable": "Désactivez-le. Si l'éditeur a changé d'adresse, ajoutez la nouvelle sur la machine.",
+      "accept_release_info": "Acceptez-les si vous les attendiez.",
+      "wrong_suite": "Vérifiez auprès de l'éditeur quelle adresse utiliser pour « {expected} ».",
+      "release_info_changed": "Vérifiez les changements sur la machine avant de les accepter.",
+      "signature": "Installez sur la machine la clé indiquée par l'éditeur du dépôt.",
+      "not_found": "Vérifiez l'adresse du dépôt sur la machine.",
+      "network": "Vérifiez la connexion de la machine, puis lancez apt update.",
+      "update_failed": "Lancez apt update et lisez le message affiché.",
+      "stale_lists": "Lancez apt update."
+    },
+    "fix": {
+      "replace_suite": "Passer sur {newSuite}",
+      "disable": "Désactiver ce dépôt",
+      "accept_release_info": "Accepter les changements"
+    },
+    "confirm": {
+      "replace_suite": "{repository}\n\nAvant : {suite}\nAprès : {newSuite}\n\nAucun paquet n'est installé. Si le dépôt échoue ensuite, la configuration est restaurée.",
+      "disable": "{repository} ({suite})\n\nAvant : activé\nAprès : désactivé\n\nLes paquets déjà installés restent en place et ne recevront plus de mises à jour de ce dépôt.",
+      "accept_release_info": "{repository} ({suite})\n\n{changes}\n\nSeuls ces changements, pour ce dépôt, sont acceptés. Aucun paquet n'est installé."
+    },
+    "changeLine": "{field} : « {old} » devient « {new} »"
+  }
 }

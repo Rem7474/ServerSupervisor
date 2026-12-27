@@ -96,6 +96,10 @@
           </div>
           <div class="text-secondary small">
             {{ aptStatus?.security_updates || 0 }} {{ t('host.securityUpdatesSuffix') }}
+            <span
+              v-if="repositoryProblems(aptStatus).length"
+              class="badge bg-warning-lt text-warning ms-1"
+            >{{ t('apt.repositories.incomplete') }}</span>
             <a
               href="#"
               class="ms-1 text-decoration-none"
@@ -219,6 +223,7 @@
 </template>
 
 <script setup lang="ts">
+import { repositoryProblems } from '../../utils/aptRepositories'
 import { computed } from 'vue'
 import { IconAlertTriangle } from '@tabler/icons-vue'
 import { useI18n } from 'vue-i18n'

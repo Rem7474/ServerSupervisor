@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/aptrepo"
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/sender"
@@ -24,6 +25,9 @@ import (
 // permanently stop all future reporting.
 const collectionTimeout = 25 * time.Second
 
+// fastAptTimeout keeps the package count inside collectionTimeout.
+const fastAptTimeout = 20 * time.Second
+
 // postUUAptRefreshTimeout bounds the detached full CollectAPT(true) call
 // triggered after a new unattended-upgrades run — same rationale and value as
 // the dispatcher's aptStatusRefreshTimeout for a live-dispatched apt command:
@@ -38,6 +42,8 @@ type Reporter struct {
 	tasks       *config.TasksConfig
 	skipMetrics *atomic.Bool
 	version     string
+
+	repos *aptrepo.Tracker // nil reports no apt repository
 
 	// webLogsRunning guards against overlapping web-log collections. Unlike
 	// every other collector here, CollectWebLogs does its own unbounded,
@@ -62,6 +68,13 @@ func New(cfg *config.Config, tasks *config.TasksConfig, skipMetrics *atomic.Bool
 		version:     version,
 	}
 }
+
+// SetAptRepositories gives the reporter the tracker it shares with the
+// dispatcher. Call it before the first Send.
+func (r *Reporter) SetAptRepositories(t *aptrepo.Tracker) { r.repos = t }
+
+// aptRepositories is the tracker's last reading; it never waits for one.
+func (r *Reporter) aptRepositories() *aptrepo.Report { return r.repos.Report() }
 
 // Send collects host metrics, builds the report, sends it, then enqueues any
 // commands returned by the server. If the command queue is full the commands
@@ -147,11 +160,6 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		// via SendAptStatus so security_updates/cve_list catch up too, same as
 		// after a live-dispatched apt command.
 		if r.cfg.CollectAPT && len(uuData.NewRuns) > 0 {
-			if status, err := collector.CollectAPTFast(ctx); err != nil {
-				slog.Warn("post-UU fast apt status refresh failed", "err", err)
-			} else {
-				aptStatus = status
-			}
 			go func() {
 				collectCtx, cancel := context.WithTimeout(context.Background(), postUUAptRefreshTimeout)
 				defer cancel()
@@ -166,6 +174,13 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 					slog.Warn("post-UU apt status push failed", "err", err)
 				}
 			}()
+			fastCtx, fastCancel := context.WithTimeout(ctx, fastAptTimeout)
+			defer fastCancel()
+			if status, err := collector.CollectAPTFast(fastCtx); err != nil {
+				slog.Warn("post-UU fast apt status refresh failed", "err", err)
+			} else {
+				aptStatus = status
+			}
 		}
 	}()
 
@@ -335,6 +350,7 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		Docker:             dockerData,
 		UnattendedUpgrades: uuData,
 		AptStatus:          aptStatus,
+		AptRepositories:    r.aptRepositories(),
 		WebLogs:            webLogs,
 		DockerNetworks:     dockerNetworks,
 		ComposeProjects:    composeProjects,

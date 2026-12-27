@@ -41,6 +41,7 @@ export function useInventoryText() {
           unknown && t('inventory.reasonUnknown', { sections: unknown }),
           missing && t('inventory.reasonMissing', { sections: missing }),
           stale && t('inventory.reasonStale', { sections: stale }),
+          target.security_updates_incomplete && t('inventory.reasonRepositories'),
         ].filter(Boolean).join(' · ')
       }
     }

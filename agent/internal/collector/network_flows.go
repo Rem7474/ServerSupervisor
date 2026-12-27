@@ -116,11 +116,13 @@ var (
 	prevFlows   = map[flowKey]flowCounters{}
 )
 
+var conntrackAcctPath = "/proc/sys/net/netfilter/nf_conntrack_acct"
+
 // checkConntrackAcct reports whether the kernel can provide per-connection
 // byte accounting. Missing module or disabled accounting are both common,
 // legitimate states (VPS/LXC/hardened kernels) — never an error.
 func checkConntrackAcct() (bool, string) {
-	data, err := os.ReadFile("/proc/sys/net/netfilter/nf_conntrack_acct")
+	data, err := os.ReadFile(conntrackAcctPath)
 	if err != nil {
 		return false, "nf_conntrack module not loaded (missing /proc/sys/net/netfilter/nf_conntrack_acct)"
 	}

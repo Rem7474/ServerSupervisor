@@ -52,6 +52,12 @@
                 {{ sectionValue(s) }}
               </div>
               <div
+                v-if="s.name === 'security_updates' && target.security_updates_incomplete"
+                class="small text-warning"
+              >
+                {{ t('inventory.updatesIncomplete') }}
+              </div>
+              <div
                 v-if="s.status !== 'ok' && s.reason"
                 class="small text-break"
               >
@@ -231,7 +237,8 @@ const { target, loading, error, components, hasMore, componentsLoading, kind, na
 
 // Read correctly, but announcing something to do: no reassuring check mark.
 function needsAction(s: InventorySection): boolean {
-  return !!s.details.reboot_required || (s.name === 'security_updates' && s.components > 0)
+  return !!s.details.reboot_required
+    || (s.name === 'security_updates' && (s.components > 0 || !!target.value?.security_updates_incomplete))
 }
 
 function sectionIcon(s: InventorySection): { icon: Component; color: string } {

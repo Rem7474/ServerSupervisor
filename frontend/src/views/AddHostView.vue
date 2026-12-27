@@ -263,49 +263,85 @@
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <div class="text-secondary small">
                     {{ t('host.oneCommandInstallLabel') }}
+                    <div
+                      v-if="installAutoCopied"
+                      class="text-success"
+                      role="status"
+                    >
+                      {{ t('host.installCmdAutoCopied') }}
+                    </div>
                   </div>
                   <button
                     type="button"
-                    class="btn btn-sm"
+                    class="btn btn-sm btn-icon"
+                    :title="copiedInstall ? t('host.copiedLabel') : t('host.copyLabel')"
+                    :aria-label="copiedInstall ? t('host.copiedLabel') : t('host.copyLabel')"
                     @click="copyInstallCmd"
                   >
-                    {{ copiedInstall ? t('host.copiedLabel') : t('host.copyLabel') }}
+                    <IconCheck
+                      v-if="copiedInstall"
+                      :size="16"
+                      class="text-success"
+                    />
+                    <IconCopy
+                      v-else
+                      :size="16"
+                    />
                   </button>
                 </div>
                 <pre class="host-success-config host-success-install">{{ installCmd }}</pre>
               </div>
 
-              <div class="host-success-grid">
-                <div class="host-success-card">
-                  <div class="text-secondary small mb-2">
+              <div class="host-success-card mb-3">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <div class="text-secondary small">
                     {{ t('host.agentApiKeyLabel') }}
                   </div>
-                  <div class="host-success-key">
-                    <code>{{ result.api_key }}</code>
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      @click="copyApiKey"
-                    >
-                      {{ copiedApiKey ? t('host.copiedLabel') : t('host.copyLabel') }}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-icon"
+                    :title="copiedApiKey ? t('host.copiedLabel') : t('host.copyLabel')"
+                    :aria-label="copiedApiKey ? t('host.copiedLabel') : t('host.copyLabel')"
+                    @click="copyApiKey"
+                  >
+                    <IconCheck
+                      v-if="copiedApiKey"
+                      :size="16"
+                      class="text-success"
+                    />
+                    <IconCopy
+                      v-else
+                      :size="16"
+                    />
+                  </button>
                 </div>
-                <div class="host-success-card">
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div class="text-secondary small">
-                      {{ t('host.agentConfigYamlLabel') }}
-                    </div>
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      @click="copyAgentConfig"
-                    >
-                      {{ copiedConfig ? t('host.copiedLabel') : t('host.copyLabel') }}
-                    </button>
+                <pre class="host-success-config">{{ result.api_key }}</pre>
+              </div>
+
+              <div class="host-success-card">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <div class="text-secondary small">
+                    {{ t('host.agentConfigYamlLabel') }}
                   </div>
-                  <pre class="host-success-config">{{ agentConfig }}</pre>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-icon"
+                    :title="copiedConfig ? t('host.copiedLabel') : t('host.copyLabel')"
+                    :aria-label="copiedConfig ? t('host.copiedLabel') : t('host.copyLabel')"
+                    @click="copyAgentConfig"
+                  >
+                    <IconCheck
+                      v-if="copiedConfig"
+                      :size="16"
+                      class="text-success"
+                    />
+                    <IconCopy
+                      v-else
+                      :size="16"
+                    />
+                  </button>
                 </div>
+                <pre class="host-success-config">{{ agentConfig }}</pre>
               </div>
             </div>
           </div>
@@ -318,7 +354,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconCircleCheck, IconServer2 } from '@tabler/icons-vue'
+import { IconCheck, IconCircleCheck, IconCopy, IconServer2 } from '@tabler/icons-vue'
 import { useAddHost } from '../composables/useAddHost'
 import NetworkDiscoveryPanel from '../components/host/NetworkDiscoveryPanel.vue'
 
@@ -344,6 +380,7 @@ const {
   copiedApiKey,
   copiedConfig,
   copiedInstall,
+  installAutoCopied,
   agentConnected,
   installCmd,
   agentConfig,
@@ -397,12 +434,6 @@ const {
 }
 
 
-.host-success-grid {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.4fr);
-  gap: 16px;
-}
-
 .host-success-config {
   background: rgba(2, 6, 23, 0.6);
   color: var(--ss-text-on-dark);
@@ -411,11 +442,12 @@ const {
   margin: 0;
   font-size: 12px;
   white-space: pre-wrap;
-  word-break: break-all;
+  /* Break at spaces first, inside a word only when it cannot fit on a line. */
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .host-success-install {
-  border-left: 3px solid rgba(56, 189, 248, 0.6);
   color: var(--ss-accent-blue-text);
 }
 
@@ -445,10 +477,6 @@ const {
   .host-success-header {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .host-success-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>
