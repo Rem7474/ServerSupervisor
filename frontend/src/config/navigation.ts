@@ -55,7 +55,7 @@ interface NavSectionDef {
 // `feature` follows the configuration: an entry shows once a connection exists
 // or a host reports the data. Screens where one creates the objects themselves
 // (monitoring, network policy, automation) carry none, or the first object
-// could never be created.
+// could never be created. Neither does the posture, which sums up the policy too.
 const navigationSections: NavSectionDef[] = [
   {
     key: 'control',
@@ -87,7 +87,7 @@ const navigationSections: NavSectionDef[] = [
     key: 'security',
     icon: IconShieldLock,
     items: [
-      { key: 'posture', to: '/security', icon: IconShield, feature: ['exposure', 'proxmox'] },
+      { key: 'posture', to: '/security', icon: IconShield },
       { key: 'exposure', to: '/security/exposure', icon: IconRadar, feature: ['exposure'] },
       { key: 'firewall', to: '/security/firewall', icon: IconFlame, feature: ['proxmox'] },
       { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },

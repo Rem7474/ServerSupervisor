@@ -241,7 +241,7 @@ func TestHostScopeReads(t *testing.T) {
 		hiddenHost: seedHostData(t, db, 2, hiddenHost, connID),
 	}
 	// Only the hidden host reads web logs: /features must not say so to the limited account.
-	must(db.UpdateHostCollectors(ctx, hiddenHost, `{"web_logs":true}`))
+	must(db.InsertWebLogSnapshot(ctx, hiddenHost, &models.WebLogReport{Source: "nginx"}))
 	must(db.SaveNetworkTopologyConfig(ctx, &models.NetworkTopologyConfig{
 		RootHostID: hiddenHost, RootLabel: "proxy " + hiddenHost, ServiceMap: "{}",
 		HostOverrides:  fmt.Sprintf(`[{"hostId":%q},{"hostId":%q}]`, shownHost, hiddenHost),

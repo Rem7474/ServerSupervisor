@@ -77,21 +77,21 @@ describe('menu entries that follow the configuration', () => {
 
   it('keeps only the screens where one creates things while nothing is in use', () => {
     expect(menu()).toEqual([
-      '/', '/alerts', '/inventory', '/monitoring', '/security/policy',
+      '/', '/alerts', '/inventory', '/monitoring', '/security', '/security/policy',
       '/audit?tab=commands', '/scheduled-tasks', '/runbooks', '/git-webhooks',
       '/settings', '/users', '/audit?tab=audit-log',
     ])
   })
 
   it.each([
-    ['proxmox', ['/proxmox', '/security', '/security/firewall', '/network']],
+    ['proxmox', ['/proxmox', '/security/firewall', '/network']],
     ['docker', ['/docker', '/network']],
     ['npm', ['/npm', '/network']],
     ['apt', ['/apt']],
     ['ups', ['/ups']],
     ['logs', ['/logs']],
     ['web_logs', ['/traffic', '/security/threats']],
-    ['exposure', ['/security', '/security/exposure']],
+    ['exposure', ['/security/exposure']],
   ] as const)('adds its own screens once %s is in use', (feature, screens) => {
     const added = menu(feature).filter((to) => !menu().includes(to))
     expect([...added].sort()).toEqual([...screens].sort())

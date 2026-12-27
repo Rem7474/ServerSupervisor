@@ -1437,7 +1437,7 @@ export interface HostExposureSurface {
 
 /**
  * Features tells which sections of the interface have something to show: a
- * connection is configured, or a visible host reports the data.
+ * connection is configured, or a visible host has reported data.
  */
 export interface Features {
   proxmox: boolean;

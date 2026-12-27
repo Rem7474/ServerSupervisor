@@ -8,6 +8,7 @@ import { queryClient } from './queryClient'
 export type Feature = keyof Features
 
 const KEY = ['features'] as const
+// Removed at sign-out by the auth store: the answer belongs to an account.
 const STORAGE = 'features'
 
 /** The last answer, so that the menu does not change under the pointer on each load. */

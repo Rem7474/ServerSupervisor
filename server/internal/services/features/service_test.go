@@ -3,6 +3,7 @@ package features
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/serversupervisor/server/internal/hostscope"
@@ -14,6 +15,7 @@ type fakeRepo struct {
 	proxmox []models.ProxmoxConnection
 	npm     []models.NPMConnection
 	ups     []models.UPSConnection
+	data    map[string]models.Features
 	fail    string
 }
 
@@ -40,9 +42,22 @@ func (f fakeRepo) ListUPSConnections(context.Context) ([]models.UPSConnection, e
 	return f.ups, f.err("ups")
 }
 
+func (f fakeRepo) GetReportedFeatures(_ context.Context, hostIDs []string) (models.Features, error) {
+	var out models.Features
+	for id, d := range f.data {
+		if hostIDs == nil || slices.Contains(hostIDs, id) {
+			out.Docker = out.Docker || d.Docker
+			out.WebLogs = out.WebLogs || d.WebLogs
+			out.Exposure = out.Exposure || d.Exposure
+		}
+	}
+	return out, f.err("data")
+}
+
 func TestGet(t *testing.T) {
-	web := models.Host{ID: "web", AgentVersion: "12.4.0", Collectors: map[string]bool{"docker": true, "web_logs": true, "apt": false}}
-	db := models.Host{ID: "db", AgentVersion: "12.4.0", Collectors: map[string]bool{"apt": true, "exposure": true, "docker": false}}
+	web := models.Host{ID: "web", AgentVersion: "12.4.0", Collectors: map[string]bool{"apt": false}}
+	db := models.Host{ID: "db", AgentVersion: "12.4.0", Collectors: map[string]bool{"apt": true}}
+	data := map[string]models.Features{"web": {Docker: true, WebLogs: true}, "db": {Exposure: true}}
 
 	tests := []struct {
 		name  string
@@ -67,22 +82,29 @@ func TestGet(t *testing.T) {
 			want:  models.Features{Proxmox: true, NPM: true, UPS: true, Logs: true},
 		},
 		{
-			name:  "collectors of every host",
-			repo:  fakeRepo{hosts: []models.Host{web, db}},
+			name:  "what every host reports",
+			repo:  fakeRepo{hosts: []models.Host{web, db}, data: data},
 			scope: hostscope.All(),
 			want:  models.Features{Docker: true, APT: true, WebLogs: true, Exposure: true},
 		},
 		{
 			name:  "only the hosts the account sees",
-			repo:  fakeRepo{hosts: []models.Host{web, db}},
+			repo:  fakeRepo{hosts: []models.Host{web, db}, data: data},
 			scope: hostscope.Of("db"),
 			want:  models.Features{APT: true, Exposure: true},
 		},
 		{
-			name:  "an agent listing no collector hides nothing",
+			name: "a collector switched on where there is nothing to collect",
+			repo: fakeRepo{hosts: []models.Host{{
+				ID: "bare", AgentVersion: "12.4.0", Collectors: map[string]bool{"docker": true, "web_logs": true, "exposure": true},
+			}}},
+			scope: hostscope.All(),
+		},
+		{
+			name:  "an agent listing no collector may use APT",
 			repo:  fakeRepo{hosts: []models.Host{{ID: "old", AgentVersion: "9.0.0"}}},
 			scope: hostscope.All(),
-			want:  models.Features{Docker: true, APT: true, WebLogs: true, Exposure: true},
+			want:  models.Features{APT: true},
 		},
 	}
 	for _, tt := range tests {
@@ -100,7 +122,7 @@ func TestGet(t *testing.T) {
 
 // A partial answer would hide sections that are in use: any failed read fails.
 func TestGetFailsWhenASourceCannotBeRead(t *testing.T) {
-	for _, source := range []string{"hosts", "proxmox", "npm", "ups"} {
+	for _, source := range []string{"hosts", "proxmox", "npm", "ups", "data"} {
 		t.Run(source, func(t *testing.T) {
 			if _, err := NewService(fakeRepo{fail: source}, false).Get(context.Background(), hostscope.All()); err == nil {
 				t.Fatal("expected an error")
