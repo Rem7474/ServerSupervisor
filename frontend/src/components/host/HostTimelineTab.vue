@@ -97,7 +97,7 @@
                 >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
               </td>
               <td class="fw-medium">
-                {{ ev.title }}
+                {{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}
               </td>
               <td
                 class="text-secondary small text-truncate"
@@ -145,6 +145,7 @@
 </template>
 
 <script setup lang="ts">
+import { aptCommandLabel } from '../../utils/aptRepositories'
 import { ref, computed, onMounted } from 'vue'
 import { useAutoRefresh } from '../../composables/useAutoRefresh'
 import { useI18n } from 'vue-i18n'

@@ -8,17 +8,11 @@
       :last-updated-at="lastUpdatedAt"
     />
 
-    <div
+    <MonitoringSectionSkeleton
       v-if="loading && !cert"
-      class="row row-cards"
-    >
-      <div class="col-12 col-md-3">
-        <LoadingSkeleton
-          variant="kpi"
-          :lines="4"
-        />
-      </div>
-    </div>
+      kind="cert"
+      :compact="compact"
+    />
 
     <div
       v-if="error"
@@ -30,7 +24,7 @@
     <template v-else-if="cert">
       <!-- KPI row -->
       <div class="row row-cards mb-3">
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -45,7 +39,7 @@
             </div>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -63,7 +57,7 @@
             </div>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -75,7 +69,7 @@
             </div>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -98,7 +92,7 @@
 
       <!-- Cert details -->
       <div class="row row-cards mb-3">
-        <div class="col-md-6">
+        <div :class="detailColumn">
           <div class="card h-100">
             <div class="card-header">
               <h3 class="card-title mb-0">
@@ -156,7 +150,7 @@
 
         <div
           v-if="cert.last_error"
-          class="col-md-6"
+          :class="detailColumn"
         >
           <div class="card h-100 border-danger">
             <div class="card-header text-danger">
@@ -255,6 +249,7 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import RelativeTime from '../RelativeTime.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
@@ -272,7 +267,11 @@ const props = defineProps<{
   certId: string
   hideRefreshBar?: boolean
   autoRefresh?: boolean
+  /** Shares the width with the other section. */
+  compact?: boolean
 }>()
+const kpiColumn = computed(() => (props.compact ? 'col-6' : 'col-6 col-md-3'))
+const detailColumn = computed(() => (props.compact ? 'col-12' : 'col-md-6'))
 const emit = defineEmits<{
   (e: 'loaded', cert: SSLCertificate | null): void
   (e: 'update:autoRefresh', value: boolean): void

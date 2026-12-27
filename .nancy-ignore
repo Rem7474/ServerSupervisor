@@ -29,3 +29,9 @@ CVE-2026-122132
 # The agent links them through go-dockerclient; the server uses them in tests
 # only, through testcontainers. The hosts' Docker Engine is what needs updating.
 CVE-2026-92543
+
+# CVE-2026-160081: github.com/gin-gonic/gin <= 1.13.0 (no fixed release) — open
+# redirect in redirectTrailingSlash through the X-Forwarded-Prefix header.
+# api.WithoutForwardedPrefix wraps the router and drops that header before gin
+# reads it (TestTrailingSlashRedirectIgnoresForwardedPrefix).
+CVE-2026-160081

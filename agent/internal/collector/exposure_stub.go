@@ -49,3 +49,5 @@ type SSHDExposure struct {
 func CollectExposure(_ context.Context) (*ExposureReport, error) { return nil, nil }
 
 func sshdLastError() string { return "" }
+
+func sshdStopped() bool { return false }

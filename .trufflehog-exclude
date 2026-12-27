@@ -1,7 +1,10 @@
 # Files TruffleHog skips (one path regex per line, see secret-scan.yml).
 # Only tests whose input has to look like a credential belong here: the masking
-# of secrets, and the refusal of a redirect address with user info.
+# of secrets, the refusal of a redirect address with user info, and apt
+# repository addresses whose password must not leave the machine.
 ^agent/internal/logship/logship_test\.go$
 ^agent/internal/security/sensitive_test\.go$
 ^server/internal/services/oauth/oauth_integration_test\.go$
 ^server/internal/mcpserver/supervision_test\.go$
+^agent/internal/aptrepo/aptrepo_test\.go$
+^server/internal/models/apt_repository_test\.go$

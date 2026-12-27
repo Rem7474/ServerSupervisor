@@ -106,6 +106,31 @@
     "security_updates": 7,
     "cve_list": "contract"
   },
+  "apt_repositories": {
+    "problems": [
+      {
+        "id": "contract",
+        "kind": "contract",
+        "repository": "contract",
+        "suite": "contract",
+        "expected": "contract",
+        "new_suite": "contract",
+        "message": "contract",
+        "changes": [
+          {
+            "field": "contract",
+            "old": "contract",
+            "new": "contract"
+          }
+        ],
+        "lists_updated_at": "2024-01-02T03:04:05Z",
+        "files": [
+          "contract"
+        ],
+        "fix": "contract"
+      }
+    ]
+  },
   "web_logs": {
     "source": "contract",
     "traffic": {

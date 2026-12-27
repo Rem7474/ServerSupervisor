@@ -1,13 +1,15 @@
 import type { DiagnosticIssue } from '../types/host'
 
 export type CapabilityStatus = 'enabled' | 'warning' | 'error' | 'disabled' | 'unavailable'
-export type CapabilityCategory = 'system' | 'services' | 'maintenance' | 'network' | 'discovery'
+export type CapabilityCategory = 'system' | 'services' | 'maintenance' | 'network' | 'discovery' | 'modules'
 
 export interface CapabilityDefinition {
   key: string
   category: CapabilityCategory
   labelKey: string
   descriptionKey: string
+  /** How to put it to use, shown while it is not. */
+  hintKey?: string
   /** agent.yaml key that controls this capability, or '' if built-in / always-on. */
   configKey: string
   /** First agent release (semver) that introduced this capability. */

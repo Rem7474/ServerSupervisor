@@ -33,6 +33,14 @@
           <span :class="['status-dot', host.status === 'online' ? 'status-dot-animated' : '']" />
           <span>{{ getEntityStateLabel(host.status) }}</span>
         </span>
+        <router-link
+          v-if="problems.length"
+          :to="`/hosts/${host.id}?tab=apt`"
+          class="badge bg-warning-lt text-warning flex-shrink-0 text-decoration-none"
+          data-test="apt-repositories-badge"
+        >
+          {{ t('apt.repositories.badge', { count: problems.length }, problems.length) }}
+        </router-link>
         <span
           v-if="activeCommand"
           class="badge bg-primary-lt text-primary d-inline-flex align-items-center gap-1 flex-shrink-0"
@@ -41,7 +49,7 @@
             class="spinner-border spinner-border-sm"
             role="status"
           />
-          apt {{ activeCommand.action }} — {{ statusLabel(activeCommand.status) }}
+          {{ aptCommandLabel(activeCommand.action) }} — {{ statusLabel(activeCommand.status) }}
         </span>
         <span
           v-else-if="enriching"
@@ -205,6 +213,10 @@
               </div>
               <div class="text-secondary small">
                 {{ t('apt.securityLabel') }}
+                <span
+                  v-if="problems.length"
+                  class="d-block text-warning"
+                >{{ t('apt.repositories.incomplete') }}</span>
               </div>
             </div>
           </div>
@@ -307,7 +319,7 @@
               :key="cmd.id"
               class="d-flex align-items-center gap-2 py-1 flex-wrap"
             >
-              <code class="small">apt {{ cmd.action }}</code>
+              <code class="small">{{ aptCommandLabel(cmd.action) }}</code>
               <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
               <span class="text-secondary small flex-shrink-0">{{ formatDate(cmd.created_at ?? "") }}</span>
               <span
@@ -343,6 +355,7 @@ import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { getEntityStateLabel, getExecutionStateLabel } from '../../utils/statusClasses'
 import AptPendingPackagesList from './AptPendingPackagesList.vue'
+import { aptCommandLabel, repositoryProblems } from '../../utils/aptRepositories'
 import type { Host } from '../../types/host'
 import type { UnattendedUpgradesDB } from '../../types/ws'
 import { can } from '../../shared/auth'
@@ -407,6 +420,7 @@ function parseJsonArray<T = unknown>(value: unknown): T[] {
   }
 }
 
+const problems = computed(() => repositoryProblems(props.aptStatus))
 const cveList = computed(() => parseJsonArray<CveInfo>(props.aptStatus?.cve_list))
 const packages = computed(() => parseJsonArray<string>(props.aptStatus?.package_list))
 

@@ -473,6 +473,7 @@ var validAlertMetrics = map[string]bool{
 	"bandwidth_vs_rolling_avg":   true,
 	"pve_firewall_findings_open": true, "pve_firewall_max_severity": true,
 	"exposure_max_severity": true, "exposure_new_listener": true,
+	"apt_repository_problems": true,
 	models.MetricUPSOnBattery: true, models.MetricUPSLowBattery: true,
 	models.MetricUPSReplaceBattery: true, models.MetricUPSCommLost: true,
 	"uptime_down_count": true, "ssl_min_days_remaining": true,

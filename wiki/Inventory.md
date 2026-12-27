@@ -16,14 +16,14 @@ conteneurs, quelques applications). ServerSupervisor les affiche dans
 
 Un agent plus ancien continue de fonctionner, mais sa machine reste
 « jamais relevée » : il faut le mettre à jour (page de l'hôte, ou script
-d'installation).
+d'installation, voir [Agent](Agent)).
 
 Pour Proxmox Backup Server :
 
 1. **Inventaire → Agents → Ajouter une machine**, puis copier le jeton, affiché
    une seule fois.
-2. Sur la machine, installer le binaire et écrire
-   `/etc/serversupervisor/agent.yaml` :
+2. Sur la machine, installer le binaire et le service (voir
+   [Agent](Agent)), puis écrire `/etc/serversupervisor/agent.yaml` :
 
    ```yaml
    server_url: "https://serversupervisor.exemple.fr"
@@ -35,6 +35,12 @@ Pour Proxmox Backup Server :
 
 L'agent envoie un relevé au démarrage puis toutes les six heures. Son jeton ne
 permet que cela, et se révoque dans **Inventaire → Agents**.
+
+Le premier relevé part dans les minutes qui suivent le démarrage ; quand
+`collect_apt` est actif, il attend la fin de l'`apt-get update` lancé au
+démarrage. Une partie dont la lecture dépasse son délai est relue après 5 puis
+15 minutes. Toute partie non lue est notée dans le journal de l'agent
+(`journalctl -u serversupervisor-agent`).
 
 **Ce qui n'est jamais lu** : variables d'environnement, fichiers `.env`,
 fichiers compose, secrets.

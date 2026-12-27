@@ -223,6 +223,9 @@ func (t *tools) hostState(ctx context.Context, in hostStateIn) (any, error) {
 		})
 	}
 	for _, i := range h.Diagnostics {
+		if i.Severity == models.DiagnosticInfo {
+			continue
+		}
 		out.AgentIssues = append(out.AgentIssues, i.Collector+": "+i.Message)
 	}
 	return out, nil

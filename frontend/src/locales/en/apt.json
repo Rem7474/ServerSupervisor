@@ -88,5 +88,55 @@
   "kpiPendingPackages": "Pending packages",
   "kpiSecurityUpdates": "Security updates",
   "kpiCriticalCves": "Critical CVEs",
-  "kpiRebootRequired": "Reboot required"
+  "kpiRebootRequired": "Reboot required",
+  "repositories": {
+    "title": "Repositories to fix",
+    "intro": "Until these repositories are fixed, the updates shown may be incomplete.",
+    "incomplete": "incomplete",
+    "incompleteCount": "Incomplete list: a repository needs fixing",
+    "badge": "{count} repository to fix | {count} repositories to fix",
+    "see": "View repositories",
+    "commandLabel": "repository fix",
+    "kind": {
+      "wrong_suite": "Made for another version",
+      "release_info_changed": "The repository changed its information",
+      "signature": "Signature not verified",
+      "not_found": "Repository not found",
+      "network": "Repository unreachable",
+      "update_failed": "Refresh refused",
+      "stale_lists": "List too old"
+    },
+    "detail": {
+      "wrong_suite": "This repository targets “{suite}” while the machine runs “{expected}”.",
+      "release_info_changed": "apt refuses this repository until these changes are accepted.",
+      "signature": "apt cannot verify that the content comes from the publisher.",
+      "not_found": "The address offers nothing for “{suite}”.",
+      "network": "The machine could not reach this repository.",
+      "update_failed": "The last refresh of this repository failed.",
+      "stale_lists": "The package list of this repository dates from {date}."
+    },
+    "todo": {
+      "replace_suite": "Move it to “{newSuite}”.",
+      "disable": "Disable it. If the publisher moved to another address, add the new one on the machine.",
+      "accept_release_info": "Accept them if you expected them.",
+      "wrong_suite": "Ask the publisher which address to use for “{expected}”.",
+      "release_info_changed": "Check the changes on the machine before accepting them.",
+      "signature": "Install on the machine the key given by the repository publisher.",
+      "not_found": "Check the repository address on the machine.",
+      "network": "Check the machine's connection, then run apt update.",
+      "update_failed": "Run apt update and read the message shown.",
+      "stale_lists": "Run apt update."
+    },
+    "fix": {
+      "replace_suite": "Move to {newSuite}",
+      "disable": "Disable this repository",
+      "accept_release_info": "Accept the changes"
+    },
+    "confirm": {
+      "replace_suite": "{repository}\n\nBefore: {suite}\nAfter: {newSuite}\n\nNo package is installed. If the repository then fails, the configuration is restored.",
+      "disable": "{repository} ({suite})\n\nBefore: enabled\nAfter: disabled\n\nPackages already installed stay, and no longer receive updates from this repository.",
+      "accept_release_info": "{repository} ({suite})\n\n{changes}\n\nOnly these changes, for this repository, are accepted. No package is installed."
+    },
+    "changeLine": "{field}: “{old}” becomes “{new}”"
+  }
 }

@@ -3,11 +3,14 @@ package config
 import (
 	"fmt"
 	"os"
-	"strconv"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
+
+// quotedValue matches the excerpt of a value inside a YAML type error.
+var quotedValue = regexp.MustCompile("`.*`")
 
 type Config struct {
 	// Server connection
@@ -122,6 +125,11 @@ type Config struct {
 	// Logging
 	LogLevel  string `yaml:"log_level"`  // debug|info|warn|error (default info; --verbose forces debug)
 	LogFormat string `yaml:"log_format"` // text|json (default text)
+
+	// Warnings lists what Load found wrong and worked around: the agent starts
+	// anyway, logs them and reports them as diagnostics. Never holds a value of
+	// the configuration.
+	Warnings []string `yaml:"-"`
 }
 
 // WebLogGlobs returns configured web access log globs.
@@ -138,198 +146,13 @@ func Load(path string) (*Config, error) {
 	}
 
 	if err := yaml.Unmarshal(data, cfg); err != nil {
-		return nil, fmt.Errorf("failed to parse config file: %w", err)
+		// A type error quotes the value it could not read, which may be a secret.
+		return nil, fmt.Errorf("failed to parse config file: %s", quotedValue.ReplaceAllString(err.Error(), "`…`"))
 	}
 
-	// Environment variable overrides (for Docker/Kubernetes deployments)
-	if env := os.Getenv("SUPERVISOR_SERVER_URL"); env != "" {
-		cfg.ServerURL = env
-	}
-	if env := os.Getenv("SUPERVISOR_API_KEY"); env != "" {
-		cfg.APIKey = env
-	}
-	if env := os.Getenv("SUPERVISOR_REPORT_INTERVAL"); env != "" {
-		if interval, err := strconv.Atoi(env); err == nil {
-			cfg.ReportInterval = interval
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_MAX_REPORT_BODY_BYTES"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.MaxReportBodyBytes = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_DOCKER"); env != "" {
-		cfg.CollectDocker = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_APT"); env != "" {
-		cfg.CollectAPT = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_SMART"); env != "" {
-		cfg.CollectSMART = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_CPU_TEMPERATURE"); env != "" {
-		cfg.CollectCPUTemperature = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_WEB_LOGS"); env != "" {
-		cfg.CollectWebLogs = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_WEB_LOGS_LOG_PATHS"); env != "" {
-		parts := []string{}
-		for _, p := range strings.Split(env, ",") {
-			p = strings.TrimSpace(p)
-			if p != "" {
-				parts = append(parts, p)
-			}
-		}
-		if len(parts) > 0 {
-			cfg.WebLogsLogPaths = parts
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_WEB_LOGS_TAIL_LINES"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsTailLines = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_WEB_LOGS_TOP_N"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsTopN = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_WEB_LOGS_REQUESTS_LIMIT"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsRequestsLimit = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_WEB_LOGS_CURSOR_FILE"); env != "" {
-		cfg.WebLogsCursorFile = strings.TrimSpace(env)
-	}
-
-	// Backward-compatible env aliases.
-	if env := os.Getenv("SUPERVISOR_COLLECT_BOT_DETECTION"); env != "" {
-		cfg.CollectWebLogs = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_NPM_ANALYTICS"); env != "" {
-		cfg.CollectWebLogs = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_BOT_DETECTION_LOG_PATHS"); env != "" {
-		cfg.WebLogsLogPaths = splitCSV(env)
-	}
-	if env := os.Getenv("SUPERVISOR_NPM_ANALYTICS_LOG_PATHS"); env != "" && len(cfg.WebLogsLogPaths) == 0 {
-		cfg.WebLogsLogPaths = splitCSV(env)
-	}
-	if env := os.Getenv("SUPERVISOR_BOT_DETECTION_TAIL_LINES"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsTailLines = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_NPM_ANALYTICS_TAIL_LINES"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsTailLines = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_BOT_DETECTION_TOP_N"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsTopN = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_NPM_ANALYTICS_TOP_N"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.WebLogsTopN = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_DISABLE_WS_PUSH"); env != "" {
-		cfg.DisableWSPush = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_ALLOW_NETWORK_SCAN"); env != "" {
-		cfg.AllowNetworkScan = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_INSECURE_SKIP_VERIFY"); env != "" {
-		cfg.InsecureSkipVerify = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_LOG_LEVEL"); env != "" {
-		cfg.LogLevel = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_LOG_FORMAT"); env != "" {
-		cfg.LogFormat = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_CROWDSEC_CORRELATION"); env != "" {
-		cfg.CollectCrowdSecCorrelation = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_CROWDSEC_CONNECTION_STRING"); env != "" {
-		cfg.CrowdSecConnectionString = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_CROWDSEC_API_KEY"); env != "" {
-		cfg.CrowdSecAPIKey = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_CROWDSEC_ALERTS_MACHINE_ID"); env != "" {
-		cfg.CrowdSecAlertsMachineID = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_CROWDSEC_ALERTS_PASSWORD"); env != "" {
-		cfg.CrowdSecAlertsPassword = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_NETWORK_FLOWS"); env != "" {
-		cfg.CollectNetworkFlows = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_NETWORK_FLOWS_TOP_N"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.NetworkFlowsTopN = n
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_NETWORK_FLOWS_L7_CAPTURE"); env != "" {
-		cfg.NetworkFlowsL7Capture = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_EXPOSURE"); env != "" {
-		cfg.CollectExposure = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_INVENTORY"); env != "" {
-		cfg.CollectInventory = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_INVENTORY_ONLY"); env != "" {
-		cfg.InventoryOnly = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_INVENTORY_TOKEN"); env != "" {
-		cfg.InventoryToken = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_INVENTORY_APP_PROBES"); env != "" {
-		cfg.InventoryAppProbes = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_JOURNAL_STREAM"); env != "" {
-		cfg.CollectJournalStream = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_DOCKER_LOGS"); env != "" {
-		cfg.CollectDockerLogs = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_COLLECT_RESTIC"); env != "" {
-		cfg.CollectRestic = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_BIN"); env != "" {
-		cfg.ResticBin = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_CONF_PATH"); env != "" {
-		cfg.ResticConfPath = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_RUN_SCRIPT_PATH"); env != "" {
-		cfg.ResticRunScriptPath = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_STATUS_FILE_PATH"); env != "" {
-		cfg.ResticStatusFilePath = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_PROFILE_CONFIG_PATH"); env != "" {
-		cfg.ResticProfileConfigPath = strings.TrimSpace(env)
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_ENABLE_PROGRESS"); env != "" {
-		cfg.ResticEnableProgress = env == "true" || env == "1"
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_PROGRESS_FPS"); env != "" {
-		if f, err := strconv.ParseFloat(env, 64); err == nil && f > 0 {
-			cfg.ResticProgressFPS = f
-		}
-	}
-	if env := os.Getenv("SUPERVISOR_RESTIC_BACKUP_IDLE_TIMEOUT_MINUTES"); env != "" {
-		if n, err := strconv.Atoi(env); err == nil && n > 0 {
-			cfg.ResticBackupIdleTimeoutMinutes = n
-		}
-	}
+	cfg.warnUnknownKeys(data)
+	cfg.applyEnv()
+	cfg.validate()
 
 	if cfg.InventoryOnly {
 		if cfg.InventoryToken == "" {
@@ -340,6 +163,7 @@ func Load(path string) (*Config, error) {
 	if cfg.APIKey == "" {
 		return nil, fmt.Errorf("api_key is required (set in config or SUPERVISOR_API_KEY env var)")
 	}
+	cfg.warnExampleValues()
 
 	return cfg, nil
 }
@@ -508,6 +332,8 @@ inventory_app_probes: false
 # in the interface and paste its token here; api_key is then not needed.
 inventory_only: false
 inventory_token: ""
+# Where the agent keeps the token it obtains with api_key.
+inventory_token_file: "/var/lib/serversupervisor/inventory_token"
 
 # Centralized logs, shipped to the server (needs LOGS_ENABLED on the server).
 # collect_journal_stream follows the systemd journal (opt-in: it sends system
@@ -530,15 +356,21 @@ logs_spool_dir: "/var/lib/serversupervisor/logs-spool"
 # Restic backup supervision. Only paths/flags — never put restic/Swift/SMTP
 # credentials here; they stay in resticconf on disk (restic_conf_path).
 collect_restic: false
-restic_bin: "/usr/local/bin/restic"
-restic_conf_path: "/home/user/restic-backups/resticconf"
-restic_run_script_path: "/home/user/restic-backups/run_backup.sh"
-restic_status_file_path: "/home/user/restic-backups/backup-status.json"
+# Example values, to set with collect_restic: true
+#   restic_bin: "/usr/local/bin/restic"   (empty: restic from the PATH)
+#   restic_conf_path: "/home/user/restic-backups/resticconf"
+#   restic_run_script_path: "/home/user/restic-backups/run_backup.sh"
+#   restic_status_file_path: "/home/user/restic-backups/backup-status.json"
+#   restic_profile_config_path: "/home/user/restic-backups/resticprofile.yaml"
+restic_bin: ""
+restic_conf_path: ""
+restic_run_script_path: ""
+restic_status_file_path: ""
 
 # Path to resticprofile.yaml. Read locally to report the list of available
 # profile names (e.g. for the "Lancer un backup" / scheduled-task pickers) —
 # only profile names are ever sent to the server, never file content.
-restic_profile_config_path: "/home/user/restic-backups/resticprofile.yaml"
+restic_profile_config_path: ""
 
 restic_enable_progress: true
 restic_progress_fps: 0.1
@@ -557,15 +389,4 @@ restic_backup_idle_timeout_minutes: 20
 	}
 
 	return raw
-}
-
-func splitCSV(raw string) []string {
-	parts := []string{}
-	for _, p := range strings.Split(raw, ",") {
-		p = strings.TrimSpace(p)
-		if p != "" {
-			parts = append(parts, p)
-		}
-	}
-	return parts
 }

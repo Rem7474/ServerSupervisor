@@ -73,6 +73,8 @@ var (
 
 	sshdErrMu   sync.Mutex
 	lastSSHDErr string
+	// lastSSHDStopped says the failure comes from a service that is not running.
+	lastSSHDStopped bool
 )
 
 // sshdLastError returns the last `sshd -T` failure ("" when it works or sshd
@@ -83,10 +85,49 @@ func sshdLastError() string {
 	return lastSSHDErr
 }
 
+// sshdStopped reports whether the last failure is only that of a stopped SSH
+// service, whose /run/sshd does not exist.
+func sshdStopped() bool {
+	sshdErrMu.Lock()
+	defer sshdErrMu.Unlock()
+	return lastSSHDStopped
+}
+
 func setSSHDError(s string) {
 	sshdErrMu.Lock()
-	lastSSHDErr = s
+	lastSSHDErr, lastSSHDStopped = s, false
 	sshdErrMu.Unlock()
+}
+
+func setSSHDStopped(s string) {
+	sshdErrMu.Lock()
+	lastSSHDErr, lastSSHDStopped = s, true
+	sshdErrMu.Unlock()
+}
+
+// sshServiceStopped is true only when systemd says that no SSH service runs:
+// without an answer the failure stays a warning. A listening socket counts as
+// running: SSH is then reachable while its service is inactive. The unit is
+// named ssh on Debian and sshd elsewhere.
+func sshServiceStopped(ctx context.Context) bool {
+	systemctl, err := exec.LookPath("systemctl")
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, sshdTimeout)
+	defer cancel()
+	// is-active exits non-zero unless every unit runs: only its lines count.
+	out, _ := exec.CommandContext(ctx, systemctl, "is-active", "ssh.service", "sshd.service", "ssh.socket", "sshd.socket").Output()
+	states := strings.Fields(string(out))
+	if len(states) == 0 {
+		return false
+	}
+	for _, s := range states {
+		if s != "inactive" && s != "failed" && s != "unknown" {
+			return false
+		}
+	}
+	return true
 }
 
 // CollectExposure never fails the report cycle: each part degrades alone.
@@ -352,6 +393,7 @@ func collectSSHD(ctx context.Context) *SSHDExposure {
 		setSSHDError("")
 		return nil
 	}
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, sshdTimeout)
 	defer cancel()
 	var stderr bytes.Buffer
@@ -363,7 +405,11 @@ func collectSSHD(ctx context.Context) *SSHDExposure {
 		if msg == "" {
 			msg = err.Error()
 		}
-		setSSHDError(msg)
+		if strings.Contains(msg, "/run/sshd") && sshServiceStopped(parent) {
+			setSSHDStopped(msg)
+		} else {
+			setSSHDError(msg)
+		}
 		return nil
 	}
 	setSSHDError("")
