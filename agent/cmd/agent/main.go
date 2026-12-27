@@ -135,6 +135,9 @@ func main() {
 		logLevel = "debug"
 	}
 	logging.Init(logLevel, cfg.LogFormat)
+	for _, w := range cfg.Warnings {
+		slog.Warn("configuration", "problem", w)
+	}
 
 	if cfg.InventoryOnly {
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -142,10 +145,6 @@ func main() {
 		slog.Info("agent starting, inventory only", "version", Version, "server", cfg.ServerURL)
 		inventory.NewPusher(cfg, Version, collector.SharedDockerClient).Run(ctx)
 		return
-	}
-
-	if cfg.MaxReportBodyBytes <= 0 {
-		cfg.MaxReportBodyBytes = 3 * 1024 * 1024
 	}
 
 	smartAvailable, smartDetail := false, ""

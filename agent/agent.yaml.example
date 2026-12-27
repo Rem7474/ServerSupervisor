@@ -5,22 +5,24 @@ api_key: "your-api-key-here"
 # Report interval in seconds
 report_interval: 30
 
-# Max size (bytes) of the JSON report sent to the server (default 3 MiB)
+# Max HTTP JSON report payload size sent by agent (bytes).
+# If exceeded, agent trims web_logs.requests before send.
 max_report_body_bytes: 3145728
 
 # Enable Docker container monitoring
 collect_docker: true
 
-# Enable APT update monitoring  
+# Enable APT update monitoring
 collect_apt: true
 
 # Enable SMART disk health monitoring (requires smartmontools)
+# Disable on VMs or systems without smartctl
 collect_smart: false
 
-# Enable CPU temperature collection from thermal sensors
+# Enable CPU temperature collection from thermal sensors (/sys, hwmon, sensors)
 collect_cpu_temperature: false
 
-# Parse web access logs once for traffic and threat analytics
+# Parse web access logs once and derive traffic + threat summaries.
 collect_web_logs: false
 
 # Glob paths to parse (supports wildcards)
@@ -33,24 +35,41 @@ web_logs_log_paths:
 # Number of latest log lines to inspect per file
 web_logs_tail_lines: 5000
 
-# Number of top domains/IPs/paths returned
+# Number of top domains / IPs / paths returned
 web_logs_top_n: 10
 
-# Max number of raw requests attached to each report
+# Max number of raw requests embedded in each report.
 web_logs_requests_limit: 200
 
-# Incremental cursor state file to avoid re-reading already processed lines
+# Incremental cursor state file used to avoid re-reading already processed lines.
 web_logs_cursor_file: "/var/lib/serversupervisor/web_logs_cursor.json"
 
-# CrowdSec integration: correlate web logs with active CrowdSec decisions to identify blocked IPs
+# Logging
+# log_level: debug|info|warn|error (default info). The --verbose flag forces debug.
+# log_format: text|json (default text — switch to json for centralized ingestion).
+log_level: "info"
+log_format: "text"
+
+# Low-latency command push: an optional WebSocket connection the agent opens
+# to the server purely to be nudged to poll immediately when a command is
+# dispatched, instead of waiting out report_interval. Purely additive — set
+# to true only if your network blocks WebSocket upgrades to the server;
+# command delivery still works exactly as before via the regular poll cycle.
+disable_ws_push: false
+
+# Active network discovery: lets an administrator run a bounded TCP connect
+# port scan or an SNMP GET from this host towards private (RFC 1918)
+# addresses, a /24 at most. Reading the local ARP table needs no opt-in.
+allow_network_scan: false
+
+# Skip TLS verification (for self-signed certs)
+insecure_skip_verify: false
+
+# CrowdSec integration: correlate web logs with active CrowdSec decisions.
+# Requires collect_web_logs: true. The agent queries the CrowdSec Local API
+# and marks blocked IPs in the web threats dashboard.
 collect_crowdsec_correlation: false
-
-# CrowdSec Local API connection string
-# Examples: "http://localhost:8080" (HTTP), "/var/run/crowdsec/api.sock" (socket), "https://localhost:8080" (HTTPS)
 crowdsec_connection_string: "http://localhost:8080"
-
-# CrowdSec API key for authentication (if required by your setup)
-# Leave empty if CrowdSec Local API is unauthenticated or accessible via socket
 crowdsec_api_key: ""
 
 # CrowdSec alerts auth (used only for /v1/alerts via watcher login)
@@ -58,48 +77,22 @@ crowdsec_api_key: ""
 crowdsec_alerts_machine_id: ""
 crowdsec_alerts_password: ""
 
-# Skip TLS verification (for self-signed certs)
-insecure_skip_verify: false
-
-# Network flows (per-host bandwidth by remote peer, from conntrack accounting)
-collect_network_flows: false
+# Network flows ("top talkers"): per-host bandwidth by remote peer, derived
+# from conntrack accounting (requires nf_conntrack_acct=1, checked at runtime
+# — see the host's diagnostics banner if this stays empty). Only bounds
+# collection and payload size; never pushed from the server.
+collect_network_flows: true
 network_flows_top_n: 50
-# Read the TLS SNI of outbound handshakes to label talkers by domain
-# (needs CAP_NET_RAW)
+
+# OPTIONAL, off by default. Sample outbound TLS handshakes to label a talker
+# with the domain it actually contacted (SNI) instead of just an IP + port.
+# Requires CAP_NET_RAW on the agent binary:
+#   setcap cap_net_raw+ep /usr/local/bin/serversupervisor-agent
+# Without it the agent logs once, raises a diagnostic, and falls back to the
+# interface's port-based guess — it never fails a report cycle. Only TLS SNI is
+# extracted (no DNS, no HTTP); capture is bounded to a few seconds and a few
+# thousand packets per cycle.
 network_flows_l7_capture: false
-
-# Disable the WebSocket push channel; commands are then only picked up on the
-# regular report_interval poll
-disable_ws_push: false
-
-# Logging: log_level debug|info|warn|error (--verbose forces debug),
-# log_format text|json
-log_level: info
-log_format: text
-
-# Restic backup supervision. Only paths and feature flags — never put
-# restic/Swift/SMTP credentials here; they stay in resticconf on disk
-# (restic_conf_path), which the agent reads locally but never sends to the
-# server.
-collect_restic: false
-restic_bin: "/home/user/restic-backups/restic"
-restic_conf_path: "/home/user/restic-backups/resticconf"
-restic_run_script_path: "/home/user/restic-backups/run_backup.sh"
-restic_status_file_path: "/home/user/restic-backups/backup-status.json"
-
-# Path to resticprofile.yaml. Read locally to report the list of available
-# profile names (used to populate the "Lancer un backup" / scheduled-task
-# profile pickers) — only profile names are ever sent to the server, never
-# file content.
-restic_profile_config_path: "/home/user/restic-backups/resticprofile.yaml"
-
-restic_enable_progress: true
-restic_progress_fps: 0.1
-
-# How long a run_backup command may stay silent (no progress chunk) before
-# the agent kills it. Not an absolute run duration cap — a backup that keeps
-# progressing (large dataset) can run far longer than this.
-restic_backup_idle_timeout_minutes: 20
 
 # Network exposure: listening sockets (with owning process), Docker daemon TCP
 # exposure and the effective sshd policy. Passive reads only; the server
@@ -119,6 +112,8 @@ inventory_app_probes: false
 # in the interface and paste its token here; api_key is then not needed.
 inventory_only: false
 inventory_token: ""
+# Where the agent keeps the token it obtains with api_key.
+inventory_token_file: "/var/lib/serversupervisor/inventory_token"
 
 # Centralized logs, shipped to the server (needs LOGS_ENABLED on the server).
 # collect_journal_stream follows the systemd journal (opt-in: it sends system
@@ -127,8 +122,9 @@ inventory_token: ""
 # (exact name or glob). collect_docker_logs ships the json-file logs of running
 # containers (requires collect_docker: true); containers using another log
 # driver are skipped. docker_logs_exclude lists container names to skip (exact
-# name or glob). While the server is unreachable lines wait in logs_spool_dir,
-# capped at journal_buffer_max_mb (oldest batches are dropped first).
+# name or glob).
+# While the server is unreachable lines wait in logs_spool_dir, capped at
+# journal_buffer_max_mb (oldest batches are dropped first).
 collect_journal_stream: false
 journal_min_priority: 6
 journal_units_exclude: []
@@ -136,3 +132,30 @@ journal_buffer_max_mb: 64
 collect_docker_logs: true
 docker_logs_exclude: []
 logs_spool_dir: "/var/lib/serversupervisor/logs-spool"
+
+# Restic backup supervision. Only paths/flags — never put restic/Swift/SMTP
+# credentials here; they stay in resticconf on disk (restic_conf_path).
+collect_restic: false
+# Example values, to set with collect_restic: true
+#   restic_bin: "/usr/local/bin/restic"   (empty: restic from the PATH)
+#   restic_conf_path: "/home/user/restic-backups/resticconf"
+#   restic_run_script_path: "/home/user/restic-backups/run_backup.sh"
+#   restic_status_file_path: "/home/user/restic-backups/backup-status.json"
+#   restic_profile_config_path: "/home/user/restic-backups/resticprofile.yaml"
+restic_bin: ""
+restic_conf_path: ""
+restic_run_script_path: ""
+restic_status_file_path: ""
+
+# Path to resticprofile.yaml. Read locally to report the list of available
+# profile names (e.g. for the "Lancer un backup" / scheduled-task pickers) —
+# only profile names are ever sent to the server, never file content.
+restic_profile_config_path: ""
+
+restic_enable_progress: true
+restic_progress_fps: 0.1
+
+# How long a run_backup command may stay silent (no progress chunk) before
+# the agent kills it. Not an absolute run duration cap — a backup that keeps
+# progressing can run far longer than this.
+restic_backup_idle_timeout_minutes: 20
