@@ -32,7 +32,7 @@
         @change="setHost(($event.target as HTMLSelectElement).value)"
       >
         <option value="">
-          {{ t('topology.notSupervised') }}
+          {{ detected ? t('topology.detectedMachine', { name: detected.name }) : t('topology.notSupervised') }}
         </option>
         <option
           v-for="option in machines"
@@ -92,8 +92,8 @@ import { useI18n } from 'vue-i18n'
 import type { EntryPoint } from '../lib/config'
 import type { TopologyEntry, TopologyMachine } from '../lib/topology'
 
-/** `machines` is left out for the Internet, which no machine plays. */
-const props = defineProps<{ kind: TopologyEntry['key']; machines?: TopologyMachine[]; disabled: boolean }>()
+/** `machines` is left out for the Internet, which no machine plays. `detected` stands when none is chosen. */
+const props = defineProps<{ kind: TopologyEntry['key']; machines?: TopologyMachine[]; detected?: TopologyMachine; disabled: boolean }>()
 const point = defineModel<Partial<EntryPoint>>({ required: true })
 const { t } = useI18n()
 const id = useId()

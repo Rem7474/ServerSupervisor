@@ -247,6 +247,8 @@ describe('editing from a machine', () => {
   it('adds a port to a machine without an agent, and keeps it under its Proxmox number', async () => {
     const { w } = await open('/network?node=guest:wiki')
     await w.find('[data-test="add-port"]').trigger('click')
+    const remove = () => [...dialog().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Supprimer')
+    expect(remove()).toBeUndefined()
     await submit()
     expect(dialog().querySelectorAll('.is-invalid')).toHaveLength(2)
     expect(api.saveConfig).not.toHaveBeenCalled()
@@ -255,6 +257,9 @@ describe('editing from a machine', () => {
     await submit()
     expect(JSON.parse(saved().manual_services)).toMatchObject([{ name: 'Wiki', internalPort: 3000, hostId: 'guest:c:100' }])
     expect(w.find('[data-test="drawer"]').text()).toContain('3000/tcp')
+    // Once stored, it can be taken away.
+    await w.find('[data-test="port-3000-tcp"] button').trigger('click')
+    expect(remove()).toBeDefined()
   })
   it('keeps the dialog and says why when the save is refused', async () => {
     api.saveConfig.mockRejectedValue({ response: { status: 500, data: { error: 'boom' } } })
@@ -333,6 +338,16 @@ describe('editing from a machine', () => {
       // shop.test never asked for it: only the other needs to be told.
       expect(stored().access).toEqual({ 'admin.test': { auth: false } })
     })
+  })
+  it('offers to say what is open to the Internet until it is said', async () => {
+    const { w } = await open()
+    await w.find('[data-test="internet-hint"] button').trigger('click')
+    await flushPromises()
+    await w.find('[data-test="proxy-public"]').setValue(true)
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(saved().proxy_public).toBe(true)
+    expect(w.find('[data-test="internet-hint"]').exists()).toBe(false)
   })
   it('offers nothing to edit to an account that cannot change the map', async () => {
     const { w } = await open('/network?node=host:web', 'viewer')

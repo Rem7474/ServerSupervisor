@@ -68,6 +68,7 @@ type NetworkTopologyConfig struct {
 	AutheliaHostID string    `json:"authelia_host_id"  db:"authelia_host_id"`
 	RootPortID     string    `json:"root_port_id"      db:"root_port_id"`     // e.g. "80-tcp"
 	AutheliaPortID string    `json:"authelia_port_id"  db:"authelia_port_id"` // e.g. "9091-tcp"
+	ProxyPublic    bool      `json:"proxy_public"`                            // the reverse proxy is open to the Internet
 	UpdatedAt      time.Time `json:"updated_at"        db:"updated_at"`
 }
 
@@ -87,14 +88,14 @@ type TopologySnapshot struct {
 type NetworkProxmoxGuestIP struct {
 	GuestID      string   `json:"guest_id"`
 	ConnectionID string   `json:"connection_id"`
-	Name        string   `json:"name"`
-	Node        string   `json:"node"`
-	GuestType   string   `json:"guest_type"` // "vm" | "lxc"
-	VMID        int      `json:"vmid"`
-	Status      string   `json:"status"`
-	IPAddresses []string `json:"ip_addresses"`
-	HostID      string   `json:"host_id,omitempty"`
-	HostName    string   `json:"host_name,omitempty"`
+	Name         string   `json:"name"`
+	Node         string   `json:"node"`
+	GuestType    string   `json:"guest_type"` // "vm" | "lxc"
+	VMID         int      `json:"vmid"`
+	Status       string   `json:"status"`
+	IPAddresses  []string `json:"ip_addresses"`
+	HostID       string   `json:"host_id,omitempty"`
+	HostName     string   `json:"host_name,omitempty"`
 }
 
 // NetworkNPMEntry is an Nginx Proxy Manager proxy host entry, correlated by
@@ -109,6 +110,10 @@ type NetworkNPMEntry struct {
 	MatchedType string   `json:"matched_type,omitempty"` // "host" | "proxmox_guest"
 	MatchedID   string   `json:"matched_id,omitempty"`
 	MatchedName string   `json:"matched_name,omitempty"`
+	MatchedBy   string   `json:"matched_by,omitempty"` // "address" | "name" | "dns" | "proxy" (the proxy's own machine)
+	ForwardAuth bool     `json:"forward_auth,omitempty"`
+	ProxyType   string   `json:"proxy_type,omitempty"` // machine the proxy itself runs on: "host" | "proxmox_guest"
+	ProxyID     string   `json:"proxy_id,omitempty"`
 }
 
 // NetworkIPInventory is the combined, real-time (non-persisted) IP inventory

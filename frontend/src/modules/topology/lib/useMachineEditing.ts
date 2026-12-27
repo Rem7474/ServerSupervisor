@@ -22,6 +22,8 @@ export interface Editing {
   isPort: boolean
   value: RouteForm
   served?: Served
+  /** Already stored: there is something to delete. */
+  removable?: boolean
 }
 
 /** What was changed in the access to the domains of the proxy. */
@@ -55,7 +57,7 @@ export function useMachineEditing(machine: Ref<TopologyMachine>, editor: MapEdit
     const served = servedOf(port, route)
     const service = serviceAt(port)
     if (service) {
-      open({ title: t('topology.editNamed', { name: service.name }), isPort: false, value: { ...service, enabled: true }, served })
+      open({ title: t('topology.editNamed', { name: service.name }), isPort: false, value: { ...service, enabled: true }, served, removable: true })
       return
     }
     const setting = portSettings(editor.current.value, machine.value)[port] ?? defaultPortSetting()

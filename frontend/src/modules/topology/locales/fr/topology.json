@@ -154,5 +154,10 @@
   "accessNone": "Aucun accès déclaré",
   "accessDirect": "Directement, sans proxy",
   "accessAlsoDirect": "Aussi directement, sans le proxy",
-  "npmSettings": "Connecter Nginx Proxy Manager"
+  "npmSettings": "Connecter Nginx Proxy Manager",
+  "proxyPublic": "Les domaines du proxy sont ouverts sur Internet",
+  "proxyPublicHint": "Une exception se règle sur la machine concernée.",
+  "detectedMachine": "Détectée : {name}",
+  "internetUnsaid": "La carte ne sait pas encore ce qui est ouvert sur Internet.",
+  "sayInternet": "Le préciser"
 }

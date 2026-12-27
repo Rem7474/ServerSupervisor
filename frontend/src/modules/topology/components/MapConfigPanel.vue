@@ -53,8 +53,20 @@
               v-model="draft.proxy"
               kind="proxy"
               :machines="sorted"
+              :detected="detected"
               :disabled="!editable"
             />
+            <label class="form-check form-switch mt-3 mb-0">
+              <input
+                v-model="draft.proxyPublic"
+                type="checkbox"
+                class="form-check-input"
+                :disabled="!editable"
+                data-test="proxy-public"
+              >
+              <span class="form-check-label">{{ t('topology.proxyPublic') }}</span>
+              <span class="form-check-description">{{ t('topology.proxyPublicHint') }}</span>
+            </label>
           </div>
           <div class="col-md-4">
             <EntryPointFields
@@ -164,7 +176,7 @@ import type { TopologyMachine } from '../lib/topology'
 import type { MapEditor } from '../lib/useMapEditor'
 import EntryPointFields from './EntryPointFields.vue'
 
-const props = defineProps<{ editor: MapEditor; machines: TopologyMachine[]; failed: boolean; /** Machines not all read yet. */ incomplete?: boolean }>()
+const props = defineProps<{ editor: MapEditor; machines: TopologyMachine[]; failed: boolean; detected?: TopologyMachine; /** Machines not all read yet. */ incomplete?: boolean }>()
 const emit = defineEmits<{ retry: [] }>()
 const { t } = useI18n()
 const dialog = useConfirmDialog()

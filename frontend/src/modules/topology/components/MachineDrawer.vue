@@ -200,6 +200,7 @@
       :value="editing.value"
       :is-port="editing.isPort"
       :served="editing.served"
+      :removable="editing.removable"
       :error="error"
       :saving="editor.saving.value"
       @close="close()"

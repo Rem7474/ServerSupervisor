@@ -97,6 +97,20 @@
             </button>
           </p>
           <p
+            v-if="internetUnsaid"
+            class="text-secondary small"
+            data-test="internet-hint"
+          >
+            {{ t('topology.internetUnsaid') }}
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 text-decoration-none align-baseline"
+              @click="tab = 'config'"
+            >
+              {{ t('topology.sayInternet') }}
+            </button>
+          </p>
+          <p
             v-if="inventoryLoading"
             class="text-secondary small d-flex align-items-center gap-2"
             role="status"
@@ -150,6 +164,7 @@
             :editor="editor"
             :machines="topology.machines"
             :failed="configFailed"
+            :detected="topology.detectedProxy"
             :incomplete="inventoryLoading || inventoryFailed"
             @retry="reloadConfig()"
           />
@@ -215,6 +230,12 @@ const stats = computed(() => [
   { label: t('topology.statDirect'), value: known(counts.value.direct, configLoading.value, configFailed.value), color: counts.value.direct ? 'text-orange' : undefined },
 ])
 const shownCount = computed(() => t('topology.shown', { count: visibleMachines.value.length, total: topology.value.machines.length }, visibleMachines.value.length))
+
+// Whether a domain is reached from the Internet is only known when someone says it: offer to.
+const internetUnsaid = computed(() => {
+  const routes = topology.value.machines.flatMap((m) => m.routes)
+  return editor.quickEditable.value && !editor.current.value.proxyPublic && routes.some((r) => r.npm) && !routes.some((r) => r.internet)
+})
 
 function select(id: string): void {
   node.value = node.value === id ? '' : id

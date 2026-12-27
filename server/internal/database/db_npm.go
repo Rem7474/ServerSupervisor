@@ -187,14 +187,14 @@ func scanNPMProxyHost(rows interface {
 		&h.ForwardHost, &h.ForwardPort, &h.SSLEnabled, &h.NPMEnabled,
 		&h.MonitoringEnabled, &h.UptimeMonitoringEnabled, &h.SSLMonitoringEnabled,
 		&h.UptimeProbeID, &h.SSLCertificateID,
-		&h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt,
+		&h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt, &h.ForwardAuth,
 	)
 }
 
 const npmProxyHostColumns = `id, connection_id, npm_id, domain_names,
 	forward_host, forward_port, ssl_enabled, npm_enabled,
 	monitoring_enabled, uptime_monitoring_enabled, ssl_monitoring_enabled,
-	uptime_probe_id, ssl_certificate_id, last_seen_at, created_at, updated_at`
+	uptime_probe_id, ssl_certificate_id, last_seen_at, created_at, updated_at, forward_auth`
 
 func (db *DB) ListNPMProxyHosts(ctx context.Context, connectionID string) ([]models.NPMProxyHost, error) {
 	rows, err := db.conn.QueryContext(ctx,
@@ -231,14 +231,14 @@ func (db *DB) UpsertNPMProxyHost(ctx context.Context, h models.NPMProxyHost) (*m
 	err := db.conn.QueryRowContext(ctx,
 		`INSERT INTO npm_proxy_hosts
 		 (connection_id, npm_id, domain_names, forward_host, forward_port, ssl_enabled, npm_enabled,
-		  monitoring_enabled, uptime_monitoring_enabled, ssl_monitoring_enabled, last_seen_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7, false, false, false, NOW())
+		  monitoring_enabled, uptime_monitoring_enabled, ssl_monitoring_enabled, last_seen_at, forward_auth)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7, false, false, false, NOW(), $8)
 		 ON CONFLICT (connection_id, npm_id) DO UPDATE
 		   SET domain_names=EXCLUDED.domain_names, forward_host=EXCLUDED.forward_host,
 		       forward_port=EXCLUDED.forward_port, ssl_enabled=EXCLUDED.ssl_enabled,
-		       npm_enabled=EXCLUDED.npm_enabled, last_seen_at=NOW(), updated_at=NOW()
+		       npm_enabled=EXCLUDED.npm_enabled, forward_auth=EXCLUDED.forward_auth, last_seen_at=NOW(), updated_at=NOW()
 		 RETURNING id`,
-		h.ConnectionID, h.NPMID, pq.Array(domains), h.ForwardHost, h.ForwardPort, h.SSLEnabled, h.NPMEnabled,
+		h.ConnectionID, h.NPMID, pq.Array(domains), h.ForwardHost, h.ForwardPort, h.SSLEnabled, h.NPMEnabled, h.ForwardAuth,
 	).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -327,7 +327,7 @@ func (db *DB) ListAllNPMProxyHostsEnriched(ctx context.Context) ([]models.NPMPro
 		SELECT p.id, p.connection_id, p.npm_id, p.domain_names,
 		       p.forward_host, p.forward_port, p.ssl_enabled, p.npm_enabled,
 		       p.monitoring_enabled, p.uptime_monitoring_enabled, p.ssl_monitoring_enabled,
-		       p.uptime_probe_id, p.ssl_certificate_id, p.last_seen_at, p.created_at, p.updated_at,
+		       p.uptime_probe_id, p.ssl_certificate_id, p.last_seen_at, p.created_at, p.updated_at, p.forward_auth,
 		       c.name AS connection_name,
 		       COALESCE(u.last_status, '') AS uptime_status,
 		       u.last_latency_ms,
@@ -350,7 +350,7 @@ func (db *DB) ListAllNPMProxyHostsEnriched(ctx context.Context) ([]models.NPMPro
 			pq.Array(&h.DomainNames),
 			&h.ForwardHost, &h.ForwardPort, &h.SSLEnabled, &h.NPMEnabled,
 			&h.MonitoringEnabled, &h.UptimeMonitoringEnabled, &h.SSLMonitoringEnabled,
-			&h.UptimeProbeID, &h.SSLCertificateID, &h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt,
+			&h.UptimeProbeID, &h.SSLCertificateID, &h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt, &h.ForwardAuth,
 			&e.ConnectionName, &e.UptimeStatus, &e.UptimeLastLatencyMs, &e.SSLDaysRemaining,
 		); err != nil {
 			return nil, err

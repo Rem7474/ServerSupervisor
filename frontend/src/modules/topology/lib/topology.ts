@@ -84,6 +84,8 @@ export interface Topology {
   machines: TopologyMachine[]
   domains: TopologyDomain[]
   entries: TopologyEntry[]
+  /** Where the proxy was found to run. */
+  detectedProxy?: TopologyMachine
 }
 
 export interface TopologyInput {
@@ -134,17 +136,22 @@ function portOf(machine: TopologyMachine, number: number): TopologyPort {
 
 interface Target { machine: TopologyMachine; port: number }
 
-/** Finds the machine behind a proxy host: the server's match by address, else a container or a host of that name. */
-function findTarget(entry: NetworkNPMEntry, machines: TopologyMachine[], proxyHostId: string): Target | undefined {
-  if (entry.matched_id) {
-    const machine = machines.find((m) => (entry.matched_type === 'host' ? m.kind === 'host' && m.refId === entry.matched_id : m.guest?.id === entry.matched_id))
-    if (machine) return { machine, port: entry.forward_port }
-  }
+/** The machine the server designates; a linked guest is its host. */
+const referred = (machines: TopologyMachine[], type: string | undefined, id: string | undefined): TopologyMachine | undefined =>
+  (id ? machines.find((m) => (type === 'host' ? m.kind === 'host' && m.refId === id : m.guest?.id === id)) : undefined)
+
+const holds = (machine: TopologyMachine, name: string): boolean => machine.containers.some((c) => same(c.name, name))
+
+/** Finds the machine behind a proxy host: the server's match, else a container or a host of that name. */
+function findTarget(entry: NetworkNPMEntry, machines: TopologyMachine[], proxy: TopologyMachine | undefined): Target | undefined {
+  const matched = referred(machines, entry.matched_type, entry.matched_id)
+  // A name the DNS answered can also be that of a container: on the Docker network of the proxy, it means the container.
+  if (matched && !(entry.matched_by === 'dns' && proxy && holds(proxy, entry.forward_host))) return { machine: matched, port: entry.forward_port }
   const named = machines.filter((m) => m.kind === 'host' && same(m.name, entry.forward_host))
   if (named.length === 1) return { machine: named[0]!, port: entry.forward_port }
   // A container name only means something on the Docker network of the proxy: its machine goes first.
-  const holders = machines.filter((m) => m.containers.some((c) => same(c.name, entry.forward_host)))
-  const machine = holders.find((m) => m.settingKeys.includes(proxyHostId)) ?? (holders.length === 1 ? holders[0] : undefined)
+  const holders = machines.filter((m) => holds(m, entry.forward_host))
+  const machine = holders.find((m) => m === proxy) ?? (holders.length === 1 ? holders[0] : undefined)
   if (!machine) return undefined
   const mappings = machine.containers.find((c) => same(c.name, entry.forward_host))?.port_mappings ?? []
   // The proxy uses the port inside the container; the map shows the one of the machine.
@@ -227,6 +234,16 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
     port.name ||= service.name
     declarations.push({ id: `manual:${service.id}`, machine, port, setting: { ...service, enabled: true }, source: 'manual', used: false })
   }
+  const chosenProxy = machineByKey(config.proxy.hostId)
+  // Named by nobody, the proxy is where the server finds it: one machine, or none to show.
+  const found = [...new Set((inventory?.npm_hosts ?? []).map((e) => referred(machines, e.proxy_type, e.proxy_id)).filter((m) => m !== undefined))]
+  const detectedProxy = found.length === 1 ? found[0] : undefined
+  // The ports the proxy leads to exist before anything is said of them: a machine without an agent has no other.
+  const published = (inventory?.npm_hosts ?? []).map((entry) => {
+    const target = findTarget(entry, machines, referred(machines, entry.proxy_type, entry.proxy_id) ?? chosenProxy)
+    if (target && entry.enabled) portOf(target.machine, target.port)
+    return { entry, target }
+  })
   for (const machine of machines) {
     for (const [number, setting] of Object.entries(portSettings(config, machine))) {
       if (!Number(number) || (!setting.enabled && !machine.ports.some((p) => p.port === Number(number)))) continue
@@ -246,9 +263,8 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
     }
   }
 
-  for (const entry of inventory?.npm_hosts ?? []) {
+  for (const { entry, target } of published) {
     const names = entry.domain_names ?? []
-    const target = findTarget(entry, machines, config.proxy.hostId)
     const line: TopologyDomain = {
       id: `npm:${entry.id}`, domains: names, target: entry.forward_host, port: entry.forward_port, enabled: entry.enabled, machineId: target?.machine.id, sources: ['npm'],
     }
@@ -260,7 +276,7 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
     // What is said of the port without the proxy left aside; a setting with a domain speaks for that domain alone.
     const said = declarations.filter((d) => d.machine === target.machine && d.port.port === port.port && !d.setting.direct
       && (!d.setting.domain || names.some((n) => same(d.setting.domain, n))))
-    const base = { auth: false, internet: false }
+    const base = { auth: Boolean(entry.forward_auth), internet: config.proxyPublic }
     let name = ''
     let externalPort: number | null = null
     const sources: RouteSource[] = []
@@ -315,13 +331,16 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
   domains.sort((a, b) => byText(a.domains[0] ?? a.target, b.domains[0] ?? b.target))
   machines.sort((a, b) => b.routes.length - a.routes.length || byText(a.name, b.name))
 
-  return { machines, domains, entries: buildEntries(machines, config, machineByKey) }
+  return { machines, domains, entries: buildEntries(machines, config, machineByKey, detectedProxy), detectedProxy }
 }
 
-function buildEntries(machines: TopologyMachine[], config: MapConfig, machineByKey: (key: string) => TopologyMachine | undefined): TopologyEntry[] {
+function buildEntries(
+  machines: TopologyMachine[], config: MapConfig, machineByKey: (key: string) => TopologyMachine | undefined, detectedProxy?: TopologyMachine,
+): TopologyEntry[] {
   const routes = machines.flatMap((m) => m.routes)
   const entry = (key: 'proxy' | 'auth', point: EntryPoint): TopologyEntry => {
-    const machine = machineByKey(point.hostId)
+    // An address written by hand says the proxy is not one of the machines.
+    const machine = machineByKey(point.hostId) ?? (key === 'proxy' && !point.hostId && !point.ip ? detectedProxy : undefined)
     machine?.roles.push(key)
     const port = machine && point.portId ? `:${point.portId.split('-')[0]}` : ''
     return { key, label: point.label, detail: machine ? machine.name + port : point.ip, machineId: machine?.id }

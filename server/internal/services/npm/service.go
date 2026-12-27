@@ -355,6 +355,7 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 			ForwardPort:  h.ForwardPort,
 			SSLEnabled:   h.SSLEnabled(),
 			NPMEnabled:   h.Enabled,
+			ForwardAuth:  h.ForwardAuth(),
 		})
 		if err != nil {
 			continue

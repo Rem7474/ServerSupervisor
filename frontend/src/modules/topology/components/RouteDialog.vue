@@ -188,7 +188,7 @@
           </div>
           <div class="modal-footer">
             <button
-              v-if="value.id"
+              v-if="removable"
               type="button"
               class="btn btn-ghost-danger me-auto"
               :disabled="saving"
@@ -229,7 +229,7 @@ import { useModalChrome } from '../../../composables/useModalChrome'
 import type { ProxyAccess, RouteForm, Served } from '../lib/useMachineEditing'
 
 /** The settings of a detected port, or of a port added by hand, which has a number to give. */
-const props = defineProps<{ title: string; value: RouteForm; isPort: boolean; served?: Served; error?: string; saving?: boolean }>()
+const props = defineProps<{ title: string; value: RouteForm; isPort: boolean; served?: Served; removable?: boolean; error?: string; saving?: boolean }>()
 const emit = defineEmits<{ close: []; apply: [value: RouteForm, access?: ProxyAccess]; remove: [] }>()
 const { t } = useI18n()
 const id = useId()
@@ -303,3 +303,11 @@ const open = ref(false)
 useModalChrome(dialog, open, { onClose: () => { emit('close') } })
 onMounted(() => { open.value = true })
 </script>
+
+<style scoped>
+/* A choice is a target for a finger too. */
+.form-check {
+  min-height: 2rem;
+  padding-block: 0.375rem;
+}
+</style>

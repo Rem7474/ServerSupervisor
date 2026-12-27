@@ -2080,6 +2080,7 @@ export interface NetworkTopologyConfig {
   authelia_host_id: string;
   root_port_id: string; // e.g. "80-tcp"
   authelia_port_id: string; // e.g. "9091-tcp"
+  proxy_public: boolean; // the reverse proxy is open to the Internet
   updated_at: string;
 }
 /**
@@ -2122,6 +2123,10 @@ export interface NetworkNPMEntry {
   matched_type?: string; // "host" | "proxmox_guest"
   matched_id?: string;
   matched_name?: string;
+  matched_by?: string; // "address" | "name" | "dns" | "proxy" (the proxy's own machine)
+  forward_auth?: boolean;
+  proxy_type?: string; // machine the proxy itself runs on: "host" | "proxmox_guest"
+  proxy_id?: string;
 }
 /**
  * NetworkIPInventory is the combined, real-time (non-persisted) IP inventory
@@ -2286,6 +2291,7 @@ export interface NPMProxyHost {
   forward_port: number /* int */;
   ssl_enabled: boolean;
   npm_enabled: boolean;
+  forward_auth: boolean; // its Nginx configuration asks an external service to authenticate
   monitoring_enabled: boolean;
   uptime_monitoring_enabled: boolean;
   ssl_monitoring_enabled: boolean;
