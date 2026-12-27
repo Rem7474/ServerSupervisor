@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
       <h3 class="card-title">
         {{ t('host.aptTitle') }}
       </h3>
