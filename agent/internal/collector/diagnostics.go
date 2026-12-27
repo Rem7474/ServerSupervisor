@@ -87,7 +87,7 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 			if sshdStopped() {
 				issues = append(issues, DiagnosticIssue{
 					Collector: "exposure", Severity: DiagnosticInfo,
-					Message: "le service SSH est arrêté (/run/sshd absent) — sa politique n'est pas remontée",
+					Message: "le service SSH est arrêté : sa politique n'est pas remontée",
 				})
 			} else {
 				issues = append(issues, DiagnosticIssue{
