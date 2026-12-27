@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/aptrepo"
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/sender"
@@ -42,6 +43,8 @@ type Reporter struct {
 	skipMetrics *atomic.Bool
 	version     string
 
+	repos *aptrepo.Tracker // nil reports no apt repository
+
 	// webLogsRunning guards against overlapping web-log collections. Unlike
 	// every other collector here, CollectWebLogs does its own unbounded,
 	// synchronous file I/O (see collectionTimeout's doc comment) — on a huge
@@ -65,6 +68,13 @@ func New(cfg *config.Config, tasks *config.TasksConfig, skipMetrics *atomic.Bool
 		version:     version,
 	}
 }
+
+// SetAptRepositories gives the reporter the tracker it shares with the
+// dispatcher. Call it before the first Send.
+func (r *Reporter) SetAptRepositories(t *aptrepo.Tracker) { r.repos = t }
+
+// aptRepositories is the tracker's last reading; it never waits for one.
+func (r *Reporter) aptRepositories() *aptrepo.Report { return r.repos.Report() }
 
 // Send collects host metrics, builds the report, sends it, then enqueues any
 // commands returned by the server. If the command queue is full the commands
@@ -340,6 +350,7 @@ func (r *Reporter) Send(ctx context.Context, s *sender.Sender, cmdQueue chan<- [
 		Docker:             dockerData,
 		UnattendedUpgrades: uuData,
 		AptStatus:          aptStatus,
+		AptRepositories:    r.aptRepositories(),
 		WebLogs:            webLogs,
 		DockerNetworks:     dockerNetworks,
 		ComposeProjects:    composeProjects,

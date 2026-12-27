@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildInstallCommand, buildAgentConfig } from './agentInstall'
+import { buildInstallCommand, buildAgentConfig, buildInventoryConfig } from './agentInstall'
 
 describe('agentInstall', () => {
   it('buildInstallCommand embeds the api key and install script URL', () => {
@@ -25,5 +25,13 @@ describe('agentInstall', () => {
     const urlFromCfg = cfg.match(/server_url: "([^"]+)"/)?.[1]
     expect(urlFromCmd).toBeTruthy()
     expect(urlFromCmd).toBe(urlFromCfg)
+  })
+
+  // Without inventory_only the agent asks for an api_key and stops.
+  it('buildInventoryConfig gives a file the agent starts with', () => {
+    const lines = buildInventoryConfig('my-token').split('\n')
+    expect(lines).toContain('inventory_only: true')
+    expect(lines).toContain('inventory_token: "my-token"')
+    expect(lines[0]).toMatch(/^server_url: "/)
   })
 })

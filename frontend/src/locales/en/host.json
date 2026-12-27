@@ -187,6 +187,7 @@
   "incompleteAgentConfigTitle": "Incomplete agent configuration",
   "viewConfigGuide": "View the configuration guide →",
   "partiallyDegradedTitle": "Partially degraded features",
+  "collectorConfig": "Configuration",
   "collectorCpuTemp": "CPU temperature",
   "collectorWebLogs": "Web logs",
   "offlineNoteWithSince": "Host offline — this information is from the last report received ({since}).",

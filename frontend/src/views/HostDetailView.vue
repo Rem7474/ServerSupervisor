@@ -25,6 +25,8 @@
       :diagnostics="hostDiagnostics"
       :last-seen="host?.last_seen"
       :host-status="host?.status"
+      :apt-problem-count="tabVisibility.apt ? repositoryProblems(aptStatus).length : 0"
+      @open-apt="navigateToTab('apt')"
     />
 
     <LoadingSkeleton
@@ -260,6 +262,7 @@
                 :uu-form="(uuForm as any)"
                 :uu-loading="uuLoading"
                 @run-apt-command="sendAptCmd"
+                @fix-repository="fixAptRepository"
                 @uu-install="handleUUInstall"
                 @uu-configure="handleUUConfigure"
                 @uu-run-now="handleUURunNow"
@@ -537,6 +540,7 @@
 </template>
 
 <script setup lang="ts">
+import { repositoryProblems } from '../utils/aptRepositories'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHostDetail } from '../composables/useHostDetail'
@@ -612,6 +616,7 @@ const {
   reconnect,
   openCommand,
   sendAptCmd,
+  fixAptRepository,
   sendAgentUpdate,
   latestAgentVersion,
   isAgentUpToDate,
@@ -705,7 +710,7 @@ const networkVisibleSubTabCount = computed(
 )
 
 const capabilitiesAlertCount = computed(() => {
-  const diagCount = hostDiagnostics.value?.length ?? 0
+  const diagCount = hostDiagnostics.value?.filter((d) => d.severity !== 'info').length ?? 0
   const updatePending = hostAgentVersion.value && latestAgentVersion?.value && !isAgentUpToDate(hostAgentVersion.value) ? 1 : 0
   return diagCount + updatePending
 })

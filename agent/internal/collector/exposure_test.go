@@ -177,8 +177,13 @@ func TestParseSSHDConfig(t *testing.T) {
 
 func writeFakeSSHD(t *testing.T, script string) {
 	t.Helper()
+	writeFakeCommand(t, "sshd", script)
+}
+
+func writeFakeCommand(t *testing.T, name, script string) {
+	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "sshd"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -230,6 +235,40 @@ func TestCheckConfig_WarnsWhenSSHDFails(t *testing.T) {
 		if i.Collector == "exposure" {
 			t.Fatalf("disabled collector must not warn: %+v", i)
 		}
+	}
+}
+
+func TestCollectSSHD_StoppedServiceIsInformation(t *testing.T) {
+	const missing = `echo "Missing privilege separation directory: /run/sshd" >&2; exit 255`
+	for _, c := range []struct {
+		name, sshd, systemctl string
+		want                  DiagnosticSeverity
+	}{
+		{"service stopped", missing, `printf 'inactive\ninactive\n'; exit 3`, DiagnosticInfo},
+		{"service failed", missing, `printf 'failed\nunknown\n'; exit 3`, DiagnosticInfo},
+		{"service running", missing, `printf 'active\ninactive\n'; exit 3`, DiagnosticWarning},
+		{"started on demand by its socket", missing,
+			`for u in "$@"; do case $u in is-active) ;; ssh.socket) echo active ;; *) echo inactive ;; esac; done; exit 3`, DiagnosticWarning},
+		{"systemd does not answer", missing, `exit 1`, DiagnosticWarning},
+		{"other failure, service stopped", `echo "no hostkeys available" >&2; exit 1`, `printf 'inactive\n'; exit 3`, DiagnosticWarning},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Cleanup(func() { setSSHDError("") })
+			writeFakeSSHD(t, c.sshd)
+			writeFakeCommand(t, "systemctl", c.systemctl)
+			if collectSSHD(context.Background()) != nil {
+				t.Fatal("a failed sshd -T must report no policy")
+			}
+			var got []DiagnosticSeverity
+			for _, i := range CheckConfig(&config.Config{CollectExposure: true}) {
+				if i.Collector == "exposure" {
+					got = append(got, i.Severity)
+				}
+			}
+			if len(got) != 1 || got[0] != c.want {
+				t.Errorf("severities = %v, want %s", got, c.want)
+			}
+		})
 	}
 }
 

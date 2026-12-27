@@ -91,6 +91,7 @@ type Repository interface {
 	UpdateScheduledTaskStatus(ctx context.Context, id, status string) error
 	UpsertAptStatus(ctx context.Context, status *models.AptStatus) error
 	UpsertAptPendingPackages(ctx context.Context, status *models.AptStatus) error
+	UpsertAptRepositoryHealth(ctx context.Context, hostID string, problems []models.AptRepositoryProblem) (bool, error)
 	UpsertResticStatus(ctx context.Context, hostID string, status *models.ResticStatus) error
 	GetRecentCommandsByHost(ctx context.Context, hostID string, limit int) ([]models.RemoteCommand, error)
 	GetMetricsHistory(ctx context.Context, hostID string, hours int) ([]models.SystemMetrics, error)
@@ -256,6 +257,9 @@ func (s *Service) ReportCommandResult(ctx context.Context, hostID string, result
 	}
 
 	if cmd.Module == "apt" {
+		// Whatever the outcome: a failed update or a refused correction is when
+		// the reading matters most.
+		s.applyAptRepositories(ctx, cmd.HostID, result.AptRepositories)
 		if result.Status == "completed" {
 			_ = s.repo.TouchAptLastAction(ctx, cmd.HostID, cmd.Action)
 			if result.AptStatus != nil {
@@ -535,6 +539,20 @@ func (s *Service) applyUUReport(ctx context.Context, hostID, safeHostID string, 
 	}
 }
 
+// applyAptRepositories stores a reading of the repositories and says whether it
+// changed anything. Nil means the agent said nothing about them.
+func (s *Service) applyAptRepositories(ctx context.Context, hostID string, report *models.AptRepositoryReport) bool {
+	if report == nil {
+		return false
+	}
+	changed, err := s.repo.UpsertAptRepositoryHealth(ctx, hostID, report.Bounded())
+	if err != nil {
+		slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to store apt repository health for host %s: %v", logging.Sanitize(hostID), err))
+		return false
+	}
+	return changed
+}
+
 func (s *Service) storeContainersAndPackages(ctx context.Context, hostID, safeHostID string, report *models.AgentReport) {
 	if report.Docker != nil {
 		for i := range report.Docker.Containers {
@@ -558,6 +576,10 @@ func (s *Service) storeContainersAndPackages(ctx context.Context, hostID, safeHo
 		} else {
 			s.bus.Publish(events.TopicApt)
 		}
+	}
+
+	if s.applyAptRepositories(ctx, hostID, report.AptRepositories) {
+		s.bus.Publish(events.TopicApt)
 	}
 
 	if report.DockerNetworks != nil {

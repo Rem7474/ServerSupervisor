@@ -18,6 +18,7 @@ import (
 type Repository interface {
 	GetAptCVESummary(ctx context.Context, hostIDs []string) (*models.AptCVESummary, error)
 	GetAptStatus(ctx context.Context, hostID string) (*models.AptStatus, error)
+	GetAptRepositoryHealth(ctx context.Context, hostID string) (*models.AptRepositoryReport, error)
 	GetUUStatus(ctx context.Context, hostID string) (*models.UnattendedUpgradesDB, error)
 	GetUURuns(ctx context.Context, hostID string, limit int) ([]models.UURun, error)
 }
@@ -52,6 +53,54 @@ func (s *Service) Command(ctx context.Context, hostID, command, username, client
 			HostID:    hostID,
 			IPAddress: clientIP,
 			Details:   "apt " + command,
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	return r.Command.ID, nil
+}
+
+// RepairRepository asks a host to correct one of the repository problems it
+// reported. The agent is only told which problem and which correction: it reads
+// the machine again and decides what to write. A request that does not match
+// what the host last reported is refused.
+func (s *Service) RepairRepository(ctx context.Context, hostID, problemID, fix, username, clientIP string) (string, error) {
+	if !models.ValidAptRepositoryRequest(problemID, fix) {
+		return "", apperr.Validation("invalid repository correction")
+	}
+	health, err := s.repo.GetAptRepositoryHealth(ctx, hostID)
+	if err != nil {
+		return "", apperr.Internal(err)
+	}
+	var problem *models.AptRepositoryProblem
+	if health != nil {
+		for i := range health.Problems {
+			if p := &health.Problems[i]; p.ID == problemID && p.Fix == fix {
+				problem = p
+				break
+			}
+		}
+	}
+	if problem == nil {
+		return "", apperr.Conflict("the repository problem has changed").I18n(apperr.CodeAptRepositoryChanged, nil)
+	}
+	payload, err := json.Marshal(map[string]string{"problem_id": problemID, "fix": fix})
+	if err != nil {
+		return "", apperr.Internal(err)
+	}
+	r, err := s.dispatcher.Create(ctx, dispatch.Request{
+		HostID:      hostID,
+		Module:      "apt",
+		Action:      models.AptRepositoryAction,
+		Payload:     string(payload),
+		TriggeredBy: username,
+		Audit: &dispatch.AuditLogRequest{
+			Username:  username,
+			Action:    "apt_repository_fix",
+			HostID:    hostID,
+			IPAddress: clientIP,
+			Details:   fix + " " + problem.Repository + " " + problem.Suite,
 		},
 	})
 	if err != nil {

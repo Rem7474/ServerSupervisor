@@ -65,4 +65,17 @@ describe('HostCapabilitiesTab', () => {
     await wrapper.find('[data-test="capability-open-ups"]').trigger('click')
     expect(wrapper.emitted('go-tab')?.[0]).toEqual(['ups'])
   })
+
+  it('shows an information in muted text without degrading the capability', () => {
+    const wrapper = mount(HostCapabilitiesTab, {
+      props: {
+        collectors: { network_flows: true },
+        diagnostics: [{ collector: 'network_flows', severity: 'info', message: 'Compteurs absents' }],
+      },
+    })
+
+    expect(wrapper.find('[data-test="capability-status-network_flows"]').text()).toBe('Activé')
+    expect(wrapper.find('[data-test="capability-network_flows"]').text()).toContain('Compteurs absents')
+    expect(wrapper.find('[data-test="capability-network_flows"] .text-warning').exists()).toBe(false)
+  })
 })

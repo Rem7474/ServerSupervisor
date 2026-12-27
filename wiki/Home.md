@@ -14,8 +14,10 @@ et la référence API, voir le
 
 | Guide | Sujet |
 |---|---|
+| [Agent](Agent.md) | Installer, mettre à jour et configurer l'agent : toutes les options et les prérequis |
 | [Proxmox](Proxmox.md) | Connecter un cluster Proxmox VE (token API, permissions, actions en écriture) |
 | [NPM](NPM.md) | Connecter Nginx Proxy Manager (sync, monitoring auto par proxy host) |
+| [Apt-Repositories](Apt-Repositories.md) | Dépôts apt à corriger : détection, corrections proposées, limites |
 | [UPS](UPS.md) | Superviser les onduleurs avec NUT (`upsd`, droits, alertes, commandes) |
 | [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
 | [Runbooks-and-Scheduled-Tasks](Runbooks-and-Scheduled-Tasks.md) | Runbooks multi-étapes vs tâches planifiées par hôte |

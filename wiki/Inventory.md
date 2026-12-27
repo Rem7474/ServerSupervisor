@@ -16,14 +16,14 @@ conteneurs, quelques applications). ServerSupervisor les affiche dans
 
 Un agent plus ancien continue de fonctionner, mais sa machine reste
 « jamais relevée » : il faut le mettre à jour (page de l'hôte, ou script
-d'installation).
+d'installation, voir [Agent](Agent)).
 
 Pour Proxmox Backup Server :
 
 1. **Inventaire → Agents → Ajouter une machine**, puis copier le jeton, affiché
    une seule fois.
-2. Sur la machine, installer le binaire et écrire
-   `/etc/serversupervisor/agent.yaml` :
+2. Sur la machine, installer le binaire et le service (voir
+   [Agent](Agent)), puis écrire `/etc/serversupervisor/agent.yaml` :
 
    ```yaml
    server_url: "https://serversupervisor.exemple.fr"

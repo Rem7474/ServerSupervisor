@@ -37,6 +37,7 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 	"POST /api/v1/alert-rules/test/logs":                       true,
 	"POST /api/v1/alerts/incidents/:id/resolve":                true,
 	"POST /api/v1/apt/command":                                 true,
+	"POST /api/v1/hosts/:id/apt/repositories/fix":              true,
 	"GET /api/v1/audit/commands":                               true,
 	"GET /api/v1/audit/logs":                                   true,
 	"GET /api/v1/audit/logs/export":                            true,

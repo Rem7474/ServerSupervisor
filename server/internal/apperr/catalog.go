@@ -141,6 +141,7 @@ const (
 	CodeProxmoxGuestNotFound          = "PROXMOX_GUEST_NOT_FOUND"
 	CodeTrackerComposeTargetRequired  = "TRACKER_COMPOSE_TARGET_REQUIRED"
 	CodeTrackerNoInitialCheck         = "TRACKER_NO_INITIAL_CHECK"
+	CodeAptRepositoryChanged          = "APT_REPOSITORY_CHANGED"
 	CodeTrackerWatchOnly              = "TRACKER_WATCH_ONLY"
 	CodeTrackerNoInitialRelease       = "TRACKER_NO_INITIAL_RELEASE"
 	CodeDiscoveryCIDRInvalid          = "DISCOVERY_CIDR_INVALID"
@@ -479,6 +480,7 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeUPSValueInvalid:               {"en": "the UPS does not accept this value", "fr": "l'onduleur n'accepte pas cette valeur"},
 	CodeTrackerComposeTargetRequired:  {"en": "compose mode: configure a target VM and a compose project to trigger manually", "fr": "mode compose : configurez une VM cible et un projet compose pour déclencher manuellement"},
 	CodeTrackerNoInitialCheck:         {"en": "no initial check has run yet: wait for the next polling cycle before triggering manually", "fr": "aucune vérification initiale effectuée — attendez le prochain cycle de polling avant de déclencher manuellement"},
+	CodeAptRepositoryChanged:          {"en": "this repository problem has changed since it was read: check it again", "fr": "ce problème de dépôt a changé depuis sa lecture : vérifiez-le à nouveau"},
 	CodeTrackerWatchOnly:              {"en": "tracker is watch-only: configure a target VM and a task to trigger manually", "fr": "tracker en mode surveillance seule — configurez une VM cible et une tâche pour déclencher manuellement"},
 	CodeTrackerNoInitialRelease:       {"en": "no initial release recorded: wait for the next polling cycle before triggering manually", "fr": "aucune release initiale enregistrée — attendez le prochain cycle de polling avant de déclencher manuellement"},
 	CodeDiscoveryCIDRInvalid:          {"en": "invalid CIDR address", "fr": "adresse CIDR invalide"},

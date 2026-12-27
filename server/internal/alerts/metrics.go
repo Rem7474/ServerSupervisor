@@ -242,6 +242,14 @@ func GetMetricValue(ctx context.Context, db *database.DB, host models.Host, rule
 			return 0, false
 		}
 		return float64(n), true
+	case "apt_repository_problems":
+		// Repositories of the host that cannot be relied on. An agent that does
+		// not report them is unknown, not at zero: nothing is evaluated.
+		health, err := db.GetAptRepositoryHealth(ctx, host.ID)
+		if err != nil || health == nil {
+			return 0, false
+		}
+		return float64(len(health.Problems)), true
 	case "uptime_down_count":
 		// Global: how many enabled uptime probes are currently DOWN.
 		n, err := db.CountDownProbes(ctx)

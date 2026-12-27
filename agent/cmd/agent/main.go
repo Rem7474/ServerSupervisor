@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/serversupervisor/agent/internal/agentws"
+	"github.com/serversupervisor/agent/internal/aptrepo"
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/dispatcher"
@@ -134,6 +135,9 @@ func main() {
 		logLevel = "debug"
 	}
 	logging.Init(logLevel, cfg.LogFormat)
+	for _, w := range cfg.Warnings {
+		slog.Warn("configuration", "problem", w)
+	}
 
 	if cfg.InventoryOnly {
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -141,10 +145,6 @@ func main() {
 		slog.Info("agent starting, inventory only", "version", Version, "server", cfg.ServerURL)
 		inventory.NewPusher(cfg, Version, collector.SharedDockerClient).Run(ctx)
 		return
-	}
-
-	if cfg.MaxReportBodyBytes <= 0 {
-		cfg.MaxReportBodyBytes = 3 * 1024 * 1024
 	}
 
 	smartAvailable, smartDetail := false, ""
@@ -183,6 +183,11 @@ func main() {
 	var skipMetrics atomic.Bool
 	rep := reporter.New(cfg, tc, &skipMetrics, Version)
 	disp := dispatcher.New(cfg, *configPath, tc, startDetachedAgentUpdate)
+	if cfg.CollectAPT && !cfg.InventoryOnly {
+		repos := aptrepo.New()
+		rep.SetAptRepositories(repos)
+		disp.SetAptRepositories(repos)
+	}
 
 	// ctx is cancelled on SIGINT/SIGTERM — stops the periodic report loop.
 	// Command execution uses context.Background() so in-flight commands complete.
