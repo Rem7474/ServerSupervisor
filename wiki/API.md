@@ -6,7 +6,7 @@ session de navigateur.
 
 ## 1. Créer une clé
 
-*Mon compte → Clés API → Nouvelle clé* :
+*Mon compte → API et MCP → Nouvelle clé* :
 
 | Champ | Valeurs |
 |---|---|
@@ -51,11 +51,16 @@ Certaines routes sont **refusées à toute clé** (`403`), quels que soient sa p
 de son propriétaire :
 
 - compte et session (`/auth/…`), dont la gestion des clés API elles-mêmes ;
-- utilisateurs, paramètres et configuration (`/users`, `/settings`, `/config`) ;
-- tout ce qui stocke ou renvoie des identifiants : connexions Proxmox et NPM, identifiants de
-  registre, webhooks Git, abonnements Web Push ;
+- utilisateurs, paramètres et configuration (`/users`, `/settings`, `/config`, `/status-page`) ;
+- tout ce qui stocke ou renvoie des identifiants : connexions Proxmox, NPM et onduleurs
+  (`/ups/connections`), identifiants de registre, webhooks Git, abonnements Web Push, accès MCP
+  (`/oauth`) ;
+- ce qui décrit les points faibles du parc : pare-feu Proxmox (`/proxmox/firewall`), politique
+  réseau (`/network/policy`), inventaire des versions (`/inventory`) ;
+- onduleurs : toute écriture sous `/ups`, et la lecture des commandes disponibles
+  (`/ups/{id}/controls`). L'état, les courbes et les événements restent lisibles ;
 - enregistrement d'hôtes (`POST /hosts`, `/hosts/bulk`), rotation de clé d'agent et
-  permissions par hôte.
+  permissions par hôte ;
 - découverte réseau par agent qui émet du trafic sur un réseau : lecture ARP, scan de ports,
   sonde SNMP et annulation d'un job (`POST /discovery/arp`, `/discovery/port-scan`,
   `/discovery/snmp`, `/discovery/jobs/{id}/cancel`). La lecture des limites et du résultat
@@ -95,7 +100,7 @@ qu'elles existent dans le routeur.
 
 ## 6. Révocation et expiration
 
-*Mon compte → Clés API → icône corbeille* révoque une clé immédiatement : les requêtes
+*Mon compte → API et MCP → icône corbeille* révoque une clé immédiatement : les requêtes
 suivantes répondent `401`. Une clé expirée répond aussi `401`, avec un message distinct.
 
 Changer son mot de passe ou utiliser *Révoquer les autres sessions* révoque aussi **toutes**

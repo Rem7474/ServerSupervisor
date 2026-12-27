@@ -211,3 +211,46 @@ func TestReceive_Dispatches(t *testing.T) {
 		t.Error("expected a command dispatch")
 	}
 }
+
+func TestReceive_EventFilter(t *testing.T) {
+	cases := []struct {
+		provider, header, event, filter string
+		dispatched                      bool
+	}{
+		{"github", "X-GitHub-Event", "push", "push", true},
+		{"github", "X-GitHub-Event", "release", "push", false},
+		{"github", "X-GitHub-Event", "ping", "push", false},
+		{"github", "X-GitHub-Event", "release", "release", true},
+		{"gitlab", "X-Gitlab-Event", "Push Hook", "push", true},
+		{"gitlab", "X-Gitlab-Event", "Tag Push Hook", "push", false},
+		{"gitlab", "X-Gitlab-Event", "Tag Push Hook", "tag", true},
+		{"gitlab", "X-Gitlab-Event", "Release Hook", "release", true},
+		{"gitlab", "X-Gitlab-Event", "Push Hook", "release", false},
+		// A caller that names no event is taken as a push.
+		{"custom", "", "", "push", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.provider+" "+tc.event+" on "+tc.filter, func(t *testing.T) {
+			body := []byte(`{"repository":{"full_name":"acme/app"},"project":{"path_with_namespace":"acme/app"}}`)
+			h := signed("s", body)
+			h.Del("X-GitHub-Event")
+			h.Set("X-Gitlab-Token", "s")
+			if tc.header != "" {
+				h.Set(tc.header, tc.event)
+			}
+			wh := &models.GitWebhook{Enabled: true, Provider: tc.provider, Secret: "s", EventFilter: tc.filter, HostID: "h1", CustomTaskID: "t1"}
+			disp := &fakeDispatcher{}
+			svc := NewService(fakeRepo{receiveWH: wh, execID: "exec-1"}, nil, disp, nil, nil)
+			res, err := svc.Receive(context.Background(), "id", body, h, "1.2.3.4")
+			if err != nil {
+				t.Fatalf("Receive: %v", err)
+			}
+			if disp.called != tc.dispatched {
+				t.Fatalf("dispatched = %v, want %v (%+v)", disp.called, tc.dispatched, res)
+			}
+			if !tc.dispatched && res.Reason != "event_filter" {
+				t.Errorf("reason = %q, want event_filter", res.Reason)
+			}
+		})
+	}
+}

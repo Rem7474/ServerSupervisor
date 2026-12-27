@@ -556,6 +556,7 @@ func registerAPTRoutes(g *gin.RouterGroup, h *handlers.AptHandler) {
 	g.GET("/hosts/:id/apt", h.GetAptStatus)
 	g.GET("/apt/summary", h.GetCVESummary)
 	g.POST("/apt/command", h.SendCommand)
+	g.POST("/hosts/:id/apt/repositories/fix", h.FixRepository)
 
 	// Unattended-upgrades
 	g.GET("/hosts/:id/apt/unattended-upgrades", h.GetUUStatus)

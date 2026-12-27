@@ -16,22 +16,23 @@ import (
 // fakeRepo is a no-op Repository whose behavior is tuned via the few fields the
 // individual tests care about; everything else returns zero values.
 type fakeRepo struct {
-	cmd                *models.RemoteCommand
-	guestLink          *models.ProxmoxGuestLink
-	dataFresh          bool
-	cpuTempSource      bool
-	fanRPMSource       bool
-	aggType            string // records the aggregation type requested
-	updatedCmdStatus   string
-	touchedAptActions  []string
-	upsertedApt        *models.AptStatus
-	upsertedAptPending *models.AptStatus
-	upsertedUU         *models.UnattendedUpgradesStatus
-	upsertedRestic     *models.ResticStatus
-	updatedDiagnostics *string
-	updatedSchedStatus string
-	createdCompleted   bool
-	createdAuditAction string
+	cmd                  *models.RemoteCommand
+	guestLink            *models.ProxmoxGuestLink
+	dataFresh            bool
+	cpuTempSource        bool
+	fanRPMSource         bool
+	aggType              string // records the aggregation type requested
+	updatedCmdStatus     string
+	touchedAptActions    []string
+	upsertedApt          *models.AptStatus
+	upsertedRepositories []models.AptRepositoryProblem
+	upsertedAptPending   *models.AptStatus
+	upsertedUU           *models.UnattendedUpgradesStatus
+	upsertedRestic       *models.ResticStatus
+	updatedDiagnostics   *string
+	updatedSchedStatus   string
+	createdCompleted     bool
+	createdAuditAction   string
 }
 
 func (f *fakeRepo) GetHostStatus(context.Context, string) string                      { return "online" }
@@ -122,6 +123,10 @@ func (f *fakeRepo) UpsertAptStatus(_ context.Context, status *models.AptStatus) 
 func (f *fakeRepo) UpsertAptPendingPackages(_ context.Context, status *models.AptStatus) error {
 	f.upsertedAptPending = status
 	return nil
+}
+func (f *fakeRepo) UpsertAptRepositoryHealth(_ context.Context, _ string, problems []models.AptRepositoryProblem) (bool, error) {
+	f.upsertedRepositories = problems
+	return true, nil
 }
 func (f *fakeRepo) UpsertResticStatus(_ context.Context, _ string, status *models.ResticStatus) error {
 	f.upsertedRestic = status
@@ -519,5 +524,44 @@ func TestStreamCommandOutput_ReportsCancellation(t *testing.T) {
 	cancel, err = s.StreamCommandOutput(context.Background(), "h1", "c2", "chunk")
 	if err != nil || cancel {
 		t.Fatalf("cancel=%v err=%v for a command nobody cancelled", cancel, err)
+	}
+}
+
+func TestReportCommandResult_StoresRepositoryReadingOfAFailedCommand(t *testing.T) {
+	repo := &fakeRepo{cmd: &models.RemoteCommand{HostID: "h1", Module: "apt", Action: "update"}}
+	s := newSvc(repo, &recordingStreamHub{})
+	problem := models.AptRepositoryProblem{ID: "0123456789abcdef", Kind: models.AptKindNotFound, Repository: "https://u:p@a.invalid"}
+
+	err := s.ReportCommandResult(context.Background(), "h1", models.CommandResult{CommandID: "c1", Status: "failed",
+		AptRepositories: &models.AptRepositoryReport{Problems: []models.AptRepositoryProblem{problem}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.upsertedRepositories) != 1 || repo.upsertedRepositories[0].Repository != "https://a.invalid" {
+		t.Errorf("stored = %+v", repo.upsertedRepositories)
+	}
+}
+
+func TestReportCommandResult_AnAgentSayingNothingStoresNothing(t *testing.T) {
+	repo := &fakeRepo{cmd: &models.RemoteCommand{HostID: "h1", Module: "apt", Action: "update"}}
+	s := newSvc(repo, &recordingStreamHub{})
+	if err := s.ReportCommandResult(context.Background(), "h1", models.CommandResult{CommandID: "c1", Status: "completed"}); err != nil {
+		t.Fatal(err)
+	}
+	if repo.upsertedRepositories != nil {
+		t.Errorf("an old agent must stay unknown, stored %+v", repo.upsertedRepositories)
+	}
+}
+
+func TestReportCommandResult_SolvedProblemsAreCleared(t *testing.T) {
+	repo := &fakeRepo{cmd: &models.RemoteCommand{HostID: "h1", Module: "apt", Action: "update"}}
+	s := newSvc(repo, &recordingStreamHub{})
+	err := s.ReportCommandResult(context.Background(), "h1", models.CommandResult{CommandID: "c1", Status: "completed",
+		AptRepositories: &models.AptRepositoryReport{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.upsertedRepositories == nil || len(repo.upsertedRepositories) != 0 {
+		t.Errorf("stored = %#v, want an empty list", repo.upsertedRepositories)
 	}
 }

@@ -1,4 +1,5 @@
 {
+  "capabilityDesc": "Système, paquets et composants relevés sur cet hôte",
   "title": "Inventaire",
   "subtitle": "Versions réellement installées sur chaque machine",
   "tabMachines": "Machines",
@@ -134,5 +135,7 @@
   "deleteAria": "Supprimer {name}",
   "deleteTitle": "Supprimer la machine ?",
   "deleteMessage": "{name}, ses relevés et son historique seront supprimés définitivement.",
-  "deleted": "{name} supprimée"
+  "deleted": "{name} supprimée",
+  "reasonRepositories": "Dépôts apt à corriger : la liste des correctifs peut être incomplète",
+  "updatesIncomplete": "Peut-être incomplet"
 }

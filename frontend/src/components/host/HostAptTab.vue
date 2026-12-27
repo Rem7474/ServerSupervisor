@@ -1,11 +1,11 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
       <h3 class="card-title">
         {{ t('host.aptTitle') }}
       </h3>
       <div
-        v-if="canRunApt"
+        v-if="canRunApt && aptStatus"
         class="btn-group btn-group-sm"
       >
         <button
@@ -20,35 +20,33 @@
           />
           apt update
         </button>
-        <template v-if="aptStatus">
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="!!aptCmdLoading"
-            @click="$emit('run-apt-command', 'upgrade')"
-          >
-            <span
-              v-if="aptCmdLoading === 'upgrade'"
-              class="spinner-border spinner-border-sm me-1"
-            />
-            apt upgrade
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline-danger"
-            :disabled="!!aptCmdLoading"
-            @click="$emit('run-apt-command', 'dist-upgrade')"
-          >
-            <span
-              v-if="aptCmdLoading === 'dist-upgrade'"
-              class="spinner-border spinner-border-sm me-1"
-            />
-            apt dist-upgrade
-          </button>
-        </template>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="!!aptCmdLoading"
+          @click="$emit('run-apt-command', 'upgrade')"
+        >
+          <span
+            v-if="aptCmdLoading === 'upgrade'"
+            class="spinner-border spinner-border-sm me-1"
+          />
+          apt upgrade
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-danger"
+          :disabled="!!aptCmdLoading"
+          @click="$emit('run-apt-command', 'dist-upgrade')"
+        >
+          <span
+            v-if="aptCmdLoading === 'dist-upgrade'"
+            class="spinner-border spinner-border-sm me-1"
+          />
+          apt dist-upgrade
+        </button>
       </div>
       <span
-        v-else
+        v-else-if="!canRunApt"
         class="text-secondary small"
       >{{ t('host.aptReadOnlyMode') }}</span>
     </div>
@@ -56,6 +54,14 @@
       v-if="aptStatus"
       class="card-body"
     >
+      <AptRepositoryProblems
+        v-if="problems.length"
+        :problems="problems"
+        :can-fix="canRunApt"
+        :loading="aptCmdLoading"
+        @fix="$emit('fix-repository', $event)"
+      />
+
       <div class="row row-cards">
         <div class="col-md-4">
           <div class="card card-sm">
@@ -75,11 +81,24 @@
         <div class="col-md-4">
           <div class="card card-sm">
             <div class="card-body text-center">
-              <div class="h2 mb-0 text-danger">
-                {{ aptStatus.security_updates }}
+              <div
+                class="h2 mb-0"
+                :class="securityAnalyzed ? 'text-danger' : 'text-secondary'"
+              >
+                {{ securityAnalyzed ? aptStatus.security_updates : '—' }}
               </div>
               <div class="text-secondary small">
                 {{ t('host.aptSecurityUpdatesLabel') }}
+                <span
+                  v-if="problems.length"
+                  class="badge bg-warning-lt text-warning ms-1"
+                >{{ t('apt.repositories.incomplete') }}</span>
+              </div>
+              <div
+                v-if="!securityAnalyzed"
+                class="text-secondary small"
+              >
+                {{ t('host.aptSecurityNotAnalyzed') }}
               </div>
             </div>
           </div>
@@ -121,10 +140,28 @@
       />
     </div>
     <div
-      v-else
-      class="card-body text-secondary small"
+      v-else-if="aptCmdLoading"
+      class="card-body text-center py-5"
+      role="status"
     >
-      {{ t('host.aptNoDataPrefix') }} <strong>apt update</strong> {{ t('host.aptNoDataSuffix') }}
+      <span class="spinner-border text-primary mb-3" />
+      <p class="h5 mb-1">
+        {{ t('host.aptFirstRunTitle') }}
+      </p>
+      <p class="text-secondary small mb-0">
+        {{ t('host.aptFirstRunHint') }}
+      </p>
+    </div>
+    <div
+      v-else
+      class="card-body"
+    >
+      <EmptyState
+        :icon="IconPackage"
+        :title="t('host.aptNoDataTitle')"
+        :cta-label="canRunApt ? t('host.aptRunFirstButton') : ''"
+        @cta="$emit('run-apt-command', 'update')"
+      />
     </div>
   </div>
 
@@ -155,26 +192,26 @@
       </div>
     </div>
     <div class="card-body">
-      <!-- Not installed -->
+      <!-- Installing -->
       <div
-        v-if="uuStatus && !uuStatus.installed"
-        class="d-flex align-items-center gap-3"
+        v-if="uuLoading === 'install' && !uuStatus?.installed"
+        class="text-center py-5"
+        role="status"
       >
-        <span class="text-secondary">{{ t('host.uuNotInstalledMessage') }}</span>
-        <button
-          v-if="canRunApt"
-          type="button"
-          class="btn btn-sm btn-primary"
-          :disabled="uuLoading === 'install'"
-          @click="$emit('uu-install')"
-        >
-          <span
-            v-if="uuLoading === 'install'"
-            class="spinner-border spinner-border-sm me-1"
-          />
-          {{ t('host.uuInstallButton') }}
-        </button>
+        <span class="spinner-border text-primary mb-3" />
+        <p class="h5 mb-0">
+          {{ t('host.uuInstallingTitle') }}
+        </p>
       </div>
+
+      <!-- Not installed -->
+      <EmptyState
+        v-else-if="uuStatus && !uuStatus.installed"
+        :icon="IconRefresh"
+        :title="t('host.uuNotInstalledMessage')"
+        :cta-label="canRunApt ? t('host.uuInstallButton') : ''"
+        @cta="$emit('uu-install')"
+      />
 
       <!-- Installed -->
       <div v-else-if="uuStatus && uuStatus.installed">
@@ -356,25 +393,13 @@
       </div>
 
       <!-- No data yet -->
-      <div
+      <EmptyState
         v-else
-        class="d-flex align-items-center gap-3 text-secondary small"
-      >
-        <span>{{ t('host.uuWaitingForData') }}</span>
-        <button
-          v-if="canRunApt"
-          type="button"
-          class="btn btn-sm btn-outline-primary"
-          :disabled="uuLoading === 'install'"
-          @click="$emit('uu-install')"
-        >
-          <span
-            v-if="uuLoading === 'install'"
-            class="spinner-border spinner-border-sm me-1"
-          />
-          {{ t('host.uuInstallButton') }}
-        </button>
-      </div>
+        :icon="IconRefresh"
+        :title="t('host.uuWaitingForData')"
+        :cta-label="canRunApt ? t('host.uuInstallButton') : ''"
+        @cta="$emit('uu-install')"
+      />
     </div>
   </div>
 </template>
@@ -382,10 +407,14 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconList } from '@tabler/icons-vue'
+import { IconList, IconPackage, IconRefresh } from '@tabler/icons-vue'
 import dayjs from '../../utils/dayjs'
+import EmptyState from '../EmptyState.vue'
 import CVEList from '../apt/CVEList.vue'
 import AptPendingPackagesList from '../apt/AptPendingPackagesList.vue'
+import AptRepositoryProblems from '../apt/AptRepositoryProblems.vue'
+import type { AptRepositoryProblem } from '../../types/generated'
+import { repositoryProblems } from '../../utils/aptRepositories'
 
 const uid = useId()
 
@@ -395,6 +424,7 @@ interface AptStatus {
   last_update?: string
   cve_list?: string | unknown[]
   package_list?: string | unknown[]
+  cve_updated_at?: string
   [key: string]: unknown
 }
 
@@ -425,6 +455,7 @@ interface UUForm {
 
 defineEmits<{
   (e: 'run-apt-command', action: string): void
+  (e: 'fix-repository', problem: AptRepositoryProblem): void
   (e: 'uu-install'): void
   (e: 'uu-configure', form: UUForm): void
   (e: 'uu-run-now'): void
@@ -451,6 +482,8 @@ const props = withDefaults(defineProps<{
 
 const { t } = useI18n()
 
+const problems = computed(() => repositoryProblems(props.aptStatus))
+
 const pendingPackages = computed<string[]>(() => {
   const raw = props.aptStatus?.package_list
   if (!raw) return []
@@ -461,6 +494,10 @@ const pendingPackages = computed<string[]>(() => {
     return []
   }
 })
+
+// The command reports the package count first; the security analysis follows,
+// and until then security_updates is a placeholder zero.
+const securityAnalyzed = computed(() => !!props.aptStatus?.cve_updated_at)
 
 const lastUpgradeDate = computed(() => {
   const aptUpgrade = props.aptStatus?.last_upgrade

@@ -144,22 +144,25 @@ type InventoryIssue struct {
 
 // InventoryTarget is the overview of one target.
 type InventoryTarget struct {
-	ID              string             `json:"id"`
-	Kind            string             `json:"kind"`
-	Name            string             `json:"name"`
-	Status          string             `json:"status"`
-	Issues          []InventoryIssue   `json:"issues"`
-	OS              *string            `json:"os"`
-	Kernel          *string            `json:"kernel"`
-	SharedKernel    bool               `json:"shared_kernel"`
-	RebootRequired  *bool              `json:"reboot_required"`
-	SecurityUpdates *int               `json:"security_updates"`
-	Packages        int                `json:"packages"`
-	Containers      int                `json:"containers"`
-	AgentVersion    string             `json:"agent_version,omitempty"`
-	CollectedAt     *time.Time         `json:"collected_at"` // oldest section
-	LastContactAt   *time.Time         `json:"last_contact_at"`
-	Sections        []InventorySection `json:"sections,omitempty"`
+	ID              string           `json:"id"`
+	Kind            string           `json:"kind"`
+	Name            string           `json:"name"`
+	Status          string           `json:"status"`
+	Issues          []InventoryIssue `json:"issues"`
+	OS              *string          `json:"os"`
+	Kernel          *string          `json:"kernel"`
+	SharedKernel    bool             `json:"shared_kernel"`
+	RebootRequired  *bool            `json:"reboot_required"`
+	SecurityUpdates *int             `json:"security_updates"`
+	// SecurityUpdatesIncomplete: the host has apt repositories that cannot be
+	// relied on, so the count may be lower than reality.
+	SecurityUpdatesIncomplete bool               `json:"security_updates_incomplete,omitempty"`
+	Packages                  int                `json:"packages"`
+	Containers                int                `json:"containers"`
+	AgentVersion              string             `json:"agent_version,omitempty"`
+	CollectedAt               *time.Time         `json:"collected_at"` // oldest section
+	LastContactAt             *time.Time         `json:"last_contact_at"`
+	Sections                  []InventorySection `json:"sections,omitempty"`
 }
 
 // InventoryChange is one recorded difference between two readings.

@@ -117,27 +117,33 @@ describe('UptimeDetailSection — heartbeat bar and latency chart', () => {
     expect(wrapper.find('.chart-body').html()).not.toContain('loading-skeleton')
   })
 
-  it('re-derives chart categories (not just the initial build) when the stats window changes', async () => {
-    // Custom stub exposing the imperative updateOptions() the component
-    // calls on a data refresh after the first build — the default
-    // shallowMount auto-stub has no such method.
+  it('plots the latency on a time axis whose labels follow the selected window', async () => {
     const wrapper = shallowMount(UptimeDetailSection, {
       props: { probeId: 'probe-1' },
       global: {
-        stubs: {
-          ApexChart: { template: '<div class="apex-chart-stub" />', methods: { updateOptions: () => Promise.resolve() } },
-        },
+        stubs: { ApexChart: { name: 'ApexChart', props: ['options', 'series'], template: '<div />' } },
       },
     })
     await flushPromises()
     await flushPromises()
-    getUptimeHistoryBuckets.mockClear()
 
-    const sevenDayButton = wrapper.findAll('button').find((b) => b.text() === '7j')
-    await sevenDayButton?.trigger('click')
+    const chart = wrapper.findComponent({ name: 'ApexChart' })
+    const { xaxis, tooltip } = chart.props('options')
+    const at = new Date('2026-08-24T11:00:00Z').getTime()
+
+    expect(xaxis.type).toBe('datetime')
+    expect(chart.props('series')[0].data[0].y).toBeNull()
+    expect(chart.props('series')[0].data[1]).toEqual({ x: at, y: 30 })
+    // Short windows: the time of day, without the seconds that made the labels collide.
+    expect(xaxis.labels.formatter(at)).toMatch(/^\d{2}:\d{2}$/)
+    expect(tooltip.x.formatter(at)).toMatch(/^\d{2}:\d{2}:\d{2}$/)
+
+    await wrapper.findAll('button').find((b) => b.text() === '7j')?.trigger('click')
     await flushPromises()
 
-    expect(getUptimeHistoryBuckets).toHaveBeenCalledWith('probe-1', 168, expect.anything())
+    expect(getUptimeHistoryBuckets).toHaveBeenLastCalledWith('probe-1', 168, expect.anything())
+    expect(xaxis.labels.formatter(at)).toMatch(/^\d{2}\/\d{2}$/)
+    expect(tooltip.x.formatter(at)).toMatch(/^\d{2}\/\d{2}.+\d{2}:\d{2}$/)
   })
 })
 

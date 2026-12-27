@@ -40,7 +40,9 @@ export function sortTargets(targets: readonly InventoryTarget[]): InventoryTarge
 /** A count is only meaningful when its section was read: otherwise it is unknown, not zero. */
 export function sectionCount(target: InventoryTarget, section: string, count: number): number | null {
   if (target.status === 'never') return null
-  return target.issues.some((i) => i.section === section && !i.name && i.problem !== 'stale') ? null : count
+  // A stale or possibly incomplete reading still has a count; an unread one does not.
+  const counted = ['stale', 'unreliable_repositories']
+  return target.issues.some((i) => i.section === section && !i.name && !counted.includes(i.problem)) ? null : count
 }
 
 const SECTION_ORDER = ['os', 'kernel', 'reboot', 'security_updates', 'packages', 'docker', 'containers', 'apps']

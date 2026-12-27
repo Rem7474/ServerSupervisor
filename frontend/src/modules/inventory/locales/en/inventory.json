@@ -1,4 +1,5 @@
 {
+  "capabilityDesc": "System, packages and components read on this host",
   "title": "Inventory",
   "subtitle": "Versions actually installed on each machine",
   "tabMachines": "Machines",
@@ -134,5 +135,7 @@
   "deleteAria": "Delete {name}",
   "deleteTitle": "Delete the machine?",
   "deleteMessage": "{name}, its readings and its history will be permanently deleted.",
-  "deleted": "{name} deleted"
+  "deleted": "{name} deleted",
+  "reasonRepositories": "apt repositories to fix: the list of patches may be incomplete",
+  "updatesIncomplete": "May be incomplete"
 }

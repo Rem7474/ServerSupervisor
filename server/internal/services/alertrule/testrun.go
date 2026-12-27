@@ -95,8 +95,9 @@ func (s *Service) TestRun(ctx context.Context, in TestRunInput) ([]TestRunResult
 		return nil, false, err
 	}
 
-	// The duration only counts for the auth-failures metric and the UPS
-	// conditions; everything else is evaluated against the latest value.
+	// The preview answers for the present moment: it does not wait for the
+	// duration. Only the auth-failures metric and the UPS conditions use it to
+	// compute their value.
 	ruleNoStaleness := rule
 	if rule.Metric != "proxmox_auth_failures_recent" && !models.IsUPSMetric(rule.Metric) {
 		ruleNoStaleness.DurationSeconds = 0

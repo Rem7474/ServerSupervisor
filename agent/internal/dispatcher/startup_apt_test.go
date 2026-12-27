@@ -69,6 +69,10 @@ func (j *journal) dispatcher(cfg *config.Config, output string, execErr, fastErr
 			j.add("apt-get " + action)
 			return output, execErr
 		},
+		update: func(_ func(string), _ ...string) (string, string, error) {
+			j.add("apt-get update")
+			return output, output, execErr
+		},
 		fast: func(context.Context) (*collector.AptStatus, error) {
 			j.add("count")
 			if fastErr != nil {
@@ -202,6 +206,10 @@ func TestStartRefreshAndCommandNeverOverlap(t *testing.T) {
 		<-release
 		j.add("end " + action)
 		return "", nil
+	}
+	d.apt.update = func(stream func(string), _ ...string) (string, string, error) {
+		out, err := d.apt.execute("update", stream)
+		return out, out, err
 	}
 	done := d.StartAptRefresh(context.Background(), s)
 	<-started

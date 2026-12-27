@@ -61,6 +61,13 @@
               {{ t('inventory.updatesNone') }}
             </div>
             <div
+              v-if="target.security_updates_incomplete"
+              class="text-warning"
+              data-test="updates-incomplete"
+            >
+              {{ t('inventory.updatesIncomplete') }}
+            </div>
+            <div
               v-if="target.reboot_required"
               class="text-warning d-flex align-items-center gap-1"
             >

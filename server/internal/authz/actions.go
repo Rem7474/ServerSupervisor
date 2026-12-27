@@ -47,7 +47,9 @@ var Actions = []Action{
 		"POST /inventory/agents/:id/token", "DELETE /inventory/agents/:id/token",
 	}},
 	{Name: "docker.run", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /docker/command"}},
-	{Name: "apt.run", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /apt/command"}},
+	{Name: "apt.run", Role: models.RoleOperator, PerHost: true, Routes: []string{
+		"POST /apt/command", "POST /hosts/:id/apt/repositories/fix",
+	}},
 	{Name: "apt.unattended", Role: models.RoleOperator, PerHost: true, AnyRole: true, Routes: []string{
 		"PUT /hosts/:id/apt/unattended-upgrades", "POST /hosts/:id/apt/unattended-upgrades/install",
 		"POST /hosts/:id/apt/unattended-upgrades/run-now",

@@ -17,13 +17,13 @@ passe quand ils sont franchis.
 
 | Champ | Rôle |
 |---|---|
-| `source_type` | `agent` (métriques d'un hôte), `proxmox` (cluster/nœud/guest), `synthetic` (sondes uptime / certificats SSL) ou `ups` ([onduleurs](UPS.md#4-alertes)) |
+| `source_type` | `agent` (métriques d'un hôte), `proxmox` (cluster/nœud/guest), `docker` (conteneurs et projets compose), `synthetic` (sondes uptime / certificats SSL) ou `ups` ([onduleurs](UPS.md#4-alertes)) |
 | `target_type` (+ `host_id` / `host_group_id` / `target_tags`) | La cible d'une règle agent : un hôte, tous les hôtes, un groupe d'hôtes ou des tags — voir [§8](#8-ciblage-des-règles-agent--hôte-groupe-tags) |
 | `proxmox_scope` / `docker_scope` | La cible d'une règle Proxmox ou Docker. Une règle Docker est forcément rattachée à un hôte ; une règle Proxmox est au niveau cluster |
-| `metric` + `operator` | Ce qu'on mesure (`cpu_usage`, `memory_usage`, `status_offline`, …) et la comparaison (`>`, `>=`, `<`, `<=`) |
+| `metric` + `operator` | Ce qu'on mesure (`cpu`, `memory`, `status_offline`, …) et la comparaison (`>`, `>=`, `<`, `<=`) |
 | `threshold_warn` / `threshold_crit` | Les deux niveaux de sévérité. Les deux sont optionnels, mais au moins un doit être renseigné |
 | `threshold_clear_warn` / `threshold_clear_crit` | Seuils de **sortie** (hystérésis) — voir [§2](#2-hystérésis--pourquoi-deux-jeux-de-seuils) |
-| `duration_seconds` | Durée pendant laquelle la condition doit tenir avant de déclencher |
+| `duration_seconds` | Durée pendant laquelle la condition doit tenir avant de déclencher — voir [ci-dessous](#ce-que-fait-duration_seconds) |
 | `baseline_window_seconds` | Uniquement pour `bandwidth_vs_rolling_avg` : fenêtre de moyenne glissante (1h / 6h / 24h) |
 | `actions` | Canaux de notification, cooldown, escalade, commande à déclencher — voir [§4](#4-notifications) |
 | `enabled` | Une règle désactivée n'est pas évaluée du tout |
@@ -38,6 +38,34 @@ secondes**, dès qu'un onduleur change d'état, plus une passe immédiate au dé
 incidents restés ouverts après un redémarrage se referment sans attendre le
 premier tick).
 
+### Ce que fait `duration_seconds`
+
+La condition doit rester vraie, sans interruption, pendant cette durée avant
+que l'incident ne s'ouvre. `0` = dès la première évaluation qui la constate.
+
+- Les règles sont évaluées chaque minute : l'incident s'ouvre à la première
+  évaluation qui suit la fin de la durée. Un dépassement qui commence et finit
+  entre deux évaluations n'est pas vu.
+- Le compte repart de zéro si la valeur repasse sous le seuil, si elle n'est
+  pas connue, si l'hôte est en maintenance ou si les seuils de la règle sont
+  modifiés. Pour le CPU, la mémoire, le disque, la charge et la température
+  CPU, il repart aussi de zéro quand l'hôte est hors ligne : sa dernière mesure
+  ne prouve pas que la condition dure.
+- Un redémarrage du serveur remet aussi le compte à zéro. Les incidents déjà
+  ouverts le restent.
+- La durée retarde l'ouverture, jamais la résolution, ni le passage de `warn` à
+  `crit` d'un incident déjà ouvert.
+- **Tester la règle** compare la valeur du moment aux seuils, sans attendre la
+  durée.
+
+Trois cas particuliers :
+
+| Métrique | Effet |
+|---|---|
+| `status_offline` | La durée est comptée depuis le dernier contact de l'agent, redémarrage du serveur compris |
+| Métriques `ups` | La durée est comptée depuis le changement d'état de l'onduleur |
+| `proxmox_auth_failures_recent` | Fenêtre dans laquelle les échecs sont comptés (`0` = 10 minutes), sans attente |
+
 ## 2. Hystérésis : pourquoi deux jeux de seuils
 
 Une règle « CPU > 80 % » sur une machine qui oscille autour de 80 % ouvrirait
@@ -46,16 +74,23 @@ l'incident **s'ouvre** au franchissement de `threshold_warn`/`threshold_crit`,
 mais ne **se referme** qu'au franchissement de `threshold_clear_*`, réglé plus
 bas.
 
-- `threshold_clear_crit` renseigné → un incident critique se résout quand la
-  valeur repasse ce seuil.
-- Non renseigné → il se résout dès que la sévérité redescend sous `crit`
-  (c'est-à-dire dès le retour en `warn` ou en dessous).
-- Même logique pour `threshold_clear_warn`, avec résolution quand plus aucune
-  sévérité n'est active.
+À chaque évaluation :
 
-La sévérité est toujours calculée « le plus grave d'abord » : `crit` est testé
-avant `warn`, et un incident déjà ouvert conserve sa sévérité tant que sa
-propre condition de sortie n'est pas remplie.
+1. La sévérité est calculée à partir des seuils de déclenchement, `crit` avant
+   `warn`.
+2. **Si une sévérité est active**, l'incident ouvert prend cette sévérité, dans
+   les deux sens. Un incident `crit` dont la valeur redescend dans la zone
+   `warn` devient aussitôt un incident `warn`, même si `threshold_clear_crit`
+   n'est pas franchi. Ce changement n'envoie pas de nouvelle notification.
+3. **Si aucune sévérité n'est active**, l'incident se résout quand la valeur a
+   aussi franchi le seuil de sortie de sa sévérité courante
+   (`threshold_clear_crit` ou `threshold_clear_warn`). Sans seuil de sortie, il
+   se résout immédiatement.
+
+Avec deux niveaux de sévérité, c'est donc surtout `threshold_clear_warn` qui
+évite les oscillations : `threshold_clear_crit` ne sert que si la valeur passe
+directement de la zone critique à la normale, ou si la règle n'a qu'un seuil
+critique.
 
 `status_offline` est le seul cas particulier : pas de seuil du tout, la
 sévérité est `crit` si l'hôte est hors ligne, `none` sinon.
@@ -83,7 +118,7 @@ sévérité est `crit` si l'hôte est hors ligne, `none` sinon.
   pas, il **stoppe l'escalade**.
 - **Résoudre** (`POST /alerts/incidents/:id/resolve`, admin) le referme à la
   main, sans attendre que la métrique redescende.
-- L'acquittement n'a plus de sens une fois l'incident résolu : les deux
+- L'acquittement n'a pas de sens une fois l'incident résolu : les deux
   dimensions sont indépendantes, un incident peut être
   ouvert/non-acquitté, ouvert/acquitté, ou résolu.
 
@@ -97,7 +132,7 @@ plus ancien au plus récent.
 
 | Canal | Effet | Configuration requise |
 |---|---|---|
-| `smtp` | Email | `SMTP_HOST`/`SMTP_FROM` globaux + `actions.smtp_to` sur la règle |
+| `smtp` | Email | `SMTP_HOST`/`SMTP_FROM` globaux ; `actions.smtp_to` sur la règle, sinon le destinataire global `SMTP_TO` |
 | `ntfy` | Push ntfy | `NOTIFY_URL` global fournit le serveur (schéma + hôte) ; `actions.ntfy_topic` surcharge le topic par règle |
 | `slack` | Message Slack (webhook entrant) | URL enregistrée dans **Paramètres → Notifications** (`SLACK_WEBHOOK_URL`) |
 | `teams` | Carte adaptive Microsoft Teams (webhook entrant Workflows) | URL enregistrée dans **Paramètres → Notifications** (`TEAMS_WEBHOOK_URL`) |
@@ -115,7 +150,7 @@ Les canaux `slack`, `teams` et `discord` partagent les mêmes règles :
 - L'URL du webhook est un **secret** : stockée côté serveur, jamais renvoyée par l'API (seul un indicateur « configuré » l'est) ni écrite dans les logs. Saisir une nouvelle URL dans la carte « Webhooks de messagerie » remplace l'ancienne ; laisser le champ vide la conserve.
 - Seules les URL `https` visant une destination publique sont acceptées : une adresse littérale locale, privée ou link-local, `localhost` ou des identifiants dans l'URL sont refusés à l'enregistrement, et le serveur refuse aussi de se connecter à une adresse locale/privée résolue par DNS. Les redirections ne sont pas suivies, et aucun proxy n'est utilisé. Un serveur compatible Slack hébergé sur le réseau privé n'est donc pas joignable.
 - Le bouton **Tester** de la carte envoie un message de test à l'URL enregistrée (`POST /api/v1/settings/test-webhook/{slack|teams|discord}`).
-- Comme `smtp` et `ntfy`, ces canaux ne notifient que le déclenchement d'une alerte, pas sa résolution.
+- Comme `smtp` et `ntfy`, ces canaux ne notifient que le déclenchement d'une alerte, pas sa résolution. La résolution n'est signalée que par le Web Push.
 
 ### Cooldown et escalade
 
@@ -123,7 +158,9 @@ Deux réglages distincts, souvent confondus :
 
 - **`cooldown`** (secondes) — délai minimum entre deux notifications pour la
   même règle. Empêche le spam quand une condition bat de l'aile. `0` = pas de
-  cooldown.
+  cooldown. Le délai est compté **par règle, tous hôtes confondus** : sur une
+  règle qui vise plusieurs hôtes, l'alerte du premier retient la notification
+  des suivants. Leurs incidents sont quand même ouverts et visibles.
 - **`escalate_after_minutes`** — si > 0, **relance** la notification d'un
   incident toujours ouvert et **non acquitté**, toutes les N minutes. `0`
   (défaut) désactive l'escalade.
@@ -159,10 +196,11 @@ Ce qu'il faut en retenir :
 - Un incident corrélé n'escalade jamais non plus.
 - La corrélation est calculée **une fois, à la création**. Si l'incident
   hôte-down se résout avant, le rattachement n'est pas recalculé.
-- Portée volontairement étroite : seules les cibles ramenables à un hôte réel
-  (`docker:container:`, `docker:compose:`, guest Proxmox lié et confirmé) sont
-  corrélées. Une sonde synthétique ou un scope Proxmox non-guest n'a pas
-  d'hôte propriétaire unique et n'est jamais corrélé.
+- Seules les cibles ramenables à un hôte réel sont corrélées : l'hôte
+  lui-même (ses autres métriques agent), ses conteneurs et projets compose, et
+  le guest Proxmox dont le lien est confirmé. Une sonde synthétique, un
+  onduleur ou un scope Proxmox autre qu'un guest n'a pas d'hôte propriétaire
+  unique et n'est jamais corrélé.
 
 ## 6. Fenêtres de maintenance
 
@@ -199,10 +237,9 @@ Ce n'est **pas** un lien vivant :
 - Modifier ou supprimer un modèle ne touche jamais les règles déjà créées.
 - L'application n'est pas atomique : l'échec sur un hôte n'empêche pas les
   autres (les erreurs sont renvoyées par hôte).
-- Volontairement limité aux métriques agent : une règle Docker exige un
-  `host_id` par règle, une règle Proxmox est déjà au niveau cluster, et les
-  deux métriques synthétiques s'évaluent globalement une fois par règle — aucun
-  des trois ne correspond à « appliquer la même recette à N hôtes ».
+- Volontairement limité aux métriques agent. Les règles Docker, Proxmox,
+  synthétiques et onduleurs ont leur propre portée et ne correspondent pas à
+  « appliquer la même recette à N hôtes ».
 
 Le filtrage du sélecteur d'hôtes accepte le nom **ou** un tag d'hôte.
 
@@ -257,11 +294,10 @@ Les tags se modifient depuis la page d'un hôte (bouton **Modifier**, Operator+
 sur cet hôte). Ils sont affichés dans l'en-tête de l'hôte et dans la liste du
 tableau de bord, qui permet de filtrer par tag.
 
-**Compatibilité.** Les règles créées avant l'existence du ciblage gardent leur
-périmètre exact : une règle avec `host_id` cible cet hôte (`host`), une règle
-sans `host_id` cible tous les hôtes (`all`). Une règle envoyée à l'API sans
-`target_type` suit la même dérivation : un `POST /api/v1/alert-rules` agent
-sans `target_type` ni `host_id` crée une règle sur **tous les hôtes**. Pour
+**Valeur par défaut.** Une règle agent sans `target_type` cible l'hôte de son
+`host_id` (`host`) s'il est renseigné, tous les hôtes (`all`) sinon : un
+`POST /api/v1/alert-rules` agent sans `target_type` ni `host_id` crée donc une
+règle sur **tous les hôtes**. Pour
 cibler un seul hôte, envoyer `host_id` (ou `target_type: "host"` avec
 `host_id`).
 
@@ -286,7 +322,8 @@ définition des groupes n'est lisible que par les admins.
 
 | Symptôme | Cause probable |
 |---|---|
-| Une règle ne déclenche jamais | `enabled` à faux, ou `duration_seconds` plus long que l'intervalle pendant lequel la condition tient réellement (l'évaluation a lieu toutes les 60s) |
+| Une règle ne déclenche jamais | `enabled` à faux, ou condition qui ne tient pas sans interruption pendant `duration_seconds` (voir [§1](#ce-que-fait-duration_seconds)) |
+| Aucune notification quand un incident passe de `warn` à `crit` | L'incident change de sévérité sans nouvelle notification ; seule l'escalade le relance (voir [§2](#2-hystérésis--pourquoi-deux-jeux-de-seuils)) |
 | L'incident s'ouvre et se referme en boucle | Pas de seuil de sortie — renseignez `threshold_clear_warn`/`threshold_clear_crit` nettement en dessous du seuil de déclenchement (voir [§2](#2-hystérésis--pourquoi-deux-jeux-de-seuils)) |
 | Incident visible dans l'UI mais aucune notification reçue | Canal non configuré (destination SMTP/ntfy manquante — c'est journalisé côté serveur), cooldown encore actif, incident corrélé à un hôte down, ou fenêtre de maintenance en cours |
 | L'escalade ne se déclenche pas | L'incident est acquitté (c'est le but), ou corrélé, ou `escalate_after_minutes` est à 0 |
@@ -302,5 +339,4 @@ définition des groupes n'est lisible que par les admins.
 - [README — Alertes](https://github.com/Rem7474/ServerSupervisor/blob/main/README.md#alertes) : liste des endpoints
 - [Runbooks-and-Scheduled-Tasks.md](Runbooks-and-Scheduled-Tasks.md) : le
   vocabulaire module/action/cible partagé par `command_trigger`
-- [ROADMAP.md](https://github.com/Rem7474/ServerSupervisor/blob/main/ROADMAP.md) : canaux de notification supplémentaires (#6),
-  permissions par groupe d'hôtes (#7)
+- [ROADMAP.md](https://github.com/Rem7474/ServerSupervisor/blob/main/ROADMAP.md) : évolutions prévues

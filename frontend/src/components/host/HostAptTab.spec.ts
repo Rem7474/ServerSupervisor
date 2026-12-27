@@ -38,10 +38,38 @@ describe('HostAptTab', () => {
     expect(wrapper.emitted('run-apt-command')?.[0]).toEqual(['upgrade'])
   })
 
-  it('shows the no-data card with an apt update button when there is no apt status', () => {
+  it('offers the first apt update from the empty card, and only there', async () => {
     const wrapper = mount(HostAptTab, { props: { aptStatus: null, canRunApt: true } })
     expect(wrapper.text()).toContain('Aucune donnée APT disponible')
-    expect(wrapper.text()).toContain('apt update')
+    expect(wrapper.find('.btn-group').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Mode lecture seule')
+    await wrapper.findAll('button').find((b) => b.text() === 'Lancer apt update')!.trigger('click')
+    expect(wrapper.emitted('run-apt-command')?.[0]).toEqual(['update'])
+  })
+
+  it('shows the progress of the first apt update instead of asking to run it', () => {
+    const wrapper = mount(HostAptTab, { props: { aptStatus: null, canRunApt: true, aptCmdLoading: 'update' } })
+    expect(wrapper.text()).toContain('apt update en cours')
+    expect(wrapper.text()).not.toContain('Aucune donnée APT disponible')
+    expect(wrapper.text()).not.toContain('Lancer apt update')
+  })
+
+  it('offers no first run to a read-only account', () => {
+    const wrapper = mount(HostAptTab, { props: { aptStatus: null, canRunApt: false } })
+    expect(wrapper.text()).toContain('Mode lecture seule')
+    expect(wrapper.text()).toContain('Aucune donnée APT disponible')
+    expect(wrapper.text()).not.toContain('Lancer apt update')
+  })
+
+  it('shows no security count before the analysis has run', () => {
+    const before = mount(HostAptTab, { props: { aptStatus: { pending_packages: 4, security_updates: 0 } } })
+    expect(before.text()).toContain('Pas encore analysées')
+
+    const after = mount(HostAptTab, {
+      props: { aptStatus: { pending_packages: 4, security_updates: 2, cve_updated_at: new Date().toISOString() } },
+    })
+    expect(after.text()).not.toContain('Pas encore analysées')
+    expect(after.find('.text-danger').text()).toBe('2')
   })
 
   describe('unattended-upgrades card', () => {
@@ -59,6 +87,23 @@ describe('HostAptTab', () => {
       const installButton = wrapper.findAll('button').find((b) => b.text() === 'Installer')
       await installButton?.trigger('click')
       expect(wrapper.emitted('uu-install')).toBeTruthy()
+    })
+
+    it('replaces the install offer with the progress while installing', () => {
+      for (const uuStatus of [{ installed: false }, null]) {
+        const wrapper = mount(HostAptTab, {
+          props: { aptStatus: { pending_packages: 0, security_updates: 0 }, canRunApt: true, uuStatus, uuLoading: 'install' },
+        })
+        expect(wrapper.text()).toContain('Installation de unattended-upgrades en cours')
+        expect(wrapper.findAll('button').some((b) => b.text() === 'Installer')).toBe(false)
+      }
+    })
+
+    it('offers no install to a read-only account', () => {
+      const wrapper = mount(HostAptTab, {
+        props: { aptStatus: { pending_packages: 0, security_updates: 0 }, canRunApt: false, uuStatus: { installed: false } },
+      })
+      expect(wrapper.find('button').exists()).toBe(false)
     })
 
     it('shows enabled/reboot-required badges and the last-run summary', () => {

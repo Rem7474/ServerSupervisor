@@ -25,7 +25,7 @@ valides en permanence.
 
 ## 2. Ajouter la connexion dans ServerSupervisor
 
-Dans **Réglages** → onglet **Intégrations** → carte **NPM** →
+Dans **Paramètres** → onglet **Intégrations** → carte **NPM** →
 **Ajouter une connexion** :
 
 | Champ | Valeur |
@@ -55,7 +55,7 @@ l'échec se lit dans le message affiché, pas dans le code de statut.
 Cadence : un cycle de vérification tourne toutes les 30 secondes en
 interne, mais ne contacte réellement l'API NPM d'une connexion donnée que
 si son `poll_interval_sec` (défaut 1h) est écoulé depuis le dernier succès.
-Le bouton **Rafraîchir maintenant** (carte de connexion, Réglages) force un
+Le bouton **Rafraîchir maintenant** (carte de connexion, **Paramètres → Intégrations**) force un
 cycle immédiat pour une connexion — c'est un déclenchement "fire-and-forget" :
 la réponse confirme juste que la synchronisation a démarré, pas son résultat ;
 rechargez la liste quelques secondes après pour voir `Dernier contact` mis à
@@ -108,27 +108,25 @@ n'existe plus.
 ## 7. Sécurité
 
 - Les identifiants NPM (`identity`/`secret`) sont stockés **en clair** en
-  base — contrairement au `token_secret` Proxmox ou aux credentials Restic
-  (qui ne quittent jamais l'hôte), il n'y a pas de couche de chiffrement
-  dédiée côté ServerSupervisor aujourd'hui. Utilisez un compte NPM dédié
-  à portée limitée (voir la note en tête de guide) plutôt que le compte
-  admin principal.
+  base, comme les secrets Proxmox, et ne sont jamais renvoyés au navigateur.
+  Leur protection repose sur l'accès à PostgreSQL et à ses sauvegardes.
+  Utilisez un compte NPM dédié (voir la note en tête de guide) plutôt que le
+  compte admin principal.
 - Toutes les routes NPM exigent une session authentifiée ; les routes
   d'écriture (créer/modifier/supprimer une connexion, tester, rafraîchir,
   modifier un toggle) sont **admin uniquement**. Un compte `viewer` peut
-  consulter `/npm` mais tout clic sur un toggle échouera côté API (403) —
-  l'UI actuelle ne masque pas ces contrôles pour un non-admin.
+  consulter `/npm`, où les interrupteurs sont visibles mais désactivés.
 
 ## Dépannage
 
 | Symptôme | Cause probable |
 |---|---|
 | **Tester la connexion** échoue | URL API incorrecte (vérifiez le port admin, souvent `:81`), identifiants invalides, ou instance NPM injoignable — le timeout HTTP est fixé à 15s |
-| Aucun proxy host n'apparaît sur `/npm` après création de la connexion | Attendez le premier cycle (jusqu'à `poll_interval_sec`), ou cliquez **Rafraîchir maintenant** sur la connexion dans Réglages |
+| Aucun proxy host n'apparaît sur `/npm` après création de la connexion | Attendez le premier cycle (jusqu'à `poll_interval_sec`), ou cliquez **Rafraîchir maintenant** sur la connexion dans **Paramètres → Intégrations** |
 | Tous les proxy hosts NPM apparaissent alors que je n'en voulais qu'une partie | Comportement normal — il n'y a pas de sélection à l'import (voir [§3](#3-synchronisation--ce-qui-est-importé-et-à-quelle-fréquence)) ; désactivez la supervision host par host après import |
 | Toggle SSL grisé sur un host que je sais servir en HTTPS | Vérifiez côté NPM que "Force SSL" est coché ou qu'un certificat est bien attaché — ServerSupervisor se fie à ces deux signaux, pas à un ping HTTPS réel |
 | Un host désactivé côté ServerSupervisor réapparaît actif après un moment | Il a probablement été réactivé directement dans NPM — le prochain sync reflète l'état réel de NPM, qui est toujours la source de vérité |
-| Clic sur un toggle sans effet, pas d'erreur visible | Compte connecté non-admin — vérifiez le rôle, l'UI ne masque pas encore ces contrôles pour un `viewer` |
+| Tous les interrupteurs de `/npm` sont grisés | Le compte connecté n'est pas administrateur |
 | Connexion supprimée mais des sondes/certificats NPM traînent encore dans Monitoring | Normal et volontaire — ils sont désactivés, pas supprimés (voir [§6](#6-nettoyage-automatique-cascade-de-désactivation)) ; supprimez-les manuellement dans `/monitoring` si vous n'en avez plus besoin |
 
 ## Pour aller plus loin
@@ -140,6 +138,7 @@ dépôt) qui corrèle les domaines NPM avec le trafic web observé sur un hôte.
 
 ## Flux de la politique réseau
 
+La page **Sécurité › Politique réseau** (`/security/policy`) compare les flux déclarés aux flux observés.
 Chaque proxy host actif déclare le flux « NPM vers `forward_host:forward_port` ». Un nom
 dans `forward_host` est résolu, dans l'ordre : hôte connu du serveur, invité Proxmox (sans
 agent compris, adresse IPv4 relevée en direct), puis DNS. Un nom porté par plusieurs invités

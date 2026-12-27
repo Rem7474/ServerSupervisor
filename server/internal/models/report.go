@@ -26,11 +26,15 @@ type AgentCapabilities struct {
 	NetworkScan      bool `json:"network_scan"`
 }
 
+// DiagnosticInfo is the severity of an issue that is not a problem.
+const DiagnosticInfo = "info"
+
 // DiagnosticIssue mirrors agent/internal/collector.DiagnosticIssue — one
 // config-vs-reality mismatch found by the agent's CheckConfig (e.g.
 // collect_restic: true with a resticconf path that doesn't exist). Severity
-// is "error" (the collector will produce zero data) or "warning" (partially
-// degraded).
+// is "error" (the collector will produce zero data), "warning" (partially
+// degraded) or DiagnosticInfo (a prerequisite the machine lacks, not counted as
+// a problem).
 type DiagnosticIssue struct {
 	Collector string `json:"collector"`
 	Severity  string `json:"severity"`
@@ -68,18 +72,21 @@ type AgentReport struct {
 	// AptStatus mirrors CommandResult.AptStatus's shape and purpose, but for a
 	// periodic report that caught a new unattended-upgrades run rather than a
 	// live-dispatched apt command — see agent/internal/reporter's AptStatus doc.
-	AptStatus       *AptStatus          `json:"apt_status,omitempty"`
-	WebLogs         *WebLogReport       `json:"web_logs,omitempty"`
-	DockerNetworks  []DockerNetwork     `json:"docker_networks,omitempty"`
-	ComposeProjects []ComposeProject    `json:"compose_projects,omitempty"`
-	DiskMetrics     []DiskMetrics       `json:"disk_metrics,omitempty"`
-	DiskHealth      []DiskHealth        `json:"disk_health,omitempty"`
-	CustomTasks     []CustomTaskSummary `json:"custom_tasks,omitempty"`
-	TasksConfigYAML string              `json:"tasks_config_yaml,omitempty"`
-	Restic          *ResticStatus       `json:"restic,omitempty"`
-	ResticProfiles  []string            `json:"restic_profiles,omitempty"`
-	ResticGroups    []string            `json:"restic_groups,omitempty"`
-	NetworkFlows    *NetworkFlowsReport `json:"network_flows,omitempty"`
-	Exposure        *ExposureReport     `json:"exposure,omitempty"`
-	Timestamp       time.Time           `json:"timestamp"`
+	AptStatus *AptStatus `json:"apt_status,omitempty"`
+	// AptRepositories is nil when the agent does not read the repositories or
+	// has not read them yet: that is "unknown", unlike an empty list.
+	AptRepositories *AptRepositoryReport `json:"apt_repositories,omitempty"`
+	WebLogs         *WebLogReport        `json:"web_logs,omitempty"`
+	DockerNetworks  []DockerNetwork      `json:"docker_networks,omitempty"`
+	ComposeProjects []ComposeProject     `json:"compose_projects,omitempty"`
+	DiskMetrics     []DiskMetrics        `json:"disk_metrics,omitempty"`
+	DiskHealth      []DiskHealth         `json:"disk_health,omitempty"`
+	CustomTasks     []CustomTaskSummary  `json:"custom_tasks,omitempty"`
+	TasksConfigYAML string               `json:"tasks_config_yaml,omitempty"`
+	Restic          *ResticStatus        `json:"restic,omitempty"`
+	ResticProfiles  []string             `json:"restic_profiles,omitempty"`
+	ResticGroups    []string             `json:"restic_groups,omitempty"`
+	NetworkFlows    *NetworkFlowsReport  `json:"network_flows,omitempty"`
+	Exposure        *ExposureReport      `json:"exposure,omitempty"`
+	Timestamp       time.Time            `json:"timestamp"`
 }

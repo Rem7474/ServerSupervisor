@@ -29,6 +29,20 @@ export interface ModuleHostTab extends Placed {
   /** Translation key. */
   label: string
   component: Lazy<{ default: Component }>
+  /**
+   * Whether the host has something to show there. Otherwise the tab is left out,
+   * unless the address asks for it. Without this, the tab is always shown.
+   */
+  hasContent?: (hostId: string) => Promise<boolean>
+  /** Row of the host's Capabilities tab, telling whether the module is in use there. */
+  capability?: {
+    /** Translation key. */
+    descriptionKey: string
+    /** Translation key: how to put it to use, shown while it is not. */
+    hintKey?: string
+    /** agent.yaml key that turns it on, when the agent collects for it. */
+    configKey?: string
+  }
 }
 
 /** A card of the Settings page, among those of its tab. Mounted while that tab is open. */

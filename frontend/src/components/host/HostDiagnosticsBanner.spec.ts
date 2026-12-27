@@ -87,4 +87,16 @@ describe('HostDiagnosticsBanner', () => {
     expect(wrapper.text()).not.toContain('Hôte hors ligne')
     expect(wrapper.text()).not.toContain("D'après le dernier rapport")
   })
+
+  it('raises no banner for information, and names configuration mistakes', () => {
+    const info = mount(HostDiagnosticsBanner, {
+      props: { diagnostics: [{ collector: 'network_flows', severity: 'info', message: 'Compteurs absents' }] },
+    })
+    expect(info.text()).toBe('')
+
+    const config = mount(HostDiagnosticsBanner, {
+      props: { diagnostics: [{ collector: 'config', severity: 'warning', message: 'clé inconnue' }] },
+    })
+    expect(config.text()).toContain('Configuration — clé inconnue')
+  })
 })

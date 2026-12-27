@@ -185,6 +185,19 @@ func TestHostStatesMeasures(t *testing.T) {
 	}
 }
 
+func TestHostStateListsProblemsOnly(t *testing.T) {
+	f := &fakeFleet{hosts: []models.Host{{ID: "h1", Diagnostics: []models.DiagnosticIssue{
+		{Collector: "restic", Severity: "error", Message: "resticconf missing"},
+		{Collector: "network_flows", Severity: models.DiagnosticInfo, Message: "accounting off"},
+		{Collector: "config", Severity: "warning", Message: "unknown key"},
+	}}}}
+	v, err := fleetTools(f).hostState(t.Context(), hostStateIn{HostID: "h1"})
+	text := answer(t, v, err)
+	if !strings.Contains(text, `"agent_issues":["restic: resticconf missing","config: unknown key"]`) {
+		t.Errorf("%s", text)
+	}
+}
+
 func TestAlertsPages(t *testing.T) {
 	f := &fakeFleet{}
 	for id := int64(5); id > 0; id-- {
