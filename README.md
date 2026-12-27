@@ -206,7 +206,7 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - **Tâches custom** : exécution de scripts/binaires locaux pré-déclarés dans `tasks.yaml` (allowlist, sans shell, sans exécution de code arbitraire distant)
 - **Sauvegardes Restic** (optionnelle) : supervision passive de l'état Restic local + déclenchement de backup à la demande ou planifié, sans jamais faire remonter les credentials au serveur (voir [Sauvegardes Restic](#sauvegardes-restic))
 - Streaming temps réel de la sortie des commandes longues (chunk par chunk)
-- Rapport de résultat des commandes autonomes au démarrage (ex: `apt update`)
+- `apt-get update` à chaque démarrage de l'agent (après un délai aléatoire de 0 à 5 min), tracé dans la chronologie de l'hôte
 - Binaire unique sans dépendances, multi-architecture (amd64/arm64/armv7/armv6)
 
 ### Inventaire des versions et serveur MCP
@@ -661,7 +661,7 @@ Comportement de `--init` :
 | `report_interval` | Intervalle d'envoi en secondes | `30` | `SUPERVISOR_REPORT_INTERVAL` |
 | `max_report_body_bytes` | Taille max du payload JSON envoyé (bytes) | `3145728` | `SUPERVISOR_MAX_REPORT_BODY_BYTES` |
 | `collect_docker` | Activer le monitoring Docker | `true` | `SUPERVISOR_COLLECT_DOCKER` |
-| `collect_apt` | Activer le monitoring APT | `true` | `SUPERVISOR_COLLECT_APT` |
+| `collect_apt` | Activer le monitoring APT, dont un `apt-get update` à chaque démarrage de l'agent | `true` | `SUPERVISOR_COLLECT_APT` |
 | `collect_smart` | Activer la collecte S.M.A.R.T. | `false` | `SUPERVISOR_COLLECT_SMART` |
 | `collect_cpu_temperature` | Activer la collecte de température CPU | `false` | `SUPERVISOR_COLLECT_CPU_TEMPERATURE` |
 | `collect_web_logs` | Activer l'analyse unifiée des logs web | `false` | `SUPERVISOR_COLLECT_WEB_LOGS` |
@@ -670,7 +670,6 @@ Comportement de `--init` :
 | `web_logs_top_n` | Nombre max d'IP/domaines/paths retournés | `10` | `SUPERVISOR_WEB_LOGS_TOP_N` |
 | `web_logs_requests_limit` | Nombre max de requêtes brutes envoyées | `200` | `SUPERVISOR_WEB_LOGS_REQUESTS_LIMIT` |
 | `web_logs_cursor_file` | Fichier de cursor incrémental web logs | `/var/lib/serversupervisor/web_logs_cursor.json` | `SUPERVISOR_WEB_LOGS_CURSOR_FILE` |
-| `apt_auto_update_on_start` | Lancer `apt update` au démarrage de l'agent | `false` | `SUPERVISOR_APT_AUTO_UPDATE_ON_START` |
 | `insecure_skip_verify` | Ignorer les erreurs TLS (certificats auto-signés) | `false` | `SUPERVISOR_INSECURE_SKIP_VERIFY` |
 | `collect_network_flows` | Activer la collecte des flux réseau (conntrack) | `false` | `SUPERVISOR_COLLECT_NETWORK_FLOWS` |
 | `network_flows_top_n` | Nombre max de pairs distants remontés | `50` | `SUPERVISOR_NETWORK_FLOWS_TOP_N` |
@@ -904,7 +903,7 @@ curl http://localhost:8080/api/v1/hosts \
 | `GET` | `/api/v1/hosts/:id/disk/metrics/history` | Historique brut des métriques disque | Viewer+ (par hôte) |
 | `GET` | `/api/v1/hosts/:id/disk/metrics/aggregated` | Historique agrégé des métriques disque | Viewer+ (par hôte) |
 | `GET` | `/api/v1/hosts/:id/capabilities` | Ce que l'agent de cet hôte sait faire (collecteurs actifs) | Authentifié |
-| `GET` | `/api/v1/hosts/:id/timeline` | Chronologie des événements de l'hôte (onglet Timeline) | Authentifié |
+| `GET` | `/api/v1/hosts/:id/timeline` | Chronologie des événements de l'hôte (onglet Chronologie) | Authentifié |
 | `GET` | `/api/v1/hosts/:id/exposure` | Domaines publics NPM routés vers cet hôte + trafic/menaces associés | Viewer+ (par hôte) |
 | `GET` | `/api/v1/dashboard/attention` | Centre d'attention : ce qui nécessite une action, tous domaines confondus | Authentifié |
 

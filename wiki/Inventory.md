@@ -36,6 +36,12 @@ Pour Proxmox Backup Server :
 L'agent envoie un relevé au démarrage puis toutes les six heures. Son jeton ne
 permet que cela, et se révoque dans **Inventaire → Agents**.
 
+Le premier relevé part dans les minutes qui suivent le démarrage ; quand
+`collect_apt` est actif, il attend la fin de l'`apt-get update` lancé au
+démarrage. Une partie dont la lecture dépasse son délai est relue après 5 puis
+15 minutes. Toute partie non lue est notée dans le journal de l'agent
+(`journalctl -u serversupervisor-agent`).
+
 **Ce qui n'est jamais lu** : variables d'environnement, fichiers `.env`,
 fichiers compose, secrets.
 

@@ -12,6 +12,7 @@
   "range": "Période",
   "customWindow": "Fenêtre : {start} → {end}",
   "histogram": "{n} lignes sur la période",
+  "viewTimeline": "Voir la chronologie",
   "empty": "Aucune ligne de log pour ces critères.",
   "colTime": "Heure",
   "colMessage": "Message",

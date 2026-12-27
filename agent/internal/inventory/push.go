@@ -24,13 +24,18 @@ import (
 const (
 	interval     = 6 * time.Hour
 	jitter       = 30 * time.Minute
-	startDelay   = time.Minute
+	startDelay   = 5 * time.Minute
+	readyTimeout = 15 * time.Minute
 	blockedDelay = time.Hour
 
 	tokenPrefix = "ssi_"
 )
 
 var retryDelays = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
+
+// timeoutDelays space the new readings after one that ran out of time, then the
+// normal cycle resumes.
+var timeoutDelays = []time.Duration{5 * time.Minute, 15 * time.Minute}
 
 var (
 	errRefused = errors.New("inventory token refused")
@@ -45,7 +50,11 @@ type Pusher struct {
 	cfg     *config.Config
 	client  *http.Client
 	collect func(context.Context) Report
+	after   func(time.Duration) <-chan time.Time
+	ready   <-chan struct{}
 	token   string
+	// timedOut: the last reading had a section that ran out of time.
+	timedOut bool
 }
 
 // NewPusher builds a pusher; dockerClient is the agent's shared client.
@@ -60,23 +69,44 @@ func NewPusher(cfg *config.Config, version string, dockerClient func() (*docker.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		collect: func(ctx context.Context) Report { return Collect(ctx, cfg, version, dockerClient) },
+		after:   time.After,
 	}
 }
 
+// WaitFor holds the first push until ready is closed, for at most fifteen
+// minutes: the package lists are then fresh and the disk is left to one reader.
+func (p *Pusher) WaitFor(ready <-chan struct{}) { p.ready = ready }
+
 // Run pushes shortly after the start, then every six hours, until ctx ends.
-// The random offsets keep a fleet from reporting all at once.
+// The random offsets keep a fleet from reporting all at once. A reading that
+// ran out of time is sent as it is and taken again after a few minutes.
 func (p *Pusher) Run(ctx context.Context) {
 	wait := rand.N(startDelay)
-	for failures := 0; ; {
+	if p.ready != nil {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-p.ready:
+		case <-p.after(readyTimeout):
+		}
+		wait = 0
+	}
+	for failures, retries := 0, 0; ; {
+		select {
+		case <-ctx.Done():
+			return
+		case <-p.after(wait):
 		}
 		err := p.Push(ctx)
 		switch {
 		case err == nil:
-			failures, wait = 0, interval-jitter/2+rand.N(jitter)
+			failures = 0
+			if p.timedOut && retries < len(timeoutDelays) {
+				wait = timeoutDelays[retries]
+				retries++
+			} else {
+				retries, wait = 0, interval-jitter/2+rand.N(jitter)
+			}
 			slog.Debug("inventory sent")
 			continue
 		case errors.Is(err, errBlocked):
@@ -103,7 +133,9 @@ func (p *Pusher) Push(ctx context.Context) error {
 			return err
 		}
 	}
-	body, err := json.Marshal(p.collect(ctx))
+	report := p.collect(ctx)
+	p.timedOut = report.timedOut
+	body, err := json.Marshal(report)
 	if err != nil {
 		return err
 	}
