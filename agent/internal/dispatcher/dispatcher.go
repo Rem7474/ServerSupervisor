@@ -59,6 +59,7 @@ type UpdaterFunc func(s *sender.Sender, cmd sender.PendingCommand, cfgPath strin
 // Dispatcher executes agent commands with concurrency controls.
 type Dispatcher struct {
 	aptMu     sync.Mutex
+	apt       aptOps
 	cmdSem    chan struct{}
 	tasks     *config.TasksConfig
 	cfg       *config.Config
@@ -88,6 +89,7 @@ func New(cfg *config.Config, cfgPath string, tasks *config.TasksConfig, updater 
 		cfg:     cfg,
 		cfgPath: cfgPath,
 		updater: updater,
+		apt:     machineApt(),
 	}
 }
 

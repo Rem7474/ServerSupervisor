@@ -25,7 +25,7 @@ func fakeSystem(t *testing.T, files map[string]string, r runner) system {
 			t.Fatal(err)
 		}
 	}
-	return system{root: root, run: r, now: func() time.Time { return now }}
+	return system{root: root, run: r, simulate: r, now: func() time.Time { return now }}
 }
 
 func output(s string) runner {

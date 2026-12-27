@@ -9,6 +9,7 @@ import (
 
 	docker "github.com/fsouza/go-dockerclient"
 
+	"github.com/serversupervisor/agent/internal/apt"
 	"github.com/serversupervisor/agent/internal/config"
 )
 
@@ -36,7 +37,7 @@ func sections(s system, e engine) []section {
 // Collect reads every section. One that fails is reported as unknown with its
 // reason and does not affect the others.
 func Collect(ctx context.Context, cfg *config.Config, version string, client func() (*docker.Client, error)) Report {
-	s := system{root: "/", run: run, now: time.Now}
+	s := system{root: "/", run: run, simulate: apt.Run, now: time.Now}
 	e := engine{appProbes: cfg.InventoryAppProbes, connect: func() (dockerAPI, error) { return connect(cfg, client) }}
 	return collect(ctx, version, sections(s, e), time.Now)
 }

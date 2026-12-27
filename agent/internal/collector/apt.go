@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/apt"
 	"github.com/serversupervisor/agent/internal/boundedbuf"
 )
 
@@ -26,6 +27,9 @@ const (
 	aptCommandIdleTimeout     = 10 * time.Minute
 	aptIdleTimeoutCheckPeriod = 5 * time.Second
 )
+
+// runSimulation executes the apt simulations; replaced in tests.
+var runSimulation apt.Runner = apt.Run
 
 type CVEInfo struct {
 	ID             string  `json:"id"`
@@ -45,37 +49,6 @@ type AptStatus struct {
 	CVEList         string    `json:"cve_list"` // JSON array of CVEInfo
 }
 
-// listUpgradablePackages runs `apt-get upgrade --simulate` and parses the
-// "Inst " lines into a package name list. Pure parsing beyond the single
-// bounded exec call — no per-package apt-cache/network round-trips — so it's
-// cheap enough to call synchronously on a command's hot path.
-func listUpgradablePackages(ctx context.Context) ([]string, error) {
-	simCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	out, err := exec.CommandContext(simCtx, "apt-get", "upgrade", "--simulate").Output()
-	if err != nil {
-		return nil, err
-	}
-
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	var packages []string
-	for _, line := range lines {
-		// Only process lines starting with "Inst " (package installation lines)
-		if !strings.HasPrefix(line, "Inst ") {
-			continue
-		}
-		// Format: "Inst package_name [current_version] (new_version ...)"
-		// Extract package name (second token)
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		packages = append(packages, fields[1])
-	}
-	return packages, nil
-}
-
 func packageListJSON(packages []string) string {
 	if len(packages) == 0 {
 		return "[]"
@@ -87,109 +60,66 @@ func packageListJSON(packages []string) string {
 	return "[" + strings.Join(quoted, ",") + "]"
 }
 
-// CollectAPTFast returns just the pending-package count/list: a single bounded
-// `apt-get upgrade --simulate` call plus parsing, no per-package apt-cache
-// policy checks or CVE lookups. Meant to be called synchronously right after
-// an apt mutation completes, so the terminal command report can carry a fresh
-// package count immediately — see handler_apt.go, which bundles this into
-// CommandResult.AptStatus rather than making the UI wait for CollectAPT(true)'s
-// slower, network-bound security/CVE enrichment.
-func CollectAPTFast(ctx context.Context) (*AptStatus, error) {
+// aptStatus is the status with its pending packages, read by simulation.
+func aptStatus(ctx context.Context) (*AptStatus, error) {
 	if _, err := exec.LookPath("apt-get"); err != nil {
 		return nil, fmt.Errorf("apt-get not found in PATH")
 	}
-
-	status := &AptStatus{
-		LastUpdate:  getLastAptAction("Start-Date", "/var/log/apt/history.log"),
-		LastUpgrade: getLastAptUpgrade(),
-		CVEList:     "[]", // filled in later by the async CVE-enriched refresh
-	}
-
-	packages, err := listUpgradablePackages(ctx)
+	pending, err := apt.Pending(ctx, runSimulation)
 	if err != nil {
-		slog.Warn("apt-get upgrade --simulate failed", "err", err)
-		status.PackageList = "[]"
-		return status, nil
+		return nil, err
 	}
-
-	status.PendingPackages = len(packages)
-	status.PackageList = packageListJSON(packages)
-	return status, nil
+	names := make([]string, len(pending))
+	for i, p := range pending {
+		names[i] = p.Ref
+	}
+	return &AptStatus{
+		LastUpdate:      getLastAptAction("Start-Date", "/var/log/apt/history.log"),
+		LastUpgrade:     getLastAptUpgrade(),
+		PendingPackages: len(pending),
+		PackageList:     packageListJSON(names),
+		CVEList:         "[]",
+	}, nil
 }
 
-// CollectAPT checks for available APT updates
-// If extractCVE is true, extracts CVE information (resource intensive)
+// CollectAPTFast returns the pending packages alone: one bounded simulation, no
+// security or CVE detail, so that a command report can carry it. A failed
+// simulation is an error: there is no count to report, not a count of zero.
+func CollectAPTFast(ctx context.Context) (*AptStatus, error) {
+	return aptStatus(ctx)
+}
+
+// CollectAPT returns the pending packages and the security updates, with their
+// CVEs if extractCVE is true. A failed simulation is an error.
 //
-// ctx bounds the *entire* call, including the per-package security/CVE
-// lookups below — those are sequential, one-or-more subprocess/network calls
-// per pending package, so on a fresh host with a large backlog they can
-// otherwise run for many minutes. The pending-package count/list itself is
-// always fully computed (pure parsing of the already-fetched --simulate
-// output, no further exec calls) regardless of how much of ctx's budget is
-// left; only the finer security-update/CVE detail is skipped once ctx expires.
+// ctx bounds the whole call. The CVE lookups are sequential subprocess and
+// network calls, one or more per security package: those left when ctx expires
+// are skipped, the counts are complete.
 func CollectAPT(ctx context.Context, extractCVE bool) (*AptStatus, error) {
-	status := &AptStatus{}
-
-	// Check if apt-get is available
-	if _, err := exec.LookPath("apt-get"); err != nil {
-		return nil, fmt.Errorf("apt-get not found in PATH")
-	}
-
-	// Get last update time from apt history log
-	status.LastUpdate = getLastAptAction("Start-Date", "/var/log/apt/history.log")
-	status.LastUpgrade = getLastAptUpgrade()
-
-	// List upgradable packages using dry-run simulation
-	packages, err := listUpgradablePackages(ctx)
+	status, err := aptStatus(ctx)
 	if err != nil {
-		slog.Warn("apt-get upgrade --simulate failed", "err", err)
-		status.PackageList = "[]"
-		status.CVEList = "[]"
-		return status, nil
+		return nil, err
 	}
+	security, err := apt.SecurityUpdates(ctx, runSimulation, "/")
+	if err != nil {
+		return nil, err
+	}
+	status.SecurityUpdates = len(security)
 
-	secCount := 0
 	var cveInfos []CVEInfo
-
-	for _, packageName := range packages {
-		if ctx.Err() != nil {
-			// Overall deadline hit — keep the package count/list (already
-			// complete above) but stop spending time on security/CVE detail.
-			continue
+	for _, p := range security {
+		if !extractCVE || ctx.Err() != nil {
+			break
 		}
-
-		// Check if it's a security update by looking at policy
-		if isSecurityUpdate(ctx, packageName) {
-			secCount++
-			// Extract CVEs for security packages only if requested
-			if extractCVE {
-				cves := extractCVEsForPackage(ctx, packageName)
-				cveInfos = append(cveInfos, cves...)
-			}
-		}
+		cveInfos = append(cveInfos, extractCVEsForPackage(ctx, p.Ref)...)
 	}
-
-	status.PendingPackages = len(packages)
-	status.SecurityUpdates = secCount
-	status.PackageList = packageListJSON(packages)
-
-	// Build JSON array of CVE info
 	if len(cveInfos) > 0 {
-		cveJSON, err := json.Marshal(cveInfos)
-		if err != nil {
-			status.CVEList = "[]"
-		} else {
+		if cveJSON, err := json.Marshal(cveInfos); err == nil {
 			status.CVEList = string(cveJSON)
 		}
-	} else {
-		status.CVEList = "[]"
 	}
 
-	if extractCVE {
-		slog.Debug("apt status collected", "upgradable", status.PendingPackages, "security", status.SecurityUpdates, "cves", len(cveInfos))
-	} else {
-		slog.Debug("apt status collected", "upgradable", status.PendingPackages, "security", status.SecurityUpdates)
-	}
+	slog.Debug("apt status collected", "upgradable", status.PendingPackages, "security", status.SecurityUpdates, "cves", len(cveInfos))
 	return status, nil
 }
 
@@ -202,7 +132,8 @@ func newAptGetCmd(command string) (*exec.Cmd, error) {
 	var cmd *exec.Cmd
 	switch command {
 	case "update":
-		cmd = exec.Command("apt-get", "update")
+		// The option adds the "N packages can be upgraded" line.
+		cmd = exec.Command("apt-get", "-o", "APT::Cmd::Show-Update-Stats=1", "update")
 	case "upgrade":
 		cmd = exec.Command("apt-get", "upgrade", "-y", "-q", "-o", "Dpkg::Options::=--force-confold")
 	case "dist-upgrade":
@@ -398,22 +329,6 @@ func getLastAptUpgrade() time.Time {
 	}
 	// Preserve local timezone for UI relative time display
 	return time.Unix(epoch, 0).In(time.Local)
-}
-
-// isSecurityUpdate checks if a package upgrade comes from security repositories
-func isSecurityUpdate(parent context.Context, packageName string) bool {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
-	defer cancel()
-
-	out, err := exec.CommandContext(ctx, "apt-cache", "policy", packageName).Output()
-	if err != nil {
-		return false
-	}
-
-	policy := string(out)
-	// Check if any upgrade source contains "security"
-	return strings.Contains(strings.ToLower(policy), "security.ubuntu.com") ||
-		strings.Contains(strings.ToLower(policy), "-security")
 }
 
 // ─── Ubuntu CVE API ───────────────────────────────────────────────────────────
