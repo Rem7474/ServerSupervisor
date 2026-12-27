@@ -6,14 +6,7 @@ import { getApiErrorMessage, isApiAbort } from '../api/client'
 import { useAbortSignal } from './useAbortSignal'
 import type { UptimeProbe, UptimeStats, UptimeHistoryBucket } from '../types/generated'
 import { probeStatusClass } from '../utils/statusClasses'
-import { formatChartTimestamp } from '../utils/chartTimeAxis'
 import { useAutoRefresh } from './useAutoRefresh'
-
-// 1h/24h windows are dense enough that only the time-of-day matters; wider
-// windows (7j/30j) need the date too or every bucket label looks identical.
-function formatBucketLabel(bucketStart: string, windowHours: number): string {
-  return formatChartTimestamp(bucketStart, windowHours > 24 ? 'dayTime' : 'timeSeconds')
-}
 
 interface ProbeResult {
   id: string | number
@@ -114,10 +107,12 @@ export function useUptimeProbeDetail(probeIdOverride?: string, autoRefreshOverri
   const chartData = computed(() => {
     if (!buckets.value.length) return null
     return {
-      categories: buckets.value.map((b) => formatBucketLabel(b.bucket_start, statsWindow.value)),
       series: [{
         name: t('monitoring.avgLatencySeriesName'),
-        data: buckets.value.map((b) => b.up_checks > 0 ? Math.round(b.avg_latency_ms) : null),
+        data: buckets.value.map((b) => ({
+          x: new Date(b.bucket_start).getTime(),
+          y: b.up_checks > 0 ? Math.round(b.avg_latency_ms) : null,
+        })),
         color: '#2fb344',
       }],
     }
