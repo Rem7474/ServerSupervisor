@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	aptGet      = "/usr/bin/apt-get"
 	readTimeout = 30 * time.Second
 	maxRepos    = 200
 )
@@ -57,7 +58,7 @@ var targetFormat = strings.Join([]string{
 func (t *Tracker) read(ctx context.Context) ([]repo, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
-	out, err := t.run(ctx, "apt-get", "indextargets", "--no-release-info", "--format", targetFormat)
+	out, err := t.run(ctx, aptGet, "indextargets", "--no-release-info", "--format", targetFormat)
 	if err != nil {
 		return nil, err
 	}
