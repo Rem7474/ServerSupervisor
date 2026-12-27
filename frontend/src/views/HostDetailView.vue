@@ -480,6 +480,7 @@
               :is-up-to-date="isAgentUpToDate(hostAgentVersion)"
               :can-update-agent="canUpdateAgent"
               :agent-update-loading="agentUpdateLoading"
+              :modules="moduleCapabilities"
               @go-tab="navigateToTab"
               @update-agent="sendAgentUpdate"
             />
@@ -575,6 +576,7 @@ import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
 import { can } from '../shared/auth'
 import { moduleHostTabs } from '../app/registry'
+import { useModuleCapabilities, useModuleHostTabs } from '../composables/useModuleHostTabs'
 
 const { t } = useI18n()
 
@@ -866,7 +868,12 @@ function handleOpenConsole(): void {
   else if (hasLxcConsole.value) openLxcConsole()
 }
 
+const moduleTabs = useModuleHostTabs(hostId)
+const moduleCapabilities = useModuleCapabilities(moduleTabs)
+
 const hostTabs = useHostTabs({
+  moduleTabs,
+  openTab: topTab,
   aptStatus,
   containers,
   hostActiveIncidents,

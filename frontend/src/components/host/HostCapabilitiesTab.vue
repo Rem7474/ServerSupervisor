@@ -138,6 +138,11 @@
                     {{ diag.message }}
                   </div>
                 </template>
+                <template v-else-if="item.status === 'disabled' && item.hintKey">
+                  <div class="small text-secondary">
+                    {{ t(item.hintKey) }}
+                  </div>
+                </template>
                 <template v-else-if="item.status === 'unavailable'">
                   <div class="small text-secondary">
                     <span
@@ -156,13 +161,13 @@
                 <template v-else-if="item.configKey">
                   <code class="small">{{ item.configKey }}: true</code>
                 </template>
-                <template v-else>
+                <template v-else-if="item.category !== 'modules'">
                   <span class="text-secondary small">{{ t('host.capabilitiesBuiltinLabel') }}</span>
                 </template>
               </td>
               <td class="text-end text-nowrap">
                 <button
-                  v-if="item.tabTarget && isActiveStatus(item.status)"
+                  v-if="item.tabTarget && (isActiveStatus(item.status) || item.category === 'modules')"
                   type="button"
                   class="btn btn-sm"
                   :data-test="`capability-open-${item.key}`"
@@ -198,6 +203,8 @@ const props = withDefaults(defineProps<{
   isUpToDate?: boolean
   canUpdateAgent?: boolean
   agentUpdateLoading?: boolean
+  /** What the modules use on this host, listed after the agent's collectors. */
+  modules?: HostCapabilityItem[]
 }>(), {
   collectors: undefined,
   diagnostics: undefined,
@@ -206,6 +213,7 @@ const props = withDefaults(defineProps<{
   isUpToDate: false,
   canUpdateAgent: false,
   agentUpdateLoading: false,
+  modules: () => [],
 })
 
 defineEmits<{
@@ -221,16 +229,18 @@ const CATEGORY_ORDER: { category: CapabilityCategory; titleKey: string }[] = [
   { category: 'maintenance', titleKey: 'host.capabilitiesCategoryMaintenance' },
   { category: 'network', titleKey: 'host.capabilitiesCategoryNetwork' },
   { category: 'discovery', titleKey: 'host.capabilitiesCategoryDiscovery' },
+  { category: 'modules', titleKey: 'host.capabilitiesCategoryModules' },
 ]
 
-const items = computed<HostCapabilityItem[]>(() =>
-  evaluateHostCapabilities({
+const items = computed<HostCapabilityItem[]>(() => [
+  ...evaluateHostCapabilities({
     collectors: props.collectors,
     diagnostics: props.diagnostics,
     agentVersion: props.agentVersion,
     isUpToDate: props.isUpToDate,
   }),
-)
+  ...props.modules,
+])
 
 const groupedCapabilities = computed(() =>
   CATEGORY_ORDER.map((group) => ({
