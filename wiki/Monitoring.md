@@ -12,7 +12,7 @@ Une sonde a un `type` : `http`, `tcp` ou `icmp`.
 
 | Type | Ce qui est vérifié |
 |---|---|
-| `http` | Requête `GET` sur `target` (URL complète). `expected_status` (optionnel) valide le code HTTP reçu ; `expected_body_regex` (optionnel) valide le corps de la réponse (lu jusqu'à 256 Ko max) ; `verify_tls` contrôle la validation du certificat ; `follow_redirects` contrôle si les redirections sont suivies |
+| `http` | Requête `GET` sur `target` (URL complète). `expected_status` est le code HTTP exact attendu (`200` si le champ est vide ; une plage n'est pas possible) ; `expected_body_regex` (optionnel) valide le corps de la réponse (lu jusqu'à 256 Ko max) ; `verify_tls` contrôle la validation du certificat ; `follow_redirects` contrôle si les redirections sont suivies |
 | `tcp` | Simple connexion TCP sur `target` (`host:port`) — succès si la connexion s'établit |
 | `icmp` | Ping ICMP sur `target` (IPv4) — la seule option qui ne nécessite ni port TCP ni endpoint HTTP côté cible |
 
@@ -55,10 +55,10 @@ d'une sonde/d'un certificat, ou pour vérifier un correctif.
 ## 4. Intégration avec les alertes
 
 Deux métriques globales (pas par hôte) exploitables dans une règle d'alerte :
-`uptime_down_count` (nombre de sondes actuellement down) et `ssl_min_days_remaining` (le plus
-petit nombre de jours avant expiration parmi tous les certificats suivis). Ce sont les deux
-seules métriques exclues des [modèles de règles réutilisables](Alerting.md#7-modèles-de-règles)
-puisqu'elles s'évaluent globalement, pas par hôte — voir [Alerting](Alerting.md).
+`uptime_down_count` (nombre de sondes en panne) et `ssl_min_days_remaining` (le plus
+petit nombre de jours avant expiration parmi tous les certificats suivis). Elles s'évaluent
+globalement et ne peuvent donc pas servir dans un
+[modèle de règles](Alerting.md#7-modèles-de-règles) — voir [Alerting](Alerting.md).
 
 ## 5. Intégration NPM
 
@@ -166,7 +166,7 @@ réseau.
 | Certificat marqué "expiré" alors qu'il vient d'être renouvelé côté serveur cible | Le prochain check n'a lieu qu'après le cycle de 6 h — utilisez **Vérifier maintenant** pour forcer une relecture immédiate |
 | Fenêtre SLA de 90 jours affichée « 30 j sur 90 » | L'historique antérieur à l'agrégation journalière a été purgé par la rétention de 30 jours des résultats bruts ; la couverture augmente d'un jour par jour |
 | `/status` répond 404 | La page de statut est désactivée (état par défaut) — activez-la dans `/monitoring` → **Page de statut**. Après activation, le cache public peut servir l'ancien état jusqu'à 30 s |
-| Sonde HTTP en échec malgré un service qui répond bien dans un navigateur | Vérifiez `expected_status`/`expected_body_regex` — un critère trop strict (ex : code exact au lieu d'une plage) fait échouer un check dont la réponse a légèrement changé |
+| Sonde HTTP en échec malgré un service qui répond bien dans un navigateur | Vérifiez `expected_status`/`expected_body_regex` — le code doit être exactement celui attendu (`200` par défaut) : un service qui répond `204`, `301` ou `401` est vu en panne tant que ce code n'est pas renseigné |
 
 ## Pour aller plus loin
 

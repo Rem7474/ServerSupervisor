@@ -19,11 +19,26 @@ Toute la collecte repose sur un rôle en lecture seule et un token API dédié
 (ne réutilisez pas `root@pam` ni un compte personnel) :
 
 ```bash
-# Rôle lecture seule (nœuds, VMs, LXC, stockage, disques)
-pveum role add SSAuditor -privs "Datastore.Audit Sys.Audit VM.Audit"
+# Rôle lecture seule (nœuds, VMs, LXC, stockage, disques, journaux)
+pveum role add SSAuditor -privs "Datastore.Audit Sys.Audit Sys.Syslog VM.Audit"
 pveum user add supervision@pve
 pveum aclmod / -user supervision@pve -role SSAuditor
 pveum user token add supervision@pve monitoring --privsep 0
+```
+
+| Privilège | Ce qu'il permet de lire |
+|---|---|
+| `Sys.Audit` | Nœuds, disques, tâches, services, pare-feu du cluster et des nœuds |
+| `Datastore.Audit` | Stockages et leur contenu |
+| `VM.Audit` | VMs, conteneurs et leur pare-feu |
+| `Sys.Syslog` | Onglet **Journaux sécurité** et métrique d'alerte sur les échecs d'authentification |
+
+Pour relever aussi les adresses IP des VM QEMU par leur agent invité, ajoutez
+le privilège correspondant à votre version de PVE :
+
+```bash
+pveum role modify SSAuditor -privs "VM.GuestAgent.Audit" -append 1   # PVE 9 et suivants
+pveum role modify SSAuditor -privs "VM.Monitor" -append 1            # PVE 8
 ```
 
 Copiez le `token ID` affiché (ex : `supervision@pve!monitoring`) et le
@@ -50,7 +65,7 @@ n'accepte qu'un ticket utilisateur. Si vous voulez la console
 
 ```bash
 # Option 1 : réutiliser le compte de supervision créé plus haut
-pveum role modify SSAuditor -privs "Datastore.Audit Sys.Audit VM.Audit VM.Console"
+pveum role modify SSAuditor -privs "VM.Console" -append 1
 pveum passwd supervision@pve      # le compte doit avoir un mot de passe utilisable
 ```
 
@@ -59,30 +74,39 @@ l'utilisateur qui ouvre la session console (terminal `termproxy` pour un
 LXC, `vncproxy` pour une VM QEMU). Un compte `root@pam` fonctionne
 aussi, mais lui donne évidemment bien plus que `VM.Console`.
 
+> **`-append 1` est indispensable** : sans cette option, `pveum role modify`
+> **remplace** la liste des privilèges du rôle au lieu de la compléter.
+
 Ces identifiants sont facultatifs : sans eux, toute la collecte et toutes les
 autres actions fonctionnent normalement, seul le bouton **Console** reste
 indisponible.
 
 ### Étendre les droits pour les actions en écriture (optionnel)
 
-Le rôle ci-dessus ne permet que la lecture. Certaines actions déclenchables
-depuis le dashboard ServerSupervisor ont besoin de `Sys.Modify` sur le même
-token :
+Le rôle ci-dessus ne permet que la lecture. Chaque action déclenchable depuis
+ServerSupervisor demande son propre privilège sur le token ; n'ajoutez que
+ceux dont vous avez besoin :
+
+| Privilège | Action débloquée |
+|---|---|
+| `VM.PowerMgmt` | Démarrer, arrêter, redémarrer une VM ou un conteneur |
+| `VM.Migrate` | Migrer une VM ou un conteneur vers un autre nœud |
+| `Sys.Modify` | Rafraîchir le cache apt d'un nœud, agir sur ses services, modifier le pare-feu du cluster ou d'un nœud |
+| `VM.Config.Network` | Modifier le pare-feu d'une VM ou d'un conteneur |
 
 ```bash
-pveum role modify SSAuditor -privs "Datastore.Audit Sys.Audit Sys.Modify VM.Audit"
-# + si privilege separation activé :
+# Exemple : alimentation et migration des guests uniquement
+pveum role modify SSAuditor -privs "VM.PowerMgmt VM.Migrate" -append 1
+# + si privilege separation activé et rôle pas encore assigné au token :
 pveum aclmod / -token supervision@pve!monitoring -role SSAuditor
 ```
 
-Voir [§6](#6-actions-en-écriture--posture-de-permissions) pour savoir
-précisément quelles actions ce privilège débloque, et qui dans
-ServerSupervisor peut les déclencher — les deux ne sont **pas** alignés de
-la même façon pour toutes les actions.
+Côté ServerSupervisor, toutes ces actions sont réservées aux administrateurs :
+voir [§6](#6-actions-en-écriture--posture-de-permissions).
 
 ## 2. Ajouter la connexion dans ServerSupervisor
 
-Dans **Réglages** → carte **Proxmox VE** → **Ajouter une connexion** :
+Dans **Paramètres** → onglet **Intégrations** → carte **Proxmox VE** → **Ajouter une connexion** :
 
 | Champ | Valeur |
 |---|---|
@@ -130,7 +154,7 @@ cycle suivant, pas de résidu à purger manuellement.
 
 Deux vues consomment ces données :
 - `/proxmox` : cartes de synthèse (connexions, nœuds, VMs, LXC, stockage) + alertes de santé + tableau des nœuds
-- `/proxmox/nodes/:id` : stats du nœud + onglets **VMs / LXC / Stockage / Disques / Tâches / Sauvegardes / Mises à jour / Services / Journaux sécurité**
+- `/proxmox/nodes/:id` : stats du nœud + onglets **VMs / LXC / Stockage / Disques / Tâches / Sauvegardes / Mises à jour / Services / Journaux sécurité / Pare-feu**
 
 ## 4. Lier un guest à un hôte supervisé par agent
 
@@ -165,34 +189,29 @@ renvoie une erreur de permission que ServerSupervisor remonte telle quelle.
 
 ## 6. Actions en écriture : posture de permissions
 
-Les quatre premières actions ci-dessous nécessitent `Sys.Modify` **sur le
-token PVE** ; la console est le cas à part (pas de token du tout, un compte
-utilisateur PVE avec `VM.Console` — voir [§8](#8-consoles-interactives)).
-Ce qui diffère ensuite, c'est le contrôle **côté ServerSupervisor** :
+Toutes les actions qui modifient Proxmox sont soumises à deux contrôles :
+le compte ServerSupervisor doit être **administrateur**, et le token PVE (ou
+le compte PVE, pour les consoles) doit avoir le privilège requis.
 
-| Action | Endpoint | Qui peut l'utiliser côté ServerSupervisor |
+| Action | Endpoint | Privilège PVE |
 |---|---|---|
-| Rafraîchir le cache apt d'un nœud | `POST /proxmox/nodes/:id/apt-refresh` | N'importe quel utilisateur authentifié — le token PVE est le seul garde-fou |
-| Migrer un guest | `POST /proxmox/nodes/:id/guests/:vmid/migrate` | N'importe quel utilisateur authentifié — idem |
-| Service systemd du nœud (start/stop/restart/reload) | `POST /proxmox/nodes/:id/services/:service/:action` | N'importe quel utilisateur authentifié — idem |
-| Démarrer / arrêter (ACPI) / redémarrer un guest | `POST /proxmox/guests/:id/action` | **Admin uniquement**, en plus du token — cette action peut couper une VM en cours d'exécution directement, un blast radius jugé suffisant pour justifier un deuxième verrou applicatif |
-| Ouvrir une console LXC | `GET /ws/proxmox/console/:guest_id` (WebSocket) | **Admin uniquement** — même posture que l'action guest ci-dessus, un shell interactif ayant au moins le même blast radius. Ne dépend pas de `Sys.Modify` mais du privilège `VM.Console` du compte PVE |
-| Ouvrir la console VNC d'une VM QEMU | `GET /ws/proxmox/vnc/:guest_id` (WebSocket) | **Admin uniquement** — même posture et même privilège `VM.Console` que la console LXC : clavier et souris d'une VM valent un shell |
+| Rafraîchir le cache apt d'un nœud | `POST /proxmox/nodes/:id/apt-refresh` | `Sys.Modify` |
+| Agir sur un service du nœud (start/stop/restart/reload) | `POST /proxmox/nodes/:id/services/:service/:action` | `Sys.Modify` |
+| Migrer un guest | `POST /proxmox/nodes/:id/guests/:vmid/migrate` | `VM.Migrate` |
+| Démarrer / arrêter (ACPI) / redémarrer un guest | `POST /proxmox/guests/:id/action` | `VM.PowerMgmt` |
+| Modifier le pare-feu (règles, options, alias, ensembles d'IP, groupes) | `/proxmox/firewall/…` | `Sys.Modify` (cluster, nœud) ou `VM.Config.Network` (guest) |
+| Ouvrir une console LXC | `GET /ws/proxmox/console/:guest_id` (WebSocket) | `VM.Console` sur le **compte** PVE |
+| Ouvrir la console VNC d'une VM QEMU | `GET /ws/proxmox/vnc/:guest_id` (WebSocket) | `VM.Console` sur le **compte** PVE |
 
-C'est un choix délibéré, pas un oubli : les trois premières actions
-supposent que si vous avez donné `Sys.Modify` à ce token, vous acceptez que
-tout compte authentifié de l'app puisse s'en servir. L'arrêt/redémarrage de
-guest et l'ouverture de console sont les deux seuls cas où ServerSupervisor
-ajoute son propre contrôle d'accès par-dessus celui de Proxmox. Notez aussi
-que l'arrêt "dur" (power-off immédiat, sans ACPI) est volontairement absent
-des actions proposées — seuls `start` / `shutdown` (ACPI) / `reboot` le sont.
+L'arrêt « dur » (coupure immédiate, sans ACPI) est volontairement absent :
+seuls `start`, `shutdown` (ACPI) et `reboot` sont proposés.
 
-L'ouverture d'une console est par ailleurs la **seule** action Proxmox qui
-écrit une ligne dans `audit_logs` (action `proxmox_console_open` pour le
-terminal LXC, `proxmox_vnc_open` pour l'écran VNC, avec l'utilisateur, l'IP et
-le guest visé). Les autres actions en écriture
-(`GuestAction` / migration / service de nœud / `apt-refresh`) ne sont pas
-auditées à ce jour — ne le déduisez pas de la présence de cette ligne.
+Chacune de ces actions écrit une ligne dans le journal d'audit, avec
+l'utilisateur et la cible : `proxmox_node_apt_refresh`,
+`proxmox_node_service_action`, `proxmox_guest_migrate`,
+`proxmox_guest_action`, `proxmox_firewall_*`, `proxmox_console_open` et
+`proxmox_vnc_open`. La création, la modification et la suppression d'un lien
+guest ↔ hôte y figurent aussi (`proxmox_link_*`).
 
 ## 7. Sécurité
 
@@ -324,11 +343,12 @@ main. L'origine du WebSocket est vérifiée comme pour les autres flux
 | **Tester la connexion** échoue avec une erreur réseau | URL API incorrecte (doit inclure `/api2/json`), pare-feu entre ServerSupervisor et Proxmox, ou certificat TLS invalide (voir `insecure_skip_verify`) |
 | Connexion créée mais badge **Erreur** dans la liste | Survolez le badge pour voir `last_error` — le plus souvent un token qui s'authentifie mais dont le rôle n'est pas assigné **au token** (privilege separation, voir [§1](#1-prérequis-côté-proxmox--créer-un-token-api)) |
 | Nœuds/VMs/LXC visibles sur Proxmox mais absents du dashboard | Attendre le prochain cycle de poll (`poll_interval_sec`), ou cliquer **Collecter maintenant** sur la connexion pour forcer un cycle immédiat |
-| `apt update`, migration ou action sur un service de nœud échoue avec une erreur de permission | Le token n'a pas `Sys.Modify` (voir [§1](#étendre-les-droits-pour-les-actions-en-écriture-optionnel)) — contrairement aux erreurs de lecture, celle-ci n'apparaît qu'au moment du clic, pas sur le badge de connexion |
-| Démarrer/arrêter/redémarrer une VM ou un LXC renvoie 403 alors que le token a `Sys.Modify` | Cette action est admin-only côté ServerSupervisor en plus du token (voir [§6](#6-actions-en-écriture--posture-de-permissions)) — vérifiez le rôle du compte connecté, pas seulement le token PVE |
+| Une action (alimentation, migration, `apt update`, service de nœud, pare-feu) échoue avec une erreur de permission PVE | Le token n'a pas le privilège de cette action (voir le tableau du [§1](#étendre-les-droits-pour-les-actions-en-écriture-optionnel)) — contrairement aux erreurs de lecture, celle-ci n'apparaît qu'au moment du clic, pas sur le badge de connexion |
+| Une action est refusée alors que le token a le bon privilège | Toutes les actions en écriture sont réservées aux administrateurs de ServerSupervisor (voir [§6](#6-actions-en-écriture--posture-de-permissions)) — vérifiez le rôle du compte connecté |
+| L'onglet **Journaux sécurité** est vide ou en erreur | Le rôle du token n'inclut pas `Sys.Syslog` (voir [§1](#1-prérequis-côté-proxmox--créer-un-token-api)) |
 | Pas de courbe Température CPU / RPM Ventilateurs sur un nœud | Aucune source capteurs configurée (voir [§4](#source-capteurs-nœud-température--ventilateurs)) — l'API Proxmox seule n'expose pas ces valeurs de façon fiable |
 | Disques physiques ou usure SSD absents d'un nœud | Le rôle du token n'inclut pas `Sys.Audit`, ou le nœud n'expose pas encore de données S.M.A.R.T. au moment du poll |
-| Bouton **Console** actif mais triangle d'avertissement à côté | Identifiants console PVE absents sur cette connexion — Paramètres → Proxmox VE (voir [§1](#identifiants-console-pve-optionnel-pour-les-consoles)) |
+| Bouton **Console** actif mais triangle d'avertissement à côté | Identifiants console PVE absents sur cette connexion — Paramètres → Intégrations → Proxmox VE (voir [§1](#identifiants-console-pve-optionnel-pour-les-consoles)) |
 | La console renvoie « admin only » | L'ouverture de console est admin-only côté ServerSupervisor, indépendamment des droits PVE (voir [§6](#6-actions-en-écriture--posture-de-permissions)) |
 | La console se connecte puis se ferme immédiatement | Le compte PVE s'authentifie mais n'a pas `VM.Console` sur ce conteneur — **Tester la connexion** ne peut pas le détecter, il ne valide que le login |
 | La console VNC affiche une erreur `create vncproxy: HTTP 403` | Même cause côté VM : le compte PVE n'a pas `VM.Console` sur cette VM |

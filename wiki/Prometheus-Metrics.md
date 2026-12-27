@@ -52,7 +52,7 @@ scrape_configs:
 | `serversupervisor_db_connections_open` / `_in_use` / `_idle` / `_max_open` | gauge | | État du pool de connexions DB |
 | `serversupervisor_db_connection_wait_total` / `_wait_seconds_total` | counter | | Attentes d'une connexion DB |
 | `serversupervisor_commands_dispatched_total` | counter | `module`, `outcome` | Commandes créées pour les agents (`queued` ou `error`) |
-| `serversupervisor_notifications_total` | counter | `channel`, `outcome` | Envois de notifications (`smtp`, `ntfy`, `notify` ; `success` ou `error`) |
+| `serversupervisor_notifications_total` | counter | `channel`, `outcome` | Envois `smtp`, `ntfy` et `notify` (`success` ou `error`). Les envois Slack, Teams, Discord et Web Push ne sont pas comptés |
 | `go_*`, `process_*` | | | Collecteurs runtime Go et processus |
 
 Le label `route` est le gabarit de la route (`/api/v1/hosts/:id`), jamais le chemin brut ; les

@@ -2,7 +2,7 @@
 
 ServerSupervisor peut répondre aux applications qui parlent le protocole
 [MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
-Elles lisent l'[inventaire des versions](Inventory) et la supervision (machines,
+Elles lisent l'[inventaire des versions](Inventory.md) et la supervision (machines,
 conteneurs, alertes, onduleurs, sondes, certificats), sans rien pouvoir modifier.
 Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
 moment.

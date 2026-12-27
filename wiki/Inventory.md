@@ -3,7 +3,7 @@
 Les agents relèvent les versions installées (système, paquets, Docker,
 conteneurs, quelques applications). ServerSupervisor les affiche dans
 **Parc → Inventaire**. Une application peut aussi les lire par le
-[serveur MCP](MCP).
+[serveur MCP](MCP.md).
 
 ## Agents
 
