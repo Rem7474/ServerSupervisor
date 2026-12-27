@@ -70,7 +70,7 @@ func TestEvaluateAlerts_CreatesAndResolvesIncident(t *testing.T) {
 	pusher := &stubPusher{}
 
 	// First evaluation: an incident should be opened at warn severity.
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 
 	inc, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
 	if err != nil {
@@ -84,7 +84,7 @@ func TestEvaluateAlerts_CreatesAndResolvesIncident(t *testing.T) {
 	insertCPUMetric(t, db, hostID, 10, time.Now().Add(2*time.Second))
 
 	// Second evaluation: the open incident should be resolved.
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID); err == nil {
 		t.Error("expected the incident to be resolved after CPU recovered, but one is still open")
@@ -125,7 +125,7 @@ func TestEvaluateAlerts_CooldownSuppressesRenotification(t *testing.T) {
 
 	// First fire: LastFired is nil, so cooldown never applies — both the
 	// incident-list refresh and the "new_alert" browser broadcast go out.
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 	if pusher.count != 2 {
 		t.Fatalf("first fire: pusher.count = %d, want 2 (list refresh + new_alert broadcast)", pusher.count)
 	}
@@ -133,11 +133,11 @@ func TestEvaluateAlerts_CooldownSuppressesRenotification(t *testing.T) {
 	// Recover (resolves the incident), then re-breach immediately — a
 	// flapping rule re-firing well inside the 300s cooldown window.
 	insertCPUMetric(t, db, hostID, 10, time.Now().Add(1*time.Second))
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 	insertCPUMetric(t, db, hostID, 95, time.Now().Add(2*time.Second))
 
 	countBeforeRefire := pusher.count
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID); err != nil {
 		t.Fatalf("expected a new incident to be recorded even during cooldown, got error: %v", err)
@@ -175,7 +175,7 @@ func TestEvaluateAlerts_LinksCommandTriggerToIncident(t *testing.T) {
 		t.Fatalf("create rule: %v", err)
 	}
 
-	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil, alerts.NewHoldTracker())
 
 	inc, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
 	if err != nil {
@@ -221,7 +221,7 @@ func TestEvaluateAlerts_NoIncidentBelowThreshold(t *testing.T) {
 		t.Fatalf("create rule: %v", err)
 	}
 
-	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil, alerts.NewHoldTracker())
 
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID); err == nil {
 		t.Error("did not expect an incident for a metric below the threshold")
@@ -262,7 +262,7 @@ func TestEvaluateAlerts_SuppressesNewIncidentDuringMaintenance(t *testing.T) {
 		t.Fatalf("create rule: %v", err)
 	}
 
-	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil, alerts.NewHoldTracker())
 
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID); err == nil {
 		t.Error("did not expect an incident for a host in an active maintenance window")
@@ -298,7 +298,7 @@ func TestEvaluateAlerts_SilentlyResolvesIncidentWhenMaintenanceStarts(t *testing
 	disp := dispatch.New(db)
 
 	// First tick: incident opens normally, no maintenance window yet.
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil, alerts.NewHoldTracker())
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID); err != nil {
 		t.Fatalf("expected an open incident before maintenance started, got error: %v", err)
 	}
@@ -314,7 +314,7 @@ func TestEvaluateAlerts_SilentlyResolvesIncidentWhenMaintenanceStarts(t *testing
 	// Metric still breaching — only the maintenance window changed.
 	insertCPUMetric(t, db, hostID, 95, now.Add(time.Second))
 	pusher := &stubPusher{}
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID); err == nil {
 		t.Error("expected the incident to be silently resolved once the host entered maintenance")
@@ -359,7 +359,7 @@ func TestEvaluateAlerts_EscalatesUnacknowledgedIncident(t *testing.T) {
 
 	// First tick: incident opens, no escalation yet (last_escalated_at nil,
 	// triggered_at is "now").
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil, alerts.NewHoldTracker())
 	inc, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
 	if err != nil {
 		t.Fatalf("expected an open incident, got error: %v", err)
@@ -376,7 +376,7 @@ func TestEvaluateAlerts_EscalatesUnacknowledgedIncident(t *testing.T) {
 	insertCPUMetric(t, db, hostID, 95, time.Now().Add(time.Second))
 
 	pusher := &stubPusher{}
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 
 	escalated, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
 	if err != nil {
@@ -421,7 +421,7 @@ func TestEvaluateAlerts_AcknowledgedIncidentDoesNotEscalate(t *testing.T) {
 	cfg := &config.Config{}
 	disp := dispatch.New(db)
 
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil, alerts.NewHoldTracker())
 	inc, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
 	if err != nil {
 		t.Fatalf("expected an open incident, got error: %v", err)
@@ -435,7 +435,7 @@ func TestEvaluateAlerts_AcknowledgedIncidentDoesNotEscalate(t *testing.T) {
 	}
 	insertCPUMetric(t, db, hostID, 95, time.Now().Add(time.Second))
 
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil, alerts.NewHoldTracker())
 
 	after, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
 	if err != nil {
@@ -474,7 +474,7 @@ func TestEvaluateAlerts_CorrelatesDockerIncidentWithHostDown(t *testing.T) {
 	disp := dispatch.New(db)
 
 	// First tick: only the host-down rule exists — creates the root incident.
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, &stubPusher{}, nil, alerts.NewHoldTracker())
 	hostDownInc, err := db.GetOpenAlertIncident(ctx, statusRule.ID, hostID)
 	if err != nil {
 		t.Fatalf("expected an open status_offline incident, got error: %v", err)
@@ -501,7 +501,7 @@ func TestEvaluateAlerts_CorrelatesDockerIncidentWithHostDown(t *testing.T) {
 
 	// Second tick: the docker rule fires while the host is still down.
 	pusher := &stubPusher{}
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 
 	dockerInc, err := db.GetOpenAlertIncident(ctx, dockerRule.ID, "docker:container:c-correlate-1")
 	if err != nil {
@@ -567,7 +567,7 @@ func TestEvaluateAlerts_NoCorrelationWhenHostIsUp(t *testing.T) {
 	}
 
 	pusher := &stubPusher{}
-	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), pusher, nil, alerts.NewHoldTracker())
 
 	dockerInc, err := db.GetOpenAlertIncident(ctx, dockerRule.ID, "docker:container:c-correlate-2")
 	if err != nil {
@@ -660,5 +660,92 @@ func TestBuildDockerTestTargets_LegacySingleContainerScope(t *testing.T) {
 	targets := alerts.BuildDockerTestTargets(ctx, db, rule)
 	if len(targets) != 1 || targets[0].ID != "docker:container:c-web" {
 		t.Fatalf("targets = %+v, want exactly one for docker:container:c-web", targets)
+	}
+}
+
+// TestEvaluateAlerts_DurationDelaysTheIncident checks that a breach shorter
+// than the rule's duration opens nothing, and that a host that stopped
+// reporting does not keep counting on its last reading.
+func TestEvaluateAlerts_DurationDelaysTheIncident(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+
+	hostID := "alert-host-duration"
+	if err := db.RegisterHost(ctx, &models.Host{ID: hostID, Name: hostID, Hostname: hostID, Status: "online", LastSeen: time.Now()}); err != nil {
+		t.Fatalf("register host: %v", err)
+	}
+	insertCPUMetric(t, db, hostID, 95, time.Now())
+
+	// 6 s is the shortest duration above the tolerance of the evaluation.
+	warn := 50.0
+	rule := &models.AlertRule{
+		SourceType: "agent", HostID: &hostID, Metric: "cpu", Operator: ">", ThresholdWarn: &warn,
+		DurationSeconds: 6, Enabled: true, Actions: models.AlertActions{Channels: []string{"browser"}},
+	}
+	if err := db.CreateAlertRule(ctx, rule); err != nil {
+		t.Fatalf("create rule: %v", err)
+	}
+
+	holds := alerts.NewHoldTracker()
+	evaluate := func() bool {
+		alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil, holds)
+		_, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
+		return err == nil
+	}
+	if evaluate() {
+		t.Fatal("incident opened on the first breach")
+	}
+	time.Sleep(1200 * time.Millisecond)
+	if err := db.UpdateHostStatus(ctx, hostID, "offline"); err != nil {
+		t.Fatal(err)
+	}
+	if evaluate() {
+		t.Fatal("incident opened on the last reading of an offline host")
+	}
+	if err := db.UpdateHostStatus(ctx, hostID, "online"); err != nil {
+		t.Fatal(err)
+	}
+	if evaluate() {
+		t.Fatal("the count survived the silence of the host")
+	}
+	time.Sleep(1200 * time.Millisecond)
+	if !evaluate() {
+		t.Fatal("no incident once the condition has lasted")
+	}
+}
+
+// TestEvaluateAlerts_OfflineWithDurationResolves: the duration delays the
+// opening of an outage, never its end.
+func TestEvaluateAlerts_OfflineWithDurationResolves(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+
+	hostID := "alert-host-outage"
+	if err := db.RegisterHost(ctx, &models.Host{ID: hostID, Name: hostID, Hostname: hostID, Status: "offline", LastSeen: time.Now().Add(-10 * time.Minute)}); err != nil {
+		t.Fatalf("register host: %v", err)
+	}
+	half := 0.5
+	rule := &models.AlertRule{
+		SourceType: "agent", HostID: &hostID, Metric: "status_offline", Operator: ">", ThresholdCrit: &half,
+		DurationSeconds: 300, Enabled: true, Actions: models.AlertActions{Channels: []string{"browser"}},
+	}
+	if err := db.CreateAlertRule(ctx, rule); err != nil {
+		t.Fatalf("create rule: %v", err)
+	}
+
+	holds := alerts.NewHoldTracker()
+	evaluate := func() bool {
+		alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil, holds)
+		_, err := db.GetOpenAlertIncident(ctx, rule.ID, hostID)
+		return err == nil
+	}
+	if !evaluate() {
+		t.Fatal("no incident after ten minutes of outage")
+	}
+	if err := db.UpdateHostStatus(ctx, hostID, "online"); err != nil {
+		t.Fatal(err)
+	}
+	if evaluate() {
+		t.Fatal("incident still open although the host is back")
 	}
 }

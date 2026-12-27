@@ -236,7 +236,7 @@
   "conditionsClearPlaceholder": "ex. {example} — vide = auto",
   "conditionsIncoherenceMessage": "Incohérent : le seuil de résolution doit être {side} (sinon l'alerte ne se résout jamais).",
   "conditionsGenericDurationHint": "Le seuil doit être dépassé pendant cette durée avant de déclencher l'alerte.",
-  "conditionsGenericDurationLowWarning": "Si l'agent reporte toutes les 60s, une durée inférieure peut empêcher le déclenchement.",
+  "conditionsGenericDurationLowWarning": "Les règles sont vérifiées chaque minute : l'alerte partira au plus tôt à la vérification suivante.",
   "conditionsNoDataResultsBold": "Aucune donnée disponible",
   "conditionsNoDataResultsSuffix": "pour un ou plusieurs hôtes.",
   "conditionsTestResultTitle": "Résultat du test",

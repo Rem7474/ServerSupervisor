@@ -19,9 +19,10 @@ func NewAlertEvalJob(db *database.DB, cfg *config.Config, dispatcher *dispatch.D
 	return Job{
 		Name: "alert-eval",
 		Run: func(ctx context.Context) {
+			holds := alerts.NewHoldTracker()
 			// Evaluate immediately on startup so stale open incidents are
 			// resolved without waiting for the first 60-second tick.
-			alerts.EvaluateAlerts(ctx, db, cfg, dispatcher, pusher, pushSvc)
+			alerts.EvaluateAlerts(ctx, db, cfg, dispatcher, pusher, pushSvc, holds)
 
 			ticker := time.NewTicker(60 * time.Second)
 			defer ticker.Stop()
@@ -30,9 +31,9 @@ func NewAlertEvalJob(db *database.DB, cfg *config.Config, dispatcher *dispatch.D
 			for {
 				select {
 				case <-ticker.C:
-					alerts.EvaluateAlerts(ctx, db, cfg, dispatcher, pusher, pushSvc)
+					alerts.EvaluateAlerts(ctx, db, cfg, dispatcher, pusher, pushSvc, holds)
 				case <-upsChanged:
-					alerts.EvaluateAlerts(ctx, db, cfg, dispatcher, pusher, pushSvc)
+					alerts.EvaluateAlerts(ctx, db, cfg, dispatcher, pusher, pushSvc, holds)
 				case <-ctx.Done():
 					return
 				}

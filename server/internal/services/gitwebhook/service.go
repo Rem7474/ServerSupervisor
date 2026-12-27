@@ -219,7 +219,7 @@ func (s *Service) Receive(ctx context.Context, id string, body []byte, headers h
 	}
 	parsed.EventType = normalizeEvent(eventHeader)
 
-	if wh.EventFilter != "" && wh.EventFilter != "push" && parsed.EventType != wh.EventFilter {
+	if wh.EventFilter != "" && parsed.EventType != wh.EventFilter {
 		return &ReceiveResult{Status: "skipped", Reason: "event_filter"}, nil
 	}
 	if !matchFilter(wh.RepoFilter, parsed.RepoName) {
@@ -492,8 +492,10 @@ func refToBranch(ref string) string {
 	return ref
 }
 
+// normalizeEvent maps a platform's event name to push, tag or release. GitLab
+// names its events "Push Hook", "Tag Push Hook", "Release Hook".
 func normalizeEvent(eventHeader string) string {
-	lower := strings.ToLower(eventHeader)
+	lower := strings.TrimSuffix(strings.ToLower(eventHeader), " hook")
 	switch {
 	case lower == "push":
 		return "push"

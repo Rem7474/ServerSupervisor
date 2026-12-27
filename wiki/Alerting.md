@@ -23,7 +23,7 @@ passe quand ils sont franchis.
 | `metric` + `operator` | Ce qu'on mesure (`cpu`, `memory`, `status_offline`, …) et la comparaison (`>`, `>=`, `<`, `<=`) |
 | `threshold_warn` / `threshold_crit` | Les deux niveaux de sévérité. Les deux sont optionnels, mais au moins un doit être renseigné |
 | `threshold_clear_warn` / `threshold_clear_crit` | Seuils de **sortie** (hystérésis) — voir [§2](#2-hystérésis--pourquoi-deux-jeux-de-seuils) |
-| `duration_seconds` | Son effet dépend de la métrique, et ce n'est une durée de persistance que pour les onduleurs — voir [ci-dessous](#ce-que-fait-duration_seconds) |
+| `duration_seconds` | Durée pendant laquelle la condition doit tenir avant de déclencher — voir [ci-dessous](#ce-que-fait-duration_seconds) |
 | `baseline_window_seconds` | Uniquement pour `bandwidth_vs_rolling_avg` : fenêtre de moyenne glissante (1h / 6h / 24h) |
 | `actions` | Canaux de notification, cooldown, escalade, commande à déclencher — voir [§4](#4-notifications) |
 | `enabled` | Une règle désactivée n'est pas évaluée du tout |
@@ -40,17 +40,31 @@ premier tick).
 
 ### Ce que fait `duration_seconds`
 
+La condition doit rester vraie, sans interruption, pendant cette durée avant
+que l'incident ne s'ouvre. `0` = dès la première évaluation qui la constate.
+
+- Les règles sont évaluées chaque minute : l'incident s'ouvre à la première
+  évaluation qui suit la fin de la durée. Un dépassement qui commence et finit
+  entre deux évaluations n'est pas vu.
+- Le compte repart de zéro si la valeur repasse sous le seuil, si elle n'est
+  pas connue, si l'hôte est en maintenance ou si les seuils de la règle sont
+  modifiés. Pour le CPU, la mémoire, le disque, la charge et la température
+  CPU, il repart aussi de zéro quand l'hôte est hors ligne : sa dernière mesure
+  ne prouve pas que la condition dure.
+- Un redémarrage du serveur remet aussi le compte à zéro. Les incidents déjà
+  ouverts le restent.
+- La durée retarde l'ouverture, jamais la résolution, ni le passage de `warn` à
+  `crit` d'un incident déjà ouvert.
+- **Tester la règle** compare la valeur du moment aux seuils, sans attendre la
+  durée.
+
+Trois cas particuliers :
+
 | Métrique | Effet |
 |---|---|
-| `cpu`, `memory`, `disk`, `load`, `cpu_temperature` | **Âge maximal de la mesure.** Une mesure plus ancienne est ignorée. Le premier dépassement constaté déclenche l'alerte. `0` = pas de limite d'âge |
-| `status_offline` | Temps minimal écoulé depuis le dernier contact de l'agent |
-| `proxmox_auth_failures_recent` | Fenêtre dans laquelle les échecs sont comptés (`0` = 10 minutes) |
-| Métriques `ups` | Durée pendant laquelle la condition doit rester vraie |
-| Toutes les autres (Docker, Compose, sondes, logs, exposition, autres métriques Proxmox…) | Aucun |
-
-Pour les métriques de la première ligne, gardez une durée nettement supérieure
-à l'intervalle de rapport de l'agent : plus courte, elle écarte des mesures
-valides et la règle peut ne jamais se déclencher.
+| `status_offline` | La durée est comptée depuis le dernier contact de l'agent, redémarrage du serveur compris |
+| Métriques `ups` | La durée est comptée depuis le changement d'état de l'onduleur |
+| `proxmox_auth_failures_recent` | Fenêtre dans laquelle les échecs sont comptés (`0` = 10 minutes), sans attente |
 
 ## 2. Hystérésis : pourquoi deux jeux de seuils
 
@@ -84,7 +98,7 @@ sévérité est `crit` si l'hôte est hors ligne, `none` sinon.
 ## 3. Cycle de vie d'un incident
 
 ```
-        seuil franchi à une évaluation
+        seuil franchi (pendant duration_seconds)
                         │
                         ▼
                   ┌───────────┐   ack (admin)    ┌──────────────────────┐
@@ -308,8 +322,7 @@ définition des groupes n'est lisible que par les admins.
 
 | Symptôme | Cause probable |
 |---|---|
-| Une règle ne déclenche jamais | `enabled` à faux, ou `duration_seconds` plus court que l'intervalle de rapport de l'agent : les mesures sont alors jugées trop anciennes et ignorées (voir [§1](#ce-que-fait-duration_seconds)) |
-| Une alerte part sur un pic très bref malgré une durée renseignée | Hors onduleurs, `duration_seconds` n'exige pas que la condition tienne (voir [§1](#ce-que-fait-duration_seconds)) |
+| Une règle ne déclenche jamais | `enabled` à faux, ou condition qui ne tient pas sans interruption pendant `duration_seconds` (voir [§1](#ce-que-fait-duration_seconds)) |
 | Aucune notification quand un incident passe de `warn` à `crit` | L'incident change de sévérité sans nouvelle notification ; seule l'escalade le relance (voir [§2](#2-hystérésis--pourquoi-deux-jeux-de-seuils)) |
 | L'incident s'ouvre et se referme en boucle | Pas de seuil de sortie — renseignez `threshold_clear_warn`/`threshold_clear_crit` nettement en dessous du seuil de déclenchement (voir [§2](#2-hystérésis--pourquoi-deux-jeux-de-seuils)) |
 | Incident visible dans l'UI mais aucune notification reçue | Canal non configuré (destination SMTP/ntfy manquante — c'est journalisé côté serveur), cooldown encore actif, incident corrélé à un hôte down, ou fenêtre de maintenance en cours |

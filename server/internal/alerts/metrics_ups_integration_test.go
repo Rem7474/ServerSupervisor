@@ -69,7 +69,7 @@ func (f *upsAlertFixture) rule(metric, upsID string, duration int) *models.Alert
 }
 
 func (f *upsAlertFixture) evaluate() {
-	alerts.EvaluateAlerts(context.Background(), f.db, &config.Config{}, dispatch.New(f.db), &stubPusher{}, nil)
+	alerts.EvaluateAlerts(context.Background(), f.db, &config.Config{}, dispatch.New(f.db), &stubPusher{}, nil, alerts.NewHoldTracker())
 }
 
 func (f *upsAlertFixture) expect(what string, r *models.AlertRule, upsID string, open bool) {
