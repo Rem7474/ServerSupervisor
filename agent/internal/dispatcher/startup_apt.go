@@ -52,7 +52,7 @@ func (d *Dispatcher) startAptUpdate(ctx context.Context, s *sender.Sender) <-cha
 		return nil
 	}
 	// Like a command, the update is not cut short by a shutdown.
-	cmdCtx, cancel := context.WithTimeout(context.Background(), maxCmdDuration)
+	cmdCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxCmdDuration)
 	defer cancel()
 	return d.runApt(cmdCtx, s, "update", nil, func(status, output string, _ *collector.AptStatus) {
 		kept := boundedbuf.New(startAptOutput)
