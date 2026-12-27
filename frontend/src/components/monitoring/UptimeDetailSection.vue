@@ -8,21 +8,15 @@
       :last-updated-at="lastUpdatedAt"
     />
 
-    <div
+    <MonitoringSectionSkeleton
       v-if="loading && !probe"
-      class="row row-cards"
-    >
-      <div class="col-12 col-md-3">
-        <LoadingSkeleton
-          variant="kpi"
-          :lines="4"
-        />
-      </div>
-    </div>
+      kind="probe"
+      :compact="compact"
+    />
 
     <template v-else-if="probe">
       <div class="row row-cards mb-3">
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -37,7 +31,7 @@
             </div>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -58,7 +52,7 @@
             </div>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -73,7 +67,7 @@
             </div>
           </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div :class="kpiColumn">
           <div class="card card-sm h-100">
             <div class="card-body">
               <div class="subheader">
@@ -277,6 +271,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApexOptions } from 'apexcharts'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
 import { formatDateTime } from '../../utils/formatters'
@@ -295,7 +290,10 @@ const props = defineProps<{
   probeId: string
   hideRefreshBar?: boolean
   autoRefresh?: boolean
+  /** Shares the width with the other section. */
+  compact?: boolean
 }>()
+const kpiColumn = computed(() => (props.compact ? 'col-6' : 'col-6 col-md-3'))
 const emit = defineEmits<{
   (e: 'loaded', probe: UptimeProbe | null): void
   (e: 'update:autoRefresh', value: boolean): void
