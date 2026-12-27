@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -261,7 +262,13 @@ func (s *Service) ReportCommandResult(ctx context.Context, hostID string, result
 		// the reading matters most.
 		s.applyAptRepositories(ctx, cmd.HostID, result.AptRepositories)
 		if result.Status == "completed" {
-			_ = s.repo.TouchAptLastAction(ctx, cmd.HostID, cmd.Action)
+			action := cmd.Action
+			// A correction ends with a full apt-get update: it counts as one,
+			// under the same condition as the command, no repository in error.
+			if action == models.AptRepositoryAction && listsUpdated(result.AptRepositories) {
+				action = "update"
+			}
+			_ = s.repo.TouchAptLastAction(ctx, cmd.HostID, action)
 			if result.AptStatus != nil {
 				result.AptStatus.HostID = cmd.HostID
 				// Partial, not UpsertAptStatus: this is the fast, CVE-free package
@@ -762,4 +769,10 @@ func stringPtrIfNotEmpty(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+// listsUpdated reports that apt gave no error on any repository; a missing
+// reading says nothing.
+func listsUpdated(r *models.AptRepositoryReport) bool {
+	return r != nil && !slices.ContainsFunc(r.Problems, func(p models.AptRepositoryProblem) bool { return p.Message != "" })
 }

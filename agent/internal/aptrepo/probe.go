@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -28,6 +29,9 @@ type release struct {
 	absent bool // confirmed: the server said 404 to both release files
 	comps  []string
 	arches []string
+	// binaries are the "<component>/binary-<architecture>" directories whose
+	// indexes the file lists: apt reads those, announced as components or not.
+	binaries map[string]bool
 }
 
 // fetcher downloads one address into dest the way apt does (proxy,
@@ -100,13 +104,17 @@ func probeRelease(ctx context.Context, fetch fetcher, dir string) (release, erro
 }
 
 func parseRelease(data string) release {
-	r := release{exists: true}
+	r := release{exists: true, binaries: map[string]bool{}}
 	for line := range strings.Lines(data) {
 		if v, ok := strings.CutPrefix(line, "Components:"); ok {
 			r.comps = strings.Fields(v)
 		}
 		if v, ok := strings.CutPrefix(line, "Architectures:"); ok {
 			r.arches = strings.Fields(v)
+		}
+		// An index: " <hash> <size> main/binary-amd64/Packages".
+		if f := strings.Fields(line); line[0] == ' ' && len(f) == 3 && strings.Contains(f[2], "/binary-") {
+			r.binaries[path.Dir(f[2])] = true
 		}
 	}
 	return r
@@ -116,7 +124,11 @@ func parseRelease(data string) release {
 func (r release) serves(comps, arches []string) bool {
 	for _, c := range comps {
 		// Some list "updates/main" for what the source file calls "main".
-		if !slices.ContainsFunc(r.comps, func(have string) bool { return have == c || strings.HasSuffix(have, "/"+c) }) {
+		if slices.ContainsFunc(r.comps, func(have string) bool { return have == c || strings.HasSuffix(have, "/"+c) }) {
+			continue
+		}
+		// MariaDB serves "main/debug" and announces "main" only.
+		if len(arches) == 0 || slices.ContainsFunc(arches, func(a string) bool { return !r.binaries[c+"/binary-"+a] }) {
 			return false
 		}
 	}

@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -563,5 +564,34 @@ func TestReportCommandResult_SolvedProblemsAreCleared(t *testing.T) {
 	}
 	if repo.upsertedRepositories == nil || len(repo.upsertedRepositories) != 0 {
 		t.Errorf("stored = %#v, want an empty list", repo.upsertedRepositories)
+	}
+}
+
+func TestReportCommandResult_ACorrectionCountsAsAnUpdateWhenEveryRepositoryAnswered(t *testing.T) {
+	report := func(message string) *models.AptRepositoryReport {
+		return &models.AptRepositoryReport{Problems: []models.AptRepositoryProblem{
+			{ID: "0123456789abcdef", Kind: models.AptKindWrongSuite, Repository: "https://a.invalid", Message: message}}}
+	}
+	for name, c := range map[string]struct {
+		status  string
+		report  *models.AptRepositoryReport
+		updated bool
+	}{
+		"another repository on the wrong release": {"completed", report(""), true},
+		"another repository in error":             {"completed", report("404 Not Found"), false},
+		"no reading":                              {"completed", nil, false},
+		"failed correction":                       {"failed", report(""), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &fakeRepo{cmd: &models.RemoteCommand{HostID: "h1", Module: "apt", Action: models.AptRepositoryAction}}
+			err := newSvc(repo, &recordingStreamHub{}).ReportCommandResult(context.Background(), "h1",
+				models.CommandResult{CommandID: "c1", Status: c.status, AptRepositories: c.report})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := slices.Contains(repo.touchedAptActions, "update"); got != c.updated {
+				t.Errorf("recorded %v, want update = %v", repo.touchedAptActions, c.updated)
+			}
+		})
 	}
 }

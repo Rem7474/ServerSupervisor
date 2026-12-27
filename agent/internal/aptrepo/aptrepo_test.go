@@ -427,6 +427,26 @@ func TestWhichFixIsOffered(t *testing.T) {
 	}
 }
 
+// MariaDB serves main/debug without announcing it as a component.
+func TestAComponentIsServedWhenItsIndexesAreListed(t *testing.T) {
+	const announced = "Architectures: amd64 arm64\nComponents: main\nSHA256:\n aa 10 main/binary-amd64/Packages\n aa 10 main/binary-arm64/Packages\n"
+	const both = " aa 10 main/debug/binary-amd64/Packages\n aa 10 main/debug/binary-arm64/Packages.gz\n"
+	for name, c := range map[string]struct{ release, fix string }{
+		"for the architecture":     {announced + both, FixReplaceSuite},
+		"for another architecture": {announced + " aa 10 main/debug/binary-arm64/Packages\n", ""},
+		"not at all":               {announced, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t, "jammy")
+			m.list("m.list", "deb "+docker+" bionic main\ndeb "+docker+" bionic main/debug\n")
+			m.published[dockerDir] = c.release
+			if p := one(t, refresh(t, m.tracker())); p.Fix != c.fix {
+				t.Errorf("%+v", p)
+			}
+		})
+	}
+}
+
 func TestARepositoryIsAskedOncePerProblem(t *testing.T) {
 	m := newMachine(t, "jammy")
 	m.list("docker.list", "deb "+docker+" bionic stable\n")
