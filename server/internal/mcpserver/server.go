@@ -50,6 +50,7 @@ type Sources struct {
 	UPS        UPS
 	Probes     Probes
 	Certs      Certificates
+	Proxmox    Proxmox
 }
 
 type callerKey struct{}

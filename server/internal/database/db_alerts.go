@@ -533,6 +533,9 @@ type AlertIncidentView struct {
 	// for a target that is not tied to one (UPS, probe, Proxmox).
 	OwnerID, OwnerName string
 	Container          string
+	// TargetName names a target that is not a host: a Proxmox object or a UPS.
+	// Empty when it no longer exists.
+	TargetName string
 }
 
 // SearchAlertIncidents returns incidents, newest first. With HostIDs, those
@@ -549,7 +552,15 @@ func (db *DB) SearchAlertIncidents(ctx context.Context, f AlertIncidentFilter) (
 		)
 		SELECT i.id, i.rule_id, COALESCE(i.host_id, ''), i.severity, i.triggered_at, i.resolved_at, COALESCE(i.value, 0),
 		       i.acknowledged_at, i.correlated_with, COALESCE(NULLIF(ar.name, ''), ar.metric, ''), COALESCE(ar.metric, ''),
-		       COALESCE(h.id, ''), COALESCE(h.name, ''), i.container
+		       COALESCE(h.id, ''), COALESCE(h.name, ''), i.container,
+		       COALESCE(CASE
+		         WHEN i.host_id LIKE 'proxmox:node:%' THEN (SELECT node_name FROM proxmox_nodes WHERE id::text = split_part(i.host_id, ':', 3))
+		         WHEN i.host_id LIKE 'proxmox:guest:%' THEN (SELECT name || ' (' || vmid || ')' FROM proxmox_guests WHERE id::text = split_part(i.host_id, ':', 3))
+		         WHEN i.host_id LIKE 'proxmox:storage:%' THEN (SELECT storage_name || ' on ' || node_name FROM proxmox_storages WHERE id::text = split_part(i.host_id, ':', 3))
+		         WHEN i.host_id LIKE 'proxmox:disk:%' THEN (SELECT dev_path || ' on ' || node_name FROM proxmox_disks WHERE id::text = split_part(i.host_id, ':', 3))
+		         WHEN i.host_id LIKE 'proxmox:connection:%' THEN (SELECT name FROM proxmox_connections WHERE id::text = split_part(i.host_id, ':', 3))
+		         WHEN i.host_id LIKE 'ups:%' THEN (SELECT name FROM ups_devices WHERE id::text = split_part(i.host_id, ':', 2))
+		       END, '')
 		FROM incidents i
 		LEFT JOIN hosts h ON h.id = i.owner_id
 		LEFT JOIN alert_rules ar ON ar.id = i.rule_id
@@ -568,7 +579,7 @@ func (db *DB) SearchAlertIncidents(ctx context.Context, f AlertIncidentFilter) (
 	for rows.Next() {
 		var v AlertIncidentView
 		if err := rows.Scan(&v.ID, &v.RuleID, &v.HostID, &v.Severity, &v.TriggeredAt, &v.ResolvedAt, &v.Value,
-			&v.AcknowledgedAt, &v.CorrelatedWith, &v.RuleName, &v.Metric, &v.OwnerID, &v.OwnerName, &v.Container); err != nil {
+			&v.AcknowledgedAt, &v.CorrelatedWith, &v.RuleName, &v.Metric, &v.OwnerID, &v.OwnerName, &v.Container, &v.TargetName); err != nil {
 			return nil, err
 		}
 		out = append(out, v)

@@ -55,7 +55,8 @@
     "containers": "Conteneurs",
     "alerts": "Alertes",
     "ups": "Onduleurs",
-    "monitoring": "Sondes et certificats"
+    "monitoring": "Sondes et certificats",
+    "proxmox": "Proxmox"
   },
   "scopeHints": {
     "inventory": "Versions installées : systèmes, paquets, conteneurs et applications.",
@@ -63,6 +64,7 @@
     "containers": "État, image et ports, sans les variables d'environnement.",
     "alerts": "Alertes ouvertes et passées.",
     "ups": "Tous les onduleurs : état, charge et historique des coupures.",
-    "monitoring": "Toutes les sondes de disponibilité et les dates des certificats."
+    "monitoring": "Toutes les sondes de disponibilité et les dates des certificats.",
+    "proxmox": "Nœuds, stockages, machines virtuelles et leurs sauvegardes."
   }
 }

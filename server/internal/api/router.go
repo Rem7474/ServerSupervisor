@@ -257,7 +257,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerInventoryRoutes(v1, inventoryH)
 	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter, oauthRegisterRateLimiter)
 	registerMCPRoute(r, cfg, mcpserver.Sources{
-		Inventory: inventoryH.Service(), Hosts: db, Containers: db, Alerts: db, UPS: upsService, Probes: uptimeService, Certs: sslService,
+		Inventory: inventoryH.Service(), Hosts: db, Containers: db, Alerts: db, UPS: upsService, Probes: uptimeService, Certs: sslService, Proxmox: db,
 	}, oauthSvc, mcpRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH)

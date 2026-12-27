@@ -55,7 +55,8 @@
     "containers": "Containers",
     "alerts": "Alerts",
     "ups": "UPS",
-    "monitoring": "Checks and certificates"
+    "monitoring": "Checks and certificates",
+    "proxmox": "Proxmox"
   },
   "scopeHints": {
     "inventory": "Installed versions: systems, packages, containers and applications.",
@@ -63,6 +64,7 @@
     "containers": "State, image and ports, without the environment variables.",
     "alerts": "Open and past alerts.",
     "ups": "Every UPS: state, charge and history of power cuts.",
-    "monitoring": "Every availability check and the certificate dates."
+    "monitoring": "Every availability check and the certificate dates.",
+    "proxmox": "Nodes, storages, virtual machines and their backups."
   }
 }

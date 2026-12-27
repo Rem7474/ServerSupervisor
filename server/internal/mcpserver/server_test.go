@@ -108,7 +108,7 @@ func send(h http.Handler, method, token, body string, headers ...string) *httpte
 const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 
 func TestRefusals(t *testing.T) {
-	const metadata = `resource_metadata="https://ss.example.org/.well-known/oauth-protected-resource/mcp", scope="inventory:read hosts:read containers:read alerts:read ups:read monitoring:read"`
+	const metadata = `resource_metadata="https://ss.example.org/.well-known/oauth-protected-resource/mcp", scope="inventory:read hosts:read containers:read alerts:read ups:read monitoring:read proxmox:read"`
 	a := &fakeAuth{}
 	h := handler(&fakeInventory{}, a)
 	for _, tc := range []struct {

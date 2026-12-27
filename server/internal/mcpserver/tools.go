@@ -91,6 +91,8 @@ func (t *tools) register(s *mcp.Server, scopes []string) {
 			t.registerUPS(s)
 		case oauth.ScopeMonitoring:
 			t.registerMonitoring(s)
+		case oauth.ScopeProxmox:
+			t.registerProxmox(s)
 		}
 	}
 }
