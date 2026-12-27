@@ -11,12 +11,15 @@ import (
 )
 
 // DiagnosticSeverity distinguishes a collector that will produce zero data
-// (Error) from one that is only partially degraded (Warning).
+// (Error) from one that is only partially degraded (Warning), and from one that
+// lacks a prerequisite of the machine nobody necessarily asked for (Info), which
+// is not counted as a problem.
 type DiagnosticSeverity string
 
 const (
 	DiagnosticError   DiagnosticSeverity = "error"
 	DiagnosticWarning DiagnosticSeverity = "warning"
+	DiagnosticInfo    DiagnosticSeverity = "info"
 )
 
 // DiagnosticIssue is one config-vs-reality mismatch found by CheckConfig —
@@ -42,6 +45,10 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 	// report without omitempty specifically so a fixed issue clears the
 	// server-side cache instead of leaving a stale warning behind.
 	issues := []DiagnosticIssue{}
+
+	for _, w := range cfg.Warnings {
+		issues = append(issues, DiagnosticIssue{Collector: "config", Severity: DiagnosticWarning, Message: w})
+	}
 
 	if cfg.CollectAPT {
 		if _, err := exec.LookPath("apt-get"); err != nil {
@@ -77,10 +84,17 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 
 	if cfg.CollectExposure {
 		if msg := sshdLastError(); msg != "" {
-			issues = append(issues, DiagnosticIssue{
-				Collector: "exposure", Severity: DiagnosticWarning,
-				Message: "sshd est installé mais « sshd -T » échoue — la politique SSH n'est pas remontée : " + msg,
-			})
+			if sshdStopped() {
+				issues = append(issues, DiagnosticIssue{
+					Collector: "exposure", Severity: DiagnosticInfo,
+					Message: "le service SSH est arrêté : sa politique n'est pas remontée",
+				})
+			} else {
+				issues = append(issues, DiagnosticIssue{
+					Collector: "exposure", Severity: DiagnosticWarning,
+					Message: "sshd est installé mais « sshd -T » échoue — la politique SSH n'est pas remontée : " + msg,
+				})
+			}
 		}
 	}
 
@@ -121,7 +135,7 @@ func CheckConfig(cfg *config.Config) []DiagnosticIssue {
 	if cfg.CollectNetworkFlows {
 		if ok, reason := checkConntrackAcct(); !ok {
 			issues = append(issues, DiagnosticIssue{
-				Collector: "network_flows", Severity: DiagnosticWarning,
+				Collector: "network_flows", Severity: DiagnosticInfo,
 				Message: "collect_network_flows est activé mais aucun compteur d'octets par connexion n'est disponible : " + reason,
 			})
 		}

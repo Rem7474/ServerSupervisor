@@ -6,7 +6,8 @@ import type { Host as GeneratedHost, DiagnosticIssue as GeneratedDiagnosticIssue
 export type HostStatus = 'online' | 'offline' | 'warning' | 'unknown'
 
 /** Severity of a DiagnosticIssue (server stores it as a plain string). */
-export type DiagnosticSeverity = 'error' | 'warning'
+/** 'info' is a prerequisite the machine lacks: shown, never counted as a problem. */
+export type DiagnosticSeverity = 'error' | 'warning' | 'info'
 
 /** DiagnosticIssue with severity narrowed to the known set of values. */
 export type DiagnosticIssue = Omit<GeneratedDiagnosticIssue, 'severity'> & { severity: DiagnosticSeverity }

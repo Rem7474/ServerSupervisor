@@ -31,6 +31,7 @@
 - [SSO-OIDC](SSO-OIDC.md)
 
 **Hôtes**
+- [Agent](Agent.md)
 - [Host-Discovery](Host-Discovery.md)
 - [Exposure](Exposure.md)
 

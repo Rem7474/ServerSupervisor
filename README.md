@@ -290,14 +290,9 @@ Après avoir enregistré un hôte dans le dashboard, copiez la commande affiché
 curl -sSL https://raw.githubusercontent.com/Rem7474/ServerSupervisor/main/agent/install.sh | sudo bash -s -- --server-url http://your-server:8080 --api-key your-api-key
 ```
 
-Le script détecte l'architecture (`amd64` / `arm64` / `arm`), télécharge le binaire depuis les releases GitHub, génère `/etc/serversupervisor/agent.yaml` (permissions 0600) et active le service systemd immédiatement.
+Le script vérifie la somme sha256 du binaire, écrit `/etc/serversupervisor/agent.yaml` (permissions 0600) et active le service systemd. Relancé sans argument, il met l'agent à jour en conservant sa configuration.
 
-Options supplémentaires :
-```
---interval <sec>   Intervalle de rapport (défaut: 30)
---no-docker        Désactiver le monitoring Docker
---no-apt           Désactiver le monitoring APT
-```
+Options, installation sans le script, mise à jour et toutes les clés de configuration : **[wiki Agent](https://github.com/Rem7474/ServerSupervisor/wiki/Agent)**.
 
 #### Prérequis agent (packages système)
 
@@ -344,16 +339,21 @@ Notes:
 #### Via les releases GitHub (manuel)
 
 ```bash
-# Remplacer ARCH par : amd64, arm64, arm
-curl -fsSL https://github.com/Rem7474/ServerSupervisor/releases/latest/download/serversupervisor-agent-linux-ARCH \
-  -o /usr/local/bin/serversupervisor-agent
-chmod +x /usr/local/bin/serversupervisor-agent
+# Remplacer ARCH par : amd64, arm64, armv7 ou armv6
+BASE=https://github.com/Rem7474/ServerSupervisor/releases/latest/download
+curl -fsSLO "$BASE/agent-linux-ARCH.gz"
+curl -fsSLO "$BASE/agent-linux-ARCH.gz.sha256"
+sha256sum -c agent-linux-ARCH.gz.sha256
+gunzip agent-linux-ARCH.gz
+sudo install -m 755 agent-linux-ARCH /usr/local/bin/serversupervisor-agent
 
-sudo /usr/local/bin/serversupervisor-agent --init \
+sudo serversupervisor-agent --init \
   --config /etc/serversupervisor/agent.yaml \
   --server-url http://your-server:8080 \
   --api-key your-key
 ```
+
+Le service systemd se crée ensuite comme ci-dessous.
 
 #### Manuellement
 
@@ -638,51 +638,17 @@ docker compose up -d server
 
 ### Configuration agent (`agent.yaml`)
 
-Cette configuration est identique quel que soit le mode d'installation de l'agent (release GitHub, build manuel, ou script d'installation).
+La configuration est la même quel que soit le mode d'installation. `serversupervisor-agent --init` écrit un fichier commenté avec toutes les options ([`agent/agent.yaml.example`](agent/agent.yaml.example) en est la copie), et chaque option a une variable d'environnement `SUPERVISOR_<NOM>`.
 
-Initialiser une config (écriture fichier) :
-```bash
-serversupervisor-agent --init \
-  --config /etc/serversupervisor/agent.yaml \
-  --server-url http://your-server:8080 \
-  --api-key your-key
+La liste complète, avec les valeurs par défaut et les prérequis, est dans le **[wiki Agent](https://github.com/Rem7474/ServerSupervisor/wiki/Agent)**. L'essentiel :
+
+```yaml
+server_url: "https://serversupervisor.exemple.fr"
+api_key: "cle-de-l-hote"
+report_interval: 30
+collect_docker: true
+collect_apt: true
 ```
-
-Comportement de `--init` :
-- Écrit la config sur le chemin passé via `--config` (défaut: `/etc/serversupervisor/agent.yaml`)
-- Refuse d'écraser un fichier existant sauf avec `--init-force`
-- Crée automatiquement le dossier parent si nécessaire
-- Écrit le fichier avec permissions `0600`
-- Mode compatibilité stdout: `--config -`
-
-| Champ | Description | Défaut | Variable d'env |
-|---|---|---|---|
-| `server_url` | URL du serveur | `http://localhost:8080` | `SUPERVISOR_SERVER_URL` |
-| `api_key` | Clé API de l'hôte **(requis)** | — | `SUPERVISOR_API_KEY` |
-| `report_interval` | Intervalle d'envoi en secondes | `30` | `SUPERVISOR_REPORT_INTERVAL` |
-| `max_report_body_bytes` | Taille max du payload JSON envoyé (bytes) | `3145728` | `SUPERVISOR_MAX_REPORT_BODY_BYTES` |
-| `collect_docker` | Activer le monitoring Docker | `true` | `SUPERVISOR_COLLECT_DOCKER` |
-| `collect_apt` | Activer le monitoring APT, dont un `apt-get update` à chaque démarrage de l'agent | `true` | `SUPERVISOR_COLLECT_APT` |
-| `collect_smart` | Activer la collecte S.M.A.R.T. | `false` | `SUPERVISOR_COLLECT_SMART` |
-| `collect_cpu_temperature` | Activer la collecte de température CPU | `false` | `SUPERVISOR_COLLECT_CPU_TEMPERATURE` |
-| `collect_web_logs` | Activer l'analyse unifiée des logs web | `false` | `SUPERVISOR_COLLECT_WEB_LOGS` |
-| `web_logs_log_paths` | Liste de paths/globs de logs access à parser | voir exemple | `SUPERVISOR_WEB_LOGS_LOG_PATHS` |
-| `web_logs_tail_lines` | Nombre de lignes lues (par fichier) | `5000` | `SUPERVISOR_WEB_LOGS_TAIL_LINES` |
-| `web_logs_top_n` | Nombre max d'IP/domaines/paths retournés | `10` | `SUPERVISOR_WEB_LOGS_TOP_N` |
-| `web_logs_requests_limit` | Nombre max de requêtes brutes envoyées | `200` | `SUPERVISOR_WEB_LOGS_REQUESTS_LIMIT` |
-| `web_logs_cursor_file` | Fichier de cursor incrémental web logs | `/var/lib/serversupervisor/web_logs_cursor.json` | `SUPERVISOR_WEB_LOGS_CURSOR_FILE` |
-| `insecure_skip_verify` | Ignorer les erreurs TLS (certificats auto-signés) | `false` | `SUPERVISOR_INSECURE_SKIP_VERIFY` |
-| `collect_network_flows` | Activer la collecte des flux réseau (conntrack) | `false` | `SUPERVISOR_COLLECT_NETWORK_FLOWS` |
-| `network_flows_top_n` | Nombre max de pairs distants remontés | `50` | `SUPERVISOR_NETWORK_FLOWS_TOP_N` |
-| `network_flows_l7_capture` | Lire le SNI TLS des connexions sortantes (nécessite `CAP_NET_RAW`) | `false` | `SUPERVISOR_NETWORK_FLOWS_L7_CAPTURE` |
-| `allow_network_scan` | Autoriser les sondes actives de découverte réseau (scan de ports TCP, SNMP) | `false` | `SUPERVISOR_ALLOW_NETWORK_SCAN` |
-| `disable_ws_push` | Désactiver le canal WebSocket de push de commandes (retour au polling) | `false` | `SUPERVISOR_DISABLE_WS_PUSH` |
-| `log_level` | Niveau de log (`debug`/`info`/`warn`/`error`) | `info` | `SUPERVISOR_LOG_LEVEL` |
-| `log_format` | Format de log (`text`/`json`) | `text` | `SUPERVISOR_LOG_FORMAT` |
-
-> Toutes les options sont également configurables via variables d'environnement (préfixe `SUPERVISOR_`), utile pour les déploiements Docker/Kubernetes.
->
-> Compatibilité: les anciennes variables `SUPERVISOR_COLLECT_BOT_DETECTION`, `SUPERVISOR_COLLECT_NPM_ANALYTICS` et leurs variantes `*_LOG_PATHS`, `*_TAIL_LINES`, `*_TOP_N` restent supportées comme alias hérités.
 
 ### Bot detection (logs web)
 

@@ -215,3 +215,10 @@ func TestCheckConfig_CrowdSec_WithWebLogsAndMatchingFile_NoWarning(t *testing.T)
 		t.Errorf("expected no crowdsec issue when collect_web_logs is on, got %v", issues)
 	}
 }
+
+func TestCheckConfig_ReportsWhatLoadWorkedAround(t *testing.T) {
+	issues := CheckConfig(&config.Config{Warnings: []string{"clé inconnue"}})
+	if len(issues) != 1 || issues[0].Collector != "config" || issues[0].Severity != DiagnosticWarning || issues[0].Message != "clé inconnue" {
+		t.Errorf("issues = %+v", issues)
+	}
+}

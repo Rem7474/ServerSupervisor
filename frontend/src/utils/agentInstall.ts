@@ -21,5 +21,5 @@ export function buildAgentConfig(apiKey: string): string {
 
 /** The agent.yaml lines of a machine whose token was issued by hand. */
 export function buildInventoryConfig(token: string): string {
-  return `server_url: "${resolveServerUrl()}"\ninventory_token: "${token}"`
+  return `server_url: "${resolveServerUrl()}"\ninventory_only: true\ninventory_token: "${token}"`
 }

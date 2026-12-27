@@ -133,7 +133,7 @@
                     v-for="(diag, idx) in item.diagnostics"
                     :key="idx"
                     class="small"
-                    :class="diag.severity === 'error' ? 'text-danger' : 'text-warning'"
+                    :class="diagnosticClass[diag.severity] ?? 'text-secondary'"
                   >
                     {{ diag.message }}
                   </div>
@@ -182,7 +182,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { DiagnosticIssue } from '../../types/host'
+import type { DiagnosticIssue, DiagnosticSeverity } from '../../types/host'
 import {
   evaluateHostCapabilities,
   type CapabilityCategory,
@@ -250,6 +250,12 @@ const issuesCount = computed(() =>
 
 function isActiveStatus(status: CapabilityStatus): boolean {
   return status === 'enabled' || status === 'warning' || status === 'error'
+}
+
+const diagnosticClass: Record<DiagnosticSeverity, string> = {
+  error: 'text-danger',
+  warning: 'text-warning',
+  info: 'text-secondary',
 }
 
 function statusBadgeClass(status: CapabilityStatus): string {
