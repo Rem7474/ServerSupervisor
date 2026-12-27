@@ -109,10 +109,14 @@ func setSSHDStopped(s string) {
 // without an answer the failure stays a warning. The unit is named ssh on
 // Debian and sshd elsewhere.
 func sshServiceStopped(ctx context.Context) bool {
+	systemctl, err := exec.LookPath("systemctl")
+	if err != nil {
+		return false
+	}
 	ctx, cancel := context.WithTimeout(ctx, sshdTimeout)
 	defer cancel()
 	// is-active exits non-zero unless every unit runs: only its lines count.
-	out, _ := exec.CommandContext(ctx, "systemctl", "is-active", "ssh.service", "sshd.service").Output()
+	out, _ := exec.CommandContext(ctx, systemctl, "is-active", "ssh.service", "sshd.service").Output()
 	states := strings.Fields(string(out))
 	if len(states) == 0 {
 		return false
