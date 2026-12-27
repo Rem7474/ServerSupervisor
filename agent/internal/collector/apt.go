@@ -26,6 +26,8 @@ import (
 const (
 	aptCommandIdleTimeout     = 10 * time.Minute
 	aptIdleTimeoutCheckPeriod = 5 * time.Second
+	// The commands that change the system do not depend on the PATH.
+	aptGetPath = "/usr/bin/apt-get"
 )
 
 // runSimulation executes the apt simulations; replaced in tests.
@@ -133,11 +135,11 @@ func newAptGetCmd(command string) (*exec.Cmd, error) {
 	switch command {
 	case "update":
 		// The option adds the "N packages can be upgraded" line.
-		cmd = exec.Command("apt-get", "-o", "APT::Cmd::Show-Update-Stats=1", "update")
+		cmd = exec.Command(aptGetPath, "-o", "APT::Cmd::Show-Update-Stats=1", "update")
 	case "upgrade":
-		cmd = exec.Command("apt-get", "upgrade", "-y", "-q", "-o", "Dpkg::Options::=--force-confold")
+		cmd = exec.Command(aptGetPath, "upgrade", "-y", "-q", "-o", "Dpkg::Options::=--force-confold")
 	case "dist-upgrade":
-		cmd = exec.Command("apt-get", "dist-upgrade", "-y", "-q", "-o", "Dpkg::Options::=--force-confold")
+		cmd = exec.Command(aptGetPath, "dist-upgrade", "-y", "-q", "-o", "Dpkg::Options::=--force-confold")
 	default:
 		return nil, fmt.Errorf("unknown apt command: %s", command)
 	}

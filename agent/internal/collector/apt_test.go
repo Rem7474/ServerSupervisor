@@ -93,7 +93,7 @@ func TestUpdateAsksForTheUpgradableSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(cmd.Args, " "); got != "apt-get -o APT::Cmd::Show-Update-Stats=1 update" {
+	if got := strings.Join(cmd.Args, " "); got != "/usr/bin/apt-get -o APT::Cmd::Show-Update-Stats=1 update" {
 		t.Errorf("got %q", got)
 	}
 }
