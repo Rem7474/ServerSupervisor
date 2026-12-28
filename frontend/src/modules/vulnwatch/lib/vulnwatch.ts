@@ -68,6 +68,9 @@ export function machineRoute(machine: VulnMachine): string | null {
   return `/${machine.kind === 'host' ? 'hosts' : 'inventory'}/${encodeURIComponent(machine.host_id)}`
 }
 
+/** The watch filtered on a machine: the filter goes by name. */
+export const machineWatchRoute = (name: string) => ({ path: '/security/watch', query: { machine: name } })
+
 /**
  * The line's installed version, or the one all its machines agree on. Empty is
  * unknown; null when it depends on the machine, which the details tell.
@@ -84,12 +87,15 @@ export type StatusFilter = (typeof STATUS_FILTERS)[number]
 /** Still to be handled by the watch: the only lines a risk can be accepted on. */
 export const isOpen = (item: Vulnerability): boolean => item.status === 'open' || item.status === 'to_check'
 
+/** Still to be handled: open or to be checked, its risk not accepted. */
+export const isActive = (item: Vulnerability): boolean => isOpen(item) && !item.accepted
+
 /** What the line is for its owner: an accepted risk hides the status of the watch. */
 export const shownStatus = (item: Vulnerability): string => (item.accepted ? 'accepted' : item.status)
 
 function hasStatus(item: Vulnerability, filter: StatusFilter): boolean {
   if (filter === 'all') return true
-  if (filter === 'active') return isOpen(item) && !item.accepted
+  if (filter === 'active') return isActive(item)
   return shownStatus(item) === filter
 }
 

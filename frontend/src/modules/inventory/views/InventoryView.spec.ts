@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   deleteInventoryAgent: vi.fn(),
 }))
 vi.mock('../api', () => ({ inventoryApi: api }))
+const getTargets = vi.hoisted(() => vi.fn())
+vi.mock('../../vulnwatch/api', () => ({ vulnwatchApi: { getTargets } }))
 
 import InventoryView from './InventoryView.vue'
 import { searchItems } from '../search'
@@ -50,6 +52,7 @@ beforeEach(() => {
     target({ id: '2', name: 'nextcloud', status: 'incomplete', security_updates: undefined, issues: [{ section: 'apps', problem: 'unknown', reason: 'occ failed' }] }),
     target({ id: '3', name: 'mute', status: 'silent', last_contact_at: new Date(Date.now() - 3 * 86400e3).toISOString() }),
   ] })
+  getTargets.mockResolvedValue({ data: [] })
   api.getInventoryAgents.mockResolvedValue({ data: [agent({}), agent({ target_id: 'p', name: 'pbs', kind: 'standalone' })] })
 })
 
@@ -83,6 +86,31 @@ describe('machines', () => {
     const w = await mountView()
     expect(w.find('[role="alert"]').text()).toBe("Impossible de charger l'inventaire")
     expect(w.text()).not.toContain('Aucune machine à afficher')
+  })
+})
+
+describe('vulnerabilities of a machine', () => {
+  const badge = '[data-test="target-ok"] [data-test="vuln-badge"]'
+
+  it('counts them, names the highest priority and leads to the watch on that machine', async () => {
+    getTargets.mockResolvedValue({ data: [{ id: '1', counts: { p0: 0, p1: 1, p2: 1, p3: 0 } }] })
+    const w = await mountView()
+    expect(w.find(badge).attributes('aria-label')).toBe('2 vulnérabilités ouvertes, priorité la plus haute P1')
+    expect(w.find(badge).attributes('href')).toBe('/security/watch?machine=ok')
+    expect(w.findAll('[data-test="vuln-badge"]')).toHaveLength(1)
+  })
+
+  it('shows the machines without them when they cannot be read', async () => {
+    getTargets.mockRejectedValue(new Error('offline'))
+    const w = await mountView()
+    expect(w.findAll('.list-group-item')).toHaveLength(3)
+    expect(w.find('[data-test="vuln-badge"]').exists()).toBe(false)
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('asks for nothing without the right', async () => {
+    await mountView('/inventory', 'viewer')
+    expect(getTargets).not.toHaveBeenCalled()
   })
 })
 

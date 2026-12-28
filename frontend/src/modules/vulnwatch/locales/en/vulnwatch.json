@@ -99,5 +99,8 @@
   "commentError": "Could not save the comment",
   "deleteTitle": "Delete this vulnerability?",
   "deleteMessage": "{product} ({identifier}): the line, your decision and your comment are deleted. The next pass may add it again.",
-  "deleteError": "Could not delete the vulnerability"
+  "deleteError": "Could not delete the vulnerability",
+  "machineBadge": "{count} vulnerability | {count} vulnerabilities",
+  "machineBadgeLabel": "{count} open vulnerability, highest priority {priority} | {count} open vulnerabilities, highest priority {priority}",
+  "openWatch": "Open in security watch"
 }

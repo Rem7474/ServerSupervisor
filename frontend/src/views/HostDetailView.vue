@@ -683,6 +683,8 @@ const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   capabilities: { top: 'capabilities' },
 }
 
+const moduleTabs = useModuleHostTabs(hostId)
+
 const aptSecurityUpdates = computed(() => aptStatus.value?.security_updates || 0)
 const aptPendingPackages = computed(() => aptStatus.value?.pending_packages || 0)
 const exposureDomainCount = ref(0)
@@ -746,8 +748,9 @@ function firstVisibleNetworkSubTab(): NetworkSubTab {
 }
 
 function applyTabSelection(tab: string): void {
-  if (moduleHostTabs.some((x) => x.key === tab)) {
-    topTab.value = tab
+  const moduleTab = moduleTabs.find((x) => x.key === tab)
+  if (moduleTab) {
+    topTab.value = moduleTab.allowed.value ? tab : 'overview'
     return
   }
   const mapped = TAB_MAPPING[tab]
@@ -869,7 +872,6 @@ function handleOpenConsole(): void {
   else if (hasLxcConsole.value) openLxcConsole()
 }
 
-const moduleTabs = useModuleHostTabs(hostId)
 const moduleCapabilities = useModuleCapabilities(moduleTabs)
 
 const hostTabs = useHostTabs({

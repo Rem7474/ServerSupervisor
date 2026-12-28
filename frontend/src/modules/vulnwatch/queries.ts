@@ -1,4 +1,6 @@
+import { computed } from 'vue'
 import { queryOptions, useMutation, useQuery } from '@tanstack/vue-query'
+import { can } from '../../shared/auth'
 import { queryClient } from '../../shared/data/queryClient'
 import type { VulnContextUpdate, VulnDecisionUpdate } from '../../types/generated'
 import { vulnwatchApi } from './api'
@@ -24,6 +26,16 @@ export const itemsQuery = queryOptions({
 
 export function useItems() {
   return useQuery({ ...itemsQuery, refetchInterval: REFRESH_MS })
+}
+
+/** The active lines counted per machine, for the screens of other modules: not read without the right. */
+export function useTargets() {
+  return useQuery({
+    queryKey: [...ALL, 'targets'],
+    queryFn: async ({ signal }) => (await vulnwatchApi.getTargets(signal)).data ?? [],
+    enabled: computed(() => can('vulnwatch.read')),
+    refetchInterval: REFRESH_MS,
+  })
 }
 
 export function useRuns() {

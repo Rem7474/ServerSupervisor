@@ -99,5 +99,8 @@
   "commentError": "Impossible d'enregistrer le commentaire",
   "deleteTitle": "Supprimer cette vulnérabilité ?",
   "deleteMessage": "{product} ({identifier}) : la ligne, votre décision et votre commentaire sont supprimés. Le prochain passage peut l'ajouter à nouveau.",
-  "deleteError": "Impossible de supprimer la vulnérabilité"
+  "deleteError": "Impossible de supprimer la vulnérabilité",
+  "machineBadge": "{count} vulnérabilité | {count} vulnérabilités",
+  "machineBadgeLabel": "{count} vulnérabilité ouverte, priorité la plus haute {priority} | {count} vulnérabilités ouvertes, priorité la plus haute {priority}",
+  "openWatch": "Voir dans la veille sécurité"
 }

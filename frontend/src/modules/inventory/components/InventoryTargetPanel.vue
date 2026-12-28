@@ -20,6 +20,11 @@
             v-if="reason(target)"
             class="text-break"
           >{{ reason(target) }}</span>
+          <VulnMachineBadge
+            :target-id="target.id"
+            :name="target.name"
+            class="ms-md-auto"
+          />
         </div>
       </div>
 
@@ -227,6 +232,7 @@ import { useInventoryText } from '../lib/useInventoryText'
 import type { InventorySection } from '../../../types/generated'
 import { formatDateTime } from '../../../utils/formatters'
 import { imageReference, sortSections } from '../lib/inventory'
+import { VulnMachineBadge } from '../../vulnwatch/public'
 
 const props = defineProps<{ targetId: string }>()
 const emit = defineEmits<{ loaded: [name: string] }>()

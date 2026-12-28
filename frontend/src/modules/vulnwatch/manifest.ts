@@ -15,5 +15,13 @@ export default defineModule({
     section: 'security', label: 'vulnwatch.title', to: '/security/watch', icon: IconShieldSearch, order: 15,
     action: 'vulnwatch.read', feature: ['vulnwatch'],
   }],
+  hostTabs: [{
+    key: 'vulnerabilities',
+    label: 'vulnwatch.tabVulnerabilities',
+    order: 55,
+    action: 'vulnwatch.read',
+    component: () => import('./components/HostVulnTab.vue'),
+    hasContent: async (hostId) => ((await (await import('./api')).vulnwatchApi.getTargets()).data ?? []).some((t) => t.id === hostId),
+  }],
   search: { label: 'vulnwatch.title', items: async () => (await import('./search')).searchItems() },
 })
