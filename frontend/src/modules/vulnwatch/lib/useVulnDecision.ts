@@ -37,7 +37,7 @@ export function useVulnDecision(item: () => Vulnerability) {
     const { reason, reviewOn, priority } = form.value
     failure.value = ''
     try {
-      await writes.accept.mutateAsync({ id: item().id, update: { reason: reason.trim(), priority, review_on: reviewOn || undefined } })
+      await writes.accept.mutateAsync({ id: item().id, update: { reason: reason.trim().replace(/\s+/g, ' '), priority, review_on: reviewOn || undefined } })
       form.value = null
     } catch (e: unknown) {
       failure.value = getApiErrorMessage(e, t('vulnwatch.decisionError'))

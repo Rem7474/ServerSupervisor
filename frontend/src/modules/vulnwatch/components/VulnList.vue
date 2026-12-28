@@ -66,7 +66,7 @@
               class="vuln-status"
             />
             <VulnDecisionNotice
-              :decision="item.decision"
+              :decision="isOpen(item) ? item.decision : undefined"
               class="mt-2"
             />
           </td>
@@ -119,7 +119,7 @@ import { useI18n } from 'vue-i18n'
 import { IconChevronRight } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import type { Vulnerability } from '../../../types/generated'
-import { installedVersion, machineRoute, shownStatus } from '../lib/vulnwatch'
+import { installedVersion, isOpen, machineRoute, shownStatus } from '../lib/vulnwatch'
 import VulnDecisionNotice from './VulnDecisionNotice.vue'
 import VulnDue from './VulnDue.vue'
 import VulnPriorityBadge from './VulnPriorityBadge.vue'

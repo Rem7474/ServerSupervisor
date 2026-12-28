@@ -30,7 +30,7 @@
               <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                 <VulnPriorityBadge :priority="item.priority" />
                 <VulnStatusBadge :status="shownStatus(item)" />
-                <VulnDecisionNotice :decision="item.decision" />
+                <VulnDecisionNotice :decision="isOpen(item) ? item.decision : undefined" />
               </div>
               <VulnDetails
                 :item="item"
@@ -106,7 +106,7 @@ import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { useModalChrome } from '../../../composables/useModalChrome'
 import { can } from '../../../shared/auth'
 import type { Vulnerability } from '../../../types/generated'
-import { shownStatus } from '../lib/vulnwatch'
+import { isOpen, shownStatus } from '../lib/vulnwatch'
 import VulnDecision from './VulnDecision.vue'
 import VulnDecisionNotice from './VulnDecisionNotice.vue'
 import VulnDetails from './VulnDetails.vue'
@@ -128,5 +128,5 @@ const emit = defineEmits<{ close: []; remove: [item: Vulnerability] }>()
 const uid = useId()
 const { t } = useI18n()
 const modalRef = ref<HTMLElement | null>(null)
-useModalChrome(modalRef, () => props.open, { onClose: () => emit('close') })
+useModalChrome(modalRef, () => props.open, { onClose: () => emit('close'), autoFocus: 'first' })
 </script>
