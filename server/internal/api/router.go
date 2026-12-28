@@ -33,6 +33,7 @@ import (
 	discoverysvc "github.com/serversupervisor/server/internal/services/discovery"
 	dockersvc "github.com/serversupervisor/server/internal/services/docker"
 	exposuresvc "github.com/serversupervisor/server/internal/services/exposure"
+	featuressvc "github.com/serversupervisor/server/internal/services/features"
 	gitwebhooksvc "github.com/serversupervisor/server/internal/services/gitwebhook"
 	hostsvc "github.com/serversupervisor/server/internal/services/host"
 	hostgroupsvc "github.com/serversupervisor/server/internal/services/hostgroup"
@@ -218,6 +219,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		}
 	})
 	dashboardH := handlers.NewDashboardHandler(dashboardsvc.NewService(db))
+	featuresH := handlers.NewFeaturesHandler(featuressvc.NewService(db, cfg.LogsEnabled))
 	discoveryAgentSvc := discoverysvc.NewAgentService(db, dispatcher, cfg, wsH.GetStreamHub())
 	agentH.AddCommandInterceptor(discoveryAgentSvc)
 	agentH.AddCompletionListener(discoveryAgentSvc)
@@ -291,6 +293,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerUPSRoutes(v1, upsH)
 	registerDashboardRoutes(v1, dashboardH)
 	v1.GET("/dashboard/init", wsH.DashboardInit)
+	v1.GET("/features", featuresH.Get)
 
 	registerStaticFiles(r)
 

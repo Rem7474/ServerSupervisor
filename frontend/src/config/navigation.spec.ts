@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { visibleNavSections, visibleSidebarNav } from './navigation'
 import { accessFor } from '../shared/auth/testing'
 import type { Action } from '../shared/auth'
+import type { Feature } from '../shared/data/features'
 
 const passthroughT = (key: string) => key
 
@@ -67,5 +68,32 @@ describe('visibleSidebarNav', () => {
     const viewerNav = visibleSidebarNav(canAs('viewer'), passthroughT)
     expect(viewerNav.groups.find((g) => g.key === 'security')?.items.map((i) => i.to)).toEqual(['/security', '/security/exposure', '/security/firewall', '/security/policy'])
     expect(viewerNav.groups.find((g) => g.key === 'automation')?.items.map((i) => i.to)).not.toContain('/audit?tab=commands')
+  })
+})
+
+describe('menu entries that follow the configuration', () => {
+  const menu = (...used: Feature[]) =>
+    visibleNavSections(canAs('admin'), passthroughT, (f) => used.includes(f)).flatMap((s) => s.items.map((i) => i.to))
+
+  it('keeps only the screens where one creates things while nothing is in use', () => {
+    expect(menu()).toEqual([
+      '/', '/alerts', '/inventory', '/monitoring', '/security', '/security/policy',
+      '/audit?tab=commands', '/scheduled-tasks', '/runbooks', '/git-webhooks',
+      '/settings', '/users', '/audit?tab=audit-log',
+    ])
+  })
+
+  it.each([
+    ['proxmox', ['/proxmox', '/security/firewall', '/network']],
+    ['docker', ['/docker', '/network']],
+    ['npm', ['/npm', '/network']],
+    ['apt', ['/apt']],
+    ['ups', ['/ups']],
+    ['logs', ['/logs']],
+    ['web_logs', ['/traffic', '/security/threats']],
+    ['exposure', ['/security/exposure']],
+  ] as const)('adds its own screens once %s is in use', (feature, screens) => {
+    const added = menu(feature).filter((to) => !menu().includes(to))
+    expect([...added].sort()).toEqual([...screens].sort())
   })
 })

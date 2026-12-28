@@ -105,13 +105,14 @@ describe('stores/auth', () => {
     it('logout clears state and every persisted key', () => {
       const store = useAuthStore()
       store.setAuth({ role: 'admin' }, 'alice')
+      localStorage.setItem('features', '{"docker":false}')
 
       store.logout()
 
       expect(store.role).toBe('')
       expect(store.username).toBe('')
       expect(store.isAuthenticated).toBe(false)
-      for (const key of ['role', 'username', 'user', 'mustChangePassword']) {
+      for (const key of ['role', 'username', 'user', 'mustChangePassword', 'features']) {
         expect(localStorage.getItem(key)).toBeNull()
       }
     })

@@ -18,6 +18,7 @@ import (
 // them, so a new endpoint is exposed to keys only by a deliberate choice —
 // document it, refuse it in apiKeyForbiddenRoute, or add it here.
 var apiKeyOpenUndocumentedRoutes = map[string]bool{
+	"GET /api/v1/features":                                     true,
 	"GET /api/v1/alert-rule-templates":                         true,
 	"POST /api/v1/alert-rule-templates":                        true,
 	"DELETE /api/v1/alert-rule-templates/:id":                  true,

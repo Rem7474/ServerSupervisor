@@ -8,6 +8,7 @@ import {
   IconAdjustments, IconSettings, IconUsers, IconClipboardList,
 } from '@tabler/icons-vue'
 import type { Action } from '../shared/auth'
+import type { Feature } from '../shared/data/features'
 import type { NavSectionKey } from '../shared/module'
 import { moduleNav, placed } from '../app/registry'
 
@@ -31,6 +32,8 @@ interface NavItemDef {
   to: string
   icon: Component
   action?: Action
+  /** Sources of what the screen shows: left out while none is in use. */
+  feature?: readonly Feature[]
 }
 
 interface NavSectionDef {
@@ -48,6 +51,11 @@ interface NavSectionDef {
 // Labels are i18n keys resolved by visibleNavSections (locales/{fr,en}/nav.json,
 // under `sections.<section.key>.label` / `.items.<item.key>`), not literal text —
 // this list is otherwise the same shape it was before i18n.
+//
+// `feature` follows the configuration: an entry shows once a connection exists
+// or a host reports the data. Screens where one creates the objects themselves
+// (monitoring, network policy, automation) carry none, or the first object
+// could never be created. Neither does the posture, which sums up the policy too.
 const navigationSections: NavSectionDef[] = [
   {
     key: 'control',
@@ -61,9 +69,9 @@ const navigationSections: NavSectionDef[] = [
     key: 'fleet',
     icon: IconServer,
     items: [
-      { key: 'proxmox', to: '/proxmox', icon: IconServer2 },
-      { key: 'docker', to: '/docker', icon: IconBrandDocker },
-      { key: 'updates', to: '/apt', icon: IconRefresh },
+      { key: 'proxmox', to: '/proxmox', icon: IconServer2, feature: ['proxmox'] },
+      { key: 'docker', to: '/docker', icon: IconBrandDocker, feature: ['docker'] },
+      { key: 'updates', to: '/apt', icon: IconRefresh, feature: ['apt'] },
     ],
   },
   {
@@ -71,8 +79,8 @@ const navigationSections: NavSectionDef[] = [
     icon: IconActivity,
     items: [
       { key: 'monitoring', to: '/monitoring', icon: IconActivity },
-      { key: 'logs', to: '/logs', icon: IconFileText },
-      { key: 'webStats', to: '/traffic', icon: IconChartLine, action: 'weblogs.read' },
+      { key: 'logs', to: '/logs', icon: IconFileText, feature: ['logs'] },
+      { key: 'webStats', to: '/traffic', icon: IconChartLine, action: 'weblogs.read', feature: ['web_logs'] },
     ],
   },
   {
@@ -80,17 +88,17 @@ const navigationSections: NavSectionDef[] = [
     icon: IconShieldLock,
     items: [
       { key: 'posture', to: '/security', icon: IconShield },
-      { key: 'exposure', to: '/security/exposure', icon: IconRadar },
-      { key: 'firewall', to: '/security/firewall', icon: IconFlame },
+      { key: 'exposure', to: '/security/exposure', icon: IconRadar, feature: ['exposure'] },
+      { key: 'firewall', to: '/security/firewall', icon: IconFlame, feature: ['proxmox'] },
       { key: 'netpolicy', to: '/security/policy', icon: IconShieldLock },
-      { key: 'webThreats', to: '/security/threats', icon: IconShieldCheck, action: 'weblogs.read' },
+      { key: 'webThreats', to: '/security/threats', icon: IconShieldCheck, action: 'weblogs.read', feature: ['web_logs'] },
     ],
   },
   {
     key: 'network',
     icon: IconStack2,
     items: [
-      { key: 'npm', to: '/npm', icon: IconBox },
+      { key: 'npm', to: '/npm', icon: IconBox, feature: ['npm'] },
     ],
   },
   {
@@ -127,7 +135,8 @@ export interface SidebarNav {
 // t(), not from anything here).
 export function visibleNavSections(
   can: (action: Action) => boolean,
-  t: (key: string) => string
+  t: (key: string) => string,
+  has: (feature: Feature) => boolean = () => true
 ): NavSection[] {
   return navigationSections
     .map((section) => ({
@@ -140,8 +149,10 @@ export function visibleNavSections(
           entry: { ...item, label: t(`nav.sections.${section.key}.items.${key}`) },
         })),
         ...moduleNav.filter((item) => item.section === section.key)
-          .map(({ order, to, icon, action, label }) => ({ order, entry: { to, icon, action, label: t(label) } })),
-      ]).filter((item) => !item.action || can(item.action)),
+          .map(({ order, to, icon, action, feature, label }) => ({ order, entry: { to, icon, action, feature, label: t(label) } })),
+      ])
+        .filter((item) => (!item.action || can(item.action)) && (!item.feature || item.feature.some(has)))
+        .map(({ feature: _, ...item }) => item),
     }))
     .filter((section) => section.items.length > 0)
 }
@@ -152,9 +163,10 @@ export function visibleNavSections(
 // a group.
 export function visibleSidebarNav(
   can: (action: Action) => boolean,
-  t: (key: string) => string
+  t: (key: string) => string,
+  has: (feature: Feature) => boolean = () => true
 ): SidebarNav {
-  const sections = visibleNavSections(can, t)
+  const sections = visibleNavSections(can, t, has)
   return {
     primary: sections.find((section) => section.key === 'control')?.items ?? [],
     groups: sections.filter((section) => section.key !== 'control'),
