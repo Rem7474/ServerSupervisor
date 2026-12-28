@@ -2,10 +2,12 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '../../../i18n'
+import { signIn } from '../../../shared/auth/testing'
 import type { InventoryComponent, InventorySection } from '../../../types/generated'
 
 const api = vi.hoisted(() => ({ getInventoryTarget: vi.fn(), getInventoryComponents: vi.fn() }))
 vi.mock('../api', () => ({ inventoryApi: api }))
+vi.mock('../../vulnwatch/api', () => ({ vulnwatchApi: { getTargets: async () => ({ data: [] }) } }))
 
 import InventoryTargetPanel from './InventoryTargetPanel.vue'
 
@@ -25,6 +27,7 @@ async function mountPanel(url = '/') {
 
 beforeEach(() => {
   setLocale('fr')
+  signIn('admin')
   vi.clearAllMocks()
   api.getInventoryTarget.mockResolvedValue({ data: {
     id: 't', kind: 'host', name: 'srv', status: 'incomplete', issues: [{ section: 'apps', problem: 'unknown' }], shared_kernel: false,

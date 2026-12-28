@@ -9,17 +9,22 @@
       v-else
       class="list-group list-group-flush"
     >
-      <router-link
+      <!-- The name's link covers the row: the badge is a link of its own, which cannot sit inside another. -->
+      <div
         v-for="target in targets"
         :key="target.id"
-        :to="targetRoute(target)"
-        class="list-group-item list-group-item-action"
+        class="list-group-item list-group-item-action position-relative"
         :data-test="`target-${target.name}`"
       >
         <div class="row g-2 align-items-center">
           <div class="col-12 col-md-4">
             <div class="fw-medium text-break">
-              {{ target.name }}
+              <router-link
+                :to="targetRoute(target)"
+                class="stretched-link text-reset text-decoration-none"
+              >
+                {{ target.name }}
+              </router-link>
               <span
                 v-if="target.kind !== 'host'"
                 class="badge bg-secondary-lt text-secondary ms-1"
@@ -28,6 +33,11 @@
             <div class="text-secondary small text-break">
               {{ system(target) }}
             </div>
+            <VulnMachineBadge
+              :target-id="target.id"
+              :name="target.name"
+              class="position-relative z-2 small"
+            />
           </div>
           <div class="col-12 col-md-4">
             <InventoryStatusBadge :status="target.status" />
@@ -86,7 +96,7 @@
             <div>{{ counts(target) }}</div>
           </div>
         </div>
-      </router-link>
+      </div>
     </div>
   </div>
 </template>
@@ -96,6 +106,7 @@ import { useI18n } from 'vue-i18n'
 import { IconRotateClockwise, IconShieldExclamation } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import InventoryStatusBadge from './InventoryStatusBadge.vue'
+import { VulnMachineBadge } from '../../vulnwatch/public'
 import { useInventoryText } from '../lib/useInventoryText'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import type { InventoryTarget } from '../../../types/generated'

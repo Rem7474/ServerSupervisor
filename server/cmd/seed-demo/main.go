@@ -58,6 +58,7 @@ func main() {
 		{"proxmox", seedProxmox},
 		{"topology", seedTopology},
 		{"ups", seedUPS},
+		{"vulnwatch", seedVulnWatch},
 	}
 
 	for _, s := range steps {

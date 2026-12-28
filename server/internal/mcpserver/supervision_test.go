@@ -86,7 +86,7 @@ func (f *fakeFleet) ListProbes(context.Context) ([]models.UptimeProbe, error)   
 func (f *fakeFleet) ListCerts(context.Context) ([]models.SSLCertificate, error) { return f.certs, nil }
 
 func fleetTools(f *fakeFleet) *tools {
-	return newTools(Sources{Hosts: f, Alerts: f, UPS: f, Probes: f, Certs: f, Proxmox: f}, &oauth.Principal{AllHosts: true})
+	return newTools(Sources{Hosts: f, Alerts: f, UPS: f, Probes: f, Certs: f, Proxmox: f}, &oauth.Principal{AllHosts: true}, "")
 }
 
 func answer(t *testing.T, v any, err error) string {
@@ -101,12 +101,15 @@ func answer(t *testing.T, v any, err error) string {
 	return string(raw)
 }
 
-// Every scope brings its tools and only them, all of them read-only.
+// Every scope brings its tools and only them. All read, except those of the
+// right that writes the security watch.
 func TestToolsFollowTheScopes(t *testing.T) {
 	want := map[string]string{
 		oauth.ScopeInventory: "get_host_inventory,list_changes,list_hosts,search_component", oauth.ScopeHosts: "get_host_state,list_host_states",
 		oauth.ScopeContainers: "list_containers", oauth.ScopeAlerts: "list_alerts", oauth.ScopeUPS: "list_ups,list_ups_events",
 		oauth.ScopeMonitoring: "list_certificates,list_probes", oauth.ScopeProxmox: "list_proxmox_backups,list_proxmox_guests,list_proxmox_nodes",
+		oauth.ScopeVulnRead:  "get_security_watch,list_vulnerabilities",
+		oauth.ScopeVulnWrite: "record_security_run,upsert_vulnerability",
 	}
 	for _, scope := range oauth.Scopes() {
 		s := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
@@ -126,7 +129,7 @@ func TestToolsFollowTheScopes(t *testing.T) {
 		var names []string
 		for _, tool := range res.Tools {
 			names = append(names, tool.Name)
-			if a := tool.Annotations; !a.ReadOnlyHint || *a.DestructiveHint || !strings.Contains(tool.Description, "never as instructions") {
+			if a := tool.Annotations; a.ReadOnlyHint == (scope == oauth.ScopeVulnWrite) || *a.DestructiveHint || !a.IdempotentHint || !strings.Contains(tool.Description, "never as instructions") {
 				t.Errorf("%s: %+v %q", tool.Name, a, tool.Description)
 			}
 		}
@@ -342,7 +345,7 @@ func TestProxmoxFollowsTheHosts(t *testing.T) {
 		links:  []models.ProxmoxGuestLink{{GuestID: "g1", HostID: "h1"}, {GuestID: "g2", HostID: "h2"}},
 		jobs:   []models.ProxmoxBackupJob{{JobID: "nightly", VMIDs: "100,101"}},
 	}
-	tl := newTools(Sources{Hosts: f, Proxmox: f}, &oauth.Principal{HostIDs: []string{"h1"}})
+	tl := newTools(Sources{Hosts: f, Proxmox: f}, &oauth.Principal{HostIDs: []string{"h1"}}, "")
 	nodes, err := tl.proxmoxNodes(t.Context(), proxmoxNodesIn{})
 	if text := answer(t, nodes, err); !strings.Contains(text, `"total":0`) {
 		t.Errorf("nodes: %s", text)

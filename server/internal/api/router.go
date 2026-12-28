@@ -60,6 +60,7 @@ import (
 	upssvc "github.com/serversupervisor/server/internal/services/ups"
 	uptimesvc "github.com/serversupervisor/server/internal/services/uptime"
 	usersvc "github.com/serversupervisor/server/internal/services/user"
+	vulnwatchsvc "github.com/serversupervisor/server/internal/services/vulnwatch"
 	weblogssvc "github.com/serversupervisor/server/internal/services/weblogs"
 	"github.com/serversupervisor/server/internal/ws"
 )
@@ -202,6 +203,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	hostGroupsH := handlers.NewHostGroupsHandler(hostgroupsvc.NewService(db))
 	uptimeService, sslService := uptimesvc.NewService(db), sslsvc.NewService(db)
 	uptimeH := handlers.NewUptimeHandler(uptimeService)
+	vulnWatchService := vulnwatchsvc.NewService(db)
 	sslH := handlers.NewSSLHandler(sslService)
 	netPolicySvc := netpolicysvc.NewService(db)
 	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
@@ -258,9 +260,11 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerWebLogsRoutes(v1, webLogsH)
 	registerExposureRoutes(v1, exposureH)
 	registerInventoryRoutes(v1, inventoryH)
+	registerVulnWatchRoutes(v1, handlers.NewVulnWatchHandler(vulnWatchService))
 	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter, oauthRegisterRateLimiter)
 	registerMCPRoute(r, cfg, mcpserver.Sources{
 		Inventory: inventoryH.Service(), Hosts: db, Containers: db, Alerts: db, UPS: upsService, Probes: uptimeService, Certs: sslService, Proxmox: db,
+		Watch: vulnWatchService, WatchWriter: vulnWatchService,
 	}, oauthSvc, mcpRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH)
@@ -457,6 +461,23 @@ func registerInventoryRoutes(g *gin.RouterGroup, h *handlers.InventoryHandler) {
 	admin.DELETE("/:id", h.DeleteAgent)
 	admin.POST("/:id/token", h.RenewToken)
 	admin.DELETE("/:id/token", h.RevokeToken)
+}
+
+// registerVulnWatchRoutes: the security watch maps what is vulnerable, it is
+// for administrators.
+func registerVulnWatchRoutes(g *gin.RouterGroup, h *handlers.VulnWatchHandler) {
+	admin := g.Group("/security/watch")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/summary", h.Summary)
+	admin.GET("/items", h.Items)
+	admin.GET("/targets", h.Targets)
+	admin.PUT("/items/:id/decision", h.PutDecision)
+	admin.DELETE("/items/:id/decision", h.DeleteDecision)
+	admin.PUT("/items/:id/comment", h.PutComment)
+	admin.DELETE("/items/:id", h.DeleteItem)
+	admin.GET("/runs", h.Runs)
+	admin.GET("/context", h.GetContext)
+	admin.PUT("/context", h.PutContext)
 }
 
 func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler) {

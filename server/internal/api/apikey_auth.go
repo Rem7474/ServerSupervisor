@@ -39,6 +39,7 @@ var apiKeyForbiddenPrefixes = []string{
 	"/api/v1/proxmox/firewall", // network exposure map: rules, open ports, findings
 	"/api/v1/network/policy",   // intended network segmentation: zones, members, allowed flows
 	"/api/v1/inventory",        // installed versions: a map of what is vulnerable
+	"/api/v1/security/watch",   // the known vulnerabilities and what is exposed
 	"/api/v1/oauth",            // giving and revoking MCP accesses
 	"/api/v1/npm/connections",
 	"/api/v1/ups/connections",

@@ -56,7 +56,7 @@ describe('visibleSidebarNav', () => {
 
   it('groups every security page together', () => {
     const security = visibleSidebarNav(canAs('admin'), passthroughT).groups.find((g) => g.key === 'security')
-    expect(security?.items.map((i) => i.to)).toEqual(['/security', '/security/exposure', '/security/firewall', '/security/policy', '/security/threats'])
+    expect(security?.items.map((i) => i.to)).toEqual(['/security', '/security/watch', '/security/exposure', '/security/firewall', '/security/policy', '/security/threats'])
   })
 
   it('limits operators and viewers to the non-admin security pages and keeps Commands operator-only', () => {

@@ -286,7 +286,9 @@ export function useCommandPalette() {
   // The cache of each module decides whether its items are read again.
   async function loadModuleItems(): Promise<void> {
     await Promise.allSettled(moduleSearches.map(async ({ id, items }) => {
-      moduleItems.value = { ...moduleItems.value, [id]: await items() }
+      const loaded = await items()
+      // Spread after the wait: the modules load together and must not drop each other's.
+      moduleItems.value = { ...moduleItems.value, [id]: loaded }
     }))
   }
 

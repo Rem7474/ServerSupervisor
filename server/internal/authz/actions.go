@@ -114,6 +114,14 @@ var Actions = []Action{
 	{Name: "weblogs.ban", Role: models.RoleAdmin, Routes: []string{
 		"POST /security/web-logs/ip/:ip/decisions", "DELETE /security/web-logs/ip/:ip/decisions",
 	}},
+	{Name: "vulnwatch.read", Role: models.RoleAdmin, Routes: []string{
+		"GET /security/watch/summary", "GET /security/watch/items", "GET /security/watch/runs", "GET /security/watch/context",
+		"GET /security/watch/targets",
+	}},
+	{Name: "vulnwatch.manage", Role: models.RoleAdmin, Routes: []string{
+		"PUT /security/watch/context", "PUT /security/watch/items/:id/decision", "DELETE /security/watch/items/:id/decision",
+		"PUT /security/watch/items/:id/comment", "DELETE /security/watch/items/:id",
+	}},
 	{Name: "commands.read", Role: models.RoleOperator, Routes: []string{"GET /audit/commands", "GET /commands/:id"}},
 	{Name: "commands.cancel", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /commands/:id/cancel"}},
 	{Name: "audit.read", Role: models.RoleAdmin, Routes: []string{

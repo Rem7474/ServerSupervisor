@@ -16,6 +16,7 @@ import (
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/services/inventory"
 	"github.com/serversupervisor/server/internal/services/oauth"
+	"github.com/serversupervisor/server/internal/services/vulnwatch"
 )
 
 const (
@@ -35,14 +36,17 @@ type tools struct {
 	inv    Inventory
 	viewer inventory.Viewer
 	scope  hostscope.Scope
+	// writer signs what this caller writes.
+	writer vulnwatch.Actor
 }
 
-func newTools(src Sources, p *oauth.Principal) *tools {
+func newTools(src Sources, p *oauth.Principal, ip string) *tools {
 	scope := hostscope.Of(p.HostIDs...)
 	if p.AllHosts {
 		scope = hostscope.All()
 	}
-	return &tools{Sources: src, inv: src.Inventory, viewer: inventory.Viewer{All: p.AllHosts, HostIDs: p.HostIDs}, scope: scope}
+	return &tools{Sources: src, inv: src.Inventory, viewer: inventory.Viewer{All: p.AllHosts, HostIDs: p.HostIDs}, scope: scope,
+		writer: vulnwatch.Actor{Username: p.Username, IP: ip, Client: p.ClientName, GrantID: p.GrantID}}
 }
 
 type pageIn struct {
@@ -93,6 +97,10 @@ func (t *tools) register(s *mcp.Server, scopes []string) {
 			t.registerMonitoring(s)
 		case oauth.ScopeProxmox:
 			t.registerProxmox(s)
+		case oauth.ScopeVulnRead:
+			t.registerWatch(s)
+		case oauth.ScopeVulnWrite:
+			registerWatchWrites(s, t.WatchWriter, t.writer)
 		}
 	}
 }
@@ -118,10 +126,20 @@ func (t *tools) registerInventory(s *mcp.Server) {
 
 // add registers a read-only tool answering compact JSON.
 func add[In any](s *mcp.Server, name, title, description string, h func(context.Context, In) (any, error)) {
+	addTool(s, name, title, description+"\n"+untrusted, true, h)
+}
+
+// addWrite registers a tool that writes. Repeating a call changes nothing more,
+// and nothing is ever deleted.
+func addWrite[In any](s *mcp.Server, name, title, description string, h func(context.Context, In) (any, error)) {
+	addTool(s, name, title, description+"\n"+untrustedWatch, false, h)
+}
+
+func addTool[In any](s *mcp.Server, name, title, description string, readOnly bool, h func(context.Context, In) (any, error)) {
 	no := false
 	mcp.AddTool(s, &mcp.Tool{
-		Name: name, Title: title, Description: description + "\n" + untrusted,
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: &no, OpenWorldHint: &no, IdempotentHint: true, Title: title},
+		Name: name, Title: title, Description: description,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &no, OpenWorldHint: &no, IdempotentHint: true, Title: title},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		out, err := h(ctx, in)
 		if err != nil {
