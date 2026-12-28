@@ -51,9 +51,9 @@ describe('machines', () => {
 describe('routes of the proxy', () => {
   it('reaches a supervised host', () => {
     const { machines, entries } = build({ containers: [container('web', 'app', [bind(8080, 80)])], npm: [proxyHost('a.test', '10.0.0.3', 8080, onHost('web'))] })
-    expect(only(machines).routes).toMatchObject([{ port: 8080, domains: ['a.test'], proxy: true, internet: false, sources: ['npm'] }])
+    expect(only(machines).routes).toMatchObject([{ port: 8080, domains: ['a.test'], proxy: true, internet: true, sources: ['npm'] }])
     expect(only(machines).ports[0]!.route).toBe(only(machines).routes[0])
-    expect(entries.map((e) => e.key)).toEqual(['proxy'])
+    expect(entries.map((e) => e.key)).toEqual(['internet', 'proxy'])
   })
   it('follows a guest to its host', () => {
     const { machines } = build({ guests: [guest('g', { host_id: 'web' })], npm: [proxyHost('a.test', '10.9.9.9', 80, { matched_type: 'proxmox_guest', matched_id: 'g' })] })
@@ -103,7 +103,7 @@ describe('what an administrator wrote', () => {
   })
   it('lets what is said of a domain win over what its port declares', () => {
     const both = [...npm, proxyHost('B.test', '10.0.0.3', 80, onHost('web'))]
-    const { machines } = build({ containers, npm: both, config: { ports: { web: { 80: setting({ linkToAuthelia: true, access: { 'b.test': { auth: false, internet: true } } }) } } } })
+    const { machines } = build({ containers, npm: both, config: { proxyPublic: false, ports: { web: { 80: setting({ linkToAuthelia: true, access: { 'b.test': { auth: false, internet: true } } }) } } } })
     expect(only(machines).routes.map((r) => [r.domains, r.auth, r.internet]).sort()).toEqual([[['B.test'], false, true], [['a.test'], true, false]])
   })
   it('keeps a direct access without a domain off the lanes of the graph', () => {
@@ -114,7 +114,7 @@ describe('what an administrator wrote', () => {
   })
   it('still shows a port as open without the proxy when the proxy leads to it too', () => {
     const { machines, entries } = build({ containers, npm, config: { ports: { web: { 80: setting({ direct: true, exposedToInternet: true }) } } } })
-    expect(only(machines).routes.map((r) => [r.internet, r.proxy]).sort()).toEqual([[false, true], [true, false]])
+    expect(only(machines).routes.map((r) => [r.internet, r.proxy]).sort()).toEqual([[true, false], [true, true]])
     expect(entries.map((e) => e.key)).toEqual(['internet', 'proxy'])
   })
   it('hides a port, its domain staying in the list', () => {
@@ -138,9 +138,10 @@ describe('what an administrator wrote', () => {
   })
   it('names the machine and the port of an entry point, or its label alone when the machine is gone', () => {
     const at = (hostId: string) => build({ npm, config: { proxy: { label: 'NPM', ip: '1.2.3.4', hostId, portId: '443-tcp' } } })
-    expect(at('web').entries[0]).toMatchObject({ label: 'NPM', detail: 'web:443', machineId: 'host:web' })
+    const proxyEntry = (hostId: string) => at(hostId).entries.find((e) => e.key === 'proxy')
+    expect(proxyEntry('web')).toMatchObject({ label: 'NPM', detail: 'web:443', machineId: 'host:web' })
     expect(at('web').machines[0]!.roles).toEqual(['proxy'])
-    expect(at('gone').entries[0]).toMatchObject({ detail: '1.2.3.4', machineId: undefined })
+    expect(proxyEntry('gone')).toMatchObject({ detail: '1.2.3.4', machineId: undefined })
   })
 })
 
@@ -160,6 +161,19 @@ describe('what is found without being told', () => {
     const { machines, entries } = build({ containers: [container('web', 'app', [bind(80), bind(81)])], npm, config: { proxyPublic: true, ports: { web: { 81: setting({ linkToProxy: true }) } } } })
     expect(only(machines).routes.map((r) => [r.port, r.internet])).toEqual([[80, true], [81, false]])
     expect(entries.map((e) => e.key)).toEqual(['internet', 'proxy'])
+  })
+  it('opens an active domain to the Internet with nothing set, unless the proxy or an administrator says otherwise', () => {
+    const active = proxyHost('a.test', '10.0.0.3', 80, onHost('web'))
+    const route = (o: Partial<NetworkNPMEntry> = {}, config: Partial<MapConfig> = {}) => build({ containers, npm: [{ ...active, ...o }], config }).machines[0]!.routes[0]
+    const said = (internet: boolean): Partial<MapConfig> => ({ ports: { web: { 80: setting({ access: { 'a.test': { internet } } }) } } })
+
+    expect(route()).toMatchObject({ proxy: true, internet: true })
+    expect(route({ enabled: false })).toBeUndefined()
+    expect(route({}, said(false))).toMatchObject({ internet: false })
+    expect(route({}, { proxyPublic: false })).toMatchObject({ internet: false })
+    // An access list that only lets local addresses in: still through the proxy.
+    expect(route({ local_only: true })).toMatchObject({ proxy: true, internet: false })
+    expect(route({ local_only: true }, said(true))).toMatchObject({ internet: true })
   })
   it('shows the proxy where it was found, a choice or an address written by hand winning', () => {
     const npm = [proxyHost('a.test', '10.0.0.3', 80, onProxy)]
@@ -224,7 +238,7 @@ describe('filterMachines', () => {
     expect(names(search)).toEqual(found)
   })
   it('filters by exposure and by state', () => {
-    expect(names('', 'internet')).toEqual(['db'])
+    expect(names('', 'internet')).toEqual(['db', 'web'])
     expect(names('', 'down')).toEqual(['db'])
     expect(names('', 'routed')).toEqual(['db', 'web'])
   })

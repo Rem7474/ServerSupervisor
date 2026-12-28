@@ -155,9 +155,9 @@
   "accessDirect": "Directly, without the proxy",
   "accessAlsoDirect": "Also directly, without the proxy",
   "npmSettings": "Connect Nginx Proxy Manager",
-  "proxyPublic": "The domains of the proxy are open to the Internet",
-  "proxyPublicHint": "An exception is set on the machine concerned.",
+  "proxyPublic": "The active domains of the proxy are open to the Internet",
+  "proxyPublicHint": "Turn this off if the proxy can only be reached from the local network. An exception is set on the machine concerned.",
   "detectedMachine": "Detected: {name}",
-  "internetUnsaid": "The map does not know yet what is open to the Internet.",
-  "sayInternet": "Say it"
+  "flagAutomatic": "Automatic, from the proxy",
+  "flagManual": "Set by hand"
 }

@@ -1,6 +1,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { npmApi } from '../api/npm'
+import { refreshProxyDomains } from '../modules/topology/public'
 import type { NPMProxyHostEnriched } from '../types/npm'
 import { getApiErrorMessage } from '../api/client'
 import { useConfirmDialog } from './useConfirmDialog'
@@ -132,6 +133,7 @@ export function useNPM() {
       const res = await npmApi.setNPMEnabled(host.id, value)
       const idx = hosts.value.findIndex(h => h.id === host.id)
       if (idx !== -1) hosts.value[idx] = res.data
+      void refreshProxyDomains()
     } catch (e: unknown) {
       // Rollback
       host.npm_enabled = prev

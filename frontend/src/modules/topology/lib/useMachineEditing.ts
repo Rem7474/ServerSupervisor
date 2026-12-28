@@ -15,6 +15,8 @@ export interface Served {
   auth: boolean
   /** One per proxy host: what is set applies to each. */
   hosts: ProxyBase[]
+  /** An exception is stored: what a route shows is not what one of its domains would show on its own. */
+  manual: { internet: boolean; auth: boolean }
 }
 
 export interface Editing {
@@ -48,7 +50,10 @@ export function useMachineEditing(machine: Ref<TopologyMachine>, editor: MapEdit
   function servedOf(port: number, only?: TopologyRoute): Served | undefined {
     const routes = (only?.npm ? [only] : machine.value.routes).filter((r) => r.port === port && r.npm)
     const first = routes[0]
+    // Route by route: two domains of one port may differ without anybody having said anything.
+    const saidByHand = (field: 'internet' | 'auth') => routes.some((r) => r.npm!.some((h) => h[field] !== r[field]))
     return first && {
+      manual: { internet: saidByHand('internet'), auth: saidByHand('auth') },
       domains: routes.flatMap((r) => r.domains), internet: first.internet, auth: first.auth, hosts: routes.flatMap((r) => r.npm!),
     }
   }

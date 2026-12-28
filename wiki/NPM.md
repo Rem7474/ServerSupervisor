@@ -105,6 +105,14 @@ jamais supprimés automatiquement** — seule leur activation est coupée,
 pour éviter des lignes fantômes qui continueraient à vérifier une cible qui
 n'existe plus.
 
+Sur la carte Topologie, un domaine actif est « Ouvert sur Internet », sauf si sa
+liste d'accès NPM n'admet que des adresses locales (et qu'un mot de passe ou une
+authentification externe n'ouvre pas une autre voie avec « Satisfy Any »), ou si
+une exception est réglée sur la machine concernée. Un domaine désactivé ou
+supprimé côté NPM n'a plus d'accès par le proxy. Le compte NPM doit pouvoir lire
+les listes d'accès ; sinon le domaine reste annoncé ouvert. Les règles
+`allow`/`deny` écrites à la main dans la configuration avancée ne sont pas lues.
+
 ## 7. Sécurité
 
 - Les identifiants NPM (`identity`/`secret`) sont stockés **en clair** en

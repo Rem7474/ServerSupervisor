@@ -19,6 +19,6 @@ export const proxyHost = (domain: string, forward_host: string, forward_port: nu
 export const onHost = (id: string): Partial<NetworkNPMEntry> => ({ matched_type: 'host', matched_id: id, matched_name: id })
 export const storedConfig = (o: Partial<NetworkTopologyConfig> = {}): NetworkTopologyConfig => ({
   id: 1, root_label: 'NPM', root_ip: '', excluded_ports: [7], service_map: '{"1":"x"}', host_overrides: '[]', manual_services: '[]', authelia_label: 'Authelia', authelia_ip: '',
-  internet_label: 'Internet', internet_ip: '', node_positions: '{"host-a":{"x":1,"y":2}}', root_host_id: '', authelia_host_id: '', root_port_id: '', authelia_port_id: '', proxy_public: false,
+  internet_label: 'Internet', internet_ip: '', node_positions: '{"host-a":{"x":1,"y":2}}', root_host_id: '', authelia_host_id: '', root_port_id: '', authelia_port_id: '', proxy_public: true,
   updated_at: '2026-12-20T10:00:00.123456Z', ...o,
 })
