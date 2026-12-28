@@ -101,7 +101,7 @@ func TestBuildIPInventory(t *testing.T) {
 	// Resolves to guest B by its (fake, live-fetched) IP.
 	if _, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{
 		ConnectionID: npmConn.ID, NPMID: 2, DomainNames: []string{"db.example.com"},
-		ForwardHost: "10.0.5.6", ForwardPort: 5432, NPMEnabled: true, ForwardAuth: true,
+		ForwardHost: "10.0.5.6", ForwardPort: 5432, NPMEnabled: true, ForwardAuth: true, LocalOnly: true,
 	}); err != nil {
 		t.Fatalf("upsert proxy host 2: %v", err)
 	}
@@ -185,6 +185,9 @@ func TestBuildIPInventory(t *testing.T) {
 	}
 	if e := byNPMID[2]; !e.ForwardAuth || byNPMID[1].ForwardAuth {
 		t.Errorf("only proxy host 2 asks for authentication, got %+v", e)
+	}
+	if e := byNPMID[2]; !e.LocalOnly || byNPMID[1].LocalOnly {
+		t.Errorf("only proxy host 2 is kept to the local network, got %+v", e)
 	}
 	// The API address says nothing here: the container of the proxy does.
 	if e := byNPMID[4]; e.MatchedID != "web-host" || e.MatchedBy != "proxy" || e.ProxyID != "web-host" || e.ProxyType != "host" {

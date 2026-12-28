@@ -25,6 +25,8 @@ const inventoryQuery = queryOptions({
 export const useSnapshot = () => useQuery(snapshotQuery)
 export const useMapConfig = () => useQuery(configQuery)
 export const useIPInventory = () => useQuery(inventoryQuery)
+/** A domain switched on or off elsewhere shows on the map at once, not five minutes later. */
+export const refreshProxyDomains = (): Promise<void> => queryClient.invalidateQueries({ queryKey: inventoryQuery.queryKey })
 
 export function useSaveMapConfig() {
   return useMutation({

@@ -159,6 +159,7 @@ func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetw
 			ForwardPort: p.ForwardPort,
 			Enabled:     p.NPMEnabled,
 			ForwardAuth: p.ForwardAuth,
+			LocalOnly:   p.LocalOnly,
 		}
 		proxy, known := proxies[p.ConnectionID]
 		if known {

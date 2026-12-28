@@ -40,6 +40,7 @@ func (db *DB) GetNetworkTopologyConfig(ctx context.Context) (*models.NetworkTopo
 				NodePositions:  "{}",
 				RootPortID:     "",
 				AutheliaPortID: "",
+				ProxyPublic:    true,
 			}, nil
 		}
 		return nil, err

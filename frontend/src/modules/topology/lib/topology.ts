@@ -276,7 +276,7 @@ export function buildTopology({ hosts, containers, inventory, config }: Topology
     // What is said of the port without the proxy left aside; a setting with a domain speaks for that domain alone.
     const said = declarations.filter((d) => d.machine === target.machine && d.port.port === port.port && !d.setting.direct
       && (!d.setting.domain || names.some((n) => same(d.setting.domain, n))))
-    const base = { auth: Boolean(entry.forward_auth), internet: config.proxyPublic }
+    const base = { auth: Boolean(entry.forward_auth), internet: config.proxyPublic && !entry.local_only }
     let name = ''
     let externalPort: number | null = null
     const sources: RouteSource[] = []

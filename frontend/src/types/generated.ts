@@ -2156,6 +2156,7 @@ export interface NetworkNPMEntry {
   matched_name?: string;
   matched_by?: string; // "address" | "name" | "dns" | "proxy" (the proxy's own machine)
   forward_auth?: boolean;
+  local_only?: boolean; // the access list only lets local addresses in
   proxy_type?: string; // machine the proxy itself runs on: "host" | "proxmox_guest"
   proxy_id?: string;
 }
@@ -2323,6 +2324,7 @@ export interface NPMProxyHost {
   ssl_enabled: boolean;
   npm_enabled: boolean;
   forward_auth: boolean; // its Nginx configuration asks an external service to authenticate
+  local_only: boolean; // its access list only lets local addresses in
   monitoring_enabled: boolean;
   uptime_monitoring_enabled: boolean;
   ssl_monitoring_enabled: boolean;
