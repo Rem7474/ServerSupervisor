@@ -49,6 +49,7 @@ type NPMProxyHost struct {
 	SSLEnabled              bool      `json:"ssl_enabled"`
 	NPMEnabled              bool      `json:"npm_enabled"`
 	ForwardAuth             bool      `json:"forward_auth"` // its Nginx configuration asks an external service to authenticate
+	LocalOnly               bool      `json:"local_only"`   // its access list only lets local addresses in
 	MonitoringEnabled       bool      `json:"monitoring_enabled"`
 	UptimeMonitoringEnabled bool      `json:"uptime_monitoring_enabled"`
 	SSLMonitoringEnabled    bool      `json:"ssl_monitoring_enabled"`

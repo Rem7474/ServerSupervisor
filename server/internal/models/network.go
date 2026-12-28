@@ -112,6 +112,7 @@ type NetworkNPMEntry struct {
 	MatchedName string   `json:"matched_name,omitempty"`
 	MatchedBy   string   `json:"matched_by,omitempty"` // "address" | "name" | "dns" | "proxy" (the proxy's own machine)
 	ForwardAuth bool     `json:"forward_auth,omitempty"`
+	LocalOnly   bool     `json:"local_only,omitempty"` // the access list only lets local addresses in
 	ProxyType   string   `json:"proxy_type,omitempty"` // machine the proxy itself runs on: "host" | "proxmox_guest"
 	ProxyID     string   `json:"proxy_id,omitempty"`
 }

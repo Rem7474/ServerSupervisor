@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,11 +55,15 @@ type AuthFn func(ctx context.Context, apiURL, identity, secret string) (string, 
 // ListFn fetches proxy hosts from an NPM instance using a Bearer token.
 type ListFn func(ctx context.Context, apiURL, token string) ([]npmclient.ProxyHost, error)
 
+// AccessListsFn fetches the access lists of an NPM instance.
+type AccessListsFn func(ctx context.Context, apiURL, token string) ([]npmclient.AccessList, error)
+
 // Service holds the NPM use-cases.
 type Service struct {
 	repo   Repository
 	authFn AuthFn
 	listFn ListFn
+	aclFn  AccessListsFn
 }
 
 // NewService wires the service with the production NPM client.
@@ -66,6 +72,7 @@ func NewService(repo Repository) *Service {
 		repo:   repo,
 		authFn: npmclient.Authenticate,
 		listFn: npmclient.GetProxyHosts,
+		aclFn:  npmclient.GetAccessLists,
 	}
 }
 
@@ -343,6 +350,11 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 		return err
 	}
 
+	localOnly, err := s.localOnlyHosts(ctx, connectionID, conn.APIURL, token, hosts)
+	if err != nil {
+		return err
+	}
+
 	falseVal := false
 	seenNPMIDs := make(map[int]bool, len(hosts))
 	for _, h := range hosts {
@@ -356,6 +368,7 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 			SSLEnabled:   h.SSLEnabled(),
 			NPMEnabled:   h.Enabled,
 			ForwardAuth:  h.ForwardAuth(),
+			LocalOnly:    localOnly[h.ID],
 		})
 		if err != nil {
 			continue
@@ -391,6 +404,42 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 	}
 
 	return s.repo.UpdateNPMConnectionSuccess(ctx, connectionID)
+}
+
+// localOnlyHosts says, by NPM id, which hosts their access list keeps to the
+// local network. A list that cannot be read (rights of the NPM account, older
+// version) does not stop the sync: its hosts keep what was last recorded.
+func (s *Service) localOnlyHosts(ctx context.Context, connectionID, apiURL, token string, hosts []npmclient.ProxyHost) (map[int]bool, error) {
+	out := map[int]bool{}
+	if !slices.ContainsFunc(hosts, func(h npmclient.ProxyHost) bool { return h.AccessListID > 0 }) {
+		return out, nil
+	}
+	lists, readErr := s.aclFn(ctx, apiURL, token)
+	byID := make(map[int]npmclient.AccessList, len(lists))
+	for _, l := range lists {
+		byID[l.ID] = l
+	}
+	stored, err := s.repo.GetNPMProxyHostsByConnectionNPMIDs(ctx, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	unread := 0
+	for _, h := range hosts {
+		if h.AccessListID == 0 {
+			continue
+		}
+		if list, ok := byID[h.AccessListID]; ok {
+			out[h.ID] = list.LocalOnly(h.ForwardAuth())
+		} else {
+			out[h.ID] = stored[h.ID].LocalOnly
+			unread++
+		}
+	}
+	if unread > 0 {
+		slog.WarnContext(ctx, "NPM access lists not read, keeping what was last recorded",
+			"connection_id", connectionID, "hosts", unread, "error", readErr)
+	}
+	return out, nil
 }
 
 // RefreshAllEnabled calls RefreshSync for every enabled connection whose
