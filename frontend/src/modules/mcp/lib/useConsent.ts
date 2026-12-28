@@ -5,7 +5,7 @@ import { useAbortSignal } from '../../../composables/useAbortSignal'
 import type { OAuthConsentRequest } from '../../../types/generated'
 import { getWebAuthnAssertion, isWebAuthnSupported } from '../../../utils/webauthn'
 import { mcpApi, type OAuthProof } from '../api'
-import { dataScopes } from './scopes'
+import { readScopes, toggleScope } from './scopes'
 
 /** The question asked when an MCP client requests access. */
 export function useConsent(requestId: string, leave: (url: string) => void) {
@@ -33,12 +33,17 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
     }
     try {
       request.value = (await mcpApi.consentRequest(requestId, signal)).data
-      accepted.value = dataScopes(request.value.scope)
+      // What may be changed is left for the account to check.
+      accepted.value = readScopes(request.value.scope)
     } catch (e: unknown) {
       if (!isApiAbort(e)) loadError.value = getApiErrorMessage(e, t('mcp.requestError'))
     } finally {
       loading.value = false
     }
+  }
+
+  function toggle(scope: string, checked: boolean): void {
+    accepted.value = toggleScope(accepted.value, request.value?.scope ?? '', scope, checked)
   }
 
   async function answer(send: () => Promise<{ data: { redirect_to: string } }>): Promise<void> {
@@ -68,6 +73,6 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
 
   return {
     request, loading, loadError, error, code, accepted, busy, done, canUseKey, hasFactor, canApprove,
-    load, approveWithCode, approveWithKey, deny,
+    load, toggle, approveWithCode, approveWithKey, deny,
   }
 }

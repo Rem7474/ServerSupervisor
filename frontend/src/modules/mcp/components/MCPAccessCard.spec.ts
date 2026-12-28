@@ -139,4 +139,12 @@ describe('MCPAccessCard', () => {
     expect(await shown({ can_authorize: false, grants: [grant({ username: useAuthStore().username })] })).toBe(true)
     expect(await shown({ enabled: false })).toBe(false)
   })
+
+  it('tells what an application reads from what it changes', async () => {
+    const w = await render({ grants: [grant({ scope: 'inventory:read vulnerabilities:read vulnerabilities:write backups:read' }), grant({ id: 'g2' })] })
+    const rows = w.findAll('[data-test=grant]')
+    expect(rows[0]!.get('[data-test=grant-rights]').text()).toBe('Lit : Inventaire, Veille sécurité, backups:read')
+    expect(rows[0]!.get('[data-test=grant-writes]').text()).toBe('Modifie : Veille sécurité')
+    expect(rows[1]!.find('[data-test=grant-writes]').exists()).toBe(false)
+  })
 })

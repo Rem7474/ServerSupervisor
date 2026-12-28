@@ -49,7 +49,7 @@
                 <IconPlugConnected :size="32" />
               </span>
               <h1 class="h2 mb-1">
-                {{ t('mcp.question', { client: request.client_name }) }}
+                {{ t(asksWrite ? 'mcp.questionAccess' : 'mcp.question', { client: request.client_name }) }}
               </h1>
               <p class="text-secondary mb-0">
                 {{ t('mcp.signedInAs', { user: auth.username }) }}
@@ -57,25 +57,29 @@
             </div>
 
             <fieldset
+              v-for="group in groups"
+              :key="group.title"
               class="mb-3"
               :disabled="busy"
+              :data-test="group.test"
             >
               <legend class="form-label">
-                {{ t('mcp.rights') }}
+                {{ group.title }}
               </legend>
               <label
-                v-for="s in dataScopes(request.scope)"
+                v-for="s in group.scopes"
                 :key="s"
                 class="form-check"
               >
                 <input
-                  v-model="accepted"
                   type="checkbox"
                   class="form-check-input"
                   :value="s"
+                  :checked="accepted.includes(s)"
+                  @change="toggle(s, ($event.target as HTMLInputElement).checked)"
                 >
-                <span class="form-check-label">{{ t(`mcp.scopes.${scopeKey(s)}`) }}</span>
-                <span class="form-check-description">{{ t(`mcp.scopeHints.${scopeKey(s)}`) }}</span>
+                <span class="form-check-label text-break">{{ scope.name(s) }}</span>
+                <span class="form-check-description">{{ scope.hint(s) }}</span>
               </label>
             </fieldset>
 
@@ -98,7 +102,7 @@
                   :size="20"
                   class="text-secondary flex-shrink-0"
                 />
-                <span>{{ t('mcp.cannotAct') }}</span>
+                <span data-test="consent-limits">{{ t(asksWrite ? 'mcp.cannotActButWrite' : 'mcp.cannotAct') }}</span>
               </li>
             </ul>
 
@@ -229,7 +233,8 @@ import { useRoute } from 'vue-router'
 import { IconKey, IconLock, IconPlugConnected, IconServer } from '@tabler/icons-vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { useConsent } from '../lib/useConsent'
-import { dataScopes, scopeKey } from '../lib/scopes'
+import { readScopes, writeScopes } from '../lib/scopes'
+import { useScopeText } from '../lib/useScopeText'
 import { useAuthStore } from '../../../stores/auth'
 
 const uid = useId()
@@ -239,8 +244,15 @@ const route = useRoute()
 
 const {
   request, loading, loadError, error, code, accepted, busy, done, canUseKey, canApprove,
-  load, approveWithCode, approveWithKey, deny,
+  load, toggle, approveWithCode, approveWithKey, deny,
 } = useConsent(String(route.query.request ?? ''), (url) => window.location.assign(url))
+
+const scope = useScopeText()
+const asksWrite = computed(() => writeScopes(request.value?.scope ?? '').length > 0)
+const groups = computed(() => [
+  { test: 'consent-read', title: t('mcp.rights'), scopes: readScopes(request.value?.scope ?? '') },
+  { test: 'consent-write', title: t('mcp.writeRights'), scopes: writeScopes(request.value?.scope ?? '') },
+].filter((group) => group.scopes.length))
 
 const warning = computed(() => {
   const r = request.value

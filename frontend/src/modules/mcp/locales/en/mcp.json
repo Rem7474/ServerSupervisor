@@ -1,6 +1,6 @@
 {
   "title": "MCP access",
-  "subtitle": "The applications that read ServerSupervisor through the MCP protocol, without being able to change anything.",
+  "subtitle": "The applications connected to ServerSupervisor through the MCP protocol. None of them can act on your machines.",
   "loadError": "Could not load the accesses",
   "disabledTitle": "The MCP server is not turned on",
   "disabledHint": "It is turned on in the server configuration, with MCP_ENABLED and OAUTH_TOKEN_KEY.",
@@ -16,7 +16,7 @@
   "revoke": "Remove access",
   "revokeAria": "Remove the access of {client} authorized by {user}",
   "revokeTitle": "Remove access",
-  "revokeMessage": "{client} will no longer be able to read anything with {user}'s authorization. It must be connected again to restore the access.",
+  "revokeMessage": "{client} will no longer have any access with {user}'s authorization. It must be connected again to restore it.",
   "revoked": "The access of {client} is removed",
   "revokeError": "Could not remove the access",
   "question": "Allow {client} to read ServerSupervisor?",
@@ -55,7 +55,8 @@
     "containers": "Containers",
     "alerts": "Alerts",
     "ups": "UPS",
-    "monitoring": "Checks and certificates"
+    "monitoring": "Checks and certificates",
+    "vulnerabilities": "Security watch"
   },
   "scopeHints": {
     "inventory": "Installed versions: systems, packages, containers and applications.",
@@ -63,6 +64,17 @@
     "containers": "State, image and ports, without the environment variables.",
     "alerts": "Open and past alerts.",
     "ups": "Every UPS: state, charge and history of power cuts.",
-    "monitoring": "Every availability check and the certificate dates."
+    "monitoring": "Every availability check and the certificate dates.",
+    "vulnerabilities": "Vulnerabilities, passes and context."
+  },
+  "questionAccess": "Allow {client} to access ServerSupervisor?",
+  "cannotActButWrite": "No action possible on your machines, no password or file readable. Nothing else can be changed.",
+  "writeRights": "What the application will be able to change",
+  "writes": "Changes: {rights}",
+  "writeScopes": {
+    "vulnerabilities": "Security watch"
+  },
+  "writeHints": {
+    "vulnerabilities": "Add and update vulnerabilities, record the passes."
   }
 }

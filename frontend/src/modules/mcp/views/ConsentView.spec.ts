@@ -81,4 +81,48 @@ describe('ConsentView', () => {
     expect(w.find('[data-test=consent-approve]').exists()).toBe(false)
     expect(w.find('[data-test=consent-deny]').exists()).toBe(true)
   })
+
+  const write = 'inventory:read vulnerabilities:read vulnerabilities:write'
+  const boxes = (w: Awaited<ReturnType<typeof render>>) => ({
+    read: w.get<HTMLInputElement>('input[value="vulnerabilities:read"]'),
+    write: w.get<HTMLInputElement>('input[value="vulnerabilities:write"]'),
+  })
+
+  it('leaves a write right unchecked and gives it only once checked', async () => {
+    api.approve.mockRejectedValue(new Error('non'))
+    const w = await render({ scope: write })
+    expect(w.get('h1').text()).toContain('à accéder à ServerSupervisor')
+    expect(w.get('[data-test=consent-write]').text()).toContain('pourra modifier')
+    expect(boxes(w).read.element.checked).toBe(true)
+    expect(boxes(w).write.element.checked).toBe(false)
+    expect(w.get('[data-test=consent-limits]').text()).toContain('Aucune action possible sur vos machines')
+
+    await w.get('input[name=otp]').setValue('123456')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.approve).toHaveBeenLastCalledWith('r1', ['inventory:read', 'vulnerabilities:read'], { code: '123456' })
+  })
+
+  it('never gives a write right without its read one', async () => {
+    const w = await render({ scope: write })
+    const { read, write: change } = boxes(w)
+    await read.setValue(false)
+    await change.setValue(true)
+    expect(read.element.checked).toBe(true)
+    await read.setValue(false)
+    expect(change.element.checked).toBe(false)
+  })
+
+  it('asks only to read when no write right is requested', async () => {
+    const w = await render()
+    expect(w.get('h1').text()).toContain('à lire ServerSupervisor')
+    expect(w.find('[data-test=consent-write]').exists()).toBe(false)
+    expect(w.get('[data-test=consent-limits]').text()).toContain('Aucune modification possible')
+  })
+
+  it('names a right it does not know instead of breaking', async () => {
+    const w = await render({ scope: 'inventory:read backups:read backups:write' })
+    expect(w.get('[data-test=consent-write]').text()).toContain('backups:write')
+    expect(w.text()).not.toContain('mcp.')
+  })
 })
