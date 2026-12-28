@@ -89,7 +89,7 @@
           </td>
           <td class="cell-versions text-break">
             <span class="visually-hidden">{{ t('vulnwatch.versions') }} : </span>
-            {{ installedVersion(item) || t('vulnwatch.unknownVersion') }}
+            {{ (installedVersion(item) ?? t('vulnwatch.versionPerMachine')) || t('vulnwatch.unknownVersion') }}
             →
             {{ item.fixed_version || t('vulnwatch.unknownVersion') }}
           </td>

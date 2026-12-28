@@ -19,6 +19,7 @@
   "dueDate": "Échéance",
   "toCheck": "À vérifier",
   "unknownVersion": "inconnue",
+  "versionPerMachine": "selon la machine",
   "noDue": "Aucune",
   "due": {
     "soon": "dans moins d'1 h",

@@ -46,7 +46,8 @@ export function useVulnContext() {
 
   /** Drops what was typed for the version saved meanwhile. */
   async function reload(): Promise<void> {
-    await query.refetch()
+    const read = await query.refetch()
+    if (read.isError) return
     draft.value = null
     conflict.value = false
   }

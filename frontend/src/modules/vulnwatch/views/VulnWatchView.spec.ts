@@ -112,6 +112,17 @@ describe('list', () => {
     expect(w.text()).toContain('À vérifier')
   })
 
+  it('says that the version depends on the machine when they differ', async () => {
+    const on = (name: string, installed_version: string) => ({ host_id: name, name, kind: 'host', installed_version })
+    api.getItems.mockResolvedValue({ data: [
+      vuln({ id: 1, machines: [on('a', '1.0'), on('b', '2.0')], fixed_version: '3.0' }),
+      vuln({ id: 2, machines: [on('a', '1.0'), on('b', '1.0')], fixed_version: '3.0' }),
+    ] })
+    const cells = (await mountView()).findAll('.cell-versions').map((c) => c.text())
+    expect(cells[0]).toContain('selon la machine → 3.0')
+    expect(cells[1]).toContain('1.0 → 3.0')
+  })
+
   it('tells how many P3 have no line of their own', async () => {
     api.getSummary.mockResolvedValue({ data: summary({ p3: 5 }) })
     api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P3' })] })
@@ -156,6 +167,11 @@ describe('context', () => {
     expect(api.saveContext).toHaveBeenCalledExactlyOnceWith({ body: 'mon texte', version: 3 })
     expect(box(w).element.value).toBe('mon texte')
     expect(w.find('[data-test=conflict]').exists()).toBe(true)
+
+    api.getContext.mockRejectedValueOnce(new Error('offline'))
+    await w.get('[data-test=conflict] button').trigger('click')
+    await flushPromises()
+    expect(box(w).element.value).toBe('mon texte')
 
     await w.get('[data-test=conflict] button').trigger('click')
     await flushPromises()

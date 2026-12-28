@@ -66,9 +66,12 @@ export function machineRoute(machine: VulnMachine): string | null {
   return `/${machine.kind === 'host' ? 'hosts' : 'inventory'}/${encodeURIComponent(machine.host_id)}`
 }
 
-/** The line's installed version, or the one all its machines agree on. Empty is unknown. */
-export function installedVersion(item: Vulnerability): string {
+/**
+ * The line's installed version, or the one all its machines agree on. Empty is
+ * unknown; null when it depends on the machine, which the details tell.
+ */
+export function installedVersion(item: Vulnerability): string | null {
   if (item.installed_version) return item.installed_version
   const versions = new Set(item.machines.map((m) => m.installed_version))
-  return versions.size === 1 ? [...versions][0]! : ''
+  return versions.size > 1 ? null : [...versions][0] ?? ''
 }
