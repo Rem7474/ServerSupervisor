@@ -74,23 +74,25 @@
               </router-link>
             </td>
             <td>
-              <span :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'">
-                {{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}
-              </span>
-              <span
-                v-if="getComposeUpdates(p).length > 0"
-                class="badge bg-warning-lt text-warning ms-1"
-                :title="getComposeUpdates(p).map(updateTooltip).join('\n')"
-              >
-                {{ t('docker.updatesCountBadge', { count: getComposeUpdates(p).length }, getComposeUpdates(p).length) }}
-              </span>
-              <span
-                v-if="getComposeRebuilt(p).length > 0"
-                class="badge bg-azure-lt text-azure ms-1"
-                :title="getComposeRebuilt(p).map(v => v.docker_image).join('\n')"
-              >
-                {{ t('docker.rebuiltCountBadge', { count: getComposeRebuilt(p).length }, getComposeRebuilt(p).length) }}
-              </span>
+              <div class="d-flex flex-wrap gap-1">
+                <span :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'">
+                  {{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}
+                </span>
+                <span
+                  v-if="getComposeUpdates(p).length > 0"
+                  class="badge bg-warning-lt text-warning"
+                  :title="getComposeUpdates(p).map(updateTooltip).join('\n')"
+                >
+                  {{ t('docker.updatesCountBadge', { count: getComposeUpdates(p).length }, getComposeUpdates(p).length) }}
+                </span>
+                <span
+                  v-if="getComposeRebuilt(p).length > 0"
+                  class="badge bg-azure-lt text-azure"
+                  :title="getComposeRebuilt(p).map(v => v.docker_image).join('\n')"
+                >
+                  {{ t('docker.rebuiltCountBadge', { count: getComposeRebuilt(p).length }, getComposeRebuilt(p).length) }}
+                </span>
+              </div>
               <div
                 v-if="getComposeUpdates(p).length > 0"
                 class="d-flex flex-wrap gap-1 mt-1"
