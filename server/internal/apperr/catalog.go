@@ -167,6 +167,11 @@ const (
 	CodeOAuthWriteNeedsRead      = "OAUTH_WRITE_NEEDS_READ"
 	CodeVulnWatchContextConflict = "VULNWATCH_CONTEXT_CONFLICT"
 	CodeVulnWatchContextInvalid  = "VULNWATCH_CONTEXT_INVALID"
+	CodeVulnWatchItemNotFound    = "VULNWATCH_ITEM_NOT_FOUND"
+	CodeVulnWatchItemClosed      = "VULNWATCH_ITEM_CLOSED"
+	CodeVulnWatchPriorityChanged = "VULNWATCH_PRIORITY_CHANGED"
+	CodeVulnWatchDecisionInvalid = "VULNWATCH_DECISION_INVALID"
+	CodeVulnWatchCommentInvalid  = "VULNWATCH_COMMENT_INVALID"
 
 	// API keys (internal/services/apikey, api.APIKeyOrSessionMiddleware)
 	CodeAPIKeyInvalid        = "API_KEY_INVALID"
@@ -541,6 +546,11 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeOAuthWriteNeedsRead:           {"en": "allowing an application to modify the security watch also requires allowing it to read it", "fr": "autoriser une application à modifier la veille sécurité exige de l'autoriser aussi à la lire"},
 	CodeVulnWatchContextConflict:      {"en": "the context was changed elsewhere since you opened it: reload it", "fr": "le contexte a été modifié ailleurs depuis son ouverture : rechargez-le"},
 	CodeVulnWatchContextInvalid:       {"en": "the context holds 20,000 characters at most, without control or invisible characters", "fr": "le contexte contient 20 000 caractères au plus, sans caractère de contrôle ni invisible"},
+	CodeVulnWatchItemNotFound: {"en": "this vulnerability no longer exists", "fr": "cette vulnérabilité n'existe plus"},
+	CodeVulnWatchItemClosed: {"en": "this vulnerability is already closed: there is no risk left to accept", "fr": "cette vulnérabilité est déjà close : il n'y a plus de risque à accepter"},
+	CodeVulnWatchPriorityChanged: {"en": "the priority changed in the meantime: check it before accepting the risk", "fr": "la priorité a changé entre-temps : vérifiez-la avant d'accepter le risque"},
+	CodeVulnWatchDecisionInvalid: {"en": "give a reason on one line, 500 characters at most; the review date, if any, is between today and 5 years ahead", "fr": "indiquez un motif sur une ligne, 500 caractères au plus ; la date de révision éventuelle va d'aujourd'hui à 5 ans"},
+	CodeVulnWatchCommentInvalid: {"en": "the comment holds 2,000 characters at most, without control or invisible characters", "fr": "le commentaire contient 2 000 caractères au plus, sans caractère de contrôle ni invisible"},
 	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
 	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},

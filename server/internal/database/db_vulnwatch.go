@@ -67,6 +67,8 @@ func readVulnItems(ctx context.Context, q querier, id int64, active bool) ([]Vul
 		SELECT i.id, i.product, i.product_key, i.location, i.priority, i.status, i.status_reason,
 		       i.installed_version, i.fixed_version, i.action, i.sources,
 		       i.first_seen_at, i.updated_at, i.last_checked_at, i.due_from, i.closed_at,
+		       i.risk_accepted_at, i.risk_accepted_by, i.risk_reason, i.risk_priority, to_char(i.risk_review_on, 'YYYY-MM-DD'),
+		       i.owner_comment, i.owner_updated_at,
 		       ARRAY(SELECT n.identifier FROM vulnwatch_identifiers n WHERE n.item_id = i.id ORDER BY n.identifier)
 		FROM vulnwatch_items i
 		WHERE ($1 = 0 OR i.id = $1) AND (NOT $2 OR i.status IN ('open', 'to_check'))
@@ -80,13 +82,21 @@ func readVulnItems(ctx context.Context, q querier, id int64, active bool) ([]Vul
 	for rows.Next() {
 		v := VulnItem{}
 		v.Machines = []models.VulnMachine{}
+		var acceptedAt *time.Time
+		var d models.VulnDecision
 		if err := rows.Scan(&v.ID, &v.Product, &v.ProductKey, &v.Location, &v.Priority, &v.Status, &v.StatusReason,
 			&v.InstalledVersion, &v.FixedVersion, &v.Action, pq.Array(&v.Sources),
-			&v.FirstSeenAt, &v.UpdatedAt, &v.LastCheckedAt, &v.DueFrom, &v.ClosedAt, pq.Array(&v.Identifiers)); err != nil {
+			&v.FirstSeenAt, &v.UpdatedAt, &v.LastCheckedAt, &v.DueFrom, &v.ClosedAt,
+			&acceptedAt, &d.AcceptedBy, &d.Reason, &d.Priority, &d.ReviewOn, &v.OwnerComment, &v.OwnerUpdatedAt,
+			pq.Array(&v.Identifiers)); err != nil {
 			return nil, err
 		}
 		if v.Sources == nil {
 			v.Sources = []string{}
+		}
+		if acceptedAt != nil {
+			d.AcceptedAt = *acceptedAt
+			v.Decision = &d
 		}
 		index[v.ID] = len(items)
 		items = append(items, v)
@@ -234,27 +244,16 @@ func (db *DB) GetInventoryTargetName(ctx context.Context, id string) (string, er
 	return name, err
 }
 
-func readVulnCounts(ctx context.Context, q querier) (models.VulnCounts, error) {
-	var c models.VulnCounts
-	err := q.QueryRowContext(ctx, `
-		SELECT COUNT(*) FILTER (WHERE priority = 'P0'), COUNT(*) FILTER (WHERE priority = 'P1'),
-		       COUNT(*) FILTER (WHERE priority = 'P2'), COUNT(*) FILTER (WHERE priority = 'P3')
-		FROM vulnwatch_items WHERE status IN ('open', 'to_check')`).Scan(&c.P0, &c.P1, &c.P2, &c.P3)
-	return c, err
-}
+const selectVulnRuns = `
+	SELECT to_char(run_date, 'YYYY-MM-DD'), verdict, unverified, count_p0, count_p1, count_p2, count_p3,
+	       undetailed_p3, recorded_at, recorded_by
+	FROM vulnwatch_runs`
 
-// readVulnRun reads the pass of a day, or the last one when date is empty. It
-// returns sql.ErrNoRows when there is none.
-func readVulnRun(ctx context.Context, q querier, date string) (*VulnRunRow, error) {
+// scanVulnRun reads one row of selectVulnRuns.
+func scanVulnRun(row interface{ Scan(...any) error }) (*VulnRunRow, error) {
 	var r VulnRunRow
-	err := q.QueryRowContext(ctx, `
-		SELECT to_char(run_date, 'YYYY-MM-DD'), verdict, unverified, count_p0, count_p1, count_p2, count_p3,
-		       undetailed_p3, recorded_at, recorded_by
-		FROM vulnwatch_runs WHERE $1 = '' OR run_date = NULLIF($1, '')::date
-		ORDER BY run_date DESC LIMIT 1`, date).
-		Scan(&r.RunDate, &r.Verdict, pq.Array(&r.NotVerified), &r.Counts.P0, &r.Counts.P1, &r.Counts.P2, &r.Counts.P3,
-			&r.UndetailedP3, &r.RecordedAt, &r.RecordedBy)
-	if err != nil {
+	if err := row.Scan(&r.RunDate, &r.Verdict, pq.Array(&r.NotVerified), &r.Counts.P0, &r.Counts.P1, &r.Counts.P2, &r.Counts.P3,
+		&r.UndetailedP3, &r.RecordedAt, &r.RecordedBy); err != nil {
 		return nil, err
 	}
 	if r.NotVerified == nil {
@@ -263,26 +262,32 @@ func readVulnRun(ctx context.Context, q querier, date string) (*VulnRunRow, erro
 	return &r, nil
 }
 
-func (db *DB) GetVulnCounts(ctx context.Context) (models.VulnCounts, error) {
-	return readVulnCounts(ctx, db.conn)
-}
-
-// GetLastVulnRun returns nil when no pass was recorded.
-func (db *DB) GetLastVulnRun(ctx context.Context) (*VulnRunRow, error) {
-	r, err := readVulnRun(ctx, db.conn, "")
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+// ListVulnRuns returns the latest passes, newest first.
+func (db *DB) ListVulnRuns(ctx context.Context, limit int) ([]VulnRunRow, error) {
+	rows, err := db.conn.QueryContext(ctx, selectVulnRuns+` ORDER BY run_date DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
 	}
-	return r, err
+	defer func() { _ = rows.Close() }()
+	out := []VulnRunRow{}
+	for rows.Next() {
+		r, err := scanVulnRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *r)
+	}
+	return out, rows.Err()
 }
 
-func (t *VulnTx) Counts(ctx context.Context) (models.VulnCounts, error) {
-	return readVulnCounts(ctx, t.tx)
+// ActiveItems reads the open and to be checked vulnerabilities.
+func (t *VulnTx) ActiveItems(ctx context.Context) ([]VulnItem, error) {
+	return readVulnItems(ctx, t.tx, 0, true)
 }
 
 // Run returns sql.ErrNoRows when that day has no pass.
 func (t *VulnTx) Run(ctx context.Context, date string) (*VulnRunRow, error) {
-	return readVulnRun(ctx, t.tx, date)
+	return scanVulnRun(t.tx.QueryRowContext(ctx, selectVulnRuns+` WHERE run_date = $1`, date))
 }
 
 func (t *VulnTx) SaveRun(ctx context.Context, r *VulnRunRow) error {
@@ -322,6 +327,34 @@ func (t *VulnTx) SaveContext(ctx context.Context, c *models.VulnContext) error {
 		ON CONFLICT (id) DO UPDATE SET body = EXCLUDED.body, version = EXCLUDED.version,
 			updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`,
 		c.Body, c.Version, c.UpdatedAt, c.UpdatedBy)
+	return err
+}
+
+// The owner's columns are written below only, never by UpdateItem.
+
+// SetDecision stores the accepted risk of an item; nil removes it.
+func (t *VulnTx) SetDecision(ctx context.Context, id int64, d *models.VulnDecision, at time.Time) error {
+	var acceptedAt *time.Time
+	var reviewOn *string
+	var by, reason, priority string
+	if d != nil {
+		acceptedAt, reviewOn, by, reason, priority = &d.AcceptedAt, d.ReviewOn, d.AcceptedBy, d.Reason, d.Priority
+	}
+	_, err := t.tx.ExecContext(ctx, `
+		UPDATE vulnwatch_items SET risk_accepted_at = $2, risk_accepted_by = $3, risk_reason = $4, risk_priority = $5,
+			risk_review_on = $6, owner_updated_at = $7
+		WHERE id = $1`, id, acceptedAt, by, reason, priority, reviewOn, at)
+	return err
+}
+
+func (t *VulnTx) SetComment(ctx context.Context, id int64, comment string, at time.Time) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE vulnwatch_items SET owner_comment = $2, owner_updated_at = $3 WHERE id = $1`, id, comment, at)
+	return err
+}
+
+// DeleteItem removes a line with its identifiers and machines.
+func (t *VulnTx) DeleteItem(ctx context.Context, id int64) error {
+	_, err := t.tx.ExecContext(ctx, `DELETE FROM vulnwatch_items WHERE id = $1`, id)
 	return err
 }
 

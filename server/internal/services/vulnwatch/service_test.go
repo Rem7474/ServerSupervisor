@@ -436,6 +436,15 @@ func TestNoWriteWithoutAudit(t *testing.T) {
 			_, err := b.svc.SetContext(b.ctx, mcp, models.VulnContextUpdate{Body: "x"})
 			return err
 		},
+		"decision": func() error {
+			_, err := b.svc.Accept(b.ctx, owner, id, models.VulnDecisionUpdate{Reason: "r", Priority: "P2"})
+			return err
+		},
+		"comment": func() error {
+			_, err := b.svc.SetComment(b.ctx, owner, id, models.VulnCommentUpdate{Comment: "x"})
+			return err
+		},
+		"delete": func() error { return b.svc.Delete(b.ctx, owner, id) },
 	} {
 		if err := write(); err == nil {
 			t.Errorf("%s: no error", name)

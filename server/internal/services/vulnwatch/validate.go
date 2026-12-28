@@ -30,6 +30,10 @@ const (
 	maxNotVerifiedL = 300
 	maxUndetailed   = 100_000
 	maxContext      = 20_000
+	maxRiskReason   = 500
+	maxComment      = 2000
+	// maxReviewYears bounds how far a review of an accepted risk can be put off.
+	maxReviewYears = 5
 )
 
 var (

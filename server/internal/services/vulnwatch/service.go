@@ -20,8 +20,13 @@ import (
 	"github.com/serversupervisor/server/internal/models"
 )
 
-// maxItems bounds what a looping or hostile client can pile up.
-const maxItems = 1000
+const (
+	// maxItems bounds what a looping or hostile client can pile up. It also
+	// keeps reading every line to apply the rules on them cheap.
+	maxItems = 1000
+	// maxRuns is the history shown, some four years of weekly passes.
+	maxRuns = 200
+)
 
 // Results of a write.
 const (
@@ -41,8 +46,7 @@ var dueDelays = map[string]time.Duration{
 type Repository interface {
 	InVulnTx(ctx context.Context, fn func(*database.VulnTx) error) error
 	ListVulnItems(ctx context.Context, active bool) ([]database.VulnItem, error)
-	GetVulnCounts(ctx context.Context) (models.VulnCounts, error)
-	GetLastVulnRun(ctx context.Context) (*database.VulnRunRow, error)
+	ListVulnRuns(ctx context.Context, limit int) ([]database.VulnRunRow, error)
 	GetVulnContext(ctx context.Context) (*models.VulnContext, error)
 	EnsureHostInventoryTarget(ctx context.Context, hostID string) error
 	GetInventoryTargetName(ctx context.Context, id string) (string, error)
@@ -116,26 +120,58 @@ func closed(status string) bool {
 	return status == models.VulnFixed || status == models.VulnNotAffected
 }
 
-// present adds what is derived from the stored row.
-func present(v database.VulnItem) models.Vulnerability {
+// present adds what is derived from the stored row. It is the only definition
+// of an accepted risk: the lists and the counts both come from it.
+func present(v database.VulnItem, now time.Time) models.Vulnerability {
 	out := v.Vulnerability
-	if d, ok := dueDelays[out.Priority]; ok && !closed(out.Status) {
-		due := v.DueFrom.Add(d)
+	if out.Decision != nil {
+		d := *out.Decision
+		// "P0" sorts before "P1": a smaller value is a higher priority.
+		d.PriorityRaised = out.Priority < d.Priority
+		// Both are YYYY-MM-DD, which sorts as dates do.
+		d.ReviewDue = d.ReviewOn != nil && *d.ReviewOn < now.UTC().Format(time.DateOnly)
+		out.Decision = &d
+		out.Accepted = !closed(out.Status) && !d.PriorityRaised && !d.ReviewDue
+	}
+	if delay, ok := dueDelays[out.Priority]; ok && !closed(out.Status) && !out.Accepted {
+		due := v.DueFrom.Add(delay)
 		out.DueAt = &due
 	}
 	return out
 }
 
-// List returns the vulnerabilities, or only the open and to be checked, the most
-// urgent first: by priority, then by due date.
+// count counts the open and to be checked lines whose risk is not accepted.
+func count(items []models.Vulnerability) models.VulnCounts {
+	var c models.VulnCounts
+	by := map[string]*int{models.VulnP0: &c.P0, models.VulnP1: &c.P1, models.VulnP2: &c.P2, models.VulnP3: &c.P3}
+	for _, v := range items {
+		if !closed(v.Status) && !v.Accepted {
+			*by[v.Priority]++
+		}
+	}
+	return c
+}
+
+func (s *Service) presentAll(items []database.VulnItem) []models.Vulnerability {
+	now := s.now()
+	out := make([]models.Vulnerability, len(items))
+	for i, v := range items {
+		out[i] = present(v, now)
+	}
+	return out
+}
+
+// List returns the vulnerabilities, or only the active ones: open or to be
+// checked, without the accepted risks. The most urgent come first: by
+// priority, then by due date.
 func (s *Service) List(ctx context.Context, active bool) ([]models.Vulnerability, error) {
 	items, err := s.repo.ListVulnItems(ctx, active)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]models.Vulnerability, len(items))
-	for i, v := range items {
-		out[i] = present(v)
+	out := s.presentAll(items)
+	if active {
+		out = slices.DeleteFunc(out, func(v models.Vulnerability) bool { return v.Accepted })
 	}
 	slices.SortFunc(out, func(a, b models.Vulnerability) int {
 		return cmp.Or(cmp.Compare(a.Priority, b.Priority), compareDue(a.DueAt, b.DueAt), cmp.Compare(a.ID, b.ID))
@@ -156,20 +192,44 @@ func compareDue(a, b *time.Time) int {
 	return a.Compare(*b)
 }
 
-// Summary is the last pass with the current counts.
+// Summary is the last pass with the current counts, and what was closed lately.
 func (s *Service) Summary(ctx context.Context) (*models.VulnSummary, error) {
-	counts, err := s.repo.GetVulnCounts(ctx)
+	items, err := s.repo.ListVulnItems(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	run, err := s.repo.GetLastVulnRun(ctx)
+	runs, err := s.repo.ListVulnRuns(ctx, 2)
 	if err != nil {
 		return nil, err
 	}
-	out := &models.VulnSummary{Counts: counts}
-	if run != nil {
-		out.LastRun = &run.VulnRun
-		out.Counts.P3 += run.UndetailedP3
+	all := s.presentAll(items)
+	out := &models.VulnSummary{Counts: count(all), RecentlyClosed: []models.Vulnerability{}}
+	for _, v := range all {
+		if v.Accepted {
+			out.Accepted++
+		}
+		// Since the pass before the last one; everything when there is one pass.
+		if v.ClosedAt != nil && (len(runs) == 1 || len(runs) > 1 && v.ClosedAt.After(runs[1].RecordedAt)) {
+			out.RecentlyClosed = append(out.RecentlyClosed, v)
+		}
+	}
+	slices.SortStableFunc(out.RecentlyClosed, func(a, b models.Vulnerability) int { return b.ClosedAt.Compare(*a.ClosedAt) })
+	if len(runs) > 0 {
+		out.LastRun = &runs[0].VulnRun
+		out.Counts.P3 += runs[0].UndetailedP3
+	}
+	return out, nil
+}
+
+// Runs is the history of the passes, newest first.
+func (s *Service) Runs(ctx context.Context) ([]models.VulnRun, error) {
+	runs, err := s.repo.ListVulnRuns(ctx, maxRuns)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.VulnRun, len(runs))
+	for i, r := range runs {
+		out[i] = r.VulnRun
 	}
 	return out, nil
 }
@@ -381,7 +441,7 @@ func create(ctx context.Context, tx *database.VulnTx, by Actor, v *database.Vuln
 	if v.StatusReason != "" {
 		details += fmt.Sprintf(" status_reason=%q", short(v.StatusReason))
 	}
-	return finish(ctx, tx, by, v.ID, "vulnwatch_item_create", details, &UpsertResult{Result: Created, Changed: []string{}})
+	return finish(ctx, tx, by, v.ID, now, "vulnwatch_item_create", details, &UpsertResult{Result: Created, Changed: []string{}})
 }
 
 func update(ctx context.Context, tx *database.VulnTx, by Actor, prev database.VulnItem, next *database.VulnItem, added []string,
@@ -421,7 +481,7 @@ func update(ctx context.Context, tx *database.VulnTx, by Actor, prev database.Vu
 			return nil, err
 		}
 		prev.LastCheckedAt = now
-		return &UpsertResult{Result: Unchanged, Changed: changed, Item: present(prev)}, nil
+		return &UpsertResult{Result: Unchanged, Changed: changed, Item: present(prev, now)}, nil
 	}
 
 	next.UpdatedAt, next.LastCheckedAt = now, now
@@ -449,11 +509,11 @@ func update(ctx context.Context, tx *database.VulnTx, by Actor, prev database.Vu
 			return nil, err
 		}
 	}
-	return finish(ctx, tx, by, next.ID, "vulnwatch_item_update", details, &UpsertResult{Result: Updated, Changed: changed})
+	return finish(ctx, tx, by, next.ID, now, "vulnwatch_item_update", details, &UpsertResult{Result: Updated, Changed: changed})
 }
 
 // finish files the audit entry and reads the line back.
-func finish(ctx context.Context, tx *database.VulnTx, by Actor, id int64, action, details string, out *UpsertResult) (*UpsertResult, error) {
+func finish(ctx context.Context, tx *database.VulnTx, by Actor, id int64, now time.Time, action, details string, out *UpsertResult) (*UpsertResult, error) {
 	if err := audit(ctx, tx, by, action, details); err != nil {
 		return nil, err
 	}
@@ -461,7 +521,7 @@ func finish(ctx context.Context, tx *database.VulnTx, by Actor, id int64, action
 	if err != nil {
 		return nil, err
 	}
-	out.Item = present(*v)
+	out.Item = present(*v, now)
 	return out, nil
 }
 
@@ -522,10 +582,11 @@ func (s *Service) RecordRun(ctx context.Context, by Actor, in RunInput) (*RunRes
 
 	var out *RunResult
 	err = s.repo.InVulnTx(ctx, func(tx *database.VulnTx) error {
-		counts, err := tx.Counts(ctx)
+		items, err := tx.ActiveItems(ctx)
 		if err != nil {
 			return err
 		}
+		counts := count(s.presentAll(items))
 		counts.P3 += in.UndetailedP3
 		next := database.VulnRunRow{UndetailedP3: in.UndetailedP3, VulnRun: models.VulnRun{
 			RunDate: in.RunDate, Verdict: in.Verdict, NotVerified: notVerified, Counts: counts, RecordedAt: now, RecordedBy: by.Username,
