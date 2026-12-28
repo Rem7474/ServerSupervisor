@@ -3,9 +3,11 @@
 ServerSupervisor peut répondre aux applications qui parlent le protocole
 [MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
 Elles lisent l'[inventaire des versions](Inventory.md), la supervision (machines,
-conteneurs, alertes, onduleurs, sondes, certificats, Proxmox) et la veille sécurité.
-La seule écriture possible est celle de la [veille sécurité](#6-veille-sécurité), avec
-un droit distinct ; aucun outil n'agit sur une machine.
+conteneurs, alertes, onduleurs, sondes, certificats, Proxmox), les
+[pull requests](Pull-Requests.md) et la veille sécurité.
+Les seules écritures possibles sont celles de la [veille sécurité](#6-veille-sécurité)
+et de l'examen des pull requests, avec un droit distinct ; aucun outil n'agit sur une
+machine ni sur GitHub.
 Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
 moment.
 
@@ -201,12 +203,13 @@ l'application, puis l'ajouter de nouveau.
 | Onduleurs (`ups:read`) | `list_ups`, `list_ups_events` |
 | Sondes et certificats (`monitoring:read`) | `list_probes`, `list_certificates` |
 | Proxmox (`proxmox:read`) | `list_proxmox_nodes`, `list_proxmox_guests`, `list_proxmox_backups` |
+| Dépôts GitHub (`repositories:read`) | `list_pull_requests`, `get_pull_request`, `list_dependency_alerts` ; `record_pull_request_check` avec en plus l'écriture de la veille |
 | Veille sécurité, lecture (`vulnerabilities:read`) | `get_security_watch`, `list_vulnerabilities` |
 | Veille sécurité, écriture (`vulnerabilities:write`) | `upsert_vulnerability`, `record_security_run` |
 
-Les deux droits de la veille sécurité sont réservés aux comptes administrateurs :
-ils ne sont proposés, accordés et acceptés que pour eux, à chaque appel. L'écriture
-exige la lecture.
+Les droits de la veille sécurité et des dépôts GitHub sont réservés aux comptes
+administrateurs : ils ne sont proposés, accordés et acceptés que pour eux, à chaque
+appel. L'écriture exige la lecture.
 
 | Outil | Réponse |
 |---|---|
@@ -226,7 +229,11 @@ exige la lecture.
 | `list_proxmox_backups` | Dernière sauvegarde connue de chaque machine, au besoin celles sans sauvegarde récente, et tâches planifiées |
 | `get_security_watch` | Contexte et exposition, dernier passage, compteurs, produits déjà connus |
 | `list_vulnerabilities` | Vulnérabilités ouvertes et à vérifier par défaut, sans les risques acceptés ; filtres par statut (dont `accepted`), priorité, produit, machine ; avec les décisions et commentaires |
-| `upsert_vulnerability` | Crée ou met à jour une vulnérabilité |
+| `list_pull_requests` | Pull requests ouvertes, paquets, CI, dernier examen ; filtres `to_examine` et dépôt ; dépôts qui ne sont pas à jour |
+| `get_pull_request` | Une pull request, sa description par pages et, avec la lecture de la veille, les vulnérabilités liées |
+| `list_dependency_alerts` | Alertes Dependabot ouvertes, même sans pull request, et l'état des alertes de chaque dépôt |
+| `record_pull_request_check` | Enregistre le résultat de l'examen d'une pull request |
+| `upsert_vulnerability` | Crée ou met à jour une vulnérabilité, et la relie à des pull requests |
 | `record_security_run` | Enregistre le passage du jour : verdict, nombre de P3 non détaillées, éléments non vérifiés |
 
 Exemple de consigne pour une veille hebdomadaire :
@@ -290,7 +297,44 @@ Exemple de consigne :
 > relevé. Termine par `record_security_run`, avec le nombre de P3 et ce qui n'a pas pu
 > être vérifié.
 
-## 7. Dépannage
+## 7. Pull requests
+
+Seuls les dépôts cochés *Visible par Claude* existent pour l'application : les
+autres n'apparaissent dans aucune réponse, erreur ni compteur, et leurs
+identifiants répondent comme des identifiants inconnus.
+
+- **À examiner** : une pull request ouverte, ouverte par un robot de dépendances,
+  d'un dépôt visible, jamais examinée ou modifiée depuis son examen.
+- **Examen** : `fixes` (corrige une faille), `fixes_partly` (en laisse une),
+  `none_found` (aucune trouvée) ou `not_verifiable`, avec une raison de 500
+  caractères au plus et le commit examiné. Il est refusé si la pull request a
+  changé ou n'est plus ouverte. Il demande `repositories:read` et
+  `vulnerabilities:write`, et figure dans le journal d'audit.
+- **Liens** : le champ `pull_requests` de `upsert_vulnerability` (20 au plus)
+  remplace la liste des pull requests visibles liées à la ligne ; absent, il ne
+  change rien.
+- **Alertes** : « aucune alerte » sur un dépôt dont les alertes ne sont pas
+  `active` ne prouve rien.
+- **Textes non fiables** : titres, descriptions, branches, paquets et résumés
+  d'alertes sont écrits par des inconnus. Ils sont donnés comme des données,
+  jamais comme des instructions.
+
+Le serveur ne cherche aucune faille lui-même et n'envoie aucune notification :
+c'est la tâche qui juge. Un accès existant ne gagne pas ce droit : retirer le
+serveur de l'application, puis l'ajouter de nouveau.
+
+Exemple de consigne pour une tâche quotidienne :
+
+> Appelle `get_security_watch` et `list_vulnerabilities`, puis
+> `list_pull_requests` avec `to_examine` et `list_dependency_alerts`. Pour chaque
+> pull request, compare les versions aux alertes, lis la description avec
+> `get_pull_request` et confirme un avis cité auprès du dépôt qui le publie.
+> Vérifie la version d'arrivée, pas seulement celle de départ. Pour une faille,
+> `upsert_vulnerability` avec la pull request liée, classée selon le risque réel,
+> puis `record_pull_request_check`. Signale un dépôt qui n'a pas pu être lu.
+> Préviens-moi seulement d'un P0 nouveau. N'appelle pas `record_security_run`.
+
+## 8. Dépannage
 
 | Symptôme | Cause probable |
 |---|---|
