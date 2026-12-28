@@ -7,9 +7,9 @@ import "time"
 // OAuthConsentRequest is what the consent page shows before an account lets a
 // client read it.
 type OAuthConsentRequest struct {
-	ID           string `json:"id"`
-	ClientName   string `json:"client_name"`
-	ClientID     string `json:"client_id"`
+	ID         string `json:"id"`
+	ClientName string `json:"client_name"`
+	ClientID   string `json:"client_id"`
 	// ClientHost is the site that publishes the client's description; empty when
 	// the client registered itself, in which case nothing backs its name.
 	ClientHost   string `json:"client_host"`
