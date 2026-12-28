@@ -10,8 +10,7 @@ import (
 )
 
 // TestGetHostByAPIKey covers the "{hostID}.{secret}" lookup used by every
-// agent request (see db.go's HashAPIKey / root CLAUDE.md's agent↔server
-// protocol section), including the timing-normalisation dummy bcrypt compare
+// agent request (see db.go's HashAPIKey / docs/architecture/protocol.md), including the timing-normalisation dummy bcrypt compare
 // taken on a "host not found" — see GetHostByAPIKey's doc comment for why
 // that branch exists (prevents an attacker from distinguishing "host not
 // found" from "wrong secret" via response-time differences).

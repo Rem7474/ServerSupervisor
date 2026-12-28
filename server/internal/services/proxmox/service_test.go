@@ -241,7 +241,7 @@ func TestGuestAction_InvalidAction(t *testing.T) {
 }
 
 // stop (hard power-off, no ACPI shutdown) is deliberately excluded from the
-// whitelist — see the "Proxmox integration" note in the root CLAUDE.md.
+// whitelist — see docs/architecture/proxmox.md.
 func TestGuestAction_ExcludesHardStop(t *testing.T) {
 	_, err := newSvc(&fakeRepo{}).GuestAction(context.Background(), "guest-1", "stop", Actor{})
 	if status(err) != 400 {

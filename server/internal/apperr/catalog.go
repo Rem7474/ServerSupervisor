@@ -158,10 +158,10 @@ const (
 	CodeDiscoveryJobActive            = "DISCOVERY_JOB_ACTIVE"
 
 	// Network map
-	CodeTopologyChanged = "TOPOLOGY_CHANGED"
-	CodeSettingsWebhookURLInvalid     = "SETTINGS_WEBHOOK_URL_INVALID"
-	CodeSettingsWebhookNotConfigured  = "SETTINGS_WEBHOOK_NOT_CONFIGURED"
-	CodeSettingsWebhookSendFailed     = "SETTINGS_WEBHOOK_SEND_FAILED"
+	CodeTopologyChanged              = "TOPOLOGY_CHANGED"
+	CodeSettingsWebhookURLInvalid    = "SETTINGS_WEBHOOK_URL_INVALID"
+	CodeSettingsWebhookNotConfigured = "SETTINGS_WEBHOOK_NOT_CONFIGURED"
+	CodeSettingsWebhookSendFailed    = "SETTINGS_WEBHOOK_SEND_FAILED"
 
 	// Security watch (internal/services/vulnwatch) and its MCP rights
 	CodeOAuthWriteNeedsRead      = "OAUTH_WRITE_NEEDS_READ"
@@ -172,6 +172,24 @@ const (
 	CodeVulnWatchPriorityChanged = "VULNWATCH_PRIORITY_CHANGED"
 	CodeVulnWatchDecisionInvalid = "VULNWATCH_DECISION_INVALID"
 	CodeVulnWatchCommentInvalid  = "VULNWATCH_COMMENT_INVALID"
+
+	// Pull requests (services/pullrequests)
+	CodeGitAccountNotFound      = "GIT_ACCOUNT_NOT_FOUND"
+	CodeGitRepositoryNotFound   = "GIT_REPOSITORY_NOT_FOUND"
+	CodeGitPullNotFound         = "GIT_PULL_NOT_FOUND"
+	CodeGitPublicURL            = "GIT_PUBLIC_URL_MISSING"
+	CodeGitStateInvalid         = "GIT_STATE_INVALID"
+	CodeGitInstallationUnknown  = "GIT_INSTALLATION_UNKNOWN"
+	CodeGitURLInvalid           = "GIT_URL_INVALID"
+	CodeGitRepositoryUnreadable = "GIT_REPOSITORY_UNREADABLE"
+	CodeGitRepositoryTracked    = "GIT_REPOSITORY_TRACKED"
+	CodeGitAccessAmbiguous      = "GIT_ACCESS_AMBIGUOUS"
+	CodeGitTokenInvalid         = "GIT_TOKEN_INVALID"
+	CodeGitNotInstalled         = "GIT_NOT_INSTALLED"
+	CodeGitRefused              = "GIT_REFUSED"
+	CodeGitRateLimited          = "GIT_RATE_LIMITED"
+	CodeGitUnreachable          = "GIT_UNREACHABLE"
+	CodeGitDemo                 = "GIT_DEMO"
 
 	// API keys (internal/services/apikey, api.APIKeyOrSessionMiddleware)
 	CodeAPIKeyInvalid        = "API_KEY_INVALID"
@@ -510,50 +528,66 @@ var ErrorCatalog = map[string]ErrorMessage{
 		"en": "the network map was changed by someone else since you opened it: reload it, then make your change again",
 		"fr": "la carte réseau a été modifiée par quelqu'un d'autre depuis son ouverture : rechargez-la, puis refaites votre modification",
 	},
-	CodeDiscoveryJobActive:            {"en": "a discovery job is already running on this agent: wait for it to finish or cancel it", "fr": "une découverte est déjà en cours sur cet agent : attendez sa fin ou annulez-la"},
-	CodeAPIKeyInvalid:                 {"en": "invalid API key", "fr": "clé API invalide"},
-	CodeAPIKeyExpired:                 {"en": "API key expired", "fr": "clé API expirée"},
-	CodeAPIKeyRevoked:                 {"en": "API key revoked", "fr": "clé API révoquée"},
-	CodeAPIKeyReadOnly:                {"en": "this API key is read-only", "fr": "cette clé API est en lecture seule"},
-	CodeAPIKeyRouteForbidden:          {"en": "this endpoint is not available with an API key", "fr": "ce point d'accès n'est pas accessible avec une clé API"},
-	CodeAPIKeyRateLimited:             {"en": "rate limit exceeded for this API key", "fr": "limite de requêtes atteinte pour cette clé API"},
-	CodeAPIKeyNameInvalid:             {"en": "the key name must be 1 to {max} characters", "fr": "le nom de la clé doit faire entre 1 et {max} caractères"},
-	CodeAPIKeyScopeInvalid:            {"en": "the scope must be read or write", "fr": "la portée doit être lecture ou écriture"},
-	CodeAPIKeyExpiryInvalid:           {"en": "the validity must be between 0 (never expires) and {max} days", "fr": "la validité doit être comprise entre 0 (sans expiration) et {max} jours"},
-	CodeAPIKeyLimitReached:            {"en": "you already have {max} active API keys: revoke one first", "fr": "vous avez déjà {max} clés API actives : révoquez-en une d'abord"},
-	CodeAPIKeyNotFound:                {"en": "API key not found", "fr": "clé API introuvable"},
-	CodeExposureFindingNotFound:       {"en": "exposure finding not found or already resolved", "fr": "constat d'exposition introuvable ou déjà résolu"},
-	CodeLogsUnavailable:               {"en": "the log store is unavailable", "fr": "le stockage des logs est indisponible"},
-	CodeLogDetectionNotFound:          {"en": "log detection rule not found", "fr": "règle de détection introuvable"},
-	CodeLogDetectionKeyTaken:          {"en": "a detection rule with this key already exists", "fr": "une règle de détection porte déjà cette clé"},
-	CodeLogDetectionInvalid:           {"en": "invalid detection rule (key: lowercase letters, digits, _ ; name and query required; window 60\u201386400 s)", "fr": "règle de détection invalide (clé : minuscules, chiffres, _ ; nom et requête requis ; fenêtre 60–86400 s)"},
-	CodeLogDetectionBuiltin:           {"en": "a built-in rule cannot be deleted, only disabled", "fr": "une règle intégrée ne peut pas être supprimée, seulement désactivée"},
-	CodeExposureAckReasonMissing:      {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
-	CodeInventoryTargetNotFound:       {"en": "machine not found", "fr": "machine introuvable"},
-	CodeInventoryEnrollBlocked:        {"en": "access revoked by an administrator", "fr": "accès révoqué par un administrateur"},
-	CodeInventoryNameInvalid:          {"en": "enter a name of 1 to 100 characters", "fr": "saisissez un nom de 1 à 100 caractères"},
-	CodeInventoryCursorInvalid:        {"en": "this page no longer exists: reload the list", "fr": "cette page n'existe plus : rechargez la liste"},
-	CodeInventoryKindInvalid:          {"en": "unknown component type", "fr": "type de composant inconnu"},
-	CodeInventoryMatchInvalid:         {"en": "unknown search mode", "fr": "mode de recherche inconnu"},
-	CodeInventorySearchTooShort:       {"en": "enter at least two characters", "fr": "saisissez au moins deux caractères"},
-	CodeInventorySinceInvalid:         {"en": "invalid start date", "fr": "date de début invalide"},
-	CodeSecondFactorInvalid:           {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
-	CodeSecondFactorBlocked:           {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
-	CodeOAuthRequestGone:              {"en": "this request has expired or was already answered: start again from the application", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application"},
-	CodeOAuthNotAllowed:               {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
-	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
-	CodeOAuthNoScope:                  {"en": "choose at least one right to give", "fr": "choisissez au moins un droit à donner"},
-	CodeOAuthWriteNeedsRead:           {"en": "allowing an application to modify the security watch also requires allowing it to read it", "fr": "autoriser une application à modifier la veille sécurité exige de l'autoriser aussi à la lire"},
-	CodeVulnWatchContextConflict:      {"en": "the context was changed elsewhere since you opened it: reload it", "fr": "le contexte a été modifié ailleurs depuis son ouverture : rechargez-le"},
-	CodeVulnWatchContextInvalid:       {"en": "the context holds 20,000 characters at most, without control or invisible characters", "fr": "le contexte contient 20 000 caractères au plus, sans caractère de contrôle ni invisible"},
-	CodeVulnWatchItemNotFound:         {"en": "this vulnerability no longer exists", "fr": "cette vulnérabilité n'existe plus"},
-	CodeVulnWatchItemClosed:           {"en": "this vulnerability is already closed: there is no risk left to accept", "fr": "cette vulnérabilité est déjà close : il n'y a plus de risque à accepter"},
-	CodeVulnWatchPriorityChanged:      {"en": "the priority changed in the meantime: check it before accepting the risk", "fr": "la priorité a changé entre-temps : vérifiez-la avant d'accepter le risque"},
-	CodeVulnWatchDecisionInvalid:      {"en": "give a reason on one line, 500 characters at most; the review date, if any, is between today and 5 years ahead", "fr": "indiquez un motif sur une ligne, 500 caractères au plus ; la date de révision éventuelle va d'aujourd'hui à 5 ans"},
-	CodeVulnWatchCommentInvalid:       {"en": "the comment holds 2,000 characters at most, without control or invisible characters", "fr": "le commentaire contient 2 000 caractères au plus, sans caractère de contrôle ni invisible"},
-	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
-	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
-	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
+	CodeDiscoveryJobActive:       {"en": "a discovery job is already running on this agent: wait for it to finish or cancel it", "fr": "une découverte est déjà en cours sur cet agent : attendez sa fin ou annulez-la"},
+	CodeAPIKeyInvalid:            {"en": "invalid API key", "fr": "clé API invalide"},
+	CodeAPIKeyExpired:            {"en": "API key expired", "fr": "clé API expirée"},
+	CodeAPIKeyRevoked:            {"en": "API key revoked", "fr": "clé API révoquée"},
+	CodeAPIKeyReadOnly:           {"en": "this API key is read-only", "fr": "cette clé API est en lecture seule"},
+	CodeAPIKeyRouteForbidden:     {"en": "this endpoint is not available with an API key", "fr": "ce point d'accès n'est pas accessible avec une clé API"},
+	CodeAPIKeyRateLimited:        {"en": "rate limit exceeded for this API key", "fr": "limite de requêtes atteinte pour cette clé API"},
+	CodeAPIKeyNameInvalid:        {"en": "the key name must be 1 to {max} characters", "fr": "le nom de la clé doit faire entre 1 et {max} caractères"},
+	CodeAPIKeyScopeInvalid:       {"en": "the scope must be read or write", "fr": "la portée doit être lecture ou écriture"},
+	CodeAPIKeyExpiryInvalid:      {"en": "the validity must be between 0 (never expires) and {max} days", "fr": "la validité doit être comprise entre 0 (sans expiration) et {max} jours"},
+	CodeAPIKeyLimitReached:       {"en": "you already have {max} active API keys: revoke one first", "fr": "vous avez déjà {max} clés API actives : révoquez-en une d'abord"},
+	CodeAPIKeyNotFound:           {"en": "API key not found", "fr": "clé API introuvable"},
+	CodeExposureFindingNotFound:  {"en": "exposure finding not found or already resolved", "fr": "constat d'exposition introuvable ou déjà résolu"},
+	CodeLogsUnavailable:          {"en": "the log store is unavailable", "fr": "le stockage des logs est indisponible"},
+	CodeLogDetectionNotFound:     {"en": "log detection rule not found", "fr": "règle de détection introuvable"},
+	CodeLogDetectionKeyTaken:     {"en": "a detection rule with this key already exists", "fr": "une règle de détection porte déjà cette clé"},
+	CodeLogDetectionInvalid:      {"en": "invalid detection rule (key: lowercase letters, digits, _ ; name and query required; window 60\u201386400 s)", "fr": "règle de détection invalide (clé : minuscules, chiffres, _ ; nom et requête requis ; fenêtre 60–86400 s)"},
+	CodeLogDetectionBuiltin:      {"en": "a built-in rule cannot be deleted, only disabled", "fr": "une règle intégrée ne peut pas être supprimée, seulement désactivée"},
+	CodeExposureAckReasonMissing: {"en": "a reason is required to acknowledge a finding", "fr": "un motif est obligatoire pour acquitter un constat"},
+	CodeInventoryTargetNotFound:  {"en": "machine not found", "fr": "machine introuvable"},
+	CodeInventoryEnrollBlocked:   {"en": "access revoked by an administrator", "fr": "accès révoqué par un administrateur"},
+	CodeInventoryNameInvalid:     {"en": "enter a name of 1 to 100 characters", "fr": "saisissez un nom de 1 à 100 caractères"},
+	CodeInventoryCursorInvalid:   {"en": "this page no longer exists: reload the list", "fr": "cette page n'existe plus : rechargez la liste"},
+	CodeInventoryKindInvalid:     {"en": "unknown component type", "fr": "type de composant inconnu"},
+	CodeInventoryMatchInvalid:    {"en": "unknown search mode", "fr": "mode de recherche inconnu"},
+	CodeInventorySearchTooShort:  {"en": "enter at least two characters", "fr": "saisissez au moins deux caractères"},
+	CodeInventorySinceInvalid:    {"en": "invalid start date", "fr": "date de début invalide"},
+	CodeSecondFactorInvalid:      {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
+	CodeSecondFactorBlocked:      {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
+	CodeOAuthRequestGone:         {"en": "this request has expired or was already answered: start again from the application", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application"},
+	CodeOAuthNotAllowed:          {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
+	CodeOAuthMFARequired:         {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
+	CodeOAuthNoScope:             {"en": "choose at least one right to give", "fr": "choisissez au moins un droit à donner"},
+	CodeOAuthWriteNeedsRead:      {"en": "allowing an application to modify the security watch also requires allowing it to read it", "fr": "autoriser une application à modifier la veille sécurité exige de l'autoriser aussi à la lire"},
+	CodeVulnWatchContextConflict: {"en": "the context was changed elsewhere since you opened it: reload it", "fr": "le contexte a été modifié ailleurs depuis son ouverture : rechargez-le"},
+	CodeVulnWatchContextInvalid:  {"en": "the context holds 20,000 characters at most, without control or invisible characters", "fr": "le contexte contient 20 000 caractères au plus, sans caractère de contrôle ni invisible"},
+	CodeVulnWatchItemNotFound:    {"en": "this vulnerability no longer exists", "fr": "cette vulnérabilité n'existe plus"},
+	CodeVulnWatchItemClosed:      {"en": "this vulnerability is already closed: there is no risk left to accept", "fr": "cette vulnérabilité est déjà close : il n'y a plus de risque à accepter"},
+	CodeVulnWatchPriorityChanged: {"en": "the priority changed in the meantime: check it before accepting the risk", "fr": "la priorité a changé entre-temps : vérifiez-la avant d'accepter le risque"},
+	CodeVulnWatchDecisionInvalid: {"en": "give a reason on one line, 500 characters at most; the review date, if any, is between today and 5 years ahead", "fr": "indiquez un motif sur une ligne, 500 caractères au plus ; la date de révision éventuelle va d'aujourd'hui à 5 ans"},
+	CodeVulnWatchCommentInvalid:  {"en": "the comment holds 2,000 characters at most, without control or invisible characters", "fr": "le commentaire contient 2 000 caractères au plus, sans caractère de contrôle ni invisible"},
+	CodeGitAccountNotFound:       {"en": "this GitHub connection no longer exists", "fr": "cette connexion GitHub n'existe plus"},
+	CodeGitRepositoryNotFound:    {"en": "this repository is no longer tracked", "fr": "ce dépôt n'est plus suivi"},
+	CodeGitPullNotFound:          {"en": "this pull request no longer exists", "fr": "cette pull request n'existe plus"},
+	CodeGitPublicURL:             {"en": "set the public address of this instance in the settings first", "fr": "renseignez d'abord l'adresse publique de cette instance dans les paramètres"},
+	CodeGitStateInvalid:          {"en": "this connection attempt has expired: start again", "fr": "cette tentative de connexion a expiré : recommencez"},
+	CodeGitInstallationUnknown:   {"en": "GitHub does not recognise this installation", "fr": "GitHub ne reconnaît pas cette installation"},
+	CodeGitURLInvalid:            {"en": "enter the address of a GitHub repository, such as https://github.com/owner/repository", "fr": "saisissez l'adresse d'un dépôt GitHub, par exemple https://github.com/proprietaire/depot"},
+	CodeGitRepositoryUnreadable:  {"en": "this repository cannot be read: it does not exist, or it is private and the chosen access does not open it", "fr": "ce dépôt est illisible : il n'existe pas, ou il est privé et l'accès choisi ne l'ouvre pas"},
+	CodeGitRepositoryTracked:     {"en": "this repository is already tracked", "fr": "ce dépôt est déjà suivi"},
+	CodeGitAccessAmbiguous:       {"en": "choose an account or enter a token, not both", "fr": "choisissez un compte ou saisissez un jeton, pas les deux"},
+	CodeGitTokenInvalid:          {"en": "GitHub refuses this token", "fr": "GitHub refuse ce jeton"},
+	CodeGitNotInstalled:          {"en": "finish the installation on GitHub first", "fr": "terminez d'abord l'installation sur GitHub"},
+	CodeGitRefused:               {"en": "GitHub refused the access: check the connection", "fr": "GitHub a refusé l'accès : vérifiez la connexion"},
+	CodeGitRateLimited:           {"en": "GitHub accepts no more requests for now: try again later", "fr": "GitHub n'accepte plus de requêtes pour l'instant : réessayez plus tard"},
+	CodeGitUnreachable:           {"en": "GitHub did not answer: try again", "fr": "GitHub n'a pas répondu : réessayez"},
+	CodeGitDemo:                  {"en": "GitHub cannot be reached from the demo", "fr": "GitHub n'est pas joignable depuis la démonstration"},
+	CodeOAuthGrantNotFound:       {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
+	CodeUserNotFound:             {"en": "user not found", "fr": "utilisateur introuvable"},
+	CodeDiscoveryPrefixRange:     {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }
 
 // ErrorResponse is the standalone error-response shape used by call sites

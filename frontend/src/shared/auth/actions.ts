@@ -35,6 +35,8 @@ export const ACTIONS = [
   'weblogs.ban',
   'vulnwatch.read',
   'vulnwatch.manage',
+  'pullrequests.read',
+  'pullrequests.manage',
   'commands.read',
   'commands.cancel',
   'audit.read',

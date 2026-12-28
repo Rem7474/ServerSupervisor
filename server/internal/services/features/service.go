@@ -21,6 +21,7 @@ type Repository interface {
 	// (nil = every host) have sent.
 	GetReportedFeatures(ctx context.Context, hostIDs []string) (models.Features, error)
 	HasVulnWatch(ctx context.Context, scopes []string) (bool, error)
+	HasGitConnections(ctx context.Context) (bool, error)
 }
 
 // Service answers which sections are in use.
@@ -35,7 +36,7 @@ func NewService(repo Repository, logsEnabled bool) *Service {
 }
 
 // Get reports the sections in use for an account seeing the hosts of scope. The
-// security watch only exists for an administrator.
+// security watch and the pull requests only exist for an administrator.
 func (s *Service) Get(ctx context.Context, scope hostscope.Scope, admin bool) (models.Features, error) {
 	// The data itself, not the agent's settings: Docker and exposure are
 	// collected by default, including where there is nothing to collect.
@@ -46,6 +47,9 @@ func (s *Service) Get(ctx context.Context, scope hostscope.Scope, admin bool) (m
 	out.Logs = s.logsEnabled
 	if admin {
 		if out.VulnWatch, err = s.repo.HasVulnWatch(ctx, []string{oauth.ScopeVulnRead, oauth.ScopeVulnWrite}); err != nil {
+			return models.Features{}, err
+		}
+		if out.PullRequests, err = s.repo.HasGitConnections(ctx); err != nil {
 			return models.Features{}, err
 		}
 	}

@@ -59,7 +59,7 @@ Listed so they aren't rediscovered as undocumented: `internal/agentws` (the opti
 
 ## Protocol contract with the server
 
-The agent and server share no code — the wire format is guarded by a golden-fixture contract test, not by shared types. If you add or rename a field on `Report` (`internal/sender`) or anything it embeds from `internal/collector`, regenerate `protocol/agent_report.golden.json` (`go test ./internal/sender -run TestReportContractGolden -update`) and update the mirrored struct in the server's `models.AgentReport`. See [protocol/README.md](../protocol/README.md) and the root CLAUDE.md's "Agent ↔ Server protocol" section.
+The agent and server share no code — the wire format is guarded by a golden-fixture contract test, not by shared types. If you add or rename a field on `Report` (`internal/sender`) or anything it embeds from `internal/collector`, regenerate `protocol/agent_report.golden.json` (`go test ./internal/sender -run TestReportContractGolden -update`) and update the mirrored struct in the server's `models.AgentReport`. See [protocol/README.md](../protocol/README.md) and [docs/architecture/protocol.md](../docs/architecture/protocol.md).
 
 ## Build & release
 

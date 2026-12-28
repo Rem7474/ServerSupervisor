@@ -1,23 +1,26 @@
 <template>
   <div class="card mb-4">
-    <div class="card-header d-flex align-items-center justify-content-between">
-      <h3 class="card-title mb-0">
-        {{ t('settings.registryTitle') }}
-      </h3>
+    <div class="card-header d-flex flex-wrap flex-sm-nowrap align-items-center gap-2">
+      <div class="me-auto">
+        <h3 class="card-title mb-0">
+          {{ t('settings.registryTitle') }}
+        </h3>
+        <div class="text-secondary small">
+          {{ t('settings.registryDesc') }}
+        </div>
+      </div>
       <button
         v-if="authIsAdmin && !showForm"
         type="button"
-        class="btn btn-sm btn-primary"
+        class="btn btn-sm btn-primary flex-shrink-0"
         @click="openAddForm"
       >
+        <IconPlus
+          :size="16"
+          class="icon me-1"
+        />
         {{ t('settings.addCredential') }}
       </button>
-    </div>
-
-    <div class="card-body border-bottom py-2">
-      <p class="text-muted small mb-0">
-        {{ t('settings.registryDesc') }}
-      </p>
     </div>
 
     <!-- Add / Edit form -->
@@ -103,74 +106,58 @@
     </div>
 
     <!-- List -->
-    <div class="table-responsive">
-      <table class="table table-vcenter card-table">
-        <thead>
-          <tr>
-            <th>{{ t('settings.name') }}</th>
-            <th>{{ t('settings.host') }}</th>
-            <th>{{ t('common.user') }}</th>
-            <th v-if="authIsAdmin" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="loading && !credentials.length">
-            <td colspan="4">
-              <LoadingSkeleton variant="table" />
-            </td>
-          </tr>
-          <tr v-else-if="credentials.length === 0">
-            <td colspan="4">
-              <EmptyState :title="t('settings.noCredentialsConfigured')" />
-            </td>
-          </tr>
-          <tr
-            v-for="cred in credentials"
-            :key="cred.id"
+    <LoadingSkeleton
+      v-if="loading && !credentials.length"
+      variant="list"
+    />
+    <EmptyState
+      v-else-if="!credentials.length"
+      :icon="IconPlugConnected"
+      :title="t('settings.noCredentialsConfigured')"
+    />
+    <div
+      v-else
+      class="list-group list-group-flush"
+    >
+      <div
+        v-for="cred in credentials"
+        :key="cred.id"
+        class="list-group-item d-flex flex-wrap align-items-center gap-2"
+        data-test="connection"
+      >
+        <div class="me-auto text-break">
+          <div>
+            <span class="fw-medium me-2">{{ cred.name }}</span>
+          </div>
+          <div class="text-secondary small">
+            <span class="font-monospace">{{ cred.registry_host }}</span>
+            · {{ cred.username }}
+          </div>
+        </div>
+        <div
+          v-if="authIsAdmin"
+          class="text-nowrap"
+        >
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('settings.edit')"
+            :aria-label="t('settings.editCredentialAriaLabel')"
+            @click="openEditForm(cred)"
           >
-            <td class="fw-medium">
-              {{ cred.name }}
-            </td>
-            <td class="text-muted small">
-              {{ cred.registry_host }}
-            </td>
-            <td class="text-muted small">
-              {{ cred.username }}
-            </td>
-            <td
-              v-if="authIsAdmin"
-              class="text-end"
-            >
-              <div class="d-flex gap-1 justify-content-end">
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('settings.edit')"
-                  :aria-label="t('settings.editCredentialAriaLabel')"
-                  @click="openEditForm(cred)"
-                >
-                  <IconPencil
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :title="t('settings.delete')"
-                  :aria-label="t('settings.deleteCredentialAriaLabel')"
-                  @click="remove(cred)"
-                >
-                  <IconTrash
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            <IconPencil :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-danger"
+            :title="t('settings.delete')"
+            :aria-label="t('settings.deleteCredentialAriaLabel')"
+            @click="remove(cred)"
+          >
+            <IconTrash :size="16" />
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
@@ -185,7 +172,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconPencil, IconTrash } from '@tabler/icons-vue'
+import { IconPencil, IconPlugConnected, IconPlus, IconTrash } from '@tabler/icons-vue'
 import api from '../../api/index'
 import type { RegistryCredential } from '../../types/tracker'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'

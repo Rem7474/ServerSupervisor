@@ -1,13 +1,15 @@
 <template>
   <div class="card mb-4">
-    <div class="card-header d-flex align-items-center justify-content-between">
-      <h3 class="card-title mb-0">
-        Proxmox VE
-      </h3>
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <div class="me-auto">
+        <h3 class="card-title mb-0">
+          Proxmox VE
+        </h3>
+      </div>
       <button
         v-if="authIsAdmin && !showForm"
         type="button"
-        class="btn btn-sm btn-primary"
+        class="btn btn-sm btn-primary flex-shrink-0"
         @click="openAddForm"
       >
         <IconPlus
@@ -178,138 +180,97 @@
     </div>
 
     <!-- Connections list -->
-    <div class="table-responsive">
-      <table class="table table-vcenter card-table">
-        <thead>
-          <tr>
-            <th>{{ t('settings.name') }}</th>
-            <th>{{ t('settings.apiUrl') }}</th>
-            <th>{{ t('settings.tokenId') }}</th>
-            <th>{{ t('settings.consoleColumn') }}</th>
-            <th>{{ t('settings.nodesColumn') }}</th>
-            <th>{{ t('settings.guestsColumn') }}</th>
-            <th>{{ t('common.status') }}</th>
-            <th>{{ t('settings.lastContact') }}</th>
-            <th v-if="authIsAdmin" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="loading && !instances.length">
-            <td colspan="9">
-              <LoadingSkeleton variant="table" />
-            </td>
-          </tr>
-          <tr v-else-if="instances.length === 0">
-            <td colspan="9">
-              <EmptyState :title="t('settings.noProxmoxConnections')" />
-            </td>
-          </tr>
-          <tr
-            v-for="inst in instances"
-            :key="inst.id"
+    <LoadingSkeleton
+      v-if="loading && !instances.length"
+      variant="list"
+    />
+    <EmptyState
+      v-else-if="!instances.length"
+      :icon="IconPlugConnected"
+      :title="t('settings.noProxmoxConnections')"
+    />
+    <div
+      v-else
+      class="list-group list-group-flush"
+    >
+      <div
+        v-for="inst in instances"
+        :key="inst.id"
+        class="list-group-item d-flex flex-wrap align-items-center gap-2"
+        data-test="connection"
+      >
+        <div class="me-auto text-break">
+          <div>
+            <span class="fw-medium me-2">{{ inst.name }}</span>
+            <span
+              class="badge"
+              :class="connectionStatus(inst).class"
+            >{{ connectionStatus(inst).text }}</span>
+          </div>
+          <div class="text-secondary small">
+            <span class="font-monospace">{{ inst.api_url }}</span>
+            · {{ inst.token_id }}
+          </div>
+          <div class="text-secondary small">
+            {{ t('settings.nodeCount', { n: inst.node_count }, inst.node_count ?? 0) }}
+            · {{ t('settings.guestCount', { n: inst.guest_count }, inst.guest_count ?? 0) }}
+            · {{ t(inst.console_configured ? 'settings.consoleConfigured' : 'settings.consoleNotConfigured') }}
+          </div>
+          <div
+            v-if="inst.last_success_at"
+            class="text-secondary small"
           >
-            <td class="fw-medium">
-              {{ inst.name }}
-            </td>
-            <td class="text-muted small">
-              {{ inst.api_url }}
-            </td>
-            <td class="text-muted small">
-              {{ inst.token_id }}
-            </td>
-            <td>
-              <span
-                v-if="inst.console_configured"
-                class="badge bg-success-lt text-success"
-              >{{ t('settings.configuredBadge') }}</span>
-              <span
-                v-else
-                class="badge bg-secondary-lt text-secondary"
-              >{{ t('settings.notConfiguredBadge') }}</span>
-            </td>
-            <td>{{ inst.node_count }}</td>
-            <td>{{ inst.guest_count }}</td>
-            <td>
-              <span
-                v-if="!inst.enabled"
-                class="badge bg-secondary-lt text-secondary"
-              >{{ t('settings.disabled') }}</span>
-              <span
-                v-else-if="inst.last_error"
-                class="badge bg-danger-lt text-danger"
-                :title="inst.last_error"
-              >{{ t('settings.errorBadge') }}</span>
-              <span
-                v-else-if="inst.last_success_at"
-                class="badge bg-success-lt text-success"
-              >OK</span>
-              <span
-                v-else
-                class="badge bg-warning-lt text-warning"
-              >{{ t('settings.pendingBadge') }}</span>
-            </td>
-            <td class="text-muted small">
-              <span v-if="inst.last_success_at">{{ formatDate(inst.last_success_at) }}</span>
-              <span v-else>—</span>
-            </td>
-            <td
-              v-if="authIsAdmin"
-              class="text-end"
-            >
-              <div class="d-flex gap-1 justify-content-end">
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('settings.edit')"
-                  :aria-label="t('settings.edit')"
-                  @click="openEditForm(inst)"
-                >
-                  <IconPencil
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('settings.testTooltip')"
-                  :aria-label="t('settings.testTooltip')"
-                  @click="testById(inst)"
-                >
-                  <IconClock
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-primary"
-                  :title="t('settings.pollNowTooltip')"
-                  :aria-label="t('settings.pollNowTooltip')"
-                  @click="pollNow(inst)"
-                >
-                  <IconRefresh
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :title="t('settings.delete')"
-                  :aria-label="t('settings.delete')"
-                  @click="remove(inst)"
-                >
-                  <IconTrash
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            {{ t('settings.lastContactAt', { when: formatDateTime(inst.last_success_at) }) }}
+          </div>
+          <div
+            v-if="inst.enabled && inst.last_error"
+            class="text-danger small"
+          >
+            {{ inst.last_error }}
+          </div>
+        </div>
+        <div
+          v-if="authIsAdmin"
+          class="text-nowrap"
+        >
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('settings.edit')"
+            :aria-label="t('settings.edit')"
+            @click="openEditForm(inst)"
+          >
+            <IconPencil :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('settings.testTooltip')"
+            :aria-label="t('settings.testTooltip')"
+            @click="testById(inst)"
+          >
+            <IconClock :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-primary"
+            :title="t('settings.pollNowTooltip')"
+            :aria-label="t('settings.pollNowTooltip')"
+            @click="pollNow(inst)"
+          >
+            <IconRefresh :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-danger"
+            :title="t('settings.delete')"
+            :aria-label="t('settings.delete')"
+            @click="remove(inst)"
+          >
+            <IconTrash :size="16" />
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
@@ -324,13 +285,14 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconClock, IconPencil, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
+import { IconClock, IconPencil, IconPlugConnected, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
 import api from '../../api/index'
 import type { ProxmoxConnection, ProxmoxTestResult } from '../../types/proxmox'
 import { getApiErrorMessage } from '../../api/client'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import { connectionStatus } from '../../utils/connectionStatus'
 import { formatDateTime } from '../../utils/formatters'
 
 const uid = useId()
@@ -509,9 +471,5 @@ async function testById(inst: ProxmoxInstance): Promise<void> {
 function pollNow(inst: ProxmoxInstance): Promise<void> {
   listWarn.value = false
   return crud.runListAction(() => api.pollProxmoxNow(inst.id), t('settings.collectTriggeredFor', { name: inst.name }))
-}
-
-function formatDate(iso: string | undefined): string {
-  return formatDateTime(iso, '—')
 }
 </script>

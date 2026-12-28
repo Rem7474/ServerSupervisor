@@ -24,7 +24,7 @@ func TestSetupRouter_WiresProxmoxConsoleRoute(t *testing.T) {
 	bus := events.NewBus()
 	notifHub := ws.NewNotificationHub()
 
-	r, releaseTrackerH, proxmoxH, npmH, upsH, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
+	r, releaseTrackerH, proxmoxH, npmH, upsH, _, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
 	t.Cleanup(cleanup)
 
 	if r == nil || releaseTrackerH == nil || proxmoxH == nil || npmH == nil || upsH == nil {
@@ -60,7 +60,7 @@ func TestStaticFiles_HEADAndCacheHeaders(t *testing.T) {
 	bus := events.NewBus()
 	notifHub := ws.NewNotificationHub()
 
-	r, _, _, _, _, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
+	r, _, _, _, _, _, cleanup := api.SetupRouter(db, cfg, notifHub, bus, sched, disp)
 	t.Cleanup(cleanup)
 
 	// 1. HEAD / should return 200 or 404 depending on index.html presence, but must NOT return "method not allowed"
