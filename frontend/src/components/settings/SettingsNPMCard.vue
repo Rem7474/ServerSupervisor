@@ -1,13 +1,15 @@
 <template>
   <div class="card mb-4">
-    <div class="card-header d-flex align-items-center justify-content-between">
-      <h3 class="card-title mb-0">
-        Nginx Proxy Manager
-      </h3>
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <div class="me-auto">
+        <h3 class="card-title mb-0">
+          Nginx Proxy Manager
+        </h3>
+      </div>
       <button
         v-if="authIsAdmin && !showForm"
         type="button"
-        class="btn btn-sm btn-primary"
+        class="btn btn-sm btn-primary flex-shrink-0"
         @click="openAddForm"
       >
         <IconPlus
@@ -133,116 +135,84 @@
     </div>
 
     <!-- Connections list -->
-    <div class="table-responsive">
-      <table class="table table-vcenter card-table">
-        <thead>
-          <tr>
-            <th>{{ t('settings.name') }}</th>
-            <th>{{ t('settings.apiUrl') }}</th>
-            <th>{{ t('settings.identity') }}</th>
-            <th>{{ t('settings.proxyHosts') }}</th>
-            <th>{{ t('common.status') }}</th>
-            <th>{{ t('settings.lastContact') }}</th>
-            <th v-if="authIsAdmin" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="loading && !connections.length">
-            <td colspan="7">
-              <LoadingSkeleton variant="table" />
-            </td>
-          </tr>
-          <tr v-else-if="connections.length === 0">
-            <td colspan="7">
-              <EmptyState :title="t('settings.noNpmConnections')" />
-            </td>
-          </tr>
-          <tr
-            v-for="conn in connections"
-            :key="conn.id"
+    <LoadingSkeleton
+      v-if="loading && !connections.length"
+      variant="list"
+    />
+    <EmptyState
+      v-else-if="!connections.length"
+      :icon="IconPlugConnected"
+      :title="t('settings.noNpmConnections')"
+    />
+    <div
+      v-else
+      class="list-group list-group-flush"
+    >
+      <div
+        v-for="conn in connections"
+        :key="conn.id"
+        class="list-group-item d-flex flex-wrap align-items-center gap-2"
+        data-test="connection"
+      >
+        <div class="me-auto text-break">
+          <div>
+            <span class="fw-medium me-2">{{ conn.name }}</span>
+            <span
+              class="badge"
+              :class="connectionStatus(conn).class"
+            >{{ connectionStatus(conn).text }}</span>
+          </div>
+          <div class="text-secondary small">
+            <span class="font-monospace">{{ conn.api_url }}</span>
+            · {{ conn.identity }}
+            · {{ t('settings.proxyHostCount', { n: conn.proxy_host_count }, conn.proxy_host_count ?? 0) }}
+          </div>
+          <div
+            v-if="conn.last_success_at"
+            class="text-secondary small"
           >
-            <td class="fw-medium">
-              {{ conn.name }}
-            </td>
-            <td class="text-muted small">
-              {{ conn.api_url }}
-            </td>
-            <td class="text-muted small">
-              {{ conn.identity }}
-            </td>
-            <td>{{ conn.proxy_host_count }}</td>
-            <td>
-              <span
-                v-if="!conn.enabled"
-                class="badge bg-secondary-lt text-secondary"
-              >{{ t('settings.disabled') }}</span>
-              <span
-                v-else-if="conn.last_error"
-                class="badge bg-danger-lt text-danger"
-                :title="conn.last_error"
-              >{{ t('settings.errorBadge') }}</span>
-              <span
-                v-else-if="conn.last_success_at"
-                class="badge bg-success-lt text-success"
-              >OK</span>
-              <span
-                v-else
-                class="badge bg-warning-lt text-warning"
-              >{{ t('settings.pendingBadge') }}</span>
-            </td>
-            <td class="text-muted small">
-              <span v-if="conn.last_success_at">{{ formatDate(conn.last_success_at) }}</span>
-              <span v-else>—</span>
-            </td>
-            <td
-              v-if="authIsAdmin"
-              class="text-end"
-            >
-              <div class="d-flex gap-1 justify-content-end">
-                <!-- Edit -->
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('settings.edit')"
-                  :aria-label="t('settings.edit')"
-                  @click="openEditForm(conn)"
-                >
-                  <IconPencil
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <!-- Refresh -->
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('settings.refreshNowTooltip')"
-                  :aria-label="t('settings.refreshNowTooltip')"
-                  @click="refreshNow(conn)"
-                >
-                  <IconRefresh
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <!-- Delete -->
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :title="t('settings.delete')"
-                  :aria-label="t('settings.delete')"
-                  @click="remove(conn)"
-                >
-                  <IconTrash
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            {{ t('settings.lastContactAt', { when: formatDateTime(conn.last_success_at) }) }}
+          </div>
+          <div
+            v-if="conn.enabled && conn.last_error"
+            class="text-danger small"
+          >
+            {{ conn.last_error }}
+          </div>
+        </div>
+        <div
+          v-if="authIsAdmin"
+          class="text-nowrap"
+        >
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('settings.edit')"
+            :aria-label="t('settings.edit')"
+            @click="openEditForm(conn)"
+          >
+            <IconPencil :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('settings.refreshNowTooltip')"
+            :aria-label="t('settings.refreshNowTooltip')"
+            @click="refreshNow(conn)"
+          >
+            <IconRefresh :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-danger"
+            :title="t('settings.delete')"
+            :aria-label="t('settings.delete')"
+            @click="remove(conn)"
+          >
+            <IconTrash :size="16" />
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
@@ -257,13 +227,14 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconPencil, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
+import { IconPencil, IconPlugConnected, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
 import { npmApi } from '../../api/npm'
 import type { NPMConnection } from '../../types/npm'
 import { getApiErrorMessage } from '../../api/client'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import { connectionStatus } from '../../utils/connectionStatus'
 import { formatDateTime } from '../../utils/formatters'
 
 const uid = useId()
@@ -344,9 +315,5 @@ async function testForm(): Promise<void> {
 
 function refreshNow(conn: NPMConnection): Promise<void> {
   return runListAction(() => npmApi.refreshNow(conn.id), t('settings.refreshTriggeredFor', { name: conn.name }))
-}
-
-function formatDate(iso: string | undefined): string {
-  return formatDateTime(iso, '—')
 }
 </script>

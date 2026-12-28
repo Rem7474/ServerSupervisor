@@ -149,6 +149,31 @@ describe('SettingsProxmoxCard — test connection', () => {
   })
 })
 
+describe('SettingsProxmoxCard — rows', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setLocale('fr')
+  })
+
+  it('tells what a connection holds, its console and its error', async () => {
+    getProxmoxInstances.mockResolvedValue({ data: [
+      connection,
+      { ...connection, id: 'conn-2', name: 'lab', console_configured: false, node_count: 2, last_error: 'HTTP 401' },
+    ] })
+    const wrapper = mount(SettingsProxmoxCard, { props: { authIsAdmin: false } })
+    await flushPromises()
+
+    const [main, lab] = wrapper.findAll('[data-test="connection"]').map((r) => r.text())
+    expect(main).toContain('1 nœud ·')
+    expect(main).toContain('2 guests')
+    expect(main).toContain('Console configurée')
+    expect(lab).toContain('2 nœuds')
+    expect(lab).toContain('Console non configurée')
+    expect(lab).toContain('HTTP 401')
+    expect(wrapper.findAll('button')).toHaveLength(0)
+  })
+})
+
 describe('SettingsProxmoxCard — save flow', () => {
   beforeEach(() => {
     vi.clearAllMocks()

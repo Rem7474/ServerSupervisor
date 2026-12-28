@@ -126,7 +126,7 @@
   "forgetTitle": "Forget this UPS?",
   "forgetMessage": "“{name}”, its charts and its events will be permanently deleted.",
   "connectionsTitle": "UPS (NUT)",
-  "connectionsHint": "ServerSupervisor queries upsd directly; the declared UPS are detected at each reading.",
+  "connectionsHint": "The UPS declared on each NUT server are detected automatically.",
   "addConnection": "Add a connection",
   "noConnections": "No NUT connection",
   "noConnectionsHint": "Give the address of the machine upsd runs on.",

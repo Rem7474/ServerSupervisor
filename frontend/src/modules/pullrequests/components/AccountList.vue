@@ -3,9 +3,6 @@
     v-if="overview.accounts.length"
     class="border-top"
   >
-    <h4 class="subheader px-3 pt-3 mb-1">
-      {{ t('pullrequests.accounts') }}
-    </h4>
     <div
       v-if="failure"
       class="alert alert-danger m-3 mb-0"
@@ -14,6 +11,9 @@
       {{ failure }}
     </div>
     <div class="list-group list-group-flush">
+      <h4 class="subheader list-group-item border-0 pb-0 mb-0">
+        {{ t('pullrequests.accounts') }}
+      </h4>
       <div
         v-for="a in overview.accounts"
         :key="a.id"
