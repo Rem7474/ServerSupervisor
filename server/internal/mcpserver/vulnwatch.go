@@ -29,10 +29,12 @@ type WatchWriter interface {
 	RecordRun(ctx context.Context, by vulnwatch.Actor, in vulnwatch.RunInput) (*vulnwatch.RunResult, error)
 }
 
+const ownerWrites = `decision (a risk the owner accepted, accepted telling whether it still applies) and owner_comment are written by the owner: take them into account; no tool can change them.`
+
 type watchIn struct{}
 
 type vulnListIn struct {
-	Status   string `json:"status,omitempty" jsonschema:"active (default: open and to_check), open, to_check, fixed, not_affected or all"`
+	Status   string `json:"status,omitempty" jsonschema:"active (default: open and to_check, without the accepted risks), open, to_check, fixed, not_affected, accepted (risks the owner accepted) or all"`
 	Priority string `json:"priority,omitempty" jsonschema:"only P0, P1, P2 or P3"`
 	Product  string `json:"product,omitempty" jsonschema:"only this product, exact name, case ignored"`
 	HostID   string `json:"host_id,omitempty" jsonschema:"only those of this machine, id given by list_hosts"`
@@ -100,11 +102,11 @@ type runOut struct {
 
 func (t *tools) registerWatch(s *mcp.Server) {
 	addTool(s, "get_security_watch", "Security watch",
-		"Call this first. The exposure context written by the owner, the last pass, the current counts by priority of the open and to_check vulnerabilities, and the products already known: reuse their names.\n"+
+		"Call this first. The exposure context written by the owner, the last pass, the current counts by priority of the open and to_check vulnerabilities without the accepted risks, and the products already known: reuse their names.\n"+
 			untrustedWatch, true, t.securityWatch)
 	addTool(s, "list_vulnerabilities", "List vulnerabilities",
 		"Lines of the security watch with identifiers, machines, versions, advised action, sources and due date; open and to_check by default.\n"+
-			untrustedWatch, true, t.vulnerabilities)
+			ownerWrites+"\n"+untrustedWatch, true, t.vulnerabilities)
 }
 
 func registerWatchWrites(s *mcp.Server, w WatchWriter, by vulnwatch.Actor) {
@@ -178,7 +180,10 @@ func (t *tools) securityWatch(ctx context.Context, _ watchIn) (any, error) {
 	return out, nil
 }
 
-var listStatuses = []string{"active", "all", models.VulnOpen, models.VulnToCheck, models.VulnFixed, models.VulnNotAffected}
+// statusAccepted is a filter, not a status the watch writes.
+const statusAccepted = "accepted"
+
+var listStatuses = []string{"active", "all", models.VulnOpen, models.VulnToCheck, models.VulnFixed, models.VulnNotAffected, statusAccepted}
 
 func (t *tools) vulnerabilities(ctx context.Context, in vulnListIn) (any, error) {
 	if in.Status == "" {
@@ -187,13 +192,16 @@ func (t *tools) vulnerabilities(ctx context.Context, in vulnListIn) (any, error)
 	if !slices.Contains(listStatuses, in.Status) {
 		return nil, apperr.Validation("status must be one of " + strings.Join(listStatuses, ", "))
 	}
-	items, err := t.Watch.List(ctx, in.Status == "active")
+	// An accepted risk is neither active, open nor to check.
+	unaccepted := in.Status == "active" || in.Status == models.VulnOpen || in.Status == models.VulnToCheck
+	items, err := t.Watch.List(ctx, unaccepted)
 	if err != nil {
 		return nil, err
 	}
 	product := strings.Join(strings.Fields(in.Product), " ")
 	items = slices.DeleteFunc(items, func(v models.Vulnerability) bool {
-		return (in.Status != "active" && in.Status != "all" && v.Status != in.Status) ||
+		return (in.Status == statusAccepted && !v.Accepted) ||
+			(in.Status != statusAccepted && in.Status != "active" && in.Status != "all" && v.Status != in.Status) ||
 			(in.Priority != "" && v.Priority != in.Priority) ||
 			(product != "" && !strings.EqualFold(strings.Join(strings.Fields(v.Product), " "), product)) ||
 			(in.HostID != "" && !slices.ContainsFunc(v.Machines, func(m models.VulnMachine) bool { return m.HostID != nil && *m.HostID == in.HostID }))

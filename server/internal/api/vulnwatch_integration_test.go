@@ -52,7 +52,8 @@ func TestSecurityWatch_EndToEnd(t *testing.T) {
 	for path, want := range map[string]string{
 		"/items":            `[]`,
 		"/items?status=all": `[]`,
-		"/summary":          `{"last_run":null,"counts":{"p0":0,"p1":0,"p2":0,"p3":0}}`,
+		"/summary":          `{"last_run":null,"counts":{"p0":0,"p1":0,"p2":0,"p3":0},"accepted":0,"recently_closed":[]}`,
+		"/runs":             `[]`,
 		"/context":          `{"body":"","version":0,"updated_at":null,"updated_by":""}`,
 	} {
 		if code, body := rest(http.MethodGet, path, ""); code != 200 || body != want {
@@ -208,10 +209,58 @@ func TestSecurityWatch_EndToEnd(t *testing.T) {
 	for name, h := range map[string]map[string]string{
 		"viewer": viewer, "personal key": {"Authorization": "Bearer " + apiKey.Secret}, "Claude's token": {"Authorization": "Bearer " + writer},
 	} {
-		for _, path := range []string{"/summary", "/items", "/context"} {
+		for _, path := range []string{"/summary", "/items", "/context", "/runs"} {
 			if w := sendTo(r, http.MethodGet, "/api/v1/security/watch"+path, h, ""); (w.Code != 401 && w.Code != 403) || strings.Contains(w.Body.String(), "web") {
 				t.Errorf("%s reads %s: %d %s", name, path, w.Code, w.Body)
 			}
+		}
+	}
+
+	// The owner's decision and comment reach the application, which cannot
+	// change them.
+	if code, body := rest(http.MethodPut, "/items/1/decision", `{"reason":"Behind the VPN.","priority":"P2","review_on":null}`); code != 409 || !strings.Contains(body, "VULNWATCH_PRIORITY_CHANGED") {
+		t.Errorf("stale priority: %d %s", code, body)
+	}
+	if code, body := rest(http.MethodPut, "/items/1/decision", `{"reason":"Behind the VPN.","priority":"P1","review_on":null}`); code != 200 || !strings.Contains(body, `"accepted":true`) {
+		t.Fatalf("decision: %d %s", code, body)
+	}
+	if code, body := rest(http.MethodPut, "/items/1/comment", `{"comment":"Kept on purpose."}`); code != 200 || !strings.Contains(body, `"owner_comment":"Kept on purpose."`) {
+		t.Fatalf("comment: %d %s", code, body)
+	}
+	for args, found := range map[string]bool{`{}`: false, `{"status":"open"}`: false, `{"status":"accepted"}`: true, `{"status":"all"}`: true} {
+		text := call(reader, "list_vulnerabilities", args)
+		if strings.Contains(text, `"total":1`) != found {
+			t.Errorf("list %s: %s", args, text)
+		}
+		for _, want := range []string{`"reason":"Behind the VPN."`, `"accepted":true`, `"owner_comment":"Kept on purpose."`} {
+			if found && !strings.Contains(text, want) {
+				t.Errorf("list %s misses %s: %s", args, want, text)
+			}
+		}
+	}
+	// A pass cannot write them: the tool takes neither.
+	for _, args := range []string{`{"id":1,"decision":null}`, `{"id":1,"owner_comment":""}`} {
+		if text := call(writer, "upsert_vulnerability", args); strings.Contains(text, `"result":`) {
+			t.Errorf("%s accepted: %s", args, text)
+		}
+	}
+	if code, body := rest(http.MethodGet, "/runs", ""); code != 200 || !strings.Contains(body, `"verdict":"One P1."`) {
+		t.Errorf("runs: %d %s", code, body)
+	}
+	if code, body := rest(http.MethodDelete, "/items/1/decision", ""); code != 200 || !strings.Contains(body, `"decision":null`) {
+		t.Errorf("remove decision: %d %s", code, body)
+	}
+	for name, h := range map[string]map[string]string{"viewer": viewer, "personal key": {"Authorization": "Bearer " + apiKey.Secret}} {
+		if w := sendTo(r, http.MethodDelete, "/api/v1/security/watch/items/1", h, ""); w.Code != 403 {
+			t.Errorf("%s deletes: %d", name, w.Code)
+		}
+	}
+	if code, body := rest(http.MethodDelete, "/items/1", ""); code != 204 {
+		t.Errorf("delete: %d %s", code, body)
+	}
+	for _, path := range []string{"/items/1", "/items/nope"} {
+		if code, body := rest(http.MethodDelete, path, ""); code != 404 || !strings.Contains(body, "VULNWATCH_ITEM_NOT_FOUND") {
+			t.Errorf("delete %s: %d %s", path, code, body)
 		}
 	}
 

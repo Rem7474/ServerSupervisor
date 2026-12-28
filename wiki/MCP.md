@@ -217,7 +217,7 @@ exige la lecture.
 | `list_probes` | Dernier résultat des sondes ; l'adresse est donnée sans mot de passe ni paramètres |
 | `list_certificates` | Date de fin des certificats, au besoin ceux qui finissent bientôt |
 | `get_security_watch` | Contexte et exposition, dernier passage, compteurs, produits déjà connus |
-| `list_vulnerabilities` | Vulnérabilités ouvertes et à vérifier par défaut ; filtres par statut, priorité, produit, machine |
+| `list_vulnerabilities` | Vulnérabilités ouvertes et à vérifier par défaut, sans les risques acceptés ; filtres par statut (dont `accepted`), priorité, produit, machine ; avec les décisions et commentaires |
 | `upsert_vulnerability` | Crée ou met à jour une vulnérabilité |
 | `record_security_run` | Enregistre le passage du jour : verdict, nombre de P3 non détaillées, éléments non vérifiés |
 
@@ -255,13 +255,19 @@ personnelles.
   partent de la détection, et repartent si la priorité monte ou si la ligne est
   rouverte. Toutes les dates sont celles du serveur.
 - **Passage** : un par jour, `run_date` d'aujourd'hui ou de moins de 7 jours. Les
-  compteurs sont calculés par le serveur.
-- **Contexte et exposition** : écrit dans l'interface seulement. La tâche le lit et
-  ne peut pas le modifier. Aucun outil ne supprime.
+  compteurs sont calculés par le serveur, sans les risques acceptés.
+- **Contexte, décisions et commentaires** : écrits dans l'interface seulement. La
+  tâche les lit et ne peut pas les modifier : un passage ne change jamais une décision
+  ni un commentaire. Aucun outil ne supprime.
+- **Risque accepté** : une ligne ouverte ou à vérifier dont le risque est accepté sort
+  de la liste active, des compteurs et des échéances. Elle y revient, avec la décision
+  affichée, si sa priorité dépasse celle de la décision ou si la date de révision,
+  facultative, est passée. `accepted` est un filtre de lecture, pas un statut que la
+  tâche peut écrire.
 - **Textes non fiables** : ils viennent de pages web lues par un modèle. Leur longueur
   est limitée, les caractères de contrôle ou invisibles et les adresses autres que
   `https` sont refusés, et ils sont affichés comme du texte.
-- **Journal** : chaque création ou modification est écrite dans le journal d'audit,
+- **Journal** : chaque création, modification ou suppression est écrite dans le journal d'audit,
   catégorie « Veille sécurité », avec le compte, l'application et son autorisation.
   Sans cette écriture, la modification n'a pas lieu.
 
