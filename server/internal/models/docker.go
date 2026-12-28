@@ -86,6 +86,9 @@ const (
 	VersionStatusUpToDate        = "up_to_date"
 	VersionStatusUpdateAvailable = "update_available"
 	VersionStatusUnknown         = "unknown"
+	// VersionStatusRebuilt is the same version published again (base image
+	// fixes): shown, never counted as an update.
+	VersionStatusRebuilt = "rebuilt"
 )
 
 type VersionComparison struct {
@@ -94,7 +97,7 @@ type VersionComparison struct {
 	ImageTag        string `json:"image_tag"` // container tag this row describes; empty on tracker-aggregated rows
 	RunningVersion  string `json:"running_version"`
 	LatestVersion   string `json:"latest_version"`
-	Status          string `json:"status"` // up_to_date | update_available | unknown
+	Status          string `json:"status"` // up_to_date | update_available | rebuilt | unknown
 	IsUpToDate      bool   `json:"is_up_to_date"`
 	UpdateConfirmed bool   `json:"update_confirmed"` // true when digest comparison confirms an update (even if running version is unknown)
 	ContainerCount  int    `json:"container_count"`  // number of containers using this image on the host
