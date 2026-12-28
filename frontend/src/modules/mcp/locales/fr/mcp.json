@@ -83,7 +83,7 @@
   "editRights": "Modifier les droits",
   "editRightsAria": "Modifier les droits de {client} autorisé par {user}",
   "rightsTitle": "Droits de {client}",
-  "rightsRemoveOnly": "Seul {user} peut ajouter un droit. Vous pouvez en retirer.",
+  "rightsRemoveOnly": "Seul le compte {user} peut ajouter un droit. Vous pouvez en retirer.",
   "rightsKeepOne": "Gardez au moins un droit. Pour tous les retirer, coupez l'accès.",
   "rightsConfirm": "Pour ajouter un droit, confirmez avec votre second facteur.",
   "saveWithKey": "Enregistrer avec une clé de sécurité",

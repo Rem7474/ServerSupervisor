@@ -99,7 +99,7 @@
           data-test="grant"
         >
           <div class="row align-items-center g-3">
-            <div class="col-12 col-md">
+            <div class="col-12 col-xl">
               <div class="fw-medium text-break">
                 {{ g.client_name }}
                 <span
@@ -140,7 +140,7 @@
                 {{ day(g.expires_at) }}
               </div>
             </div>
-            <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+            <div class="col-12 col-md-auto d-flex flex-wrap flex-xl-column gap-2">
               <button
                 type="button"
                 class="btn btn-sm"

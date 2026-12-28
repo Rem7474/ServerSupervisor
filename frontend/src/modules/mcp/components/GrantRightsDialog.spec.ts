@@ -118,7 +118,7 @@ describe('GrantRightsDialog', () => {
 
   it("offers only the current rights on another account's access", async () => {
     const w = await open({ username: 'ana', scope: 'inventory:read alerts:read', choices: ['inventory:read', 'alerts:read'] })
-    expect(w.get('[data-test=rights-remove-only]').text()).toContain('Seul ana peut ajouter un droit')
+    expect(w.get('[data-test=rights-remove-only]').text()).toContain('Seul le compte ana peut ajouter un droit')
     expect(w.findAll('[role=dialog] input[type=checkbox]')).toHaveLength(2)
   })
 
