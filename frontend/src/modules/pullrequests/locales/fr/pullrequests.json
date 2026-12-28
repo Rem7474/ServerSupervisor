@@ -15,7 +15,9 @@
   "show": "Afficher",
   "scope": {
     "all": "Toutes",
-    "bots": "Robots"
+    "bots": "Robots",
+    "fixes": "Corrigent une faille",
+    "examine": "À examiner"
   },
   "repository": "Dépôt",
   "allRepositories": "Tous les dépôts",
@@ -132,5 +134,19 @@
   "noConnection": "Aucune connexion à GitHub",
   "noConnectionHint": "Connectez GitHub, ou ajoutez un dépôt par son adresse.",
   "noRepositoryHint": "Les dépôts à suivre se choisissent dans les paramètres.",
-  "openConnections": "Ouvrir les intégrations"
+  "openConnections": "Ouvrir les intégrations",
+  "priority": "Priorité",
+  "exam": "Examen",
+  "result": {
+    "fixes": "Corrige une faille",
+    "fixes_partly": "Corrige en partie",
+    "none_found": "Aucune faille trouvée",
+    "not_verifiable": "Non vérifiable"
+  },
+  "notExamined": "Pas encore examinée",
+  "notVisible": "Non visible par Claude",
+  "changedSince": "Modifiée depuis l'examen",
+  "examinedOn": "Examinée le {date}",
+  "linked": "Vulnérabilités liées",
+  "waiting": "{n} pull request attend un examen depuis plus de 2 jours. Vérifiez la tâche de Claude. | {n} pull requests attendent un examen depuis plus de 2 jours. Vérifiez la tâche de Claude."
 }

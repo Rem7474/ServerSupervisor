@@ -108,8 +108,9 @@ func TestToolsFollowTheScopes(t *testing.T) {
 		oauth.ScopeInventory: "get_host_inventory,list_changes,list_hosts,search_component", oauth.ScopeHosts: "get_host_state,list_host_states",
 		oauth.ScopeContainers: "list_containers", oauth.ScopeAlerts: "list_alerts", oauth.ScopeUPS: "list_ups,list_ups_events",
 		oauth.ScopeMonitoring: "list_certificates,list_probes", oauth.ScopeProxmox: "list_proxmox_backups,list_proxmox_guests,list_proxmox_nodes",
-		oauth.ScopeVulnRead:  "get_security_watch,list_vulnerabilities",
-		oauth.ScopeVulnWrite: "record_security_run,upsert_vulnerability",
+		oauth.ScopeVulnRead:     "get_security_watch,list_vulnerabilities",
+		oauth.ScopeRepositories: "get_pull_request,list_dependency_alerts,list_pull_requests",
+		oauth.ScopeVulnWrite:    "record_security_run,upsert_vulnerability",
 	}
 	for _, scope := range oauth.Scopes() {
 		s := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)

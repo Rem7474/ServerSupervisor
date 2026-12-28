@@ -59,9 +59,31 @@ dépôt et le compte. Une pull request fermée ou fusionnée quitte la liste et 
 données sont supprimées après 90 jours. Retirer un dépôt ou un compte supprime
 immédiatement ce qui en a été lu.
 
-*Visible par Claude* indique les dépôts que l'assistant est autorisé à lire ; il
-est décoché par défaut pour un dépôt privé. Aucun outil [MCP](MCP.md) n'expose
-les pull requests.
+## Examen par Claude
+
+*Visible par Claude* indique les dépôts que l'assistant est autorisé à lire par le
+[serveur MCP](MCP.md#7-pull-requests) ; il est décoché par défaut pour un dépôt
+privé. ServerSupervisor ne juge pas lui-même si une mise à jour corrige une
+faille : c'est la tâche de Claude qui l'écrit.
+
+Dès qu'un dépôt est visible, la page propose les filtres *Corrigent une faille*,
+*À examiner* et *Toutes*, et deux colonnes :
+
+- **Priorité** : la plus haute des lignes de la veille sécurité liées, encore
+  ouvertes ou à vérifier et dont le risque n'est pas accepté. Les plus urgentes
+  sont en tête ;
+- **Examen** : *Corrige une faille*, *Corrige en partie*, *Aucune faille
+  trouvée*, *Non vérifiable* ou *Pas encore examinée*. *Modifiée depuis l'examen*
+  signale un commit arrivé après lui. Aucune de ces mentions ne garantit que la
+  pull request est sûre.
+
+La fiche donne la raison, la date et les vulnérabilités liées ; la veille
+sécurité affiche en retour les pull requests de chaque ligne. Une pull request
+fusionnée ne clôt pas la faille : elle est corrigée une fois la version
+déployée.
+
+Un avertissement signale les pull requests qui attendent un examen depuis plus de
+2 jours, dès qu'au moins un examen a été enregistré.
 
 ## Secrets et sauvegardes
 

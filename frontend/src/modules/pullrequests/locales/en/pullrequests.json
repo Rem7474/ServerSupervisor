@@ -15,7 +15,9 @@
   "show": "Show",
   "scope": {
     "all": "All",
-    "bots": "Bots"
+    "bots": "Bots",
+    "fixes": "Fix a vulnerability",
+    "examine": "To examine"
   },
   "repository": "Repository",
   "allRepositories": "All repositories",
@@ -132,5 +134,19 @@
   "noConnection": "No connection to GitHub",
   "noConnectionHint": "Connect GitHub, or add a repository by its address.",
   "noRepositoryHint": "The repositories to follow are chosen in the settings.",
-  "openConnections": "Open the integrations"
+  "openConnections": "Open the integrations",
+  "priority": "Priority",
+  "exam": "Examination",
+  "result": {
+    "fixes": "Fixes a vulnerability",
+    "fixes_partly": "Fixes only part",
+    "none_found": "No vulnerability found",
+    "not_verifiable": "Cannot be verified"
+  },
+  "notExamined": "Not examined yet",
+  "notVisible": "Not visible to Claude",
+  "changedSince": "Changed since the examination",
+  "examinedOn": "Examined on {date}",
+  "linked": "Linked vulnerabilities",
+  "waiting": "{n} pull request has been waiting more than 2 days to be examined. Check Claude's task. | {n} pull requests have been waiting more than 2 days to be examined. Check Claude's task."
 }

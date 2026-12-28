@@ -15,6 +15,14 @@
     </router-link>
   </div>
   <div
+    v-if="exam && overview.waiting > 0"
+    class="alert alert-warning"
+    role="status"
+    data-test="waiting"
+  >
+    {{ t('pullrequests.waiting', { n: overview.waiting }, overview.waiting) }}
+  </div>
+  <div
     v-if="!overview.repositories.length"
     class="card"
   >
@@ -29,12 +37,12 @@
   <template v-else>
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <div
-        class="btn-group"
+        class="btn-group scopes"
         role="group"
         :aria-label="t('pullrequests.show')"
       >
         <button
-          v-for="s in (['all', 'bots'] as const)"
+          v-for="s in list.scopes.value"
           :key="s"
           type="button"
           class="btn"
@@ -43,6 +51,11 @@
           @click="list.scope.value = s"
         >
           {{ t(`pullrequests.scope.${s}`) }}
+          <span
+            v-if="exam"
+            class="badge bg-secondary-lt text-secondary ms-1"
+            data-test="count"
+          >{{ list.count(s) }}</span>
         </button>
       </div>
       <select
@@ -108,6 +121,7 @@
     </div>
     <PullList
       :pulls="list.visible.value"
+      :exam="exam"
       :filtered="list.filtered.value"
       @open="(id) => emit('open', id)"
       @clear="list.clear"
@@ -133,7 +147,9 @@ const emit = defineEmits<{ open: [id: number] }>()
 
 const CONNECTIONS = '/settings?tab=integrations'
 const { t } = useI18n()
-const list = usePullList(toRef(props, 'pulls'))
+// The examination means something once Claude can see a repository.
+const exam = computed(() => props.overview.repositories.some((r) => r.claude_visible))
+const list = usePullList(toRef(props, 'pulls'), exam)
 const refresh = useRefresh()
 const refreshError = computed(() => errorText(refresh.error.value, 'refresh'))
 const unread = computed(() => props.overview.repositories.filter((r) => r.last_error_reason))
@@ -150,6 +166,15 @@ const lastRead = computed(() => props.overview.repositories
 
 /* Phone: scope, read time and refresh on the first line, then one select per line. */
 @media (max-width: 575.98px) {
+  .scopes {
+    width: 100%;
+  }
+
+  .scopes .btn {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+  }
+
   .filter {
     order: 1;
     width: 100%;

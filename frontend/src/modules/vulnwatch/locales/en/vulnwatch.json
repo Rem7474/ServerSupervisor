@@ -102,5 +102,8 @@
   "deleteError": "Could not delete the vulnerability",
   "machineBadge": "{count} vulnerability | {count} vulnerabilities",
   "machineBadgeLabel": "{count} open vulnerability, highest priority {priority} | {count} open vulnerabilities, highest priority {priority}",
-  "openWatch": "Open in security watch"
+  "openWatch": "Open in security watch",
+  "pullRequests": "Pull requests",
+  "pullMerged": "Merged",
+  "pullClosed": "Closed"
 }

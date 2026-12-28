@@ -380,3 +380,83 @@ func (db *DB) HasVulnWatch(ctx context.Context, scopes []string) (bool, error) {
 		pq.Array(scopes)).Scan(&used)
 	return used, err
 }
+
+// Links between lines of the watch and pull requests. claudeOnly keeps those of
+// the repositories visible by Claude: a hidden one is neither read, removed nor
+// added through them.
+
+func (db *DB) ListVulnPulls(ctx context.Context, claudeOnly bool) (map[int64][]models.VulnPullRequest, error) {
+	return readVulnPulls(ctx, db.conn, 0, claudeOnly)
+}
+
+// readVulnPulls reads the links of one line, or of every one when item is 0.
+func readVulnPulls(ctx context.Context, q querier, item int64, claudeOnly bool) (map[int64][]models.VulnPullRequest, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT l.item_id, p.id, r.owner || '/' || r.name, p.number, p.title, p.state
+		FROM vulnwatch_item_prs l
+		JOIN git_pull_requests p ON p.id = l.pull_request_id
+		JOIN git_repositories r ON r.id = p.repository_id
+		WHERE ($1 = 0 OR l.item_id = $1) AND (r.claude_visible OR NOT $2)
+		ORDER BY lower(r.owner), lower(r.name), p.number`, item, claudeOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64][]models.VulnPullRequest{}
+	for rows.Next() {
+		var id int64
+		var p models.VulnPullRequest
+		if err := rows.Scan(&id, &p.ID, &p.Repository, &p.Number, &p.Title, &p.State); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], p)
+	}
+	return out, rows.Err()
+}
+
+// VisiblePulls returns which of these ids are pull requests visible by Claude.
+func (t *VulnTx) VisiblePulls(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := t.tx.QueryContext(ctx, `
+		SELECT p.id FROM git_pull_requests p JOIN git_repositories r ON r.id = p.repository_id
+		WHERE p.id = ANY($1) AND r.claude_visible`, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// LinkedPulls returns the visible pull requests linked to a line.
+func (t *VulnTx) LinkedPulls(ctx context.Context, item int64) ([]int64, error) {
+	links, err := readVulnPulls(ctx, t.tx, item, true)
+	if err != nil {
+		return nil, err
+	}
+	var out []int64
+	for _, p := range links[item] {
+		out = append(out, p.ID)
+	}
+	return out, nil
+}
+
+// ReplacePulls replaces the visible links of a line; the hidden ones stay.
+func (t *VulnTx) ReplacePulls(ctx context.Context, item int64, ids []int64) error {
+	if _, err := t.tx.ExecContext(ctx, `
+		DELETE FROM vulnwatch_item_prs l USING git_pull_requests p, git_repositories r
+		WHERE l.item_id = $1 AND p.id = l.pull_request_id AND r.id = p.repository_id AND r.claude_visible`, item); err != nil {
+		return err
+	}
+	// A repository hidden meanwhile keeps its link.
+	_, err := t.tx.ExecContext(ctx,
+		`INSERT INTO vulnwatch_item_prs (item_id, pull_request_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING`,
+		item, pq.Array(ids))
+	return err
+}

@@ -26,6 +26,52 @@
         />
       </div>
 
+      <template v-if="detail.pull_request.check || detail.pull_request.to_examine">
+        <h3 class="h4">
+          {{ t('pullrequests.exam') }}
+        </h3>
+        <div
+          class="mb-3"
+          data-test="exam"
+        >
+          <PullExam :pull="detail.pull_request" />
+          <template v-if="detail.pull_request.check">
+            <!-- Written by a model that read strangers' pages: plain text only. -->
+            <p
+              class="exam-reason text-break mt-2 mb-1"
+              v-text="detail.pull_request.check.reason"
+            />
+            <div class="small text-secondary">
+              {{ t('pullrequests.examinedOn', { date: formatDateTime(detail.pull_request.check.checked_at) }) }}
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <template v-if="detail.vulnerabilities.length">
+        <h3 class="h4">
+          {{ t('pullrequests.linked') }}
+        </h3>
+        <ul class="list-unstyled mb-3">
+          <li
+            v-for="v in detail.vulnerabilities"
+            :key="v.id"
+            class="d-flex flex-wrap align-items-center gap-2 py-1"
+            data-test="linked"
+          >
+            <VulnPriorityBadge :priority="v.priority" />
+            <router-link
+              :to="{ path: '/security/watch', query: { item: v.id } }"
+              class="fw-medium text-decoration-none text-break linked-line"
+            >
+              {{ v.product }}
+            </router-link>
+            <span class="small text-secondary text-break">{{ v.identifiers.join(', ') }}</span>
+            <VulnStatusBadge :status="v.accepted ? 'accepted' : v.status" />
+          </li>
+        </ul>
+      </template>
+
       <template v-if="detail.pull_request.updates_read !== 'not_applicable'">
         <h3 class="h4">
           {{ t('pullrequests.updates') }}
@@ -164,8 +210,11 @@ import { IconExternalLink } from '@tabler/icons-vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import type { GitRepository } from '../../../types/generated'
+import { formatDateTime } from '../../../utils/formatters'
+import { VulnPriorityBadge, VulnStatusBadge } from '../../vulnwatch/public'
 import { ciBadge, errorText, severityBadge, versions } from '../lib/pullrequests'
 import { usePull } from '../queries'
+import PullExam from './PullExam.vue'
 import PullFlags from './PullFlags.vue'
 import PullModal from './PullModal.vue'
 
@@ -185,6 +234,16 @@ const alertsState = computed(() =>
 </script>
 
 <style scoped>
+.exam-reason {
+  white-space: pre-wrap;
+}
+
+.linked-line {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+}
+
 .pull-body {
   max-height: 20rem;
   overflow: auto;

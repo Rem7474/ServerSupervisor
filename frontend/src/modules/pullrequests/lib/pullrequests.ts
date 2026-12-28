@@ -1,3 +1,5 @@
+import type { Component } from 'vue'
+import { IconCircleMinus, IconHelpCircle, IconShieldCheck, IconShieldHalf } from '@tabler/icons-vue'
 import { getApiErrorMessage } from '../../../api/client'
 import { i18n } from '../../../i18n'
 import type { GitDependencyUpdate, GitPullRequest } from '../../../types/generated'
@@ -26,6 +28,32 @@ export function severityBadge(severity: string): Badge {
   }
   const known = ['critical', 'high', 'medium', 'low'].includes(severity) ? severity : 'unknown'
   return { class: classes[severity] ?? 'bg-secondary-lt text-secondary', text: t(`pullrequests.severity.${known}`) }
+}
+
+// Nothing found is not "safe": it stays neutral, never green.
+const RESULTS: Record<string, { class: string; icon: Component }> = {
+  fixes: { class: 'bg-primary-lt text-primary', icon: IconShieldCheck },
+  fixes_partly: { class: 'bg-warning-lt text-warning', icon: IconShieldHalf },
+  none_found: { class: 'bg-secondary-lt text-secondary', icon: IconCircleMinus },
+  not_verifiable: { class: 'bg-warning-lt text-warning', icon: IconHelpCircle },
+}
+
+/** A result this version does not know reads as not verifiable. */
+export function resultBadge(result: string): Badge & { icon: Component } {
+  const known = result in RESULTS ? result : 'not_verifiable'
+  return { ...RESULTS[known]!, text: t(`pullrequests.result.${known}`) }
+}
+
+export const fixesSomething = (pull: GitPullRequest): boolean =>
+  pull.check?.result === 'fixes' || pull.check?.result === 'fixes_partly'
+
+/**
+ * Why a dependency update of a bot has no result: it waits for one, or its
+ * repository is hidden from Claude. Null when no examination is expected.
+ */
+export function missingExam(pull: GitPullRequest): 'notExamined' | 'notVisible' | null {
+  if (pull.check || !pull.bot || pull.updates_read === 'not_applicable' || pull.state !== 'open') return null
+  return pull.claude_visible ? 'notExamined' : 'notVisible'
 }
 
 /** "1.0 → 1.1"; a version that could not be read is left out. */
