@@ -111,6 +111,22 @@ describe('list', () => {
     expect(w.findAll('[data-test=source]')[2]!.text()).toBe('javascript:alert(1)')
   })
 
+  it('links the pull requests of a line to GitHub, their titles as text', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({ pull_requests: [
+      { id: 1, repository: 'octo/app', number: 58, title: '<img src=x>', state: 'open', html_url: 'https://github.com/octo/app/pull/58' },
+      { id: 2, repository: 'octo/app', number: 41, title: 'y', state: 'merged', html_url: 'https://github.com/octo/app/pull/41' },
+    ] })] })
+    const w = await mountView('/security/watch?item=1')
+    const links = w.get('[data-test="detail"]').findAll('[data-test="pull-link"]')
+    expect(links[0]!.get('a').attributes('href')).toBe('https://github.com/octo/app/pull/58')
+    expect(links[0]!.text()).toContain('<img src=x>')
+    expect(links[0]!.find('img').exists()).toBe(false)
+    expect(links[0]!.text()).not.toContain('Fusionnée')
+    expect(links[1]!.text()).toContain('Fusionnée')
+    // The list names them too, without their titles.
+    expect(w.get('[data-test="item"]').text()).toContain('octo/app #58')
+  })
+
   it('links a machine to its page and says when a version is unknown', async () => {
     api.getItems.mockResolvedValue({ data: [vuln({
       status: 'to_check', fixed_version: '4.2',

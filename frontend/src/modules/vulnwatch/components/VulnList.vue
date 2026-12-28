@@ -65,6 +65,11 @@
               :status="shownStatus(item)"
               class="vuln-status"
             />
+            <VulnPulls
+              v-if="item.pull_requests?.length"
+              :pulls="item.pull_requests"
+              class="mt-2"
+            />
             <VulnDecisionNotice
               :decision="isOpen(item) ? item.decision : undefined"
               class="mt-2"
@@ -123,6 +128,7 @@ import { installedVersion, isOpen, machineRoute, shownStatus } from '../lib/vuln
 import VulnDecisionNotice from './VulnDecisionNotice.vue'
 import VulnDue from './VulnDue.vue'
 import VulnPriorityBadge from './VulnPriorityBadge.vue'
+import VulnPulls from './VulnPulls.vue'
 import VulnStatusBadge from './VulnStatusBadge.vue'
 
 defineProps<{ items: Vulnerability[]; filtered: boolean; now: number }>()

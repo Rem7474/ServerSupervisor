@@ -102,5 +102,8 @@
   "deleteError": "Impossible de supprimer la vulnérabilité",
   "machineBadge": "{count} vulnérabilité | {count} vulnérabilités",
   "machineBadgeLabel": "{count} vulnérabilité ouverte, priorité la plus haute {priority} | {count} vulnérabilités ouvertes, priorité la plus haute {priority}",
-  "openWatch": "Voir dans la veille sécurité"
+  "openWatch": "Voir dans la veille sécurité",
+  "pullRequests": "Pull requests",
+  "pullMerged": "Fusionnée",
+  "pullClosed": "Fermée"
 }

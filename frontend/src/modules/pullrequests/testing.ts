@@ -8,10 +8,11 @@ export const account = (o: Partial<GitAccount> = {}): GitAccount => ({
   id: 'a1', name: 'octo', kind: 'token', installed: true, manage_url: '', last_error_reason: '', ...o,
 })
 export const overview = (o: Partial<GitOverview> = {}): GitOverview => ({
-  accounts: [], repositories: [repository()], refreshing: false, public_url: window.location.origin, ...o,
+  accounts: [], repositories: [repository()], refreshing: false, public_url: window.location.origin, waiting: 0, ...o,
 })
 export const pull = (o: Partial<GitPullRequest> = {}): GitPullRequest => ({
   id: 1, repository_id: 'r1', repository: 'octo/app', number: 1, title: 'x', author: 'octo', bot: false, draft: false,
   ci_state: 'success', mergeable: 'mergeable', state: 'open', base_ref: 'main', head_ref: 'x', html_url: '',
-  created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', updates_read: 'not_applicable', updates: [], ...o,
+  created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', updates_read: 'not_applicable', updates: [],
+  head_sha: 'abc', claude_visible: true, to_examine: false, priority: '', ...o,
 })

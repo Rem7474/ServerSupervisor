@@ -15,12 +15,25 @@
     <table
       v-else
       class="table table-vcenter card-table pull-table"
+      :class="{ 'with-exam': exam }"
     >
       <thead>
         <tr>
+          <th
+            v-if="exam"
+            class="col-priority"
+          >
+            {{ t('pullrequests.priority') }}
+          </th>
           <th>{{ t('pullrequests.pullRequest') }}</th>
           <th class="col-updates">
             {{ t('pullrequests.updates') }}
+          </th>
+          <th
+            v-if="exam"
+            class="col-exam"
+          >
+            {{ t('pullrequests.exam') }}
           </th>
           <th class="col-ci">
             {{ t('pullrequests.checks') }}
@@ -38,6 +51,15 @@
           data-test="pull"
           @click="emit('open', p.id)"
         >
+          <td
+            v-if="exam"
+            class="cell-priority"
+          >
+            <VulnPriorityBadge
+              v-if="p.priority"
+              :priority="p.priority"
+            />
+          </td>
           <td class="cell-title">
             <button
               type="button"
@@ -62,6 +84,12 @@
               v-else-if="!updatesSummary(p)"
               class="text-secondary no-update"
             >—</span>
+          </td>
+          <td
+            v-if="exam"
+            class="cell-exam"
+          >
+            <PullExam :pull="p" />
           </td>
           <td class="cell-ci">
             <span
@@ -89,10 +117,17 @@ import EmptyState from '../../../components/EmptyState.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import type { GitPullRequest } from '../../../types/generated'
 import { formatDateTime } from '../../../utils/formatters'
+import { VulnPriorityBadge } from '../../vulnwatch/public'
 import { ciBadge, updatesSummary } from '../lib/pullrequests'
+import PullExam from './PullExam.vue'
 import PullFlags from './PullFlags.vue'
 
-defineProps<{ pulls: GitPullRequest[]; filtered: boolean }>()
+defineProps<{
+  pulls: GitPullRequest[]
+  filtered: boolean
+  /** Priority and examination are shown. */
+  exam: boolean
+}>()
 const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 
 const { t } = useI18n()
@@ -107,12 +142,26 @@ const { t } = useI18n()
   width: 28%;
 }
 
-.col-ci {
+.col-ci,
+.col-opened {
   width: 9rem;
 }
 
-.col-opened {
-  width: 9rem;
+.col-priority {
+  width: 6rem;
+}
+
+.col-exam {
+  width: 15rem;
+}
+
+.with-exam .col-updates {
+  width: 20%;
+}
+
+.with-exam .col-ci,
+.with-exam .col-opened {
+  width: 7.5rem;
 }
 
 .pull-open {
@@ -127,7 +176,7 @@ const { t } = useI18n()
 }
 
 /* Below this width the sidebar leaves no room for the columns: one card per line. */
-@media (max-width: 991.98px) {
+@media (max-width: 1199.98px) {
   .pull-table,
   .pull-table tbody {
     display: block;
@@ -141,10 +190,11 @@ const { t } = useI18n()
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'title title'
+      'title priority'
       'updates updates'
+      'exam exam'
       'ci opened';
-    gap: 0.5rem;
+    column-gap: 0.5rem;
     align-items: center;
     padding: 0.75rem 1rem;
     border-bottom: 1px solid var(--tblr-border-color);
@@ -155,13 +205,23 @@ const { t } = useI18n()
   }
 
   /* Beats the outer padding .card-table gives the first and last cells. */
-  .pull-table tr > td.cell-title,
-  .pull-table tr > td.cell-updates,
-  .pull-table tr > td.cell-ci,
-  .pull-table tr > td.cell-opened {
+  .pull-table tr > td {
     display: block;
     padding: 0;
     border: 0;
+  }
+
+  /* A margin rather than a row gap: an empty line must leave no space. */
+  .pull-table tr > td.cell-updates,
+  .pull-table tr > td.cell-exam,
+  .pull-table tr > td.cell-ci,
+  .pull-table tr > td.cell-opened {
+    margin-top: 0.5rem;
+  }
+
+  .cell-priority {
+    grid-area: priority;
+    align-self: start;
   }
 
   .cell-title {
@@ -172,8 +232,13 @@ const { t } = useI18n()
     grid-area: updates;
   }
 
-  .cell-updates:has(.no-update) {
-    display: none !important;
+  .cell-exam {
+    grid-area: exam;
+  }
+
+  .pull-table tr > td.cell-updates:has(.no-update),
+  .pull-table tr > td.cell-exam:has(.no-exam) {
+    display: none;
   }
 
   .cell-ci {

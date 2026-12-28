@@ -56,7 +56,8 @@
     "ups": "Onduleurs",
     "monitoring": "Sondes et certificats",
     "proxmox": "Proxmox",
-    "vulnerabilities": "Veille sécurité"
+    "vulnerabilities": "Veille sécurité",
+    "repositories": "Dépôts GitHub"
   },
   "scopeHints": {
     "inventory": "Versions installées : systèmes, paquets, conteneurs et applications.",
@@ -66,7 +67,8 @@
     "ups": "Tous les onduleurs : état, charge et historique des coupures.",
     "monitoring": "Toutes les sondes de disponibilité et les dates des certificats.",
     "proxmox": "Nœuds, stockages, machines virtuelles et leurs sauvegardes.",
-    "vulnerabilities": "Vulnérabilités, passages et contexte."
+    "vulnerabilities": "Vulnérabilités, passages et contexte.",
+    "repositories": "Pull requests et alertes Dependabot des dépôts visibles par Claude."
   },
   "questionAccess": "Autoriser {client} à accéder à ServerSupervisor ?",
   "cannotActButWrite": "Aucune action possible sur vos machines, aucun mot de passe ni fichier lisible. Rien d'autre ne peut être modifié.",
@@ -76,6 +78,6 @@
     "vulnerabilities": "Veille sécurité"
   },
   "writeHints": {
-    "vulnerabilities": "Ajouter et mettre à jour des vulnérabilités, enregistrer les passages."
+    "vulnerabilities": "Ajouter et mettre à jour des vulnérabilités, enregistrer les passages et l'examen des pull requests."
   }
 }
