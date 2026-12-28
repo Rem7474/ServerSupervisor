@@ -225,7 +225,7 @@ func TestHostScopeReads(t *testing.T) {
 	cfg.LogsEnabled, cfg.VictoriaLogsURL = true, fakeLogStore(t).URL
 	ctx := context.Background()
 	disp := dispatch.New(db)
-	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 	must := func(err error) {
 		t.Helper()

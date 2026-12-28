@@ -23,6 +23,7 @@ import (
 	backupsvc "github.com/serversupervisor/server/internal/services/backup"
 	"github.com/serversupervisor/server/internal/services/logdetect"
 	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
+	pullsvc "github.com/serversupervisor/server/internal/services/pullrequests"
 	pushsvc "github.com/serversupervisor/server/internal/services/push"
 	upssvc "github.com/serversupervisor/server/internal/services/ups"
 	"github.com/serversupervisor/server/internal/ws"
@@ -175,13 +176,13 @@ func main() {
 	defer bg.Stop()
 
 	// Setup router
-	router, releaseTrackerH, proxmoxH, npmH, upsH, cleanupRouter := api.SetupRouter(db, cfg, notifHub, eventBus, sched, dispatcher)
+	router, releaseTrackerH, proxmoxH, npmH, upsH, pullsH, cleanupRouter := api.SetupRouter(db, cfg, notifHub, eventBus, sched, dispatcher)
 	defer cleanupRouter()
 	// Background pollers: the handlers expose the unit of work + a fire-and-forget
 	// ctx; the poller package owns the scheduling loop. rootCtx cancellation
 	// (SIGINT/SIGTERM) stops both loops, so no explicit Stop is needed.
 	if cfg.DemoMode {
-		slog.Info("demo mode: skipping release-tracker/docker-image-versions/proxmox/npm/ups pollers (no outbound network calls)")
+		slog.Info("demo mode: skipping release-tracker/docker-image-versions/proxmox/npm/ups/pull-requests pollers (no outbound network calls)")
 	} else {
 		releaseTrackerH.SetBackgroundContext(rootCtx)
 		poller.Every(rootCtx, releaseTrackerH.PollInterval(), true, "release-tracker", releaseTrackerH.CheckAll)
@@ -197,6 +198,7 @@ func main() {
 		npmH.SetBackgroundContext(rootCtx)
 		poller.Every(rootCtx, handlers.NPMPollInterval, false, "npm-sync", npmH.PollOnce)
 		poller.Every(rootCtx, upssvc.PollTick, true, "ups", upsH.PollDue)
+		poller.Every(rootCtx, pullsvc.PollInterval, true, "pull-requests", pullsH.Poll)
 	}
 
 	// Purge expired OIDC authorization states (single-use rows normally deleted

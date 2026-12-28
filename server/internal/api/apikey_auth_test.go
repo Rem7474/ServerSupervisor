@@ -236,6 +236,8 @@ func TestAPIKeyForbiddenRoute(t *testing.T) {
 		{http.MethodGet, "/api/v1/status-page", true},
 		{http.MethodPut, "/api/v1/status-page", true},
 		{http.MethodGet, "/api/v1/uptime/sla", false},
+		{http.MethodGet, "/api/v1/pull-requests/items", true},
+		{http.MethodPost, "/api/v1/pull-requests/repositories", true},
 	}
 	for _, tc := range cases {
 		if got := apiKeyForbiddenRoute(tc.method, tc.path); got != tc.want {

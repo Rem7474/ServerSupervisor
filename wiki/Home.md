@@ -22,6 +22,7 @@ et la référence API, voir le
 | [Inventory](Inventory.md) | Versions installées sur chaque machine : collecte, fraîcheur, consultation |
 | [MCP](MCP.md) | Donner à un assistant un accès en lecture aux données de supervision |
 | [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
+| [Pull-Requests](Pull-Requests.md) | Pull requests et alertes Dependabot de vos dépôts GitHub, en lecture seule |
 | [Runbooks-and-Scheduled-Tasks](Runbooks-and-Scheduled-Tasks.md) | Runbooks multi-étapes vs tâches planifiées par hôte |
 | [Restic-Backups](Restic-Backups.md) | Sauvegardes Restic (installation, resticprofile, déclenchement) |
 | [Restic-Example-Nextcloud-AIO](Restic-Example-Nextcloud-AIO.md) / [Restic-Example-Immich](Restic-Example-Immich.md) | Recettes resticprofile complètes pour deux apps auto-hébergées courantes |

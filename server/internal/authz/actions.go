@@ -122,6 +122,13 @@ var Actions = []Action{
 		"PUT /security/watch/context", "PUT /security/watch/items/:id/decision", "DELETE /security/watch/items/:id/decision",
 		"PUT /security/watch/items/:id/comment", "DELETE /security/watch/items/:id",
 	}},
+	{Name: "pullrequests.read", Role: models.RoleAdmin, Routes: []string{
+		"GET /pull-requests/overview", "GET /pull-requests/items", "GET /pull-requests/items/:id",
+	}},
+	{Name: "pullrequests.manage", Role: models.RoleAdmin, Routes: []string{
+		"POST /pull-requests/*", "PUT /pull-requests/*", "PATCH /pull-requests/*", "DELETE /pull-requests/*",
+		"GET /pull-requests/accounts/:id/repositories",
+	}},
 	{Name: "commands.read", Role: models.RoleOperator, Routes: []string{"GET /audit/commands", "GET /commands/:id"}},
 	{Name: "commands.cancel", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /commands/:id/cancel"}},
 	{Name: "audit.read", Role: models.RoleAdmin, Routes: []string{

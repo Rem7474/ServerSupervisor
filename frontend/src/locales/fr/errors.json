@@ -209,5 +209,21 @@
   "UPS_RISK_NOT_ACKNOWLEDGED": "ce changement peut couper les machines alimentées : confirmez le risque",
   "UPS_VARIABLE_BLOCKED": "ServerSupervisor ne modifie jamais cette variable : elle pourrait couper des machines en service",
   "UPS_VARIABLE_UNSUPPORTED": "cet onduleur ne permet pas de modifier cette variable",
-  "UPS_VALUE_INVALID": "l'onduleur n'accepte pas cette valeur"
+  "UPS_VALUE_INVALID": "l'onduleur n'accepte pas cette valeur",
+  "GIT_ACCOUNT_NOT_FOUND": "cette connexion GitHub n'existe plus",
+  "GIT_REPOSITORY_NOT_FOUND": "ce dépôt n'est plus suivi",
+  "GIT_PULL_NOT_FOUND": "cette pull request n'existe plus",
+  "GIT_PUBLIC_URL_MISSING": "renseignez d'abord l'adresse publique de cette instance dans les paramètres",
+  "GIT_STATE_INVALID": "cette tentative de connexion a expiré : recommencez",
+  "GIT_INSTALLATION_UNKNOWN": "GitHub ne reconnaît pas cette installation",
+  "GIT_URL_INVALID": "saisissez l'adresse d'un dépôt GitHub, par exemple https://github.com/proprietaire/depot",
+  "GIT_REPOSITORY_UNREADABLE": "ce dépôt est illisible : il n'existe pas, ou il est privé et l'accès choisi ne l'ouvre pas",
+  "GIT_REPOSITORY_TRACKED": "ce dépôt est déjà suivi",
+  "GIT_ACCESS_AMBIGUOUS": "choisissez un compte ou saisissez un jeton, pas les deux",
+  "GIT_TOKEN_INVALID": "GitHub refuse ce jeton",
+  "GIT_NOT_INSTALLED": "terminez d'abord l'installation sur GitHub",
+  "GIT_REFUSED": "GitHub a refusé l'accès : vérifiez la connexion",
+  "GIT_RATE_LIMITED": "GitHub n'accepte plus de requêtes pour l'instant : réessayez plus tard",
+  "GIT_UNREACHABLE": "GitHub n'a pas répondu : réessayez",
+  "GIT_DEMO": "GitHub n'est pas joignable depuis la démonstration"
 }
