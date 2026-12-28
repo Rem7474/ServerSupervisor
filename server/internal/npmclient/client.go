@@ -120,10 +120,10 @@ func Authenticate(ctx context.Context, apiURL, identity, secret string) (string,
 	return tr.Token, nil
 }
 
-// GetProxyHosts lists all proxy hosts from the NPM instance identified by apiURL
-// using the given Bearer token.
-func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiURL, "/")+"/api/nginx/proxy-hosts?expand=certificate", nil)
+// getList reads one of the lists under /api/nginx, each entry left undecoded so
+// that one that cannot be read does not lose the others.
+func getList(ctx context.Context, apiURL, token, path, what string) ([]json.RawMessage, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiURL, "/")+"/api/nginx/"+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -137,13 +137,23 @@ func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, erro
 
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("NPM proxy-hosts failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("NPM %s failed (%d): %s", what, resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 
 	// NPM returns a plain JSON array.
 	var raw []json.RawMessage
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return nil, fmt.Errorf("NPM proxy-hosts: decode: %w", err)
+		return nil, fmt.Errorf("NPM %s: decode: %w", what, err)
+	}
+	return raw, nil
+}
+
+// GetProxyHosts lists all proxy hosts from the NPM instance identified by apiURL
+// using the given Bearer token.
+func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, error) {
+	raw, err := getList(ctx, apiURL, token, "proxy-hosts?expand=certificate", "proxy-hosts")
+	if err != nil {
+		return nil, err
 	}
 
 	hosts := make([]ProxyHost, 0, len(raw))
@@ -230,26 +240,9 @@ func (l AccessList) LocalOnly(forwardAuth bool) bool {
 // GetAccessLists lists the access lists of the NPM instance, with their address
 // rules. A list that cannot be read is left out.
 func GetAccessLists(ctx context.Context, apiURL, token string) ([]AccessList, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiURL, "/")+"/api/nginx/access-lists?expand=items,clients", nil)
+	raw, err := getList(ctx, apiURL, token, "access-lists?expand=items,clients", "access-lists")
 	if err != nil {
 		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("NPM access-lists failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(b)))
-	}
-
-	var raw []json.RawMessage
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return nil, fmt.Errorf("NPM access-lists: decode: %w", err)
 	}
 
 	lists := make([]AccessList, 0, len(raw))
