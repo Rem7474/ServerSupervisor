@@ -12,7 +12,7 @@
       {{ error }}
     </div>
     <LoadingSkeleton
-      v-if="query.isPending.value"
+      v-if="loading"
       variant="list"
     />
     <template v-if="ups">
@@ -57,12 +57,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
 import EntityTabShell, { type EntityTab } from '../../../components/EntityTabShell.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
-import { useConfirmDialog } from '../../../composables/useConfirmDialog'
 import { can } from '../../../shared/auth'
 import { useQueryParam } from '../../../shared/lib/useQueryParam'
 import PageLayout from '../../../shared/ui/PageLayout.vue'
@@ -71,20 +69,11 @@ import UPSControls from '../components/UPSControls.vue'
 import UPSEvents from '../components/UPSEvents.vue'
 import UPSOverview from '../components/UPSOverview.vue'
 import UPSVariables from '../components/UPSVariables.vue'
-import { failure, upsLabel } from '../lib/ups'
-import { useUPS, useUPSLive, useUPSWrites } from '../queries'
+import { upsLabel } from '../lib/ups'
+import { useUPSDetail } from '../lib/useUPSDetail'
 
 const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
-const dialog = useConfirmDialog()
-const id = computed(() => String(route.params.id))
-const query = useUPS(id)
-useUPSLive()
-const { remove } = useUPSWrites()
-const ups = query.data
-const actionError = ref('')
-const error = computed(() => actionError.value || failure(query.error.value, 'ups.loadError'))
+const { id, ups, loading, error, forget } = useUPSDetail()
 const subtitle = computed(() => {
   const u = ups.value
   return u && [u.manufacturer, u.model, `${u.name} @ ${u.connection_name}`].filter(Boolean).join(' · ')
@@ -102,20 +91,4 @@ const tab = computed({
   get: () => tabs.value.find((x) => x.key === requested.value)?.key ?? 'overview',
   set: (key) => { requested.value = key },
 })
-
-async function forget(): Promise<void> {
-  if (!ups.value || !await dialog.confirm({
-    title: t('ups.forgetTitle'),
-    message: t('ups.forgetMessage', { name: upsLabel(ups.value) }),
-    okLabel: t('ups.forget'),
-    variant: 'danger',
-    destructive: true,
-  })) return
-  try {
-    await remove.mutateAsync(id.value)
-    await router.push('/ups')
-  } catch (e: unknown) {
-    actionError.value = failure(e, 'ups.actionError')
-  }
-}
 </script>

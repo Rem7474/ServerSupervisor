@@ -59,7 +59,7 @@
         <button
           type="submit"
           class="btn btn-primary"
-          :disabled="setHosts.isPending.value"
+          :disabled="saving"
         >
           {{ t('common.save') }}
         </button>
@@ -96,39 +96,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPencil } from '@tabler/icons-vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { can } from '../../../shared/auth'
-import { useHostsStore } from '../../../stores/hosts'
 import type { UPS } from '../../../types/generated'
 import { getEntityStateClass, getEntityStateLabel } from '../../../utils/statusClasses'
-import { failure } from '../lib/ups'
-import { useUPSWrites } from '../queries'
+import { useUPSHosts } from '../lib/useUPSHosts'
 
 const props = defineProps<{ ups: UPS }>()
 const { t } = useI18n()
-const store = useHostsStore()
-const { setHosts } = useUPSWrites()
-const editing = ref(false)
-const selected = ref<string[]>([])
-const error = ref('')
-
-function start(): void {
-  selected.value = props.ups.hosts.map((h) => h.id)
-  error.value = ''
-  editing.value = true
-  void store.fetchHosts()
-}
-
-async function save(): Promise<void> {
-  error.value = ''
-  try {
-    await setHosts.mutateAsync({ id: props.ups.id, hostIds: selected.value })
-    editing.value = false
-  } catch (e: unknown) {
-    error.value = failure(e, 'ups.actionError')
-  }
-}
+const { store, editing, selected, error, saving, start, save } = useUPSHosts(() => props.ups)
 </script>
