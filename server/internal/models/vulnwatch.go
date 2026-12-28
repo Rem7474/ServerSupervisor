@@ -53,11 +53,48 @@ type Vulnerability struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 	LastCheckedAt time.Time  `json:"last_checked_at"`
 	ClosedAt      *time.Time `json:"closed_at"`
-	// DueAt is null for P3 and once closed.
+	// DueAt is null for P3, once closed and while Accepted.
 	DueAt *time.Time `json:"due_at"`
+	// Decision is the risk the owner accepted, null without one. A pass never
+	// changes it.
+	Decision *VulnDecision `json:"decision"`
+	// Accepted tells that the decision applies: the line is open or to be checked,
+	// its priority did not rise and the review date is not past. Otherwise the line
+	// is among the open ones, with its decision still shown.
+	Accepted bool `json:"accepted"`
+	// OwnerComment is written by the owner only.
+	OwnerComment   string     `json:"owner_comment"`
+	OwnerUpdatedAt *time.Time `json:"owner_updated_at"`
 }
 
-// VulnCounts counts vulnerabilities that are open or to be checked.
+// VulnDecision is a risk accepted by the owner.
+type VulnDecision struct {
+	AcceptedAt time.Time `json:"accepted_at"`
+	AcceptedBy string    `json:"accepted_by"`
+	Reason     string    `json:"reason"`
+	// Priority is the one at the time of the decision.
+	Priority string  `json:"priority"`
+	ReviewOn *string `json:"review_on"` // YYYY-MM-DD, optional
+	// PriorityRaised and ReviewDue say why the decision no longer applies.
+	PriorityRaised bool `json:"priority_raised"`
+	ReviewDue      bool `json:"review_due"`
+}
+
+// VulnDecisionUpdate accepts the risk of a vulnerability. Priority is the one
+// that was shown: a different one in the database refuses the decision.
+type VulnDecisionUpdate struct {
+	Reason   string  `json:"reason"`
+	Priority string  `json:"priority"`
+	ReviewOn *string `json:"review_on"`
+}
+
+// VulnCommentUpdate replaces the owner's comment; empty removes it.
+type VulnCommentUpdate struct {
+	Comment string `json:"comment"`
+}
+
+// VulnCounts counts vulnerabilities that are open or to be checked, without the
+// accepted ones.
 type VulnCounts struct {
 	P0 int `json:"p0"`
 	P1 int `json:"p1"`
@@ -83,6 +120,11 @@ type VulnSummary struct {
 	LastRun *VulnRun `json:"last_run"`
 	// Counts are the current ones. P3 adds those the last pass only counted.
 	Counts VulnCounts `json:"counts"`
+	// Accepted counts the accepted risks.
+	Accepted int `json:"accepted"`
+	// RecentlyClosed lists what was closed since the pass before the last one, so
+	// that a line closed by mistake does not disappear unseen.
+	RecentlyClosed []Vulnerability `json:"recently_closed"`
 }
 
 // VulnContext is what the owner writes about exposure. The watch reads it and

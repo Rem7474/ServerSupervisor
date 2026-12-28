@@ -4147,12 +4147,62 @@ export interface Vulnerability {
   last_checked_at: string;
   closed_at?: string;
   /**
-   * DueAt is null for P3 and once closed.
+   * DueAt is null for P3, once closed and while Accepted.
    */
   due_at?: string;
+  /**
+   * Decision is the risk the owner accepted, null without one. A pass never
+   * changes it.
+   */
+  decision?: VulnDecision;
+  /**
+   * Accepted tells that the decision applies: the line is open or to be checked,
+   * its priority did not rise and the review date is not past. Otherwise the line
+   * is among the open ones, with its decision still shown.
+   */
+  accepted: boolean;
+  /**
+   * OwnerComment is written by the owner only.
+   */
+  owner_comment: string;
+  owner_updated_at?: string;
 }
 /**
- * VulnCounts counts vulnerabilities that are open or to be checked.
+ * VulnDecision is a risk accepted by the owner.
+ */
+export interface VulnDecision {
+  accepted_at: string;
+  accepted_by: string;
+  reason: string;
+  /**
+   * Priority is the one at the time of the decision.
+   */
+  priority: string;
+  review_on?: string; // YYYY-MM-DD, optional
+  /**
+   * PriorityRaised and ReviewDue say why the decision no longer applies.
+   */
+  priority_raised: boolean;
+  review_due: boolean;
+}
+/**
+ * VulnDecisionUpdate accepts the risk of a vulnerability. Priority is the one
+ * that was shown: a different one in the database refuses the decision.
+ */
+export interface VulnDecisionUpdate {
+  reason: string;
+  priority: string;
+  review_on?: string;
+}
+/**
+ * VulnCommentUpdate replaces the owner's comment; empty removes it.
+ */
+export interface VulnCommentUpdate {
+  comment: string;
+}
+/**
+ * VulnCounts counts vulnerabilities that are open or to be checked, without the
+ * accepted ones.
  */
 export interface VulnCounts {
   p0: number /* int */;
@@ -4187,6 +4237,15 @@ export interface VulnSummary {
    * Counts are the current ones. P3 adds those the last pass only counted.
    */
   counts: VulnCounts;
+  /**
+   * Accepted counts the accepted risks.
+   */
+  accepted: number /* int */;
+  /**
+   * RecentlyClosed lists what was closed since the pass before the last one, so
+   * that a line closed by mistake does not disappear unseen.
+   */
+  recently_closed: Vulnerability[];
 }
 /**
  * VulnContext is what the owner writes about exposure. The watch reads it and
