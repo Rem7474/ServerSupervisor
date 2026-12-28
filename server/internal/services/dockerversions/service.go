@@ -157,7 +157,7 @@ func (s *Service) RefreshAll(ctx context.Context) {
 			// Already recorded on the row; a single unreachable image must not
 			// abort the sweep for every other image.
 			slog.DebugContext(ctx, "docker image versions: check failed",
-				slog.String("image", logging.Sanitize(ref.Image)), slog.String("tag", logging.Sanitize(ref.ImageTag)), slog.Any("err", err))
+				slog.String("image", logging.Sanitize(ref.Image)), slog.String("tag", logging.Sanitize(ref.ImageTag)), slog.String("err", logging.Sanitize(err.Error())))
 		}
 	}
 
@@ -374,7 +374,7 @@ func (s *Service) release(ctx context.Context, p *pass, ref registry.Ref, digest
 		}
 	case err != nil:
 		slog.DebugContext(ctx, "docker image versions: image unreadable",
-			slog.String("image", logging.Sanitize(ref.String())), slog.Any("err", err))
+			slog.String("image", logging.Sanitize(ref.String())), slog.String("err", logging.Sanitize(err.Error())))
 		if stored != nil {
 			rel = *stored
 			rel.RulesVersion = imageversion.RulesVersion

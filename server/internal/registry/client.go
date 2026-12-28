@@ -2,7 +2,6 @@ package registry
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,7 +39,13 @@ type Client struct {
 	http *http.Client
 
 	mu     sync.Mutex
-	tokens map[string]cachedToken
+	tokens map[tokenKey]cachedToken
+}
+
+// tokenKey keeps one token per repository and per account.
+type tokenKey struct {
+	repository string
+	creds      Credentials
 }
 
 type cachedToken struct {
@@ -59,7 +64,7 @@ func New(base *http.Client) *Client {
 		}
 	}
 	hc.CheckRedirect = checkRedirect
-	return &Client{http: hc, tokens: map[string]cachedToken{}}
+	return &Client{http: hc, tokens: map[tokenKey]cachedToken{}}
 }
 
 // checkRedirect keeps credentials on the host they were sent to. The standard
@@ -116,7 +121,7 @@ func (c *Client) send(ctx context.Context, method, target, accept, authorization
 // request performs one registry API call, answering the authentication
 // challenge of the registry when there is one.
 func (c *Client) request(ctx context.Context, ref Ref, creds Credentials, method, target, accept string) (response, error) {
-	key := tokenKey(ref, creds)
+	key := tokenKey{repository: ref.String(), creds: creds}
 	authorization := ""
 	if token := c.cached(key); token != "" {
 		authorization = "Bearer " + token
@@ -187,7 +192,7 @@ func tokenEndpoint(realm, service string, ref Ref) (string, bool) {
 	return u.String(), true
 }
 
-func (c *Client) fetchToken(ctx context.Context, ref Ref, creds Credentials, endpoint, key string) (string, error) {
+func (c *Client) fetchToken(ctx context.Context, ref Ref, creds Credentials, endpoint string, key tokenKey) (string, error) {
 	authorization := ""
 	switch {
 	case creds.hasBasic():
@@ -232,12 +237,7 @@ func (c *Client) fetchToken(ctx context.Context, ref Ref, creds Credentials, end
 	return body.Token, nil
 }
 
-func tokenKey(ref Ref, creds Credentials) string {
-	sum := sha256.Sum256([]byte(creds.Username + "\x00" + creds.Password + "\x00" + creds.Token))
-	return ref.String() + "\x00" + string(sum[:])
-}
-
-func (c *Client) cached(key string) string {
+func (c *Client) cached(key tokenKey) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	t, ok := c.tokens[key]
@@ -248,7 +248,7 @@ func (c *Client) cached(key string) string {
 	return t.value
 }
 
-func (c *Client) forget(key string) {
+func (c *Client) forget(key tokenKey) {
 	c.mu.Lock()
 	delete(c.tokens, key)
 	c.mu.Unlock()
