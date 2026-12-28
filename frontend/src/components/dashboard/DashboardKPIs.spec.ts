@@ -49,8 +49,8 @@ describe('DashboardKPIs — updates card', () => {
   it('pluralizes the pending APT/Docker counts correctly', () => {
     useDashboardStore().setAptPending(1)
     useDashboardStore().setVersionComparisons([
-      { docker_image: 'a', is_up_to_date: false, running_version: '1.0' },
-      { docker_image: 'b', is_up_to_date: false, running_version: '1.0' },
+      { docker_image: 'a', status: 'update_available' },
+      { docker_image: 'b', status: 'update_available' },
     ])
     const wrapper = mount(DashboardKPIs)
     expect(wrapper.text()).toContain('1 paquet APT')

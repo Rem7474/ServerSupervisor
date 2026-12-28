@@ -58,12 +58,16 @@
         <tbody>
           <tr
             v-for="v in versions"
-            :key="v.docker_image + v.host_id"
+            :key="[v.host_id, v.docker_image, v.image_tag, v.image_digest, v.tracker_id].join('|')"
           >
             <td class="fw-semibold">
               {{ v.docker_image }}
+              <code
+                v-if="v.image_tag"
+                class="ms-1 fw-normal"
+              >{{ v.image_tag }}</code>
             </td>
-            <td class="text-secondary">
+            <td class="text-secondary text-nowrap">
               {{ v.hostname }}
             </td>
             <td>
@@ -81,31 +85,24 @@
               <code v-if="v.running_version">{{ v.running_version }}</code><span
                 v-else
                 class="text-secondary small"
-              >{{ t('dashboard.unknownVersion') }}</span>
+              >{{ builtOn(v.running_built_at) || t('dashboard.unknownVersion') }}</span>
             </td>
             <td>
               <a
-                v-if="v.release_url"
+                v-if="v.release_url && v.latest_version"
                 :href="v.release_url"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="link-primary"
               >{{ v.latest_version }}</a>
-              <span v-else>{{ v.latest_version }}</span>
-            </td>
-            <td>
-              <span
-                v-if="v.is_up_to_date"
-                class="badge bg-success-lt text-success"
-              >{{ t('dashboard.upToDate') }}</span>
-              <span
-                v-else-if="v.running_version || v.update_confirmed"
-                class="badge bg-warning-lt text-warning"
-              >{{ t('dashboard.updateAvailable') }}</span>
+              <span v-else-if="v.latest_version">{{ v.latest_version }}</span>
               <span
                 v-else
-                class="badge bg-secondary-lt text-secondary"
-              >{{ t('dashboard.versionUnknown') }}</span>
+                class="text-secondary small"
+              >{{ builtOn(v.latest_built_at) || '—' }}</span>
+            </td>
+            <td>
+              <DockerVersionBadge :version="v" />
             </td>
             <td>
               <span
@@ -192,21 +189,18 @@ import { useI18n } from 'vue-i18n'
 import { IconChevronDown, IconPlayerPlay } from '@tabler/icons-vue'
 import apiClient from '../../api'
 import EmptyState from '../EmptyState.vue'
+import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
+import { useImageVersionLabels } from '../../composables/useImageVersion'
+import type { VersionComparison } from '../../types/dockerContainersTab'
 import { getApiErrorMessage } from '../../api/client'
 import { can } from '../../shared/auth'
 
-interface DockerVersion {
-  docker_image: string
+interface DockerVersion extends VersionComparison {
   host_id: string
   hostname?: string
   container_count?: number
-  running_version?: string
   release_url?: string
-  latest_version?: string
-  is_up_to_date?: boolean
-  update_confirmed?: boolean
   custom_task_id?: string
-  tracker_id?: string
 }
 
 const props = withDefaults(defineProps<{
@@ -216,6 +210,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+const { builtOn } = useImageVersionLabels()
 
 const isOpen = ref(false)
 const panelId = 'dashboard-docker-versions-panel'
@@ -248,7 +243,7 @@ onUnmounted(() => {
 })
 
 const outdatedCount = computed(() =>
-  props.versions.filter(v => !v.is_up_to_date && (v.running_version || v.update_confirmed)).length
+  props.versions.filter(v => v.status === 'update_available').length
 )
 
 const canRunTracker = (v: DockerVersion) => can('releases.run', { hostId: v.host_id })

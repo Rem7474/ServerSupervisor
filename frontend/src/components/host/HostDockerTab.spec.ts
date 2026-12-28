@@ -35,7 +35,7 @@ describe('HostDockerTab', () => {
         versionComparisons: [
           { docker_image: 'app', image_tag: 'latest', status: 'up_to_date' },
           { docker_image: 'app2', image_tag: 'latest', status: 'update_available', latest_version: '2.0' },
-          { docker_image: 'app3', image_tag: 'latest', status: 'unknown', last_error: 'registry unreachable' },
+          { docker_image: 'app3', image_tag: 'latest', status: 'unknown', unknown_reason: 'registry_unreachable' },
         ],
       },
     })
@@ -43,7 +43,22 @@ describe('HostDockerTab', () => {
     expect(wrapper.text()).toContain('Mise à jour disponible')
     expect(wrapper.text()).toContain('Version inconnue')
     const unknownBadge = wrapper.findAll('.badge').find((b) => b.text() === 'Version inconnue')
-    expect(unknownBadge?.attributes('title')).toBe('registry unreachable')
+    expect(unknownBadge?.attributes('title')).toContain('ne répond pas')
+  })
+
+  it('dates an image that states no version and keeps a rebuild apart from an update', () => {
+    const wrapper = mount(HostDockerTab, {
+      props: {
+        hostId: 'h1',
+        containers: [{ id: 'c1', name: 'ui', image: 'ui', image_tag: 'main', image_digest: 'sha256:a', state: 'running' }],
+        versionComparisons: [
+          { docker_image: 'ui', image_tag: 'main', image_digest: 'sha256:a', status: 'rebuilt', running_built_at: '2026-08-18T12:00:00Z' },
+        ],
+      },
+    })
+    expect(wrapper.text()).toContain('image du 18 août 2026')
+    expect(wrapper.text()).toContain('Image reconstruite')
+    expect(wrapper.text()).not.toContain('Mise à jour disponible')
   })
 
   it('shows an empty state when there are no containers', () => {

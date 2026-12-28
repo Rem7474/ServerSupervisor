@@ -74,24 +74,18 @@
               <code>{{ c.image_tag }}</code>
               <template v-if="containerVersion(c)">
                 <br>
-                <span
-                  v-if="containerVersion(c)?.status === 'up_to_date'"
-                  class="badge bg-success-lt text-success mt-1"
-                >{{ t('host.dockerUpToDate') }}</span>
-                <span
-                  v-else-if="containerVersion(c)?.status === 'update_available'"
-                  class="badge bg-warning-lt text-warning mt-1"
-                  :title="t('host.dockerLatestVersionTitle', { version: containerVersion(c)?.latest_version })"
-                >{{ t('host.dockerUpdateAvailable') }}</span>
-                <span
-                  v-else
-                  class="badge bg-secondary-lt text-secondary mt-1"
-                  :title="unknownVersionTitle(containerVersion(c))"
-                >{{ t('host.dockerVersionUnknown') }}</span>
+                <DockerVersionBadge
+                  :version="containerVersion(c)!"
+                  class="mt-1"
+                />
               </template>
             </td>
             <td>
               <code v-if="containerVersion(c)?.running_version">{{ containerVersion(c)?.running_version }}</code>
+              <span
+                v-else-if="containerVersion(c)?.running_built_at"
+                class="text-secondary small"
+              >{{ builtOn(containerVersion(c)?.running_built_at) }}</span>
               <span
                 v-else
                 class="text-muted"
@@ -217,6 +211,7 @@ import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconList } from '@tabler/icons-vue'
 import DockerPortBadges from '../common/DockerPortBadges.vue'
 import DockerComposeBadge from '../docker/DockerComposeBadge.vue'
+import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
@@ -224,7 +219,8 @@ import { useDockerContainerPorts } from '../../composables/useDockerContainerPor
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { addToast } from '../../composables/useGlobalToast'
 import apiClient, { getApiErrorMessage } from '../../api'
-import type { VersionComparisonStatus } from '../../types/docker'
+import { findVersion, indexVersions, useImageVersionLabels } from '../../composables/useImageVersion'
+import type { VersionComparison } from '../../types/dockerContainersTab'
 import { getEntityStateClass, getEntityStateLabel } from '../../utils/statusClasses'
 
 interface Container {
@@ -232,23 +228,11 @@ interface Container {
   name?: string
   image: string
   image_tag?: string
+  image_digest?: string
   state?: string
   status?: string
   labels?: Record<string, string>
   [key: string]: unknown
-}
-
-interface VersionComparison {
-  docker_image: string
-  image_tag?: string
-  tracker_id?: string
-  custom_task_id?: string
-  status?: VersionComparisonStatus
-  is_up_to_date?: boolean
-  running_version?: string
-  latest_version?: string
-  update_confirmed?: boolean
-  last_error?: string
 }
 
 const props = withDefaults(defineProps<{
@@ -268,6 +252,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { builtOn } = useImageVersionLabels()
 const dialog = useConfirmDialog()
 const actionLoading = ref<Record<string, string | null>>({})
 
@@ -285,29 +270,11 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedContainers } = useTable
   },
 )
 
-// This tab is already host-scoped, so rows are keyed by image[+tag] only.
-// Ambient rows (one per image+tag group) carry image_tag and win over the
-// tag-agnostic tracker row, which stays reachable as the fallback.
-const versionMap = computed<Record<string, VersionComparison>>(() => {
-  const map: Record<string, VersionComparison> = {}
-  for (const vc of props.versionComparisons) {
-    if (vc.image_tag) map[`${vc.docker_image}|${vc.image_tag}`] = vc
-    else map[vc.docker_image] = vc
-  }
-  return map
-})
+// This tab already shows a single host.
+const versionMap = computed(() => indexVersions(props.versionComparisons, true))
 
 function containerVersion(container: Container): VersionComparison | null {
-  return versionMap.value[`${container.image}|${container.image_tag || 'latest'}`] ||
-         versionMap.value[container.image] ||
-         versionMap.value[`${container.image}:${container.image_tag}`] ||
-         null
-}
-
-// The ambient engine records why it couldn't classify an image — surface it
-// instead of leaving "Version inconnue" unexplained.
-function unknownVersionTitle(vc: VersionComparison | null | undefined): string {
-  return vc?.last_error || t('host.dockerNoVersionInfo')
+  return findVersion(versionMap.value, container, true)
 }
 
 function containerKey(container: Container): string {

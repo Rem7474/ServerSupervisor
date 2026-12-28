@@ -80,9 +80,16 @@
               <span
                 v-if="getComposeUpdates(p).length > 0"
                 class="badge bg-warning-lt text-warning ms-1"
-                :title="getComposeUpdates(p).map(v => t('docker.updateAvailableTooltipItem', { image: v.docker_image, version: v.latest_version })).join('\n')"
+                :title="getComposeUpdates(p).map(updateTooltip).join('\n')"
               >
                 {{ t('docker.updatesCountBadge', { count: getComposeUpdates(p).length }, getComposeUpdates(p).length) }}
+              </span>
+              <span
+                v-if="getComposeRebuilt(p).length > 0"
+                class="badge bg-azure-lt text-azure ms-1"
+                :title="getComposeRebuilt(p).map(v => v.docker_image).join('\n')"
+              >
+                {{ t('docker.rebuiltCountBadge', { count: getComposeRebuilt(p).length }, getComposeRebuilt(p).length) }}
               </span>
               <div
                 v-if="getComposeUpdates(p).length > 0"
@@ -373,6 +380,9 @@ import DataToolbar from '../common/DataToolbar.vue'
 import EmptyState from '../EmptyState.vue'
 import { getApiErrorMessage } from '../../api/client'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { findVersion, indexVersions } from '../../composables/useImageVersion'
+import type { VersionComparisonStatus } from '../../types/docker'
+import type { VersionComparison } from '../../types/dockerContainersTab'
 import { can } from '../../shared/auth'
 
 interface ComposeProject {
@@ -392,19 +402,8 @@ interface Container {
   state?: string
   image: string
   image_tag?: string
+  image_digest?: string
   labels?: Record<string, string>
-}
-
-interface VersionComparison {
-  tracker_id?: string
-  host_id: string
-  docker_image: string
-  image_tag?: string
-  running_version?: string
-  latest_version?: string
-  status?: string
-  is_up_to_date?: boolean
-  update_confirmed?: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -461,36 +460,36 @@ function getComposeStatus(project: ComposeProject): string {
   return composeProjectStatus.value[`${project.host_id}:${project.name}`] || 'stopped'
 }
 
-// Same two-shaped index as the containers table: ambient rows are keyed with
-// their exact tag, tracker rows (tag-agnostic) without one.
-const vcByImage = computed<Record<string, VersionComparison>>(() => {
-  const m: Record<string, VersionComparison> = {}
-  for (const vc of props.versionComparisons) {
-    if (vc.image_tag) m[`${vc.host_id}|${vc.docker_image}|${vc.image_tag}`] = vc
-    else m[`${vc.host_id}|${vc.docker_image}`] = vc
+const versionIndex = computed(() => indexVersions(props.versionComparisons))
+
+/** The rows of a project's containers with the given verdict, one per tracker or image. */
+function getComposeRows(project: ComposeProject, status: VersionComparisonStatus): VersionComparison[] {
+  const rows: VersionComparison[] = []
+  const seen = new Set<string>()
+  for (const c of props.containers) {
+    if (c.labels?.['com.docker.compose.project'] !== project.name || c.host_id !== project.host_id) continue
+    const vc = findVersion(versionIndex.value, c)
+    if (vc?.status !== status) continue
+    const key = vc.tracker_id || `${vc.docker_image}|${vc.image_tag || ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push(vc)
   }
-  return m
-})
+  return rows
+}
 
 function getComposeUpdates(project: ComposeProject): VersionComparison[] {
-  const projectContainers = props.containers.filter(
-    (c) => c.labels?.['com.docker.compose.project'] === project.name && c.host_id === project.host_id
-  )
-  const updates: VersionComparison[] = []
-  const seen = new Set<string>()
-  for (const c of projectContainers) {
-    const vc = vcByImage.value[`${c.host_id}|${c.image}|${c.image_tag || 'latest'}`] ||
-               vcByImage.value[`${c.host_id}|${c.image}`] ||
-               vcByImage.value[`${c.host_id}|${c.image}:${c.image_tag}`]
-    if (vc && vc.status === 'update_available') {
-      const key = vc.tracker_id || `${vc.host_id}|${vc.docker_image}|${vc.image_tag || ''}`
-      if (!seen.has(key)) {
-        seen.add(key)
-        updates.push(vc)
-      }
-    }
-  }
-  return updates
+  return getComposeRows(project, 'update_available')
+}
+
+function getComposeRebuilt(project: ComposeProject): VersionComparison[] {
+  return getComposeRows(project, 'rebuilt')
+}
+
+function updateTooltip(vc: VersionComparison): string {
+  return vc.latest_version
+    ? t('docker.updateAvailableTooltipItem', { image: vc.docker_image, version: vc.latest_version })
+    : vc.docker_image
 }
 
 const uniqueHosts = computed(() => {

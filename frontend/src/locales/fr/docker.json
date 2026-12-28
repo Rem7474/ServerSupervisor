@@ -62,11 +62,6 @@
   "portsColumn": "Ports",
   "networkRxTxColumn": "Réseau (Rx / Tx)",
   "selectContainerAriaLabel": "Sélectionner {name}",
-  "upToDateBadge": "À jour",
-  "updateAvailableBadge": "Mise à jour disponible",
-  "latestVersionTooltip": "Dernière version : {version}",
-  "unknownVersionBadge": "Version inconnue",
-  "unknownVersionTitle": "Aucune information de version disponible pour cette image (registre non interrogeable ou pas encore vérifié).",
   "startContainerAriaLabel": "Démarrer le conteneur",
   "viewContainerLogsAriaLabel": "Voir les logs du conteneur",
   "inspectTooltip": "Inspecter",
@@ -101,5 +96,27 @@
   "runningCountBadge": "{count} actif | {count} actifs",
   "composeProjectsTab": "Projets Compose",
   "liveConsoleTitle": "Console Live",
-  "liveConsoleEmptyText": "Aucune console active"
+  "liveConsoleEmptyText": "Aucune console active",
+  "rebuiltCountBadge": "{count} image reconstruite | {count} images reconstruites",
+  "version": {
+    "upToDate": "À jour",
+    "updateAvailable": "Mise à jour disponible",
+    "rebuilt": "Image reconstruite",
+    "unknown": "Version inconnue",
+    "latestVersion": "Dernière version : {version}",
+    "latestBuiltOn": "Image plus récente publiée le {date}",
+    "newerAvailable": "Une image plus récente est publiée",
+    "rebuiltHelp": "L'image a été republiée sans changer de version",
+    "rebuiltOn": "L'image a été republiée le {date} sans changer de version",
+    "imageOfDate": "image du {date}",
+    "noInformation": "Aucune information de version disponible pour cette image",
+    "reason": {
+      "not_checked": "Pas encore vérifiée",
+      "private_registry": "L'accès à cette image est réservé : impossible de la vérifier",
+      "registry_unreachable": "Le service qui publie cette image ne répond pas. Nouvel essai automatique",
+      "tag_missing": "Cette étiquette n'est plus publiée",
+      "local_image": "Image construite sur la machine : il n'y a rien à comparer en ligne",
+      "rate_limited": "Trop de vérifications pour le moment. Nouvel essai automatique"
+    }
+  }
 }

@@ -92,7 +92,6 @@
             :tracker-run-loading="!!trackerRunLoading[containerVersion(c)?.tracker_id || '']"
             :tracker-run-disabled="isTrackerRunDisabled(containerVersion(c))"
             :tracker-run-tooltip="trackerRunTooltip(containerVersion(c))"
-            :unknown-version-title="unknownVersionTitle(containerVersion(c))"
             @toggle-select="toggleSelected(c.id, $event)"
             @action="emit('container-action', { hostId: c.host_id, name: c.name, action: $event, container: c })"
             @inspect="inspectTarget = c"
@@ -228,7 +227,6 @@ const {
   trackerRunLoading,
   trackerFeedback,
   trackerFeedbackIsError,
-  unknownVersionTitle,
   isTrackerRunDisabled,
   trackerRunTooltip,
   runTracker,

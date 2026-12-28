@@ -30,8 +30,8 @@ describe('DashboardDockerVersions', () => {
     const wrapper = mount(DashboardDockerVersions, {
       props: {
         versions: [
-          { docker_image: 'nginx', host_id: 'h1', hostname: 'web-01', is_up_to_date: false, running_version: '1.0', tracker_id: 't1', container_count: 3 },
-          { docker_image: 'redis', host_id: 'h2', hostname: 'web-02', is_up_to_date: true, running_version: '2.0', container_count: 1 },
+          { docker_image: 'nginx', host_id: 'h1', hostname: 'web-01', status: 'update_available', running_version: '1.0', tracker_id: 't1', container_count: 3 },
+          { docker_image: 'redis', host_id: 'h2', hostname: 'web-02', status: 'up_to_date', running_version: '2.0', container_count: 1 },
         ],
       },
     })
@@ -40,6 +40,17 @@ describe('DashboardDockerVersions', () => {
     expect(wrapper.text()).toContain('À jour')
     expect(wrapper.find('[title="3 conteneurs utilisent cette image"]').exists()).toBe(true)
     expect(wrapper.find('[title="1 conteneur utilise cette image"]').exists()).toBe(true)
+  })
+
+  it('does not count a rebuilt image as outdated, and dates an unnamed version', () => {
+    const wrapper = mount(DashboardDockerVersions, {
+      props: {
+        versions: [{ docker_image: 'ui', image_tag: 'main', host_id: 'h1', status: 'rebuilt', running_built_at: '2026-08-18T12:00:00Z' }],
+      },
+    })
+    expect(wrapper.text()).not.toContain('en retard')
+    expect(wrapper.text()).toContain('Image reconstruite')
+    expect(wrapper.text()).toContain('image du 18 août 2026')
   })
 
   it('disables the trigger button for a non-admin/operator with an explanatory tooltip', () => {
