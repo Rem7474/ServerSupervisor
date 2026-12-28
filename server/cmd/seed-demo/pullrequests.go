@@ -55,7 +55,7 @@ func seedPullRequests(ctx context.Context, db *database.DB) error {
 		return database.GitPullRow{
 			HeadSHA: fmt.Sprintf("%040d", number), Body: body,
 			GitPullRequest: models.GitPullRequest{
-				Number: number, Title: title, Author: "dependabot[bot]", Bot: true, BaseRef: "main", HeadRef: head,
+				Number: number, Title: title, Author: "dependabot", Bot: true, BaseRef: "main", HeadRef: head,
 				CIState: ci, Mergeable: mergeable, State: "open", CreatedAt: anchor.Add(-age),
 				UpdatedAt: anchor.Add(-age / 2), UpdatesRead: read, Updates: updates,
 			},
