@@ -54,6 +54,7 @@ func TestSecurityWatch_EndToEnd(t *testing.T) {
 		"/items?status=all": `[]`,
 		"/summary":          `{"last_run":null,"counts":{"p0":0,"p1":0,"p2":0,"p3":0},"accepted":0,"recently_closed":[]}`,
 		"/runs":             `[]`,
+		"/targets":          `[]`,
 		"/context":          `{"body":"","version":0,"updated_at":null,"updated_by":""}`,
 	} {
 		if code, body := rest(http.MethodGet, path, ""); code != 200 || body != want {
@@ -197,6 +198,9 @@ func TestSecurityWatch_EndToEnd(t *testing.T) {
 		items[0].DueAt == nil || items[0].Machines[0].Name != "web-01" {
 		t.Errorf("items: %d %s", code, body)
 	}
+	if code, body := rest(http.MethodGet, "/targets", ""); code != 200 || body != `[{"id":"web","counts":{"p0":0,"p1":1,"p2":0,"p3":0}}]` {
+		t.Errorf("targets: %d %s", code, body)
+	}
 	if code, _ := rest(http.MethodGet, "/items?status=nope", ""); code != 400 {
 		t.Errorf("unknown filter: %d", code)
 	}
@@ -209,7 +213,7 @@ func TestSecurityWatch_EndToEnd(t *testing.T) {
 	for name, h := range map[string]map[string]string{
 		"viewer": viewer, "personal key": {"Authorization": "Bearer " + apiKey.Secret}, "Claude's token": {"Authorization": "Bearer " + writer},
 	} {
-		for _, path := range []string{"/summary", "/items", "/context", "/runs"} {
+		for _, path := range []string{"/summary", "/items", "/context", "/runs", "/targets"} {
 			if w := sendTo(r, http.MethodGet, "/api/v1/security/watch"+path, h, ""); (w.Code != 401 && w.Code != 403) || strings.Contains(w.Body.String(), "web") {
 				t.Errorf("%s reads %s: %d %s", name, path, w.Code, w.Body)
 			}

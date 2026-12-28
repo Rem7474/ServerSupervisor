@@ -4211,6 +4211,13 @@ export interface VulnCounts {
   p3: number /* int */;
 }
 /**
+ * VulnTarget counts the active lines of one machine of the inventory.
+ */
+export interface VulnTarget {
+  id: string;
+  counts: VulnCounts;
+}
+/**
  * VulnRun is one pass of the watch, at most one per day.
  */
 export interface VulnRun {

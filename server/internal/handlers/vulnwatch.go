@@ -38,6 +38,16 @@ func (h *VulnWatchHandler) Runs(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// Targets counts the active vulnerabilities of each machine that has some.
+func (h *VulnWatchHandler) Targets(c *gin.Context) {
+	out, err := h.svc.Targets(c.Request.Context())
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
 // Items lists the active vulnerabilities, or all of them.
 func (h *VulnWatchHandler) Items(c *gin.Context) {
 	status := c.DefaultQuery("status", "active")

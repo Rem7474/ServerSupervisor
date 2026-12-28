@@ -468,6 +468,49 @@ func TestDeletedMachineKeepsItsName(t *testing.T) {
 	if m := items[0].Machines; len(m) != 2 || m[0].HostID != nil || m[0].Name != "web-01" || m[0].Kind != "" {
 		t.Errorf("machines: %+v", m)
 	}
+	targets, err := b.svc.Targets(b.ctx)
+	if err != nil || len(targets) != 1 || targets[0].ID != "db" {
+		t.Errorf("a deleted machine is not counted: %+v, %v", targets, err)
+	}
+}
+
+func TestTargetsCountTheActiveLinesOfEachMachine(t *testing.T) {
+	b := newBench(t)
+	targets := func() []models.VulnTarget {
+		t.Helper()
+		out, err := b.svc.Targets(b.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := targets(); got == nil || len(got) != 0 {
+		t.Fatalf("empty: %#v", got)
+	}
+	add := func(identifier, priority, status string, hosts ...string) int64 {
+		t.Helper()
+		machines := []MachineInput{}
+		for _, h := range hosts {
+			machines = append(machines, MachineInput{HostID: h})
+		}
+		return b.upsert(ItemInput{Identifiers: []string{identifier}, Product: ptr(identifier), Priority: &priority,
+			Status: &status, StatusReason: ptr("read"), Machines: &machines}).Item.ID
+	}
+	add("A", "P1", "open", "web")
+	add("B", "P3", "to_check", "web")
+	add("C", "P0", "fixed", "web", "db")
+	accepted := add("D", "P2", "open", "db")
+	b.accept(accepted, "P2", nil)
+	want := []models.VulnTarget{{ID: "web", Counts: models.VulnCounts{P1: 1, P3: 1}}}
+	if got := targets(); !slices.Equal(got, want) {
+		t.Errorf("fixed and accepted lines are left out: %+v", got)
+	}
+	// Its priority rose: the accepted line is back among the open ones.
+	b.upsert(ItemInput{ID: &accepted, Priority: ptr("P1")})
+	want = []models.VulnTarget{{ID: "db", Counts: models.VulnCounts{P1: 1}}, want[0]}
+	if got := targets(); !slices.Equal(got, want) {
+		t.Errorf("reappeared: %+v", got)
+	}
 }
 
 func TestCap(t *testing.T) {

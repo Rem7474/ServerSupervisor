@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -176,6 +177,28 @@ func (s *Service) List(ctx context.Context, active bool) ([]models.Vulnerability
 	slices.SortFunc(out, func(a, b models.Vulnerability) int {
 		return cmp.Or(cmp.Compare(a.Priority, b.Priority), compareDue(a.DueAt, b.DueAt), cmp.Compare(a.ID, b.ID))
 	})
+	return out, nil
+}
+
+// Targets counts, for each machine of the inventory that has some, the lines
+// List gives as active. A deleted machine has no page to show them on.
+func (s *Service) Targets(ctx context.Context) ([]models.VulnTarget, error) {
+	items, err := s.List(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	lines := map[string][]models.Vulnerability{}
+	for _, v := range items {
+		for _, m := range v.Machines {
+			if m.HostID != nil {
+				lines[*m.HostID] = append(lines[*m.HostID], v)
+			}
+		}
+	}
+	out := make([]models.VulnTarget, 0, len(lines))
+	for _, id := range slices.Sorted(maps.Keys(lines)) {
+		out = append(out, models.VulnTarget{ID: id, Counts: count(lines[id])})
+	}
 	return out, nil
 }
 

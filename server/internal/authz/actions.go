@@ -116,6 +116,7 @@ var Actions = []Action{
 	}},
 	{Name: "vulnwatch.read", Role: models.RoleAdmin, Routes: []string{
 		"GET /security/watch/summary", "GET /security/watch/items", "GET /security/watch/runs", "GET /security/watch/context",
+		"GET /security/watch/targets",
 	}},
 	{Name: "vulnwatch.manage", Role: models.RoleAdmin, Routes: []string{
 		"PUT /security/watch/context", "PUT /security/watch/items/:id/decision", "DELETE /security/watch/items/:id/decision",

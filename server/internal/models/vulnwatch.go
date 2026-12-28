@@ -102,6 +102,12 @@ type VulnCounts struct {
 	P3 int `json:"p3"`
 }
 
+// VulnTarget counts the active lines of one machine of the inventory.
+type VulnTarget struct {
+	ID     string     `json:"id"`
+	Counts VulnCounts `json:"counts"`
+}
+
 // VulnRun is one pass of the watch, at most one per day.
 type VulnRun struct {
 	RunDate string `json:"run_date"` // YYYY-MM-DD
