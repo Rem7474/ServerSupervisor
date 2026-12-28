@@ -1101,6 +1101,11 @@ export interface DockerContainer {
   image_tag: string;
   image_id: string;
   image_digest: string; // manifest sha256 (RepoDigest)
+  /**
+   * ImageDigests are all the digests of the container's repository; empty
+   * with an agent that only reports ImageDigest.
+   */
+  image_digests?: string[];
   state: string; // running, stopped, paused, etc.
   status: string;
   created: string;

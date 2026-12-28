@@ -92,6 +92,23 @@ func TestTrackerDriftDetected(t *testing.T) {
 		}
 	})
 
+	t.Run("any of the repository's digests counts", func(t *testing.T) {
+		if err := db.UpsertDockerContainers(ctx, hostID, []models.DockerContainer{{
+			ID: "drift-c1", ContainerID: "drift-c1", Name: "web", Image: "nginx", ImageTag: "latest",
+			ImageDigest: "sha256:deployed", ImageDigests: []string{"sha256:deployed", "sha256:second"},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		tracker.LatestImageDigest = "second"
+		if drifted, err := db.TrackerDriftDetected(ctx, *tracker); err != nil || drifted {
+			t.Errorf("drift = %v, %v", drifted, err)
+		}
+		got, err := db.GetDockerContainers(ctx, hostID)
+		if err != nil || len(got) != 1 || len(got[0].ImageDigests) != 2 {
+			t.Errorf("containers = %+v, %v", got, err)
+		}
+	})
+
 	t.Run("non-compose trackers never report drift", func(t *testing.T) {
 		custom := *tracker
 		custom.UpdateAction = "custom"

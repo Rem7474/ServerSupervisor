@@ -130,6 +130,19 @@ func TestComparisonRowsOfTrackers(t *testing.T) {
 	}
 }
 
+// A newer agent reports every digest of the repository; any of them counts.
+func TestComparisonRowsWithSeveralDigests(t *testing.T) {
+	several := running("h1", "nginx", "old")
+	several.ImageDigests = []string{"sha256:old", "sha256:new"}
+	in := comparisonInput{
+		containers: []models.DockerContainer{several},
+		published:  []models.DockerImageVersion{published("nginx", "new", "latest")},
+	}
+	if rows := in.rows(); rows[0].Status != models.VersionStatusUpToDate || rows[0].ImageDigest != "sha256:old" {
+		t.Errorf("rows = %+v", rows)
+	}
+}
+
 // Without a release, the version is read from the container itself, and its tag
 // name alone never proves it up to date.
 func TestComparisonRowsFromTheContainerAlone(t *testing.T) {

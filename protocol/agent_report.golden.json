@@ -58,6 +58,9 @@
         "image_tag": "contract",
         "image_id": "contract",
         "image_digest": "contract",
+        "image_digests": [
+          "contract"
+        ],
         "state": "contract",
         "status": "contract",
         "created": "2024-01-02T03:04:05Z",

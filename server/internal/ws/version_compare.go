@@ -124,9 +124,9 @@ func namedDigests(containers []models.DockerContainer, trackers []models.Release
 
 func containerDigests(c models.DockerContainer) []string {
 	if c.ImageDigest == "" {
-		return nil
+		return c.ImageDigests
 	}
-	return []string{c.ImageDigest}
+	return append([]string{c.ImageDigest}, c.ImageDigests...)
 }
 
 func normalizeTagForCompare(tag string) string {
