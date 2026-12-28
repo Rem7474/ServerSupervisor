@@ -36,7 +36,7 @@ func TestSaveNetworkTopologyConfigDetectsAConcurrentChange(t *testing.T) {
 	}
 	alice, bob := read(), read()
 
-	alice.RootLabel = "alice"
+	alice.RootLabel, alice.ProxyPublic = "alice", true
 	if err := db.SaveNetworkTopologyConfig(ctx, &alice); err != nil {
 		t.Fatalf("alice: %v", err)
 	}
@@ -44,8 +44,8 @@ func TestSaveNetworkTopologyConfigDetectsAConcurrentChange(t *testing.T) {
 	if err := db.SaveNetworkTopologyConfig(ctx, &bob); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("bob saved over alice: %v", err)
 	}
-	if got := read().RootLabel; got != "alice" {
-		t.Fatalf("stored label = %q", got)
+	if got := read(); got.RootLabel != "alice" || !got.ProxyPublic {
+		t.Fatalf("stored label = %q, public = %v", got.RootLabel, got.ProxyPublic)
 	}
 	// The date returned by a save is good for the next one.
 	alice.RootLabel = "alice again"

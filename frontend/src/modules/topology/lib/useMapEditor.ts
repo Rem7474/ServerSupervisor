@@ -4,15 +4,16 @@ import { getApiErrorMessage } from '../../../api/client'
 import type { NetworkTopologyConfig } from '../../../types/generated'
 import { can } from '../../../shared/auth'
 import { useSaveMapConfig } from '../queries'
-import { defaultPortSetting, parseConfig, serializeConfig, type ManualService, type MapConfig, type PortSetting } from './config'
+import { parseConfig, serializeConfig, type MapConfig } from './config'
 
 const isConflict = (error: unknown): boolean =>
   (error as { response?: { data?: { i18nKey?: string } } }).response?.data?.i18nKey === 'TOPOLOGY_CHANGED'
 
 /**
- * A draft of the map: nothing leaves the page before "Save". The draft keeps the
- * version it was made from, so that the server can refuse to undo somebody
- * else's change.
+ * The two ways of changing the map. The configuration tab works on a draft:
+ * nothing leaves the page before "Save". A change made from a machine is written
+ * at once, on the version last read. Both send that version, so that the server
+ * can refuse to undo somebody else's change.
  */
 export function useMapEditor(stored: Ref<NetworkTopologyConfig | undefined>, reload: () => Promise<{ data?: NetworkTopologyConfig; isError: boolean }>) {
   const { t } = useI18n()
@@ -56,22 +57,36 @@ export function useMapEditor(stored: Ref<NetworkTopologyConfig | undefined>, rel
     else error.value = t('topology.takeStoredError')
   }
 
-  const portSetting = (hostId: string, port: number): PortSetting => draft.value.ports[hostId]?.[port] ?? defaultPortSetting()
-  function setPort(hostId: string, port: number, setting: PortSetting): void {
-    draft.value.ports[hostId] = { ...draft.value.ports[hostId], [port]: setting }
-  }
-  function setService(service: ManualService): void {
-    const index = draft.value.services.findIndex((s) => s.id === service.id)
-    if (index < 0) draft.value.services.push(service)
-    else draft.value.services[index] = service
-  }
-  function removeService(id: string): void {
-    draft.value.services = draft.value.services.filter((s) => s.id !== id)
+  /** The map as saved, which is what the machines show. */
+  const current = computed(() => parseConfig(stored.value))
+  /** Writing over a map that was only partly read would drop the rest of it. */
+  const quickEditable = computed(() => editable.value && !current.value.damaged)
+
+  /** Applies one change to the saved map and writes it. The draft keeps its own changes and gets this one too. */
+  async function commit(change: (map: MapConfig) => void): Promise<string> {
+    const config = stored.value
+    if (!quickEditable.value || !config || saving.isPending.value) return t('topology.saveError')
+    const map = parseConfig(config)
+    change(map)
+    if (written(map, config) === written(parseConfig(config), config)) return ''
+    const drafting = dirty.value
+    try {
+      const next = await saving.mutateAsync(serializeConfig(map, config))
+      if (drafting) {
+        change(draft.value)
+        base.value = next
+      } else start(next)
+      return ''
+    } catch (e) {
+      // The next try is made on the version that won.
+      if (isConflict(e)) await reload()
+      return getApiErrorMessage(e, t('topology.saveError'))
+    }
   }
 
   return {
-    draft, dirty, editable, error, conflict, saved, saving: saving.isPending,
-    save, reset: () => { start(stored.value) }, takeStored, portSetting, setPort, setService, removeService,
+    draft, current, dirty, editable, quickEditable, error, conflict, saved, saving: saving.isPending,
+    save, commit, reset: () => { start(stored.value) }, takeStored,
   }
 }
 

@@ -3,6 +3,8 @@
     v-if="!domains.length"
     :title="t(incomplete ? 'topology.domainsUnread' : 'topology.noDomain')"
     :subtitle="incomplete ? undefined : t('topology.noDomainHint')"
+    :cta-label="!incomplete && npmSettings ? t('topology.npmSettings') : ''"
+    :cta-to="npmSettings"
     :icon="IconWorldWww"
   />
   <div
@@ -82,6 +84,7 @@ import { useI18n } from 'vue-i18n'
 import { IconArrowRight, IconWorldWww } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import type { TopologyDomain, TopologyMachine } from '../lib/topology'
+import { npmSettingsAddress } from '../lib/npmSettings'
 import DomainLinks from './DomainLinks.vue'
 import RouteFlags from './RouteFlags.vue'
 
@@ -89,6 +92,7 @@ const props = defineProps<{ domains: TopologyDomain[]; machines: TopologyMachine
 const emit = defineEmits<{ select: [id: string] }>()
 const { t } = useI18n()
 
+const npmSettings = computed(npmSettingsAddress)
 const lines = computed(() => {
   const machines = new Map(props.machines.map((m) => [m.id, m]))
   return props.domains

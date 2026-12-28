@@ -48,3 +48,18 @@ func TestTopologyConfigDropsWhatItCannotRead(t *testing.T) {
 		t.Error("the shared config was changed")
 	}
 }
+
+// An entry the account may see can sit behind a proxy that runs on a machine it may not.
+func TestIPInventoryNamesTheProxyOnlyToWhoMaySeeIt(t *testing.T) {
+	entry := models.NetworkNPMEntry{MatchedType: "host", MatchedID: "a", ProxyType: "host", ProxyID: "b"}
+	inv := &models.NetworkIPInventory{NPMHosts: []models.NetworkNPMEntry{entry}}
+	if got := Of("a").IPInventory(inv).NPMHosts[0]; got.ProxyID != "" || got.ProxyType != "" {
+		t.Errorf("hidden proxy named: %+v", got)
+	}
+	if got := Of("a", "b").IPInventory(inv).NPMHosts[0]; got.ProxyID != "b" {
+		t.Errorf("visible proxy dropped: %+v", got)
+	}
+	if inv.NPMHosts[0].ProxyID != "b" {
+		t.Error("the shared inventory was changed")
+	}
+}

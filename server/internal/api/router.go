@@ -230,10 +230,11 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	apiKeyH := handlers.NewAPIKeyHandler(apiKeyService)
 
 	networkSvc.SetIPInventoryBuilder(func(ctx context.Context) (*models.NetworkIPInventory, error) {
-		return networkview.BuildIPInventory(ctx, db, proxmoxService, npmService)
+		return networkview.BuildIPInventory(ctx, db, proxmoxService, npmService, netpolicysvc.DNSResolver())
 	})
 	netPolicySvc.SetGuestLister(func(ctx context.Context) ([]models.NetworkProxmoxGuestIP, error) {
-		inv, err := networkview.BuildIPInventory(ctx, db, proxmoxService, npmService)
+		// Only the guests are read here: no name to look up.
+		inv, err := networkview.BuildIPInventory(ctx, db, proxmoxService, npmService, nil)
 		if err != nil {
 			return nil, err
 		}

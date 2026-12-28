@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NetworkContainer, NetworkHost, NetworkNPMEntry, NetworkProxmoxGuestIP } from '../../../types/generated'
 import { defaultPortSetting, newService, parseConfig, type MapConfig } from './config'
 import { bind, container, guest, host, onHost, proxyHost } from './fixtures'
-import { buildTopology, filterMachines, machineState, nextTraffic, type TopologyMachine } from './topology'
+import { buildTopology, filterMachines, machineState, nextTraffic, type TopologyMachine, laneOf } from './topology'
 
 function build(o: { hosts?: NetworkHost[]; containers?: NetworkContainer[]; guests?: NetworkProxmoxGuestIP[]; npm?: NetworkNPMEntry[]; config?: Partial<MapConfig> } = {}) {
   return buildTopology({
@@ -97,8 +97,23 @@ describe('what an administrator wrote', () => {
     const { machines } = build({ containers, npm: [...npm, proxyHost('b.test', '10.0.0.3', 80, onHost('web'))], config: { ports: { web: { 80: setting({ linkToAuthelia: true }) } } } })
     expect(only(machines).routes).toMatchObject([{ domains: ['a.test', 'b.test'], auth: true }])
   })
+  it('opens the route of the proxy to the Internet rather than drawing another', () => {
+    const { machines } = build({ containers, npm, config: { ports: { web: { 80: setting({ exposedToInternet: true }) } } } })
+    expect(only(machines).routes).toMatchObject([{ proxy: true, internet: true, domains: ['a.test'] }])
+  })
+  it('lets what is said of a domain win over what its port declares', () => {
+    const both = [...npm, proxyHost('B.test', '10.0.0.3', 80, onHost('web'))]
+    const { machines } = build({ containers, npm: both, config: { ports: { web: { 80: setting({ linkToAuthelia: true, access: { 'b.test': { auth: false, internet: true } } }) } } } })
+    expect(only(machines).routes.map((r) => [r.domains, r.auth, r.internet]).sort()).toEqual([[['B.test'], false, true], [['a.test'], true, false]])
+  })
+  it('keeps a direct access without a domain off the lanes of the graph', () => {
+    const { machines, entries } = build({ containers, config: { ports: { web: { 80: setting({ direct: true }) } } } })
+    expect(only(machines).routes).toMatchObject([{ proxy: false, internet: false }])
+    expect(only(machines).routes.map(laneOf)).toEqual([undefined])
+    expect(entries).toEqual([])
+  })
   it('still shows a port as open without the proxy when the proxy leads to it too', () => {
-    const { machines, entries } = build({ containers, npm, config: { ports: { web: { 80: setting({ domain: 'a.test', exposedToInternet: true }) } } } })
+    const { machines, entries } = build({ containers, npm, config: { ports: { web: { 80: setting({ direct: true, exposedToInternet: true }) } } } })
     expect(only(machines).routes.map((r) => [r.internet, r.proxy]).sort()).toEqual([[false, true], [true, false]])
     expect(entries.map((e) => e.key)).toEqual(['internet', 'proxy'])
   })
@@ -126,6 +141,74 @@ describe('what an administrator wrote', () => {
     expect(at('web').entries[0]).toMatchObject({ label: 'NPM', detail: 'web:443', machineId: 'host:web' })
     expect(at('web').machines[0]!.roles).toEqual(['proxy'])
     expect(at('gone').entries[0]).toMatchObject({ detail: '1.2.3.4', machineId: undefined })
+  })
+})
+
+describe('what is found without being told', () => {
+  const containers = [container('web', 'app', [bind(80)])]
+  const onProxy: Partial<NetworkNPMEntry> = { ...onHost('web'), proxy_type: 'host', proxy_id: 'edge' }
+  const two = [host('web'), host('edge')]
+
+  it('takes the authentication the proxy asks for, unless said otherwise for the domain', () => {
+    const npm = [proxyHost('a.test', '10.0.0.3', 80, { ...onHost('web'), forward_auth: true })]
+    expect(only(build({ containers, npm }).machines).routes[0]).toMatchObject({ auth: true })
+    const said = build({ containers, npm, config: { ports: { web: { 80: setting({ access: { 'a.test': { auth: false } } }) } } } })
+    expect(only(said.machines).routes[0]).toMatchObject({ auth: false })
+  })
+  it('opens every domain of a public proxy, and nothing it does not serve', () => {
+    const npm = [proxyHost('a.test', '10.0.0.3', 80, onHost('web'))]
+    const { machines, entries } = build({ containers: [container('web', 'app', [bind(80), bind(81)])], npm, config: { proxyPublic: true, ports: { web: { 81: setting({ linkToProxy: true }) } } } })
+    expect(only(machines).routes.map((r) => [r.port, r.internet])).toEqual([[80, true], [81, false]])
+    expect(entries.map((e) => e.key)).toEqual(['internet', 'proxy'])
+  })
+  it('shows the proxy where it was found, a choice or an address written by hand winning', () => {
+    const npm = [proxyHost('a.test', '10.0.0.3', 80, onProxy)]
+    const found = build({ hosts: two, containers, npm })
+    expect(found.entries.find((e) => e.key === 'proxy')).toMatchObject({ detail: 'edge', machineId: 'host:edge' })
+    expect(found.machines.find((m) => m.name === 'edge')!.roles).toEqual(['proxy'])
+    const chosen = build({ hosts: two, containers, npm, config: { proxy: { label: '', ip: '', hostId: 'web', portId: '' } } })
+    expect(chosen.entries.find((e) => e.key === 'proxy')).toMatchObject({ machineId: 'host:web' })
+    const written = build({ hosts: two, containers, npm, config: { proxy: { label: '', ip: '192.0.2.1', hostId: '', portId: '' } } })
+    expect(written.entries.find((e) => e.key === 'proxy')).toMatchObject({ detail: '192.0.2.1', machineId: undefined })
+  })
+  it('reads a name the DNS answered as the container of the proxy that carries it', () => {
+    const inside = [container('edge', 'app', [bind(8080, 80)]), container('web', 'other', [bind(80)])]
+    const npm = [proxyHost('a.test', 'app', 80, { ...onProxy, matched_by: 'dns' })]
+    const { domains } = build({ hosts: two, containers: inside, npm })
+    expect(domains[0]).toMatchObject({ machineId: 'host:edge', route: { port: 8080 } })
+    // An address or a host name leaves no such doubt.
+    const sure = build({ hosts: two, containers: inside, npm: [proxyHost('a.test', 'app', 80, { ...onProxy, matched_by: 'name' })] })
+    expect(sure.domains[0]).toMatchObject({ machineId: 'host:web' })
+  })
+})
+
+describe('a guest without an agent', () => {
+  it('names and hides a port that only the proxy knows', () => {
+    const npm = [proxyHost('shop.test', '10.0.7.70', 3000, { matched_type: 'proxmox_guest', matched_id: 'g' })]
+    const guests = [guest('g', { vmid: 700, ip_addresses: ['10.0.7.70'] })]
+    const named = build({ hosts: [], guests, npm, config: { ports: { 'guest:c:700': { 3000: setting({ name: 'Shop' }) } } } })
+    expect(only(named.machines).routes).toMatchObject([{ name: 'Shop', domains: ['shop.test'], sources: ['npm'] }])
+    const hidden = build({ hosts: [], guests, npm, config: { ports: { 'guest:c:700': { 3000: setting({ enabled: false }) } } } })
+    expect(only(hidden.machines)).toMatchObject({ routes: [], ports: [{ port: 3000, hidden: true }] })
+  })
+
+  const guests = [guest('g', { vmid: 700, ip_addresses: ['10.0.7.70'] })]
+  const key = 'guest:c:700'
+
+  it('takes its port settings, its added ports and the roles', () => {
+    const { machines } = build({
+      hosts: [], guests,
+      config: { ports: { [key]: { 3000: setting({ name: 'Site', linkToProxy: true, exposedToInternet: true }) } }, services: [{ ...newService(key), name: 'SSH', internalPort: 22, linkToProxy: false }], proxy: { label: '', ip: '', hostId: key, portId: '' } },
+    })
+    expect(only(machines).ports.map((p) => [p.port, p.name])).toEqual([[22, 'SSH'], [3000, 'Site']])
+    expect(only(machines)).toMatchObject({ routes: [{ port: 3000, internet: true }], roles: ['proxy'] })
+  })
+  it('keeps them once it has an agent, the settings of the host winning', () => {
+    const { machines } = build({
+      guests: [guest('g', { vmid: 700, host_id: 'web' })], containers: [container('web', 'app', [bind(80), bind(81)])],
+      config: { ports: { [key]: { 80: setting({ name: 'old' }), 81: setting({ name: 'kept' }) }, web: { 80: setting({ name: 'new' }) } } },
+    })
+    expect(only(machines).ports.map((p) => p.name)).toEqual(['new', 'kept'])
   })
 })
 

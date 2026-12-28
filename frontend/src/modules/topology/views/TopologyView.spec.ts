@@ -181,28 +181,6 @@ describe('configuration', () => {
     await flushPromises()
     expect(label().element.value).toBe('Theirs')
   })
-  it('sets one port through its dialog', async () => {
-    const { w } = await open('/network?tab=config')
-    await w.find('[data-test="config-host"]').setValue('web')
-    await w.find('[data-test="config-port-9000"] button').trigger('click')
-    const dialog = document.querySelector('[data-test="route-dialog"]')!
-    const name = dialog.querySelector<HTMLInputElement>('input[type="text"]')!
-    name.value = 'Console'
-    name.dispatchEvent(new Event('input'))
-    dialog.querySelector('form')!.dispatchEvent(new Event('submit'))
-    await flushPromises()
-    await save()
-    expect(JSON.parse(api.saveConfig.mock.lastCall![0].host_overrides)).toEqual([{ hostId: 'web', ports: { 9000: { ...defaultPortSetting(), name: 'Console' } } }])
-  })
-  it('refuses a manual service without a name or a port', async () => {
-    const { w } = await open('/network?tab=config')
-    await w.findAll('button').find((b) => b.text() === 'Ajouter un service')!.trigger('click')
-    const dialog = document.querySelector('[data-test="route-dialog"]')!
-    dialog.querySelector('form')!.dispatchEvent(new Event('submit'))
-    await flushPromises()
-    expect(dialog.querySelectorAll('.is-invalid')).toHaveLength(2)
-    expect(w.find('[data-test="save-bar"]').exists()).toBe(false)
-  })
   it('cannot be edited when it could not be read', async () => {
     api.getConfig.mockRejectedValue(new Error('x'))
     const { w } = await open('/network?tab=config')
@@ -240,5 +218,140 @@ describe('configuration', () => {
     expect(closing()).toBe(true)
     wrapper.unmount()
     expect(closing()).toBe(false)
+  })
+})
+
+describe('editing from a machine', () => {
+  const dialog = () => document.querySelector<HTMLElement>('[data-test="route-dialog"]')!
+  const fill = async (index: number, value: string) => {
+    const input = dialog().querySelectorAll<HTMLInputElement>('input[type="text"], input[type="number"]')[index]!
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+  const submit = async () => {
+    dialog().querySelector('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+  }
+  const saved = () => api.saveConfig.mock.lastCall![0] as NetworkTopologyConfig
+
+  it('writes a port at once, from the details of its machine', async () => {
+    const { w } = await open('/network?node=host:web')
+    await w.find('[data-test="port-9000-tcp"] button').trigger('click')
+    await fill(0, 'Console')
+    await submit()
+    expect(JSON.parse(saved().host_overrides)).toEqual([{ hostId: 'web', ports: { 9000: { ...defaultPortSetting(), name: 'Console' } } }])
+    expect(dialog()).toBeNull()
+    expect(w.find('[data-test="drawer"]').text()).toContain('Console')
+  })
+  it('adds a port to a machine without an agent, and keeps it under its Proxmox number', async () => {
+    const { w } = await open('/network?node=guest:wiki')
+    await w.find('[data-test="add-port"]').trigger('click')
+    const remove = () => [...dialog().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Supprimer')
+    expect(remove()).toBeUndefined()
+    await submit()
+    expect(dialog().querySelectorAll('.is-invalid')).toHaveLength(2)
+    expect(api.saveConfig).not.toHaveBeenCalled()
+    await fill(0, 'Wiki')
+    await fill(1, '3000')
+    await submit()
+    expect(JSON.parse(saved().manual_services)).toMatchObject([{ name: 'Wiki', internalPort: 3000, hostId: 'guest:c:100' }])
+    expect(w.find('[data-test="drawer"]').text()).toContain('3000/tcp')
+    // Once stored, it can be taken away.
+    await w.find('[data-test="port-3000-tcp"] button').trigger('click')
+    expect(remove()).toBeDefined()
+  })
+  it('keeps the dialog and says why when the save is refused', async () => {
+    api.saveConfig.mockRejectedValue({ response: { status: 500, data: { error: 'boom' } } })
+    const { w } = await open('/network?node=host:web')
+    await w.find('[data-test="port-9000-tcp"] button').trigger('click')
+    await fill(0, 'Console')
+    await submit()
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toContain('boom')
+  })
+  it('closes the dialog with Escape, not the panel under it', async () => {
+    const { w } = await open('/network?node=host:web')
+    await w.find('[data-test="port-9000-tcp"] button').trigger('click')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(dialog()).toBeNull()
+    expect(w.find('[data-test="drawer"]').exists()).toBe(true)
+  })
+  it('keeps the unsaved entry points of the configuration tab', async () => {
+    const { w, router } = await open('/network?tab=config')
+    await w.find('[data-test="proxy-label"]').setValue('Draft')
+    await router.replace('/network?node=host:web')
+    await flushPromises()
+    await w.find('[data-test="port-9000-tcp"] button').trigger('click')
+    await fill(0, 'Console')
+    await submit()
+    expect(saved().root_label).toBe('NPM')
+    await router.replace('/network?tab=config')
+    await flushPromises()
+    expect(w.find<HTMLInputElement>('[data-test="proxy-label"]').element.value).toBe('Draft')
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(saved().root_label).toBe('Draft')
+    expect(saved().updated_at).toBe(`${storedConfig().updated_at}+1`)
+    expect(saved().host_overrides).toContain('Console')
+  })
+  describe('on a port the proxy leads to', () => {
+    const tick = async (field: string) => {
+      dialog().querySelector<HTMLInputElement>(`[data-test="field-${field}"]`)!.click()
+      await flushPromises()
+    }
+    const stored = () => JSON.parse(saved().host_overrides)[0].ports[8080]
+    // Two domains of one port, one of them behind the sign-in page.
+    const twoDomains = () => {
+      network.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [], npm_hosts: [proxyHost('shop.test', '10.0.0.3', 8080, onHost('web')), proxyHost('Admin.test', '10.0.0.3', 8080, onHost('web'))] } })
+      api.getConfig.mockResolvedValue({ data: storedConfig({ host_overrides: JSON.stringify([{ hostId: 'web', ports: { 8080: { ...defaultPortSetting(), domain: 'admin.test', linkToAuthelia: true } } }]) }) })
+    }
+
+    it('keeps only what differs from what is detected, and drops it when set back', async () => {
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      await tick('internet')
+      await submit()
+      expect(stored().access).toEqual({ 'shop.test': { internet: true } })
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      await tick('internet')
+      await submit()
+      expect(JSON.parse(saved().host_overrides)).toEqual([])
+    })
+    it('leaves the access of each domain alone when only the name changes', async () => {
+      twoDomains()
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      await fill(0, 'Boutique')
+      await submit()
+      expect(stored()).toMatchObject({ name: 'Boutique', linkToAuthelia: true, domain: 'admin.test' })
+      expect(stored().access).toBeUndefined()
+    })
+    it('applies a change made from the port to each of its domains, against what each had', async () => {
+      twoDomains()
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      // The box shows the first route, the protected one: unticking it opens both.
+      expect(dialog().querySelector<HTMLInputElement>('[data-test="field-auth"]')!.checked).toBe(true)
+      await tick('auth')
+      await submit()
+      // shop.test never asked for it: only the other needs to be told.
+      expect(stored().access).toEqual({ 'admin.test': { auth: false } })
+    })
+  })
+  it('offers to say what is open to the Internet until it is said', async () => {
+    const { w } = await open()
+    await w.find('[data-test="internet-hint"] button').trigger('click')
+    await flushPromises()
+    await w.find('[data-test="proxy-public"]').setValue(true)
+    await w.find('[data-test="save"]').trigger('click')
+    await flushPromises()
+    expect(saved().proxy_public).toBe(true)
+    expect(w.find('[data-test="internet-hint"]').exists()).toBe(false)
+  })
+  it('offers nothing to edit to an account that cannot change the map', async () => {
+    const { w } = await open('/network?node=host:web', 'viewer')
+    expect(w.find('[data-test="drawer"] [aria-label^="Modifier"]').exists()).toBe(false)
+    expect(w.find('[data-test="add-port"]').exists()).toBe(false)
   })
 })

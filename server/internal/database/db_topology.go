@@ -14,14 +14,14 @@ import (
 func (db *DB) GetNetworkTopologyConfig(ctx context.Context) (*models.NetworkTopologyConfig, error) {
 	var cfg models.NetworkTopologyConfig
 	var excludedPortsJSON []byte
-	err := db.conn.QueryRowContext(ctx, 
+	err := db.conn.QueryRowContext(ctx,
 		`SELECT id, root_label, root_ip, excluded_ports, service_map, host_overrides, manual_services,
-		        COALESCE(authelia_label, 'Authelia'), COALESCE(authelia_ip, ''),
-		        COALESCE(internet_label, 'Internet'), COALESCE(internet_ip, ''),
+		        COALESCE(authelia_label, ''), COALESCE(authelia_ip, ''),
+		        COALESCE(internet_label, ''), COALESCE(internet_ip, ''),
 		        COALESCE(node_positions::text, '{}'),
 		        COALESCE(root_host_id, ''), COALESCE(authelia_host_id, ''),
 		        COALESCE(root_port_id, ''), COALESCE(authelia_port_id, ''),
-		        updated_at
+		        proxy_public, updated_at
 		 FROM network_topology_config LIMIT 1`,
 	).Scan(&cfg.ID, &cfg.RootLabel, &cfg.RootIP, &excludedPortsJSON, &cfg.ServiceMap,
 		&cfg.HostOverrides, &cfg.ManualServices,
@@ -29,17 +29,14 @@ func (db *DB) GetNetworkTopologyConfig(ctx context.Context) (*models.NetworkTopo
 		&cfg.NodePositions,
 		&cfg.RootHostID, &cfg.AutheliaHostID,
 		&cfg.RootPortID, &cfg.AutheliaPortID,
-		&cfg.UpdatedAt)
+		&cfg.ProxyPublic, &cfg.UpdatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return &models.NetworkTopologyConfig{
-				RootLabel:      "Infrastructure",
 				ExcludedPorts:  []int{},
 				ServiceMap:     "{}",
 				HostOverrides:  "[]",
 				ManualServices: "[]",
-				AutheliaLabel:  "Authelia",
-				InternetLabel:  "Internet",
 				NodePositions:  "{}",
 				RootPortID:     "",
 				AutheliaPortID: "",
@@ -69,8 +66,8 @@ func (db *DB) SaveNetworkTopologyConfig(ctx context.Context, cfg *models.Network
 	return db.conn.QueryRowContext(ctx,
 		`INSERT INTO network_topology_config (id, root_label, root_ip, excluded_ports, service_map, host_overrides, manual_services,
 		        authelia_label, authelia_ip, internet_label, internet_ip, node_positions,
-		        root_host_id, authelia_host_id, root_port_id, authelia_port_id, updated_at)
-		 VALUES (1, $1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, NOW())
+		        root_host_id, authelia_host_id, root_port_id, authelia_port_id, proxy_public, updated_at)
+		 VALUES (1, $1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $17, NOW())
 		 ON CONFLICT(id) DO UPDATE SET
 		   root_label       = EXCLUDED.root_label,
 		   root_ip          = EXCLUDED.root_ip,
@@ -87,6 +84,7 @@ func (db *DB) SaveNetworkTopologyConfig(ctx context.Context, cfg *models.Network
 		   authelia_host_id = EXCLUDED.authelia_host_id,
 		   root_port_id     = EXCLUDED.root_port_id,
 		   authelia_port_id = EXCLUDED.authelia_port_id,
+		   proxy_public     = EXCLUDED.proxy_public,
 		   updated_at       = NOW()
 		 WHERE $16::timestamptz IS NULL OR network_topology_config.updated_at = $16::timestamptz
 		 RETURNING updated_at`,
@@ -95,6 +93,6 @@ func (db *DB) SaveNetworkTopologyConfig(ctx context.Context, cfg *models.Network
 		cfg.AutheliaLabel, cfg.AutheliaIP, cfg.InternetLabel, cfg.InternetIP,
 		nodePositions,
 		cfg.RootHostID, cfg.AutheliaHostID,
-		cfg.RootPortID, cfg.AutheliaPortID, basedOn,
+		cfg.RootPortID, cfg.AutheliaPortID, basedOn, cfg.ProxyPublic,
 	).Scan(&cfg.UpdatedAt)
 }

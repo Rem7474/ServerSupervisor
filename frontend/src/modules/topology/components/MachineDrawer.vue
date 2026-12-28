@@ -79,9 +79,23 @@
         </router-link>
       </div>
 
-      <h3 class="h4">
-        {{ t('topology.routes') }}
-      </h3>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <h3 class="h4 flex-fill mb-0">
+          {{ t('topology.routes') }}
+        </h3>
+        <button
+          v-if="editable"
+          type="button"
+          class="btn btn-sm"
+          data-test="add-port"
+          @click="add()"
+        >
+          <IconPlus
+            :size="14"
+            class="icon"
+          />{{ t('topology.addPort') }}
+        </button>
+      </div>
       <p
         v-if="!machine.routes.length"
         class="text-secondary"
@@ -97,9 +111,19 @@
           :key="route.id"
           class="topology-line"
         >
-          <div class="d-flex gap-2">
+          <div class="d-flex align-items-center gap-2">
             <span class="fw-medium flex-fill text-break">{{ route.name || t('topology.portNumber', { port: route.port }) }}</span>
             <span class="font-monospace small">:{{ route.port }}</span>
+            <button
+              v-if="editable"
+              type="button"
+              class="btn btn-icon btn-sm btn-ghost-secondary flex-shrink-0"
+              :aria-label="t('topology.editPort', { port: route.port })"
+              :title="t('topology.editPort', { port: route.port })"
+              @click="edit(route.port, route)"
+            >
+              <IconPencil :size="16" />
+            </button>
           </div>
           <DomainLinks
             :domains="route.domains"
@@ -122,11 +146,22 @@
           <li
             v-for="port in machine.ports"
             :key="port.key"
-            class="topology-line d-flex gap-2"
+            class="topology-line d-flex align-items-center gap-2"
+            :data-test="`port-${port.key}`"
           >
             <span class="font-monospace text-nowrap">{{ port.port }}/{{ port.protocol }}{{ port.inside.length ? ` → ${port.inside.join(', ')}` : '' }}</span>
             <span class="flex-fill text-break">{{ [port.name, port.containers.join(', ')].filter(Boolean).join(' · ') }}</span>
             <span class="small text-secondary text-end">{{ t(`topology.scope.${port.scope}`) }}{{ port.hidden ? ` · ${t('topology.hidden')}` : '' }}</span>
+            <button
+              v-if="editable"
+              type="button"
+              class="btn btn-icon btn-sm btn-ghost-secondary flex-shrink-0"
+              :aria-label="t('topology.editPort', { port: port.port })"
+              :title="t('topology.editPort', { port: port.port })"
+              @click="edit(port.port)"
+            >
+              <IconPencil :size="16" />
+            </button>
           </li>
         </ul>
       </template>
@@ -158,25 +193,44 @@
         </ul>
       </template>
     </div>
+
+    <RouteDialog
+      v-if="editing"
+      :title="editing.title"
+      :value="editing.value"
+      :is-port="editing.isPort"
+      :served="editing.served"
+      :removable="editing.removable"
+      :error="error"
+      :saving="editor.saving.value"
+      @close="close()"
+      @apply="apply"
+      @remove="remove()"
+    />
   </aside>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconX } from '@tabler/icons-vue'
+import { IconPencil, IconPlus, IconX } from '@tabler/icons-vue'
 import RelativeTime from '../../../components/RelativeTime.vue'
 import { formatBytes } from '../../../utils/formatters'
 import { getEntityStateClass, getEntityStateLabel } from '../../../utils/statusClasses'
 import type { TopologyMachine, TrafficSample } from '../lib/topology'
+import { useMachineEditing } from '../lib/useMachineEditing'
+import type { MapEditor } from '../lib/useMapEditor'
 import DomainLinks from './DomainLinks.vue'
 import MachineState from './MachineState.vue'
+import RouteDialog from './RouteDialog.vue'
 import RouteFlags from './RouteFlags.vue'
 import TrafficRate from './TrafficRate.vue'
 
-const props = defineProps<{ machine: TopologyMachine; traffic?: TrafficSample }>()
+const props = defineProps<{ machine: TopologyMachine; editor: MapEditor; traffic?: TrafficSample }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
+const { editing, error, edit, add, apply, remove, close, confirming } = useMachineEditing(toRef(props, 'machine'), props.editor)
+const editable = computed(() => props.editor.quickEditable.value)
 
 const facts = computed(() => {
   const { ips, guest, roles } = props.machine
@@ -192,7 +246,8 @@ const facts = computed(() => {
 const closeButton = ref<HTMLButtonElement | null>(null)
 let opener: Element | null = null
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && !event.defaultPrevented) emit('close')
+  // A dialog on top of the panel takes the key for itself.
+  if (event.key === 'Escape' && !event.defaultPrevented && !editing.value && !confirming.value) emit('close')
 }
 onMounted(() => {
   opener = document.activeElement

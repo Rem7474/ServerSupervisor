@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultPortSetting, newService, parseConfig, serializeConfig } from './config'
+import { defaultPortSetting, newService, parseConfig, serializeConfig, writePort } from './config'
 import { storedConfig } from './fixtures'
 
 describe('stored map', () => {
@@ -29,6 +29,14 @@ describe('stored map', () => {
     const map = parseConfig(loaded)
     map.proxy.hostId = ''
     expect(serializeConfig(map, loaded).root_port_id).toBe('')
+  })
+
+  it('writes a port under the first key of its machine only', () => {
+    const map = parseConfig(undefined)
+    map.ports = { 'guest:c:1': { 80: defaultPortSetting(), 81: defaultPortSetting() } }
+    writePort(map, ['host', 'guest:c:1'], 80, { ...defaultPortSetting(), name: 'web' })
+    expect(Object.keys(map.ports.host!)).toEqual(['80'])
+    expect(Object.keys(map.ports['guest:c:1']!)).toEqual(['81'])
   })
 
   it('gives each new service its own id', () => {

@@ -18,7 +18,7 @@
       >
     </div>
     <div
-      v-if="hosts"
+      v-if="machines"
       class="mb-3"
     >
       <label
@@ -27,19 +27,19 @@
       >{{ t('topology.fieldMachine') }}</label>
       <select
         :id="`${id}-host`"
-        :value="point.hostId"
+        :value="machine?.settingKeys[0] ?? point.hostId"
         class="form-select"
         @change="setHost(($event.target as HTMLSelectElement).value)"
       >
         <option value="">
-          {{ t('topology.notSupervised') }}
+          {{ detected ? t('topology.detectedMachine', { name: detected.name }) : t('topology.notSupervised') }}
         </option>
         <option
-          v-for="host in hosts"
-          :key="host.refId"
-          :value="host.refId"
+          v-for="option in machines"
+          :key="option.id"
+          :value="option.settingKeys[0]"
         >
-          {{ host.name }}
+          {{ option.name }}
         </option>
         <option
           v-if="point.hostId && !machine"
@@ -92,13 +92,13 @@ import { useI18n } from 'vue-i18n'
 import type { EntryPoint } from '../lib/config'
 import type { TopologyEntry, TopologyMachine } from '../lib/topology'
 
-/** `hosts` is left out for the Internet, which no machine plays. */
-const props = defineProps<{ kind: TopologyEntry['key']; hosts?: TopologyMachine[]; disabled: boolean }>()
+/** `machines` is left out for the Internet, which no machine plays. `detected` stands when none is chosen. */
+const props = defineProps<{ kind: TopologyEntry['key']; machines?: TopologyMachine[]; detected?: TopologyMachine; disabled: boolean }>()
 const point = defineModel<Partial<EntryPoint>>({ required: true })
 const { t } = useI18n()
 const id = useId()
 
-const machine = computed(() => props.hosts?.find((h) => h.refId === point.value.hostId))
+const machine = computed(() => props.machines?.find((m) => m.settingKeys.includes(point.value.hostId ?? '')))
 // The port chosen earlier stays listed when its container is stopped or gone.
 const ports = computed(() => {
   const list = (machine.value?.ports ?? []).filter((p) => p.scope !== 'internal').map(({ key, containers }) => ({ key, containers }))
@@ -108,5 +108,8 @@ const ports = computed(() => {
 function setHost(hostId: string): void {
   point.value.hostId = hostId
   point.value.portId = ''
+  // The address stays known to what reads the map without the list of the guests.
+  const chosen = props.machines?.find((m) => m.settingKeys[0] === hostId)
+  if (chosen?.kind === 'guest') point.value.ip = chosen.ips[0] ?? ''
 }
 </script>
