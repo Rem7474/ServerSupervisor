@@ -25,7 +25,7 @@ import (
 // webauthnSessionTTL bounds how long a begin-registration/begin-login challenge
 // stays redeemable — matches the library's own default ceremony timeout order
 // of magnitude. Sessions are held in-process only (same pattern as the IP rate
-// limiter / WS hubs — see root CLAUDE.md — this is a single-instance deployment).
+// limiter / WS hubs — see docs/architecture/server.md — this is a single-instance deployment).
 const webauthnSessionTTL = 5 * time.Minute
 
 // pendingWebAuthnSession pairs the library's SessionData with an expiry the

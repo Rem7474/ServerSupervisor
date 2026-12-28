@@ -60,7 +60,7 @@ Calling an async function without awaiting it (a `setInterval` tick, a watcher, 
 ## Tests
 
 - `npm run test` (Vitest, happy-dom) — unit/component tests, `*.spec.ts` co-located, runs in CI, covers all 4 stores.
-- `npm run test:browser` (Vitest + Playwright/Chromium, `*.browser.test.ts`) — for anything asserting on actual ApexCharts/D3 rendering (SVG), which happy-dom can't do. Runs in CI (`ci-frontend.yml`'s `browser-tests` job) and feeds SonarCloud coverage via a separate lcov report (`npm run test:browser:coverage` → `coverage-browser/lcov.info`, declared alongside the happy-dom report in `sonar-project.properties`). Run it locally before merging a change that touches chart or map rendering: `npx playwright install --with-deps chromium && npm run test:browser`.
+- `npm run test:browser` (Vitest + Playwright/Chromium, `*.browser.test.ts`) — for anything asserting on actual ApexCharts/D3 rendering (SVG), which happy-dom can't do. Runs in CI (`ci-frontend.yml`'s `browser-tests` job) and feeds SonarCloud coverage via a separate lcov report (`npm run test:browser:coverage` → `coverage-browser/lcov.info`, both produced by `sonar.yml`'s `frontend-coverage` job and declared in `sonar-project.properties`). Run it locally before merging a change that touches chart or map rendering: `npx playwright install --with-deps chromium && npm run test:browser`.
 - `npm run test:e2e` (Vitest + Playwright/Chromium, `e2e/*.e2e.ts`) — whole-app behaviour against a running DEMO_MODE stack: every route in each role, moving between entities, no write on a plain visit. Needs `docker compose -f docker-compose.demo.yml up -d --build --wait` and `… exec server-demo /app/seed-demo`; `BASE_URL` selects another server. Add a route to `e2e/routes.e2e.ts` when you add one to the router or to a manifest (a test fails otherwise). Runs in CI (`ci-frontend.yml`'s `e2e` job).
 - When adding a test to close a coverage gap rather than to cover new behavior you just wrote, every assertion still has to earn its place (see root CLAUDE.md's "a coverage percentage is a symptom, not a goal") — a `mount()` with no meaningful `expect` just to touch a line doesn't count as a test.
 
@@ -92,6 +92,14 @@ Some of these rules are enforced mechanically, not just by review — `npm run l
 `btn-xs` **does not exist in Tabler** (no definition ships in `@tabler/core`) — using it silently falls back to the browser default button size. Use `btn-sm`, or add a real `.btn-xs` rule to `style.css` if a 4th size tier is genuinely needed. Labels: French, sentence case, infinitive verb form (`Supprimer`, not `SUPPRIMER` or `Delete`).
 
 The lifecycle-action rule above is deliberately a class convention, not a shared `LifecycleActions.vue` component — Docker containers, PVE guests and systemd units have genuinely different action vocabularies, payload shapes, permission gates and pending-state sources; a component parameterizing all of that would have a larger API than the markup it replaces. Where two sites share not just the look but the actual domain identity (e.g. `ProxmoxNodeGuestsTab.vue` and `ProxmoxGuestView.vue`, both guest power actions), share the *logic* via a composable (see `composables/useProxmoxGuestActions.ts`) and let each site keep its own markup.
+
+A copy button is icon only (`btn-icon`, with `title` and `aria-label`).
+
+### Cards
+
+- No thin coloured border on the left of a card, a banner or a row. State goes in a badge, an icon or the text.
+- Cards shown side by side on a screen share one layout. Restyle them together, not one alone.
+- Give two cards of a row the same height only when both have a bounded content; otherwise `align-items-start`, with a scroll limit on the long list.
 
 ### Colors
 
@@ -141,6 +149,8 @@ Destructive confirmation: `useConfirmDialog()` (a module-level singleton, `Confi
 `form-label` (+ `required` modifier) · `form-control` / `form-select` (+ `-sm` in a toolbar) · **`form-hint`** for helper text under a field (never `text-muted small` — that's prose, not a field hint) · `invalid-feedback` for validation errors.
 
 ### Copy
+
+A screen says only what the person must know or do. No internals: no environment variable, table, endpoint or library name, and no pointer to the README. When a setting is missing, say what to do about it, not how the server reads it.
 
 All user-facing copy lives in the `locales/{fr,en}/*.json` of its module, or of `src/` for code that is not in one, keyed `<file name>.<camelCaseKey>` — never inline in a template or a `.ts` toast/dialog. `errors.json` and `config.json` stay in `src/locales`: Go tests read them there. Each language is one chunk, assembled by `src/locales/{fr,en}.ts`; a file name is used once in the whole application. Both languages are required for every key.
 

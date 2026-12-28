@@ -76,3 +76,15 @@ jobs:
           else
             echo "✓ Taille acceptable (${TOTAL} lignes)"
           fi
+
+  # ─────────────────────────────────────────
+  # Taille du CLAUDE.md racine et liens des guides
+  # ─────────────────────────────────────────
+  claude-docs:
+    name: Check CLAUDE.md size and links
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check size and links
+        run: python3 .github/scripts/check-claude-docs.py
