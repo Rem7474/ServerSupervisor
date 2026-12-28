@@ -91,34 +91,6 @@ const (
 	UnknownReasonRateLimited         = "rate_limited"
 )
 
-// ImageRelease is what is known about the image behind one digest of one
-// repository (image_releases).
-type ImageRelease struct {
-	Repository string // canonical: registry host and path
-	Digest     string // without "sha256:"
-	Version    string
-	Source     string
-	// RegistryTag is a real tag verified to name this digest, the only value
-	// that may be handed to a deployment as a tag.
-	RegistryTag     string
-	Reason          string
-	BuiltAt         *time.Time
-	PlatformDigests []string
-	RulesVersion    int
-	ResolvedAt      time.Time
-	RetryAfter      *time.Time
-}
-
-// InstalledImage is an image present on a machine: a container, or a container
-// line of a standalone inventory.
-type InstalledImage struct {
-	Image   string
-	Tag     string
-	Digests []string
-	Labels  map[string]string
-	Env     map[string]string
-}
-
 // ========== Version Comparison ==========
 
 // Version comparison statuses, computed server-side so the host Docker tab and
@@ -133,26 +105,31 @@ const (
 )
 
 type VersionComparison struct {
-	TrackerID       string `json:"tracker_id"`
-	DockerImage     string `json:"docker_image"`
-	ImageTag        string `json:"image_tag"` // container tag this row describes; empty on tracker-aggregated rows
-	RunningVersion  string `json:"running_version"`
-	LatestVersion   string `json:"latest_version"`
-	Status          string `json:"status"` // up_to_date | update_available | rebuilt | unknown
-	IsUpToDate      bool   `json:"is_up_to_date"`
-	UpdateConfirmed bool   `json:"update_confirmed"` // true when digest comparison confirms an update (even if running version is unknown)
-	ContainerCount  int    `json:"container_count"`  // number of containers using this image on the host
-	CustomTaskID    string `json:"custom_task_id"`   // empty if monitoring-only (no auto-deployment task)
-	RepoOwner       string `json:"repo_owner"`
-	RepoName        string `json:"repo_name"`
-	ReleaseURL      string `json:"release_url"`
-	HostID          string `json:"host_id"`
-	Hostname        string `json:"hostname"`
-	// LastError explains an "unknown" status coming from the ambient engine
-	// (private registry with no matching credential, registry unreachable, …).
-	// Always empty on tracker-derived rows, which surface their own error on
-	// the tracker itself.
-	LastError string `json:"last_error,omitempty"`
+	TrackerID   string `json:"tracker_id"`
+	DockerImage string `json:"docker_image"`
+	// ImageTag and ImageDigest name, with HostID and DockerImage, the containers
+	// this row describes. Empty on a tracker with no container.
+	ImageTag       string `json:"image_tag"`
+	ImageDigest    string `json:"image_digest"`
+	RunningVersion string `json:"running_version"`
+	LatestVersion  string `json:"latest_version"`
+	Status         string `json:"status"` // up_to_date | update_available | rebuilt | unknown
+	IsUpToDate     bool   `json:"is_up_to_date"`
+	// UpdateConfirmed is true when the digests differ and the verdict is
+	// update_available.
+	UpdateConfirmed bool       `json:"update_confirmed"`
+	RunningBuiltAt  *time.Time `json:"running_built_at,omitempty"`
+	LatestBuiltAt   *time.Time `json:"latest_built_at,omitempty"`
+	ContainerCount  int        `json:"container_count"` // containers this row describes
+	CustomTaskID    string     `json:"custom_task_id"`  // empty if monitoring-only (no auto-deployment task)
+	RepoOwner       string     `json:"repo_owner"`
+	RepoName        string     `json:"repo_name"`
+	ReleaseURL      string     `json:"release_url"`
+	HostID          string     `json:"host_id"`
+	Hostname        string     `json:"hostname"`
+	// UnknownReason explains an "unknown" status: one of the UnknownReason*
+	// codes, empty when there is nothing more to say.
+	UnknownReason string `json:"unknown_reason,omitempty"`
 }
 
 // ========== Network Topology (Docker Networks) ==========

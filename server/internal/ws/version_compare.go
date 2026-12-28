@@ -3,26 +3,24 @@ package ws
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 
+	"github.com/serversupervisor/server/internal/imageversion"
 	"github.com/serversupervisor/server/internal/models"
-	"github.com/serversupervisor/server/internal/releasetracker"
+	"github.com/serversupervisor/server/internal/registry"
 	"github.com/serversupervisor/server/internal/safego"
+	"github.com/serversupervisor/server/internal/services/dockerversions"
 )
 
-// buildVersionComparisons produces the version-badge rows consumed by the
-// dashboard / host detail / docker page snapshots.
+// buildVersionComparisons produces the version-badge rows of the dashboard,
+// host and docker page snapshots: one per group of containers sharing a host,
+// image, tag and digest. A group followed by a release tracker is compared with
+// what the tracker recorded (those rows carry the "see the tracker" and "run"
+// actions), the others with the published image of their reference.
 //
-// It emits a superset of what it used to: one row per release tracker exactly
-// as before (tracker rows keep driving the "voir le suivi" / "déclencher"
-// actions and aggregate every container sharing the tracker's image), plus one
-// ambient row per running container group that no tracker covers, resolved from
-// the docker_image_versions cache the internal/services/dockerversions engine
-// refreshes. That's what makes the badge show for every container instead of
-// only for the handful someone hand-configured a tracker for.
-//
-// The pure version logic still lives in the releasetracker package — this
-// method owns only the WS-handler-side DB orchestration.
+// The version rules are internal/imageversion; this file only gathers what is
+// stored and lays out the rows.
 func (h *WSHandler) buildVersionComparisons(ctx context.Context) ([]models.VersionComparison, error) {
 	return h.buildVersionComparisonsInternal(ctx, "")
 }
@@ -88,26 +86,47 @@ func (h *WSHandler) buildVersionComparisonsInternal(ctx context.Context, hostID 
 	if containersErr != nil {
 		return nil, containersErr
 	}
-	if digestTagMap == nil {
-		digestTagMap = make(map[string]string)
+
+	releases, err := h.db.ListImageReleases(ctx, namedDigests(containers, trackers, imageVersions))
+	if err != nil {
+		return nil, err
 	}
-
-	containersByHost := make(map[string][]models.DockerContainer, len(containers))
-	for _, c := range containers {
-		containersByHost[c.HostID] = append(containersByHost[c.HostID], c)
+	in := comparisonInput{
+		trackers: trackers, containers: containers, published: imageVersions,
+		releases: dockerversions.IndexReleases(releases), history: digestTagMap,
 	}
-
-	covered := make(map[string]struct{})
-
-	comparisons := buildTrackerComparisons(trackers, containersByHost, digestTagMap, covered)
-	comparisons = append(comparisons, buildAmbientComparisons(containers, imageVersions, covered)...)
-	return comparisons, nil
+	return in.rows(), nil
 }
 
-// containerGroupKey identifies one (host, image, tag) group — the unit the
-// frontend looks a container's badge up by.
-func containerGroupKey(hostID, image, tag string) string {
-	return hostID + "|" + image + "|" + normalizeTagForCompare(tag)
+// namedDigests are the digests whose releases the rows need.
+func namedDigests(containers []models.DockerContainer, trackers []models.ReleaseTracker, published []models.DockerImageVersion) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(d string) {
+		if d = registry.TrimDigest(d); d != "" && !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	for _, c := range containers {
+		for _, d := range containerDigests(c) {
+			add(d)
+		}
+	}
+	for _, t := range trackers {
+		add(t.LatestImageDigest)
+	}
+	for _, v := range published {
+		add(v.LatestDigest)
+	}
+	return out
+}
+
+func containerDigests(c models.DockerContainer) []string {
+	if c.ImageDigest == "" {
+		return nil
+	}
+	return []string{c.ImageDigest}
 }
 
 func normalizeTagForCompare(tag string) string {
@@ -117,240 +136,179 @@ func normalizeTagForCompare(tag string) string {
 	return tag
 }
 
-// buildTrackerComparisons reproduces the pre-existing tracker-driven rows
-// unchanged (including the no-matching-container row a tracker still gets), and
-// records which container groups they cover.
-func buildTrackerComparisons(
-	trackers []models.ReleaseTracker,
-	containersByHost map[string][]models.DockerContainer,
-	digestTagMap map[string]string,
-	covered map[string]struct{},
-) []models.VersionComparison {
-	var comparisons []models.VersionComparison
-	for _, tracker := range trackers {
-		if tracker.DockerImage == "" || tracker.LastReleaseTag == "" {
-			continue
-		}
-
-		releaseURL := ""
-		if tracker.LastExecution != nil {
-			releaseURL = tracker.LastExecution.ReleaseURL
-		}
-
-		// Aggregate all containers that share this tracker's image into one entry.
-		// Worst-case: outdated if any container is outdated; confirmed if any has both digests.
-		matchCount := 0
-		aggRunningVersion := ""
-		aggIsUpToDate := true
-		aggUpdateConfirmed := false
-
-		for _, container := range containersByHost[tracker.HostID] {
-			if container.Image != tracker.DockerImage && container.Image+":"+container.ImageTag != tracker.DockerImage {
-				continue
-			}
-			covered[containerGroupKey(container.HostID, container.Image, container.ImageTag)] = struct{}{}
-
-			nd := releasetracker.NormalizeDigest(container.ImageDigest)
-			ld := releasetracker.NormalizeDigest(tracker.LatestImageDigest)
-
-			// Resolve display version with digest priority: digest can reveal an exact
-			// deployed release (e.g. v5.13.2) even if runtime tag stays broad (e.g. v5).
-			runningVersion := releasetracker.ResolveContainerVersion(container.ImageTag, container.Labels)
-			if nd != "" {
-				if nd == ld {
-					runningVersion = tracker.LastReleaseTag
-				} else if historicTag, ok := digestTagMap[tracker.ID+"|"+nd]; ok && historicTag != "" {
-					runningVersion = historicTag
-				}
-			}
-			if runningVersion == "latest" {
-				runningVersion = ""
-			}
-
-			// Use the resolved version as effective tag so that containers running
-			// "latest" with an OCI label matching the release tag are considered up to date.
-			effectiveTag := container.ImageTag
-			if effectiveTag == "latest" && runningVersion != "" {
-				effectiveTag = runningVersion
-			}
-			isUpToDate := releasetracker.IsVersionUpToDate(effectiveTag, container.ImageDigest, tracker.LastReleaseTag, tracker.LatestImageDigest)
-			updateConfirmed := !isUpToDate && nd != "" && ld != ""
-
-			matchCount++
-			// Prefer a non-empty resolved version over empty.
-			if aggRunningVersion == "" && runningVersion != "" {
-				aggRunningVersion = runningVersion
-			}
-			// Worst-case: any outdated container makes the tracker outdated.
-			if !isUpToDate {
-				aggIsUpToDate = false
-			}
-			// Confirmed if any container has both digests available.
-			if updateConfirmed {
-				aggUpdateConfirmed = true
-			}
-		}
-
-		if matchCount > 0 {
-			comparisons = append(comparisons, models.VersionComparison{
-				TrackerID:       tracker.ID,
-				DockerImage:     tracker.DockerImage,
-				RunningVersion:  aggRunningVersion,
-				LatestVersion:   tracker.LastReleaseTag,
-				Status:          comparisonStatus(aggIsUpToDate, aggRunningVersion, aggUpdateConfirmed),
-				IsUpToDate:      aggIsUpToDate,
-				UpdateConfirmed: aggUpdateConfirmed,
-				ContainerCount:  matchCount,
-				CustomTaskID:    tracker.CustomTaskID,
-				RepoOwner:       tracker.RepoOwner,
-				RepoName:        tracker.RepoName,
-				ReleaseURL:      releaseURL,
-				HostID:          tracker.HostID,
-				Hostname:        tracker.HostName,
-			})
-		} else {
-			comparisons = append(comparisons, models.VersionComparison{
-				TrackerID:     tracker.ID,
-				DockerImage:   tracker.DockerImage,
-				LatestVersion: tracker.LastReleaseTag,
-				Status:        models.VersionStatusUnknown,
-				IsUpToDate:    false,
-				CustomTaskID:  tracker.CustomTaskID,
-				RepoOwner:     tracker.RepoOwner,
-				RepoName:      tracker.RepoName,
-				ReleaseURL:    releaseURL,
-				HostID:        tracker.HostID,
-				Hostname:      tracker.HostName,
-			})
-		}
-	}
-	return comparisons
+// containerGroup is the containers one row describes.
+type containerGroup struct {
+	container models.DockerContainer // representative
+	count     int
 }
 
-// buildAmbientComparisons emits one row per (host, image, tag) group with no
-// tracker, resolved from the docker_image_versions cache. A group whose image
-// was never successfully checked (private registry with no matching credential,
-// registry down, cache not warm yet) still gets a row — an explicit "version
-// inconnue" with the reason attached beats no badge at all, which the user
-// can't tell apart from "nothing to report".
-func buildAmbientComparisons(
-	containers []models.DockerContainer,
-	imageVersions []models.DockerImageVersion,
-	covered map[string]struct{},
-) []models.VersionComparison {
-	if len(containers) == 0 {
-		return nil
-	}
-	cache := make(map[string]models.DockerImageVersion, len(imageVersions))
-	for _, iv := range imageVersions {
-		cache[iv.Image+"|"+normalizeTagForCompare(iv.ImageTag)] = iv
-	}
-
-	type group struct {
-		container models.DockerContainer
-		count     int
-	}
-	groups := make(map[string]*group)
-	order := make([]string, 0)
+// containerGroups groups containers by (host, image, tag, digest), ordered: the
+// WS layer hashes the snapshot to suppress unchanged pushes.
+func containerGroups(containers []models.DockerContainer) []containerGroup {
+	groups := map[string]*containerGroup{}
+	var order []string
 	for _, c := range containers {
 		if c.Image == "" {
 			continue
 		}
-		key := containerGroupKey(c.HostID, c.Image, c.ImageTag)
-		if _, skip := covered[key]; skip {
-			continue
-		}
+		key := strings.Join([]string{c.HostID, c.Image, normalizeTagForCompare(c.ImageTag), c.ImageDigest}, "|")
 		if g, ok := groups[key]; ok {
 			g.count++
-			// Prefer a container that actually knows its digest as the group's
-			// representative — that's the one that can produce a confirmed verdict.
-			if g.container.ImageDigest == "" && c.ImageDigest != "" {
-				g.container = c
-			}
 			continue
 		}
-		groups[key] = &group{container: c, count: 1}
+		groups[key] = &containerGroup{container: c, count: 1}
 		order = append(order, key)
 	}
-
-	// Deterministic output: the WS layer hashes the snapshot to suppress
-	// unchanged pushes, so map iteration order would cause phantom diffs.
 	sort.Strings(order)
-
-	out := make([]models.VersionComparison, 0, len(order))
+	out := make([]containerGroup, 0, len(order))
 	for _, key := range order {
-		g := groups[key]
-		out = append(out, ambientComparison(g.container, g.count, cache[g.container.Image+"|"+normalizeTagForCompare(g.container.ImageTag)]))
+		out = append(out, *groups[key])
 	}
 	return out
 }
 
-// ambientComparison compares one container group against the cached registry
-// state for its image.
-func ambientComparison(c models.DockerContainer, count int, iv models.DockerImageVersion) models.VersionComparison {
-	tag := normalizeTagForCompare(c.ImageTag)
-	runningVersion := releasetracker.ResolveContainerVersion(c.ImageTag, c.Labels)
-	if runningVersion == "latest" {
-		runningVersion = ""
-	}
-
-	cmp := models.VersionComparison{
-		DockerImage:    c.Image,
-		ImageTag:       tag,
-		RunningVersion: runningVersion,
-		ContainerCount: count,
-		HostID:         c.HostID,
-		Hostname:       c.Hostname,
-	}
-
-	if iv.LatestDigest == "" {
-		// Never successfully checked: report unknown with the recorded reason
-		// rather than inventing an "up to date" or "outdated" verdict.
-		cmp.Status = models.VersionStatusUnknown
-		cmp.LastError = iv.LastError
-		return cmp
-	}
-
-	latestVersion := iv.LatestTag
-	if latestVersion == "" {
-		latestVersion = tag
-	}
-	effectiveTag := tag
-	if effectiveTag == "latest" && runningVersion != "" {
-		effectiveTag = runningVersion
-	}
-
-	nd := releasetracker.NormalizeDigest(c.ImageDigest)
-	ld := releasetracker.NormalizeDigest(iv.LatestDigest)
-	isUpToDate := releasetracker.IsVersionUpToDate(effectiveTag, c.ImageDigest, latestVersion, iv.LatestDigest)
-	// The deployed digest matching the registry's is the strongest possible
-	// signal — surface the resolved release name for it too.
-	if nd != "" && nd == ld && iv.LatestTag != "" {
-		cmp.RunningVersion = iv.LatestTag
-		runningVersion = iv.LatestTag
-	}
-
-	cmp.LatestVersion = latestVersion
-	cmp.IsUpToDate = isUpToDate
-	cmp.UpdateConfirmed = !isUpToDate && nd != "" && ld != ""
-	cmp.Status = comparisonStatus(isUpToDate, runningVersion, cmp.UpdateConfirmed)
-	// A container with no known digest and a moving tag can't be classified
-	// either way from a tag comparison alone.
-	if !isUpToDate && !cmp.UpdateConfirmed && nd == "" && tag == "latest" && runningVersion == "" {
-		cmp.Status = models.VersionStatusUnknown
-	}
-	return cmp
+type comparisonInput struct {
+	trackers   []models.ReleaseTracker
+	containers []models.DockerContainer
+	published  []models.DockerImageVersion
+	releases   dockerversions.ReleaseIndex
+	// history maps "tracker|digest" to the version a tracker recorded for it.
+	history map[string]string
 }
 
-// comparisonStatus centralises the up-to-date / update-available / unknown
-// verdict that the two Docker tables used to each compute in their own template.
-func comparisonStatus(isUpToDate bool, runningVersion string, updateConfirmed bool) string {
-	switch {
-	case isUpToDate:
-		return models.VersionStatusUpToDate
-	case runningVersion != "" || updateConfirmed:
-		return models.VersionStatusUpdateAvailable
-	default:
-		return models.VersionStatusUnknown
+// target is the published image a group is compared with.
+type target struct {
+	digest string
+	// tag is the registry tag recorded with the digest.
+	tag string
+}
+
+func (in comparisonInput) rows() []models.VersionComparison {
+	groups := containerGroups(in.containers)
+	covered := make([]bool, len(groups))
+	var out []models.VersionComparison
+
+	for _, tracker := range in.trackers {
+		if tracker.DockerImage == "" || tracker.LastReleaseTag == "" {
+			continue
+		}
+		releaseURL := ""
+		if tracker.LastExecution != nil {
+			releaseURL = tracker.LastExecution.ReleaseURL
+		}
+		decorate := func(row models.VersionComparison) models.VersionComparison {
+			row.TrackerID, row.CustomTaskID, row.ReleaseURL = tracker.ID, tracker.CustomTaskID, releaseURL
+			row.RepoOwner, row.RepoName = tracker.RepoOwner, tracker.RepoName
+			row.HostID, row.Hostname = tracker.HostID, tracker.HostName
+			// The recorded tag stands in for a version nothing states: a manual
+			// run needs to know what it would deploy.
+			if row.LatestVersion == "" {
+				row.LatestVersion = tracker.LastReleaseTag
+			}
+			return row
+		}
+
+		matched := false
+		for i, g := range groups {
+			c := g.container
+			if c.HostID != tracker.HostID || (c.Image != tracker.DockerImage && c.Image+":"+c.ImageTag != tracker.DockerImage) {
+				continue
+			}
+			matched, covered[i] = true, true
+			history := in.history[tracker.ID+"|"+registry.TrimDigest(c.ImageDigest)]
+			out = append(out, decorate(in.compare(g, target{digest: tracker.LatestImageDigest, tag: tracker.LastReleaseTag}, history)))
+		}
+		if !matched {
+			latest, built := in.latest(tracker.DockerImage, target{digest: tracker.LatestImageDigest, tag: tracker.LastReleaseTag})
+			out = append(out, decorate(models.VersionComparison{
+				DockerImage: tracker.DockerImage, LatestVersion: latest.Version,
+				Status: models.VersionStatusUnknown, LatestBuiltAt: built.BuiltAt,
+			}))
+		}
+	}
+
+	published := map[string]models.DockerImageVersion{}
+	for _, v := range in.published {
+		published[v.Image+"|"+normalizeTagForCompare(v.ImageTag)] = v
+	}
+	for i, g := range groups {
+		if covered[i] {
+			continue
+		}
+		c := g.container
+		v, checked := published[c.Image+"|"+normalizeTagForCompare(c.ImageTag)]
+		row := in.compare(g, target{digest: v.LatestDigest, tag: v.LatestTag}, "")
+		row.HostID, row.Hostname = c.HostID, c.Hostname
+		if row.Status == models.VersionStatusUnknown {
+			row.UnknownReason = v.UnknownReason
+			if !checked {
+				row.UnknownReason = models.UnknownReasonNotChecked
+			}
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+// latest describes the published image: its version is the one read from the
+// image, or else the registry tag when that names one.
+func (in comparisonInput) latest(image string, t target) (imageversion.Published, models.ImageRelease) {
+	rel, _ := in.releases.Get(image, t.digest)
+	version := rel.Version
+	if version == "" {
+		version = imageversion.BestTagVersion([]string{t.tag})
+	}
+	return imageversion.Published{Digest: t.digest, PlatformDigests: rel.PlatformDigests, Version: version}, rel
+}
+
+// installed describes the image a container runs. Its version comes from the
+// image behind its digest, else from the published one when it is the same,
+// else from what a tracker recorded, else from the container itself.
+func (in comparisonInput) installed(c models.DockerContainer, latest imageversion.Published, latestRel models.ImageRelease, history string) (imageversion.Installed, models.ImageRelease) {
+	out := imageversion.Installed{Tag: normalizeTagForCompare(c.ImageTag), Digests: containerDigests(c)}
+	for _, d := range out.Digests {
+		if rel, ok := in.releases.Get(c.Image, d); ok && rel.Version != "" {
+			out.Version, out.Source = rel.Version, rel.Source
+			return out, rel
+		}
+	}
+	var rel models.ImageRelease
+	if imageversion.SameImage(out.Digests, latest) {
+		rel = latestRel
+		if latest.Version != "" {
+			out.Version, out.Source = latest.Version, imageversion.SourceDigestTag
+			return out, rel
+		}
+	}
+	if v := imageversion.BestTagVersion([]string{history}); v != "" {
+		out.Version, out.Source = v, imageversion.SourceDigestTag
+		return out, rel
+	}
+	repository := c.Image
+	if ref, err := registry.ParseRef(c.Image); err == nil {
+		repository = ref.String()
+	}
+	found := imageversion.Resolve(imageversion.Facts{Repository: repository, Tag: out.Tag, Labels: c.Labels, Env: c.EnvVars})
+	out.Version, out.Source = found.Version, found.Source
+	return out, rel
+}
+
+func (in comparisonInput) compare(g containerGroup, t target, history string) models.VersionComparison {
+	c := g.container
+	latest, latestRel := in.latest(c.Image, t)
+	installed, installedRel := in.installed(c, latest, latestRel, history)
+	status := imageversion.Verdict(installed, latest)
+	return models.VersionComparison{
+		DockerImage:     c.Image,
+		ImageTag:        installed.Tag,
+		ImageDigest:     c.ImageDigest,
+		ContainerCount:  g.count,
+		RunningVersion:  installed.Version,
+		LatestVersion:   latest.Version,
+		Status:          status,
+		IsUpToDate:      status == models.VersionStatusUpToDate,
+		UpdateConfirmed: status == models.VersionStatusUpdateAvailable && c.ImageDigest != "" && t.digest != "",
+		RunningBuiltAt:  installedRel.BuiltAt,
+		LatestBuiltAt:   latestRel.BuiltAt,
 	}
 }

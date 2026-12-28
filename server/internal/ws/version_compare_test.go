@@ -3,8 +3,10 @@ package ws
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/dockerversions"
 	"github.com/serversupervisor/server/internal/testutil"
 )
 
@@ -16,157 +18,138 @@ func byImage(rows []models.VersionComparison) map[string]models.VersionCompariso
 	return out
 }
 
-// The ambient engine must classify a container the same way a tracker would,
-// from the docker_image_versions cache alone — that's what makes the badge show
-// for containers nobody configured a tracker for.
-func TestBuildAmbientComparisons_Statuses(t *testing.T) {
-	containers := []models.DockerContainer{
-		{HostID: "h1", Hostname: "srv", Image: "uptodate", ImageTag: "latest", ImageDigest: "sha256:same"},
-		{HostID: "h1", Hostname: "srv", Image: "outdated", ImageTag: "latest", ImageDigest: "sha256:old"},
-		{HostID: "h1", Hostname: "srv", Image: "pinned", ImageTag: "v1.2.3"},
-		{HostID: "h1", Hostname: "srv", Image: "private", ImageTag: "latest", ImageDigest: "sha256:x"},
-		{HostID: "h1", Hostname: "srv", Image: "uncached", ImageTag: "latest", ImageDigest: "sha256:y"},
-	}
-	cache := []models.DockerImageVersion{
-		{Image: "uptodate", ImageTag: "latest", LatestDigest: "same", LatestTag: "v2.0.0"},
-		{Image: "outdated", ImageTag: "latest", LatestDigest: "new", LatestTag: "v3.0.0"},
-		{Image: "pinned", ImageTag: "v1.2.3", LatestDigest: "d", LatestTag: "v1.2.3"},
-		{Image: "private", ImageTag: "latest", LastError: "registre privé : aucun identifiant enregistré ne correspond à cet hôte de registre"},
-	}
+const vcRepo = "registry-1.docker.io/library/"
 
-	rows := byImage(buildAmbientComparisons(containers, cache, map[string]struct{}{}))
+func published(image, digest, tag string) models.DockerImageVersion {
+	return models.DockerImageVersion{Image: image, ImageTag: "latest", LatestDigest: digest, LatestTag: tag}
+}
+
+func running(host, image, digest string) models.DockerContainer {
+	c := models.DockerContainer{HostID: host, Hostname: "srv", Image: image, ImageTag: "latest"}
+	if digest != "" {
+		c.ImageDigest = "sha256:" + digest
+	}
+	return c
+}
+
+func release(image, digest, version string) models.ImageRelease {
+	built := time.Date(2026, 8, 18, 0, 0, 0, 0, time.UTC)
+	return models.ImageRelease{Repository: vcRepo + image, Digest: digest, Version: version, Source: "label", BuiltAt: &built}
+}
+
+func TestComparisonRowsVerdicts(t *testing.T) {
+	in := comparisonInput{
+		containers: []models.DockerContainer{
+			running("h1", "uptodate", "same"), running("h1", "outdated", "old"), running("h1", "rebuilt", "r0"),
+			running("h1", "private", "x"), running("h1", "uncached", "y"),
+		},
+		published: []models.DockerImageVersion{
+			published("uptodate", "same", "2.0.0"), published("outdated", "new", "latest"), published("rebuilt", "r1", "latest"),
+			{Image: "private", ImageTag: "latest", UnknownReason: models.UnknownReasonPrivateRegistry, LastError: "secret detail"},
+		},
+		releases: dockerversions.IndexReleases([]models.ImageRelease{
+			release("outdated", "old", "4.0.0"), release("outdated", "new", "4.0.1"),
+			release("rebuilt", "r0", "1.0.0"), release("rebuilt", "r1", "1.0.0"),
+		}),
+	}
+	rows := byImage(in.rows())
 	if len(rows) != 5 {
-		t.Fatalf("got %d ambient rows, want one per container group", len(rows))
+		t.Fatalf("got %d rows", len(rows))
 	}
-
-	if got := rows["h1|uptodate"]; got.Status != models.VersionStatusUpToDate {
-		t.Errorf("matching digest → status %q, want %q", got.Status, models.VersionStatusUpToDate)
+	if got := rows["h1|uptodate"]; got.Status != models.VersionStatusUpToDate || got.RunningVersion != "2.0.0" || !got.IsUpToDate {
+		t.Errorf("same digest = %+v", got)
 	}
-	// The digest match also reveals the exact release behind a moving "latest".
-	if got := rows["h1|uptodate"].RunningVersion; got != "v2.0.0" {
-		t.Errorf("running_version = %q, want the resolved v2.0.0", got)
+	// The same tag name on both sides says nothing: the digests differ.
+	got := rows["h1|outdated"]
+	if got.Status != models.VersionStatusUpdateAvailable || !got.UpdateConfirmed || got.RunningVersion != "4.0.0" ||
+		got.LatestVersion != "4.0.1" || got.RunningBuiltAt == nil || got.LatestBuiltAt == nil || got.ImageDigest != "sha256:old" {
+		t.Errorf("other digest = %+v", got)
 	}
-	if got := rows["h1|outdated"]; got.Status != models.VersionStatusUpdateAvailable || !got.UpdateConfirmed {
-		t.Errorf("differing digests → %+v, want a confirmed update_available", got)
+	if got := rows["h1|rebuilt"]; got.Status != models.VersionStatusRebuilt || got.IsUpToDate || got.UpdateConfirmed {
+		t.Errorf("republished version = %+v", got)
 	}
-	if got := rows["h1|pinned"]; got.Status != models.VersionStatusUpToDate {
-		t.Errorf("pinned tag equal to latest → status %q, want up_to_date", got.Status)
+	if got := rows["h1|private"]; got.Status != models.VersionStatusUnknown || got.UnknownReason != models.UnknownReasonPrivateRegistry {
+		t.Errorf("private = %+v", got)
 	}
-	// A private registry with no usable credential is explicitly unknown, with
-	// the reason attached — not silently "up to date" or "outdated".
-	private := rows["h1|private"]
-	if private.Status != models.VersionStatusUnknown || private.LastError == "" {
-		t.Errorf("private image → %+v, want unknown with a reason", private)
-	}
-	// Same for an image the sweep has simply never reached yet.
-	if got := rows["h1|uncached"]; got.Status != models.VersionStatusUnknown || got.LatestVersion != "" {
-		t.Errorf("uncached image → %+v, want unknown with no latest version", got)
+	if got := rows["h1|uncached"]; got.Status != models.VersionStatusUnknown || got.UnknownReason != models.UnknownReasonNotChecked {
+		t.Errorf("uncached = %+v", got)
 	}
 }
 
-// A container already explained by a tracker row must not get a second,
-// competing ambient row — the frontend would have two answers for one badge.
-func TestBuildAmbientComparisons_SkipsTrackerCoveredGroups(t *testing.T) {
-	containers := []models.DockerContainer{
-		{HostID: "h1", Image: "tracked", ImageTag: "latest"},
-		{HostID: "h1", Image: "untracked", ImageTag: "latest"},
+// Two containers of one reference may run two images: each gets its verdict.
+func TestComparisonRowsGroupByDigest(t *testing.T) {
+	in := comparisonInput{
+		containers: []models.DockerContainer{
+			running("h1", "nginx", "new"), running("h1", "nginx", "old"), running("h1", "nginx", "old"), running("h2", "nginx", "new"),
+		},
+		published: []models.DockerImageVersion{published("nginx", "new", "latest")},
 	}
-	covered := map[string]struct{}{containerGroupKey("h1", "tracked", "latest"): {}}
-
-	rows := buildAmbientComparisons(containers, nil, covered)
-	if len(rows) != 1 || rows[0].DockerImage != "untracked" {
-		t.Fatalf("got %+v, want only the untracked container", rows)
-	}
-}
-
-func TestBuildAmbientComparisons_GroupsByHostImageTag(t *testing.T) {
-	containers := []models.DockerContainer{
-		{HostID: "h1", Image: "nginx", ImageTag: "latest"},
-		{HostID: "h1", Image: "nginx", ImageTag: "latest"},
-		{HostID: "h1", Image: "nginx", ImageTag: "1.25"},
-		{HostID: "h2", Image: "nginx", ImageTag: "latest"},
-	}
-	rows := buildAmbientComparisons(containers, nil, map[string]struct{}{})
+	rows := in.rows()
 	if len(rows) != 3 {
-		t.Fatalf("got %d rows, want 3 (two tags on h1 + one on h2)", len(rows))
+		t.Fatalf("got %+v", rows)
 	}
-	for _, r := range rows {
-		if r.HostID == "h1" && r.ImageTag == "latest" && r.ContainerCount != 2 {
-			t.Errorf("container_count = %d, want 2 for the duplicated group", r.ContainerCount)
-		}
+	if rows[0].ImageDigest != "sha256:new" || rows[0].Status != models.VersionStatusUpToDate ||
+		rows[1].ContainerCount != 2 || rows[1].Status != models.VersionStatusUpdateAvailable {
+		t.Errorf("rows = %+v", rows)
 	}
-	// Output must be deterministic: the WS layer suppresses unchanged pushes by
-	// hashing the snapshot, so map-iteration order would create phantom diffs.
-	for i := 0; i < 20; i++ {
-		again := buildAmbientComparisons(containers, nil, map[string]struct{}{})
+	// Order is stable: the snapshot is hashed to suppress unchanged pushes.
+	for range 20 {
+		again := in.rows()
 		for j := range again {
-			if again[j].HostID != rows[j].HostID || again[j].ImageTag != rows[j].ImageTag {
-				t.Fatal("ambient comparison order is not deterministic")
+			if again[j].HostID != rows[j].HostID || again[j].ImageDigest != rows[j].ImageDigest {
+				t.Fatal("order is not deterministic")
 			}
 		}
 	}
 }
 
-// The tracker path must keep producing exactly what it produced before the
-// ambient engine existed, including the container-less "tracker with nothing
-// running" row and the aggregation across several containers.
-func TestBuildTrackerComparisons_PreservesExistingBehaviour(t *testing.T) {
-	trackers := []models.ReleaseTracker{
-		{ID: "t1", HostID: "h1", HostName: "srv", DockerImage: "app", LastReleaseTag: "v2", LatestImageDigest: "sha256:new", CustomTaskID: "task"},
-		{ID: "t2", HostID: "h1", HostName: "srv", DockerImage: "ghost", LastReleaseTag: "v9"},
-		{ID: "t3", HostID: "h1", DockerImage: "nopoll"}, // never polled → no row at all
+func TestComparisonRowsOfTrackers(t *testing.T) {
+	in := comparisonInput{
+		trackers: []models.ReleaseTracker{
+			{ID: "t1", HostID: "h1", HostName: "srv", DockerImage: "app", LastReleaseTag: "latest", LatestImageDigest: "new", CustomTaskID: "task"},
+			{ID: "t2", HostID: "h1", DockerImage: "ghost", LastReleaseTag: "v9"},
+			{ID: "t3", HostID: "h1", DockerImage: "nopoll"}, // never polled: no row
+		},
+		containers: []models.DockerContainer{running("h1", "app", "new"), running("h1", "app", "old")},
+		published:  []models.DockerImageVersion{published("app", "other", "latest")},
+		releases:   dockerversions.IndexReleases([]models.ImageRelease{release("app", "new", "2.0.0")}),
+		history:    map[string]string{"t1|old": "1.4.0"},
 	}
-	containersByHost := map[string][]models.DockerContainer{
-		"h1": {
-			{HostID: "h1", Image: "app", ImageTag: "latest", ImageDigest: "sha256:new"},
-			{HostID: "h1", Image: "app", ImageTag: "latest", ImageDigest: "sha256:old"},
+	rows := in.rows()
+	if len(rows) != 3 {
+		t.Fatalf("got %+v", rows)
+	}
+	if rows[0].TrackerID != "t1" || rows[0].Status != models.VersionStatusUpToDate || rows[0].RunningVersion != "2.0.0" || rows[0].CustomTaskID != "task" {
+		t.Errorf("current container = %+v", rows[0])
+	}
+	if rows[1].Status != models.VersionStatusUpdateAvailable || rows[1].RunningVersion != "1.4.0" || rows[1].LatestVersion != "2.0.0" {
+		t.Errorf("older container = %+v", rows[1])
+	}
+	if rows[2].TrackerID != "t2" || rows[2].ContainerCount != 0 || rows[2].LatestVersion != "v9" || rows[2].Status != models.VersionStatusUnknown {
+		t.Errorf("tracker without container = %+v", rows[2])
+	}
+}
+
+// Without a release, the version is read from the container itself, and its tag
+// name alone never proves it up to date.
+func TestComparisonRowsFromTheContainerAlone(t *testing.T) {
+	labelled := running("h1", "org/app", "old")
+	labelled.Labels = map[string]string{"org.opencontainers.image.version": "1.0.0"}
+	pinned := running("h1", "pinned", "")
+	pinned.ImageTag = "1.2.3"
+	in := comparisonInput{
+		containers: []models.DockerContainer{labelled, pinned},
+		published: []models.DockerImageVersion{
+			published("org/app", "new", "1.1.0"),
+			{Image: "pinned", ImageTag: "1.2.3", LatestDigest: "d", LatestTag: "1.2.3"},
 		},
 	}
-	covered := map[string]struct{}{}
-	rows := buildTrackerComparisons(trackers, containersByHost, map[string]string{}, covered)
-
-	if len(rows) != 2 {
-		t.Fatalf("got %d rows, want 2 (an unpolled tracker still produces none)", len(rows))
+	rows := byImage(in.rows())
+	if got := rows["h1|org/app"]; got.RunningVersion != "1.0.0" || got.LatestVersion != "1.1.0" || got.Status != models.VersionStatusUpdateAvailable {
+		t.Errorf("labelled = %+v", got)
 	}
-	byID := map[string]models.VersionComparison{}
-	for _, r := range rows {
-		byID[r.TrackerID] = r
-	}
-	t1 := byID["t1"]
-	if t1.ContainerCount != 2 {
-		t.Errorf("container_count = %d, want both containers aggregated", t1.ContainerCount)
-	}
-	// Worst-case aggregation: one stale container makes the whole tracker stale.
-	if t1.IsUpToDate || t1.Status != models.VersionStatusUpdateAvailable {
-		t.Errorf("aggregate = %+v, want update_available (one container is behind)", t1)
-	}
-	if t2 := byID["t2"]; t2.ContainerCount != 0 || t2.Status != models.VersionStatusUnknown {
-		t.Errorf("tracker with no running container = %+v, want an unknown row", t2)
-	}
-	if _, ok := covered[containerGroupKey("h1", "app", "latest")]; !ok {
-		t.Error("tracker-matched container group should be marked covered")
-	}
-}
-
-func TestComparisonStatus(t *testing.T) {
-	cases := []struct {
-		name            string
-		upToDate        bool
-		runningVersion  string
-		updateConfirmed bool
-		want            string
-	}{
-		{"up to date wins", true, "", false, models.VersionStatusUpToDate},
-		{"known running version behind latest", false, "v1", false, models.VersionStatusUpdateAvailable},
-		{"digest-confirmed update with unknown version", false, "", true, models.VersionStatusUpdateAvailable},
-		{"nothing to go on", false, "", false, models.VersionStatusUnknown},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := comparisonStatus(tc.upToDate, tc.runningVersion, tc.updateConfirmed); got != tc.want {
-				t.Errorf("comparisonStatus() = %q, want %q", got, tc.want)
-			}
-		})
+	if got := rows["h1|pinned"]; got.Status != models.VersionStatusUnknown {
+		t.Errorf("same tag name, no digest = %+v", got)
 	}
 }
 

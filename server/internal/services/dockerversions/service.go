@@ -367,7 +367,11 @@ func (s *Service) release(ctx context.Context, p *pass, ref registry.Ref, digest
 		return stored
 	case errors.Is(err, registry.ErrNotFound) && installed != nil:
 		found := imageversion.Resolve(imageversion.Facts{Repository: ref.String(), Tag: tag, Labels: installed.Labels, Env: installed.Env})
-		rel.Version, rel.Source, rel.Reason, retry = found.Version, found.Source, found.Reason, true
+		rel.Version, rel.Source, retry = found.Version, found.Source, true
+		if rel.Version == "" {
+			// The registry never stated anything about this image.
+			rel.Reason = unknownReason(err)
+		}
 	case err != nil:
 		slog.DebugContext(ctx, "docker image versions: image unreadable",
 			slog.String("image", logging.Sanitize(ref.String())), slog.Any("err", err))

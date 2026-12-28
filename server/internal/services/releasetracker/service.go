@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/serversupervisor/server/internal/apperr"
@@ -13,9 +14,6 @@ import (
 	"github.com/serversupervisor/server/internal/dispatch"
 	"github.com/serversupervisor/server/internal/gitprovider"
 	"github.com/serversupervisor/server/internal/models"
-	// versionhelpers is internal/releasetracker, the pure version-comparison
-	// helpers; aliased because this package shares its name.
-	versionhelpers "github.com/serversupervisor/server/internal/releasetracker"
 	"github.com/serversupervisor/server/internal/safego"
 	"github.com/serversupervisor/server/internal/services/dockerversions"
 	"github.com/serversupervisor/server/internal/services/notifychannels"
@@ -312,10 +310,10 @@ func (s *Service) enrichWithGitReleases(ctx context.Context, t models.ReleaseTra
 	}
 	byVersion := make(map[string]gitprovider.Release, len(releases))
 	for _, r := range releases {
-		byVersion[versionhelpers.NormalizeVersion(r.TagName)] = r
+		byVersion[strings.TrimPrefix(r.TagName, "v")] = r
 	}
 	for i := range history {
-		r, ok := byVersion[versionhelpers.NormalizeVersion(history[i].Version)]
+		r, ok := byVersion[strings.TrimPrefix(history[i].Version, "v")]
 		if !ok {
 			continue
 		}
