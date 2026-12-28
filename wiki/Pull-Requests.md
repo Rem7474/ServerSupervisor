@@ -1,10 +1,12 @@
 # Pull requests
 
-La page **Pull requests** (menu *Automatisation*, `/pull-requests`) rassemble les
-pull requests ouvertes des dépôts GitHub que vous suivez et les alertes
+GitHub se connecte dans **Paramètres → Intégrations**, carte *GitHub*. La page
+**Pull requests** (menu *Automatisation*, `/pull-requests`, affiché dès qu'un
+compte ou un dépôt est enregistré) rassemble les pull requests ouvertes des dépôts GitHub que vous suivez et les alertes
 Dependabot de ces dépôts. L'accès à GitHub est en **lecture seule** : rien n'est
 fusionné, commenté ni modifié depuis ServerSupervisor. La page est réservée aux
-administrateurs et n'est pas accessible avec une clé API personnelle.
+administrateurs, comme la carte, et n'est pas accessible avec une clé API
+personnelle.
 
 ## Connecter un compte GitHub
 
@@ -12,7 +14,7 @@ administrateurs et n'est pas accessible avec une clé API personnelle.
 
 1. GitHub affiche l'application à créer ; validez.
 2. Choisissez sur GitHub les dépôts auxquels l'installer.
-3. De retour sur la page, cochez les dépôts à suivre.
+3. De retour dans la carte, cochez les dépôts à suivre.
 
 L'application n'a ni webhook ni événement, et ne demande que des droits de
 lecture : `metadata`, `contents`, `pull_requests`, `checks`, `statuses`,
