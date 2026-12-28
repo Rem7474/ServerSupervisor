@@ -40,8 +40,11 @@ describe('SettingsNPMCard', () => {
     listConnections.mockResolvedValue({ data: { connections: [connection] } })
     const wrapper = mount(SettingsNPMCard, { props: { authIsAdmin: true } })
     await flushPromises()
-    expect(wrapper.text()).toContain('main-npm')
-    expect(wrapper.text()).toContain('3')
+    const row = wrapper.get('[data-test="connection"]').text()
+    expect(row).toContain('main-npm')
+    expect(row).toContain('admin@example.com')
+    expect(row).toContain('3 proxy hosts')
+    expect(row).toContain('Dernier contact le')
     expect(wrapper.find('.badge.bg-success-lt').text()).toBe('OK')
   })
 
@@ -57,6 +60,9 @@ describe('SettingsNPMCard', () => {
     const wrapper = mount(SettingsNPMCard, { props: { authIsAdmin: true } })
     await flushPromises()
     expect(wrapper.text()).toContain('Erreur')
+    // The error itself is on the row, not only behind the badge.
+    expect(wrapper.get('[data-test="connection"]').text()).toContain('boom')
+    expect(wrapper.text()).not.toContain('Dernier contact')
   })
 
   it('shows a pending badge for an enabled connection with neither success nor error yet', async () => {

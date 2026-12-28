@@ -22,12 +22,22 @@
       v-if="loading"
       variant="list"
     />
-    <EmptyState
+    <div
       v-else-if="access && !access.enabled"
-      :icon="IconPlugConnected"
-      :title="t('mcp.disabledTitle')"
-      :subtitle="t('mcp.disabledHint')"
-    />
+      class="text-center pb-4"
+    >
+      <EmptyState
+        :icon="IconPlugConnected"
+        class="pb-3"
+        :title="t('mcp.disabledTitle')"
+        :subtitle="t('mcp.disabledHint')"
+      />
+      <a
+        :href="MCP_DOC_URL"
+        target="_blank"
+        rel="noopener noreferrer"
+      >{{ t('mcp.disabledLink') }}</a>
+    </div>
     <template v-else-if="access">
       <div class="card-body">
         <label
@@ -43,13 +53,10 @@
             :value="access.connector_url"
             data-test="connector-url"
           >
-          <button
-            type="button"
-            class="btn"
-            @click="copy"
-          >
-            {{ copied ? t('mcp.copied') : t('mcp.copy') }}
-          </button>
+          <CopyButton
+            :text="access.connector_url"
+            class="border"
+          />
         </div>
         <div class="form-hint mt-2">
           {{ t('mcp.connectHint') }}
@@ -151,14 +158,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPlugConnected } from '@tabler/icons-vue'
+import CopyButton from '../../../components/CopyButton.vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import { can } from '../../../shared/auth'
 import type { OAuthGrant } from '../../../types/generated'
+import { MCP_DOC_URL } from '../../../utils/docLinks'
 import { readScopes, writeScopes } from '../lib/scopes'
 import { useMCPAccess } from '../lib/useMCPAccess'
 import { useScopeText } from '../lib/useScopeText'
@@ -178,16 +187,6 @@ const day = (iso: string): string => new Date(iso).toLocaleDateString(locale.val
 const scope = useScopeText()
 const rights = (scopes: string[]): string => scopes.map(scope.name).join(', ')
 const endsSoon = (g: OAuthGrant): boolean => new Date(g.expires_at).getTime() - Date.now() < SOON_MS
-
-const copied = ref(false)
-async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(access.value?.connector_url ?? '')
-    copied.value = true
-  } catch {
-    copied.value = false // the field stays selectable
-  }
-}
 </script>
 
 <style scoped>

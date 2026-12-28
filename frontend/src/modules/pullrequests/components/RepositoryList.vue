@@ -1,8 +1,5 @@
 <template>
   <section class="border-top">
-    <h4 class="subheader px-3 pt-3 mb-1">
-      {{ t('pullrequests.trackedRepositories') }}
-    </h4>
     <div
       v-if="failure"
       class="alert alert-danger m-3 mb-0"
@@ -10,16 +7,16 @@
     >
       {{ failure }}
     </div>
-    <p
-      v-if="!overview.repositories.length"
-      class="text-secondary small px-3 pb-2"
-    >
-      {{ t('pullrequests.noRepository') }}
-    </p>
-    <div
-      v-else
-      class="list-group list-group-flush"
-    >
+    <div class="list-group list-group-flush">
+      <h4 class="subheader list-group-item border-0 pb-0 mb-0">
+        {{ t('pullrequests.trackedRepositories') }}
+      </h4>
+      <p
+        v-if="!overview.repositories.length"
+        class="list-group-item border-0 text-secondary small mb-0"
+      >
+        {{ t('pullrequests.noRepository') }}
+      </p>
       <div
         v-for="r in overview.repositories"
         :key="r.id"

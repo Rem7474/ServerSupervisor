@@ -78,21 +78,20 @@ describe('MCPAccessCard', () => {
   it('gives no address while the access is turned off', async () => {
     const w = await render({ enabled: false })
     expect(w.text()).toContain("n'est pas activé")
+    expect(w.text()).not.toMatch(/[A-Z]+_[A-Z_]+/)
+    expect(w.get('a').attributes('href')).toContain('/wiki/MCP')
     expect(w.find('[data-test=connector-url]').exists()).toBe(false)
   })
 
-  it('says "copied" only when the address was copied', async () => {
-    const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValueOnce(undefined)
+  it('copies the server address with an icon button that names itself', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const w = await render()
     const button = w.get('.connector-url button')
+    expect(button.text()).toBe('')
+    expect(button.attributes('aria-label')).toBeTruthy()
     await button.trigger('click')
-    await flushPromises()
-    expect(button.text()).toBe('Copier')
-    await button.trigger('click')
-    await flushPromises()
-    expect(button.text()).toBe('Copié')
-    expect(writeText).toHaveBeenLastCalledWith('https://ss.example.org/mcp')
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('https://ss.example.org/mcp')
   })
 
   it('shows the error when the list cannot be read', async () => {
