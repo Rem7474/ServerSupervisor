@@ -19,6 +19,11 @@ type fakeFleet struct {
 	hosts   []models.Host
 	metrics map[string]*models.SystemMetrics
 	links   []models.ProxmoxGuestLink
+	guests  []models.ProxmoxGuest
+	nodes   []models.ProxmoxNode
+	stores  []models.ProxmoxStorage
+	runs    []models.ProxmoxBackupRun
+	jobs    []models.ProxmoxBackupJob
 	alerts  []database.AlertIncidentView
 	filter  database.AlertIncidentFilter
 	events  []models.UPSEvent
@@ -38,6 +43,24 @@ func (f *fakeFleet) GetLatestDiskMetrics(context.Context, string) ([]models.Disk
 }
 func (f *fakeFleet) ListProxmoxGuestLinks(context.Context, string) ([]models.ProxmoxGuestLink, error) {
 	return f.links, nil
+}
+func (f *fakeFleet) ListProxmoxGuests(context.Context, string, string, string) ([]models.ProxmoxGuest, error) {
+	return f.guests, nil
+}
+func (f *fakeFleet) ListProxmoxNodes(context.Context) ([]models.ProxmoxNode, error) {
+	return f.nodes, nil
+}
+func (f *fakeFleet) ListProxmoxStoragesByNode(context.Context, string, string) ([]models.ProxmoxStorage, error) {
+	return f.stores, nil
+}
+func (f *fakeFleet) ListProxmoxDisksByNode(context.Context, string, string) ([]models.ProxmoxDisk, error) {
+	return []models.ProxmoxDisk{{DevPath: "/dev/sda", Wearout: -1}, {DevPath: "/dev/nvme0n1", Wearout: 0}}, nil
+}
+func (f *fakeFleet) ListProxmoxBackupRuns(context.Context, string) ([]models.ProxmoxBackupRun, error) {
+	return f.runs, nil
+}
+func (f *fakeFleet) ListProxmoxBackupJobs(context.Context, string) ([]models.ProxmoxBackupJob, error) {
+	return f.jobs, nil
 }
 func (f *fakeFleet) SearchAlertIncidents(_ context.Context, q database.AlertIncidentFilter) ([]database.AlertIncidentView, error) {
 	f.filter = q
@@ -63,7 +86,7 @@ func (f *fakeFleet) ListProbes(context.Context) ([]models.UptimeProbe, error)   
 func (f *fakeFleet) ListCerts(context.Context) ([]models.SSLCertificate, error) { return f.certs, nil }
 
 func fleetTools(f *fakeFleet) *tools {
-	return newTools(Sources{Hosts: f, Alerts: f, UPS: f, Probes: f, Certs: f}, &oauth.Principal{AllHosts: true})
+	return newTools(Sources{Hosts: f, Alerts: f, UPS: f, Probes: f, Certs: f, Proxmox: f}, &oauth.Principal{AllHosts: true})
 }
 
 func answer(t *testing.T, v any, err error) string {
@@ -83,7 +106,7 @@ func TestToolsFollowTheScopes(t *testing.T) {
 	want := map[string]string{
 		oauth.ScopeInventory: "get_host_inventory,list_changes,list_hosts,search_component", oauth.ScopeHosts: "get_host_state,list_host_states",
 		oauth.ScopeContainers: "list_containers", oauth.ScopeAlerts: "list_alerts", oauth.ScopeUPS: "list_ups,list_ups_events",
-		oauth.ScopeMonitoring: "list_certificates,list_probes",
+		oauth.ScopeMonitoring: "list_certificates,list_probes", oauth.ScopeProxmox: "list_proxmox_backups,list_proxmox_guests,list_proxmox_nodes",
 	}
 	for _, scope := range oauth.Scopes() {
 		s := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
@@ -120,10 +143,18 @@ func TestHostStatesMeasures(t *testing.T) {
 	f := &fakeFleet{
 		hosts: []models.Host{{ID: "h1", Status: "online", LastSeen: now}, {ID: "h2", Status: "online"}, {ID: "h3", Status: "online"}, {ID: "h4", Status: "offline"}},
 		metrics: map[string]*models.SystemMetrics{
-			"h1": {CPUUsagePercent: 12, MemoryPercent: 34, Timestamp: now}, "h2": {Uptime: 60, Timestamp: now}, "h3": {CPUUsagePercent: 5, Timestamp: now},
+			"h1": {CPUUsagePercent: 12, MemoryPercent: 34, MemoryTotal: 8, Timestamp: now}, "h2": {Uptime: 60, Timestamp: now}, "h3": {CPUUsagePercent: 5, MemoryTotal: 8, Timestamp: now},
+			// The last row of a guest Proxmox measured: the uptime only.
+			"h4": {Uptime: 90, Timestamp: now},
 		},
 		links: []models.ProxmoxGuestLink{
-			{HostID: "h2", MetricsSource: "auto", CPUUsage: 0.5, MemUsage: 1, MemAlloc: 4}, {HostID: "h3", MetricsSource: "agent", CPUUsage: 0.9, MemAlloc: 4},
+			{HostID: "h2", GuestID: "g2", MetricsSource: "auto"}, {HostID: "h3", GuestID: "g3", MetricsSource: "agent"},
+			{HostID: "h4", GuestID: "g4", MetricsSource: "auto"},
+		},
+		guests: []models.ProxmoxGuest{
+			{ID: "g2", Status: "running", CPUUsage: 0.5, MemUsage: 1, MemAlloc: 4, LastSeenAt: now},
+			{ID: "g3", Status: "running", CPUUsage: 0.9, MemAlloc: 4, LastSeenAt: now},
+			{ID: "g4", Status: "stopped", MemAlloc: 4, LastSeenAt: now},
 		},
 	}
 	v, err := fleetTools(f).hostStates(t.Context(), hostStatesIn{})
@@ -134,7 +165,7 @@ func TestHostStatesMeasures(t *testing.T) {
 	if *h[0].CPUPercent != 12 || h[0].Source != "agent" || *h[0].RootDisk != 42 || h[0].UptimeSec != nil {
 		t.Errorf("agent: %+v", h[0])
 	}
-	if *h[1].CPUPercent != 50 || *h[1].MemoryPercent != 25 || h[1].Source != "proxmox" || *h[1].UptimeSec != 60 {
+	if *h[1].CPUPercent != 50 || *h[1].MemoryPercent != 25 || h[1].Source != "proxmox" || h[1].MeasuredAt == nil || *h[1].UptimeSec != 60 {
 		t.Errorf("proxmox: %+v", h[1])
 	}
 	if *h[2].CPUPercent != 5 || h[2].Source != "agent" {
@@ -142,6 +173,9 @@ func TestHostStatesMeasures(t *testing.T) {
 	}
 	if text := answer(t, h[3], nil); !strings.Contains(text, `"cpu_percent":null`) || !strings.Contains(text, `"last_seen":null`) || !strings.Contains(text, `"root_disk_percent":null`) {
 		t.Errorf("no measure: %s", text)
+	}
+	if h[3].MemoryPercent != nil || h[3].Source != "" || h[3].MeasuredAt != nil || *h[3].UptimeSec != 90 {
+		t.Errorf("an uptime-only reading is not a measure: %+v", h[3])
 	}
 	if v, _ := fleetTools(f).hostStates(t.Context(), hostStatesIn{Status: "offline"}); v.(hostStatesOut).Total != 1 || len(f.hosts) != 4 || f.hosts[0].ID != "h1" {
 		t.Errorf("only offline: %+v", v)
@@ -227,9 +261,98 @@ func TestProbesHideWhatTheAddressCarries(t *testing.T) {
 
 func TestCertificatesThatEndSoon(t *testing.T) {
 	days := func(n int) *int { return &n }
-	f := &fakeFleet{certs: []models.SSLCertificate{{ID: "expired", DaysRemaining: days(-2)}, {ID: "soon", DaysRemaining: days(20)}, {ID: "later", DaysRemaining: days(80)}, {ID: "unread"}}}
+	f := &fakeFleet{certs: []models.SSLCertificate{{ID: "abandoned", DaysRemaining: days(-90)}, {ID: "expired", Enabled: true, DaysRemaining: days(-2)}, {ID: "soon", Enabled: true, DaysRemaining: days(20)}, {ID: "later", Enabled: true, DaysRemaining: days(80)}, {ID: "unread", Enabled: true}}}
 	v, err := fleetTools(f).certificates(t.Context(), certsIn{ExpiresWithin: 30})
 	if out := v.(certsOut); err != nil || out.Total != 2 || out.Certificates[0].ID != "expired" || out.Certificates[1].ID != "soon" {
 		t.Errorf("%+v %v", out, err)
+	}
+}
+
+// Proxmox reports zeros for what does not run: they are not measures.
+func TestProxmoxUnknownIsNotZero(t *testing.T) {
+	now, old := time.Now(), time.Now().Add(-time.Hour)
+	f := &fakeFleet{
+		nodes: []models.ProxmoxNode{
+			{ID: "n1", NodeName: "pve", Status: "online", CPUUsage: 0.25, MemUsed: 1, MemTotal: 4, LastSeenAt: now},
+			{ID: "n2", NodeName: "off", Status: "offline", MemTotal: 4, LastSeenAt: now},
+		},
+		stores: []models.ProxmoxStorage{{StorageName: "local", Total: 200 << 30, Used: 50 << 30, Active: true}, {StorageName: "nas", Enabled: true}},
+		guests: []models.ProxmoxGuest{
+			{ID: "g1", GuestType: "vm", Status: "running", CPUUsage: 0.1, MemUsage: 1, MemAlloc: 2, DiskAlloc: 10, LastSeenAt: now},
+			{ID: "g2", GuestType: "lxc", Status: "stopped", MemAlloc: 2, LastSeenAt: now},
+			{ID: "g3", GuestType: "lxc", Status: "running", CPUUsage: 0.9, MemAlloc: 2, LastSeenAt: old},
+		},
+	}
+	v, err := fleetTools(f).proxmoxNodes(t.Context(), proxmoxNodesIn{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := v.(proxmoxNodesOut).Nodes
+	if *n[0].CPUPercent != 25 || *n[0].MemoryPercent != 25 || n[0].SecurityUpdates != nil || n[1].CPUPercent != nil || n[1].MemoryPercent != nil {
+		t.Errorf("nodes: %+v", n)
+	}
+	if s := n[0].Storages; *s[0].UsedPercent != 25 || *s[0].SizeGB != 200 || s[1].UsedPercent != nil || s[1].SizeGB != nil {
+		t.Errorf("storages: %+v", s)
+	}
+	if d := n[0].Disks; d[0].LifeLeft != nil || d[1].LifeLeft == nil || *d[1].LifeLeft != 0 {
+		t.Errorf("a disk without wear reading and a worn out one: %+v", d)
+	}
+	v, err = fleetTools(f).proxmoxGuests(t.Context(), proxmoxGuestsIn{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := v.(proxmoxGuestsOut).Guests
+	if *g[0].CPUPercent != 10 || *g[0].MemoryPercent != 50 || g[0].DiskPercent != nil || g[1].CPUPercent != nil || g[1].MemoryPercent != nil || g[2].CPUPercent != nil {
+		t.Errorf("guests: %+v", g)
+	}
+}
+
+func TestProxmoxBackups(t *testing.T) {
+	ago := func(days int) *time.Time { d := time.Now().AddDate(0, 0, -days); return &d }
+	f := &fakeFleet{
+		guests: []models.ProxmoxGuest{{ID: "g1", ConnectionID: "a", VMID: 100}, {ID: "g2", ConnectionID: "a", VMID: 101}, {ID: "g3", ConnectionID: "a", VMID: 102}, {ID: "g4", ConnectionID: "b", VMID: 100}},
+		runs: []models.ProxmoxBackupRun{
+			{ConnectionID: "a", VMID: 100, Status: "OK", EndTime: ago(1)}, {ConnectionID: "a", VMID: 101, Status: "OK", EndTime: ago(20)},
+			{ConnectionID: "a", VMID: 102, Status: "failed", ExitStatus: "no space left", EndTime: ago(1)}, {ConnectionID: "a", VMID: 999, Status: "OK", EndTime: ago(1)},
+		},
+		jobs: []models.ProxmoxBackupJob{{JobID: "nightly", MailTo: "remy@example.com", VMIDs: "all"}},
+	}
+	v, err := fleetTools(f).proxmoxBackups(t.Context(), proxmoxBackupsIn{pageIn: pageIn{Limit: 3}})
+	text := answer(t, v, err)
+	if out := v.(proxmoxBackupsOut); out.Total != 4 || len(out.Guests) != 3 || len(out.Jobs) != 1 || strings.Contains(text, "example.com") {
+		t.Errorf("first page: %s", text)
+	}
+	v, _ = fleetTools(f).proxmoxBackups(t.Context(), proxmoxBackupsIn{pageIn: pageIn{Limit: 3, Cursor: v.(proxmoxBackupsOut).NextCursor}})
+	// The guest of the other cluster has the same number, not the same backup.
+	if out := v.(proxmoxBackupsOut); len(out.Guests) != 1 || out.Guests[0].Status != "none" || len(out.Jobs) != 0 {
+		t.Errorf("second page: %+v", out)
+	}
+	v, err = fleetTools(f).proxmoxBackups(t.Context(), proxmoxBackupsIn{WithoutBackupDays: 7})
+	if out := v.(proxmoxBackupsOut); err != nil || out.Total != 3 || out.Guests[0].VMID != 101 {
+		t.Errorf("without a good backup for a week: %+v %v", out, err)
+	}
+}
+
+// An account limited to some machines sees their guests, and nothing of the
+// cluster around them.
+func TestProxmoxFollowsTheHosts(t *testing.T) {
+	f := &fakeFleet{
+		nodes:  []models.ProxmoxNode{{ID: "n1", NodeName: "pve"}},
+		guests: []models.ProxmoxGuest{{ID: "g1", VMID: 100, Name: "mine"}, {ID: "g2", VMID: 101, Name: "hidden"}, {ID: "g3", VMID: 102, Name: "unlinked"}},
+		links:  []models.ProxmoxGuestLink{{GuestID: "g1", HostID: "h1"}, {GuestID: "g2", HostID: "h2"}},
+		jobs:   []models.ProxmoxBackupJob{{JobID: "nightly", VMIDs: "100,101"}},
+	}
+	tl := newTools(Sources{Hosts: f, Proxmox: f}, &oauth.Principal{HostIDs: []string{"h1"}})
+	nodes, err := tl.proxmoxNodes(t.Context(), proxmoxNodesIn{})
+	if text := answer(t, nodes, err); !strings.Contains(text, `"total":0`) {
+		t.Errorf("nodes: %s", text)
+	}
+	guests, err := tl.proxmoxGuests(t.Context(), proxmoxGuestsIn{})
+	if out := guests.(proxmoxGuestsOut); err != nil || out.Total != 1 || out.Guests[0].HostID != "h1" {
+		t.Errorf("guests: %+v %v", out, err)
+	}
+	backups, err := tl.proxmoxBackups(t.Context(), proxmoxBackupsIn{})
+	if out := backups.(proxmoxBackupsOut); err != nil || out.Total != 1 || len(out.Jobs) != 0 {
+		t.Errorf("backups: %+v %v", out, err)
 	}
 }

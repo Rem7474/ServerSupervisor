@@ -3,7 +3,8 @@
 ServerSupervisor peut répondre aux applications qui parlent le protocole
 [MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
 Elles lisent l'[inventaire des versions](Inventory.md) et la supervision (machines,
-conteneurs, alertes, onduleurs, sondes, certificats), sans rien pouvoir modifier.
+conteneurs, alertes, onduleurs, sondes, certificats, Proxmox), sans rien pouvoir
+modifier.
 Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
 moment.
 
@@ -117,7 +118,10 @@ CrowdSec, pas seulement pour `/mcp`.
 L'application voit les machines que ce compte voit, ni plus ni moins. Un compte
 limité à quelques hôtes ne lui montre que ceux-là, et ni les nœuds Proxmox, ni les
 machines qui n'envoient que leur inventaire. Les onduleurs, les sondes et les
-certificats sont visibles de tous les comptes, comme dans l'interface.
+certificats sont visibles de tous les comptes, comme dans l'interface. Avec le droit
+Proxmox, un compte limité ne voit que les machines virtuelles et conteneurs dont le
+lien avec un de ses hôtes est confirmé, et leurs sauvegardes : ni nœud, ni stockage,
+ni tâche de sauvegarde.
 
 ## 4. Connecter une application
 
@@ -183,9 +187,9 @@ coupe l'accès concerné et envoie une notification.
 
 ## 5. Ce qu'une application peut demander
 
-Un droit ouvre ses outils et aucun autre. Pour en ajouter ou en retirer un, retirer
-le serveur de l'application, puis l'ajouter de nouveau. Un accès donné pour
-l'inventaire seul reste limité à l'inventaire.
+Un droit ouvre ses outils et aucun autre. Un accès déjà donné garde les droits
+acceptés à ce moment-là. Pour en ajouter ou en retirer un, retirer le serveur de
+l'application, puis l'ajouter de nouveau.
 
 | Droit | Outils |
 |---|---|
@@ -195,6 +199,7 @@ l'inventaire seul reste limité à l'inventaire.
 | Alertes (`alerts:read`) | `list_alerts` |
 | Onduleurs (`ups:read`) | `list_ups`, `list_ups_events` |
 | Sondes et certificats (`monitoring:read`) | `list_probes`, `list_certificates` |
+| Proxmox (`proxmox:read`) | `list_proxmox_nodes`, `list_proxmox_guests`, `list_proxmox_backups` |
 
 | Outil | Réponse |
 |---|---|
@@ -208,7 +213,10 @@ l'inventaire seul reste limité à l'inventaire.
 | `list_alerts` | Alertes ouvertes, ou toutes |
 | `list_ups`, `list_ups_events` | État et charge des onduleurs, historique des coupures |
 | `list_probes` | Dernier résultat des sondes ; l'adresse est donnée sans mot de passe ni paramètres |
-| `list_certificates` | Date de fin des certificats, au besoin ceux qui finissent bientôt |
+| `list_certificates` | Date de fin des certificats, au besoin ceux encore vérifiés qui finissent bientôt |
+| `list_proxmox_nodes` | Nœuds : état, processeur, mémoire, mises à jour en attente, stockages, disques |
+| `list_proxmox_guests` | Machines virtuelles et conteneurs : nœud, état, processeur, mémoire, hôte supervisé lié |
+| `list_proxmox_backups` | Dernière sauvegarde connue de chaque machine, au besoin celles sans sauvegarde récente, et tâches planifiées |
 
 Exemple de consigne pour une veille hebdomadaire :
 

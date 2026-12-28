@@ -14,6 +14,7 @@ const (
 	ScopeAlerts     = "alerts:read"
 	ScopeUPS        = "ups:read"
 	ScopeMonitoring = "monitoring:read"
+	ScopeProxmox    = "proxmox:read"
 
 	// scopeOffline is accepted from clients that ask for it. Refresh tokens are
 	// issued either way.
@@ -22,7 +23,7 @@ const (
 
 // Scopes lists the rights, in the order they are shown.
 func Scopes() []string {
-	return []string{ScopeInventory, ScopeHosts, ScopeContainers, ScopeAlerts, ScopeUPS, ScopeMonitoring}
+	return []string{ScopeInventory, ScopeHosts, ScopeContainers, ScopeAlerts, ScopeUPS, ScopeMonitoring, ScopeProxmox}
 }
 
 // requestedScopes keeps what a request asks for and exists (RFC 6749 section
