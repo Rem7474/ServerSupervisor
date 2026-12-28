@@ -1448,6 +1448,10 @@ export interface Features {
   apt: boolean;
   web_logs: boolean;
   exposure: boolean;
+  /**
+   * VulnWatch: a client may use the security watch, or it holds data.
+   */
+  vulnwatch: boolean;
 }
 
 //////////
@@ -4052,6 +4056,146 @@ export interface LoginStats {
 export interface IPFailCount {
   ip_address: string;
   fail_count: number /* int */;
+}
+
+//////////
+// source: vulnwatch.go
+
+/**
+ * Priorities of a vulnerability, most urgent first.
+ */
+export const VulnP0 = "P0";
+/**
+ * Priorities of a vulnerability, most urgent first.
+ */
+export const VulnP1 = "P1";
+/**
+ * Priorities of a vulnerability, most urgent first.
+ */
+export const VulnP2 = "P2";
+/**
+ * Priorities of a vulnerability, most urgent first.
+ */
+export const VulnP3 = "P3";
+/**
+ * Statuses of a vulnerability, as written by the watch.
+ */
+export const VulnOpen = "open";
+/**
+ * Statuses of a vulnerability, as written by the watch.
+ */
+export const VulnToCheck = "to_check";
+/**
+ * Statuses of a vulnerability, as written by the watch.
+ */
+export const VulnFixed = "fixed";
+/**
+ * Statuses of a vulnerability, as written by the watch.
+ */
+export const VulnNotAffected = "not_affected";
+/**
+ * VulnMachine is a machine a vulnerability concerns.
+ */
+export interface VulnMachine {
+  /**
+   * HostID is the inventory id; null once the machine was deleted.
+   */
+  host_id?: string;
+  name: string;
+  /**
+   * Kind is host, standalone or proxmox_node; empty once the machine was deleted.
+   */
+  kind: string;
+  installed_version: string;
+}
+/**
+ * Vulnerability is one line of the security watch. Its texts come from an MCP
+ * client that read web pages: they are untrusted and shown as plain text. An
+ * empty version is unknown.
+ */
+export interface Vulnerability {
+  id: number /* int64 */;
+  identifiers: string[];
+  product: string;
+  /**
+   * Location says where it is when that is not a supervised machine.
+   */
+  location: string;
+  machines: VulnMachine[];
+  priority: string;
+  status: string;
+  status_reason: string;
+  installed_version: string;
+  fixed_version: string;
+  action: string;
+  sources: string[];
+  first_seen_at: string;
+  /**
+   * UpdatedAt is the last real change; LastCheckedAt the last write, even an
+   * identical one.
+   */
+  updated_at: string;
+  last_checked_at: string;
+  closed_at?: string;
+  /**
+   * DueAt is null for P3 and once closed.
+   */
+  due_at?: string;
+}
+/**
+ * VulnCounts counts vulnerabilities that are open or to be checked.
+ */
+export interface VulnCounts {
+  p0: number /* int */;
+  p1: number /* int */;
+  p2: number /* int */;
+  p3: number /* int */;
+}
+/**
+ * VulnRun is one pass of the watch, at most one per day.
+ */
+export interface VulnRun {
+  run_date: string; // YYYY-MM-DD
+  verdict: string;
+  /**
+   * NotVerified lists what the pass could not check.
+   */
+  not_verified: string[];
+  /**
+   * Counts are those at the time of the pass, P3 without a line of their own
+   * included.
+   */
+  counts: VulnCounts;
+  recorded_at: string;
+  recorded_by: string;
+}
+/**
+ * VulnSummary is the head of the security watch page.
+ */
+export interface VulnSummary {
+  last_run?: VulnRun;
+  /**
+   * Counts are the current ones. P3 adds those the last pass only counted.
+   */
+  counts: VulnCounts;
+}
+/**
+ * VulnContext is what the owner writes about exposure. The watch reads it and
+ * can never change it.
+ */
+export interface VulnContext {
+  body: string;
+  version: number /* int */;
+  updated_at?: string;
+  updated_by: string;
+}
+/**
+ * VulnContextUpdate replaces the context. Version is the one that was read: a
+ * newer one in the database refuses the update.
+ */
+export interface VulnContextUpdate {
+  body: string;
+  version: number /* int */;
 }
 
 //////////
