@@ -7,7 +7,7 @@ export default defineModule({
     { path: '/ups', name: 'UPSList', component: () => import('./views/UPSListView.vue'), meta: { requiresAuth: true } },
     { path: '/ups/:id', name: 'UPS', component: () => import('./views/UPSDetailView.vue'), meta: { requiresAuth: true } },
   ],
-  nav: [{ section: 'fleet', label: 'ups.title', to: '/ups', icon: IconBatteryCharging, order: 35 }],
+  nav: [{ section: 'fleet', label: 'ups.title', to: '/ups', icon: IconBatteryCharging, order: 35, feature: ['ups'] }],
   hostTabs: [{
     key: 'ups',
     label: 'ups.hostTab',

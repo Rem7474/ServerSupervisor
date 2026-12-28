@@ -30,6 +30,10 @@ const {
   getNotifications: vi.fn().mockResolvedValue({ data: { notifications: [] } }),
 }))
 
+vi.mock('../shared/data/features', () => ({
+  useFeatures: () => ({ has: () => true }),
+}))
+
 vi.mock('../api', () => ({
   default: {
     getIPInventory,

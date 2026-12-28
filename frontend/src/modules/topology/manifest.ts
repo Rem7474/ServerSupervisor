@@ -11,5 +11,8 @@ export default defineModule({
       meta: { requiresAuth: true },
     },
   ],
-  nav: [{ section: 'network', label: 'topology.title', to: '/network', icon: IconTopologyStar3, order: 5 }],
+  nav: [{
+    section: 'network', label: 'topology.title', to: '/network', icon: IconTopologyStar3, order: 5,
+    feature: ['docker', 'proxmox', 'npm'],
+  }],
 })

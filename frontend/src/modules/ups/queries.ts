@@ -1,5 +1,6 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { queryOptions, useInfiniteQuery, useMutation, useQuery } from '@tanstack/vue-query'
+import { refreshFeatures } from '../../shared/data/features'
 import { useWebSocket } from '../../composables/useWebSocket'
 import { queryClient } from '../../shared/data/queryClient'
 import type { UPSCommandRequest, UPSConnectionRequest, UPSVariableRequest, WSUPSSnapshot } from '../../types/generated'
@@ -73,6 +74,10 @@ export const useConnections = () => useQuery({
 })
 
 const onSuccess = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ALL })
+/** A first or a last connection adds or removes the menu entry. */
+const onConnectionChange = async (): Promise<void> => {
+  await Promise.all([onSuccess(), refreshFeatures()])
+}
 
 export function useConnectionWrites() {
   return {
@@ -83,9 +88,9 @@ export function useConnectionWrites() {
         if (saved.enabled) await upsApi.pollNow(saved.id).catch(() => undefined)
         return saved
       },
-      onSuccess,
+      onSuccess: onConnectionChange,
     }),
-    remove: useMutation({ mutationFn: (id: string) => upsApi.deleteConnection(id), onSuccess }),
+    remove: useMutation({ mutationFn: (id: string) => upsApi.deleteConnection(id), onSuccess: onConnectionChange }),
     poll: useMutation({ mutationFn: async (id: string) => (await upsApi.pollNow(id)).data, onSuccess }),
     test: useMutation({
       mutationFn: async (body: UPSConnectionRequest) => (await upsApi.testNewConnection(body)).data,

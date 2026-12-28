@@ -119,6 +119,7 @@ export const useAuthStore = defineStore('auth', () => {
     mustChangePassword.value = false
     access.value = null
     localStorage.removeItem('access')
+    localStorage.removeItem('features')
     localStorage.removeItem('role')
     localStorage.removeItem('username')
     localStorage.removeItem('user')
