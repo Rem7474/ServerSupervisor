@@ -14,8 +14,8 @@ import (
 	docker "github.com/fsouza/go-dockerclient"
 
 	"github.com/serversupervisor/agent/internal/apt"
-	"github.com/serversupervisor/agent/internal/dockerref"
 	"github.com/serversupervisor/agent/internal/boundedbuf"
+	"github.com/serversupervisor/agent/internal/dockerref"
 )
 
 const (

@@ -94,7 +94,8 @@ export function useImageVersionLabels() {
         return { label: t('docker.version.rebuilt'), classes: 'bg-azure-lt text-azure', title }
       }
       default:
-        return { label: t('docker.version.unknown'), classes: 'bg-secondary-lt text-secondary', title: unknownTitle(vc) }
+        // The version may be known although nothing could be compared with it.
+        return { label: t(vc.running_version ? 'docker.version.notVerified' : 'docker.version.unknown'), classes: 'bg-secondary-lt text-secondary', title: unknownTitle(vc) }
     }
   }
 

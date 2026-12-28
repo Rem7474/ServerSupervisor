@@ -103,6 +103,7 @@
     "updateAvailable": "Update available",
     "rebuilt": "Image rebuilt",
     "unknown": "Unknown version",
+    "notVerified": "Not checked",
     "latestVersion": "Latest version: {version}",
     "latestBuiltOn": "Newer image published on {date}",
     "newerAvailable": "A newer image is published",

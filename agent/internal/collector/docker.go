@@ -19,24 +19,24 @@ import (
 )
 
 type DockerContainer struct {
-	ID          string            `json:"id"`
-	ContainerID string            `json:"container_id"`
-	Name        string            `json:"name"`
-	Image       string            `json:"image"`
-	ImageTag    string            `json:"image_tag"`
-	ImageID     string            `json:"image_id"`
-	ImageDigest string            `json:"image_digest,omitempty"` // manifest sha256 from RepoDigests
+	ID          string `json:"id"`
+	ContainerID string `json:"container_id"`
+	Name        string `json:"name"`
+	Image       string `json:"image"`
+	ImageTag    string `json:"image_tag"`
+	ImageID     string `json:"image_id"`
+	ImageDigest string `json:"image_digest,omitempty"` // manifest sha256 from RepoDigests
 	// ImageDigests are all the digests of the container's repository; any of
 	// them identifies the image.
-	ImageDigests []string `json:"image_digests,omitempty"`
-	State       string            `json:"state"`
-	Status      string            `json:"status"`
-	Created     time.Time         `json:"created"`
-	Ports       string            `json:"ports"`
-	Labels      map[string]string `json:"labels"`
-	EnvVars     map[string]string `json:"env_vars,omitempty"`
-	Volumes     []string          `json:"volumes,omitempty"`
-	Networks    []string          `json:"networks,omitempty"`
+	ImageDigests []string          `json:"image_digests,omitempty"`
+	State        string            `json:"state"`
+	Status       string            `json:"status"`
+	Created      time.Time         `json:"created"`
+	Ports        string            `json:"ports"`
+	Labels       map[string]string `json:"labels"`
+	EnvVars      map[string]string `json:"env_vars,omitempty"`
+	Volumes      []string          `json:"volumes,omitempty"`
+	Networks     []string          `json:"networks,omitempty"`
 	// IPAddresses holds every address Docker assigned this container across its
 	// attached networks (one IPv4 and/or one IPv6 per network), sorted for a
 	// stable payload. Used locally by the network-flow collector to recognize
@@ -245,23 +245,23 @@ func CollectDocker() ([]DockerContainer, error) {
 			}
 
 			slots[idx] = inspectSlot{dc: DockerContainer{
-				ID:          fmt.Sprintf("%s-%s", containerID, name),
-				ContainerID: containerID,
-				Name:        name,
-				Image:       image,
-				ImageTag:    tag,
-				ImageID:     imageID,
+				ID:           fmt.Sprintf("%s-%s", containerID, name),
+				ContainerID:  containerID,
+				Name:         name,
+				Image:        image,
+				ImageTag:     tag,
+				ImageID:      imageID,
 				ImageDigest:  imageDigest,
 				ImageDigests: imageDigests,
-				State:       state,
-				Status:      status,
-				Created:     container.Created,
-				Ports:       ports,
-				Labels:      container.Config.Labels,
-				EnvVars:     envVars,
-				Volumes:     volumes,
-				Networks:    networks,
-				IPAddresses: ipAddresses,
+				State:        state,
+				Status:       status,
+				Created:      container.Created,
+				Ports:        ports,
+				Labels:       container.Config.Labels,
+				EnvVars:      envVars,
+				Volumes:      volumes,
+				Networks:     networks,
+				IPAddresses:  ipAddresses,
 			}, valid: true}
 		}(i, ac.ID)
 	}

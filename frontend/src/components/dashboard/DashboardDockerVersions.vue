@@ -61,11 +61,13 @@
             :key="[v.host_id, v.docker_image, v.image_tag, v.image_digest, v.tracker_id].join('|')"
           >
             <td class="fw-semibold">
-              {{ v.docker_image }}
-              <code
-                v-if="v.image_tag"
-                class="ms-1 fw-normal"
-              >{{ v.image_tag }}</code>
+              <div class="d-flex flex-wrap align-items-center gap-1">
+                <span>{{ v.docker_image }}</span>
+                <code
+                  v-if="v.image_tag"
+                  class="fw-normal"
+                >{{ v.image_tag }}</code>
+              </div>
             </td>
             <td class="text-secondary text-nowrap">
               {{ v.hostname }}

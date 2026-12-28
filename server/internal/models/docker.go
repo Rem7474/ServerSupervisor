@@ -5,26 +5,26 @@ import "time"
 // ========== Docker Containers ==========
 
 type DockerContainer struct {
-	ID          string            `json:"id" db:"id"`
-	HostID      string            `json:"host_id" db:"host_id"`
-	Hostname    string            `json:"hostname" db:"hostname"` // Host's ServerSupervisor display name (hosts.name) — not the raw agent-reported system hostname
-	ContainerID string            `json:"container_id" db:"container_id"`
-	Name        string            `json:"name" db:"name"`
-	Image       string            `json:"image" db:"image"`
-	ImageTag    string            `json:"image_tag" db:"image_tag"`
-	ImageID     string            `json:"image_id" db:"image_id"`
-	ImageDigest string            `json:"image_digest" db:"image_digest"` // manifest sha256 (RepoDigest)
+	ID          string `json:"id" db:"id"`
+	HostID      string `json:"host_id" db:"host_id"`
+	Hostname    string `json:"hostname" db:"hostname"` // Host's ServerSupervisor display name (hosts.name) — not the raw agent-reported system hostname
+	ContainerID string `json:"container_id" db:"container_id"`
+	Name        string `json:"name" db:"name"`
+	Image       string `json:"image" db:"image"`
+	ImageTag    string `json:"image_tag" db:"image_tag"`
+	ImageID     string `json:"image_id" db:"image_id"`
+	ImageDigest string `json:"image_digest" db:"image_digest"` // manifest sha256 (RepoDigest)
 	// ImageDigests are all the digests of the container's repository; empty
 	// with an agent that only reports ImageDigest.
-	ImageDigests []string `json:"image_digests,omitempty" db:"image_digests"`
-	State       string            `json:"state" db:"state"`               // running, stopped, paused, etc.
-	Status      string            `json:"status" db:"status"`
-	Created     time.Time         `json:"created" db:"created"`
-	Ports       string            `json:"ports" db:"ports"`
-	Labels      map[string]string `json:"labels" db:"-"`
-	EnvVars     map[string]string `json:"env_vars" db:"-"`
-	Volumes     []string          `json:"volumes" db:"-"`
-	Networks    []string          `json:"networks" db:"-"`
+	ImageDigests []string          `json:"image_digests,omitempty" db:"image_digests"`
+	State        string            `json:"state" db:"state"` // running, stopped, paused, etc.
+	Status       string            `json:"status" db:"status"`
+	Created      time.Time         `json:"created" db:"created"`
+	Ports        string            `json:"ports" db:"ports"`
+	Labels       map[string]string `json:"labels" db:"-"`
+	EnvVars      map[string]string `json:"env_vars" db:"-"`
+	Volumes      []string          `json:"volumes" db:"-"`
+	Networks     []string          `json:"networks" db:"-"`
 	// IPAddresses are the container's Docker-assigned addresses across its
 	// attached networks. Reported by the agent (which needs them locally to
 	// attribute container traffic in the network-flow collector — see

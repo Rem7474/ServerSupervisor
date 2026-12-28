@@ -50,6 +50,12 @@ describe('DockerVersionBadge', () => {
       .toBe('Image plus récente publiée le 18 août 2026')
   })
 
+  it('does not call unknown a version it could only not compare', () => {
+    const w = badge({ status: 'unknown', running_version: '1.2.3', unknown_reason: 'private_registry' })
+    expect(w.text()).toBe('Non vérifiée')
+    expect(w.attributes('title')).toContain('réservé')
+  })
+
   it('translates why a version is unknown and ignores a reason it does not know', () => {
     expect(badge({ status: 'unknown', unknown_reason: 'local_image' }).attributes('title')).toContain('construite sur la machine')
     expect(badge({ status: 'unknown', unknown_reason: 'something_new' }).attributes('title')).toContain('Aucune information')
