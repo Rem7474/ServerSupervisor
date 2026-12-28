@@ -56,6 +56,7 @@
     "alerts": "Alerts",
     "ups": "UPS",
     "monitoring": "Checks and certificates",
+    "proxmox": "Proxmox",
     "vulnerabilities": "Security watch"
   },
   "scopeHints": {
@@ -65,6 +66,7 @@
     "alerts": "Open and past alerts.",
     "ups": "Every UPS: state, charge and history of power cuts.",
     "monitoring": "Every availability check and the certificate dates.",
+    "proxmox": "Nodes, storages, virtual machines and their backups.",
     "vulnerabilities": "Vulnerabilities, passes and context."
   },
   "questionAccess": "Allow {client} to access ServerSupervisor?",

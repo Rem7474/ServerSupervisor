@@ -17,6 +17,7 @@ const (
 	ScopeAlerts     = "alerts:read"
 	ScopeUPS        = "ups:read"
 	ScopeMonitoring = "monitoring:read"
+	ScopeProxmox    = "proxmox:read"
 	ScopeVulnRead   = "vulnerabilities:read"
 	ScopeVulnWrite  = "vulnerabilities:write"
 
@@ -27,7 +28,7 @@ const (
 
 // Scopes lists the rights, in the order they are shown.
 func Scopes() []string {
-	return []string{ScopeInventory, ScopeHosts, ScopeContainers, ScopeAlerts, ScopeUPS, ScopeMonitoring, ScopeVulnRead, ScopeVulnWrite}
+	return []string{ScopeInventory, ScopeHosts, ScopeContainers, ScopeAlerts, ScopeUPS, ScopeMonitoring, ScopeProxmox, ScopeVulnRead, ScopeVulnWrite}
 }
 
 // roleScopes drops the rights an account of this role may not give or use: the

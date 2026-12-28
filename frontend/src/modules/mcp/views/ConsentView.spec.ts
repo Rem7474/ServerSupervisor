@@ -38,6 +38,12 @@ describe('ConsentView', () => {
     expect(w.get('[data-test=consent-approve]').attributes('disabled')).toBeDefined()
   })
 
+  it('names the Proxmox right and what it opens', async () => {
+    const w = await render({ scope: 'proxmox:read' })
+    expect(w.get('.form-check-label').text()).toBe('Proxmox')
+    expect(w.get('.form-check-description').text()).toBe('Nœuds, stockages, machines virtuelles et leurs sauvegardes.')
+  })
+
   it('gives only the rights left checked, and at least one', async () => {
     api.approve.mockReturnValue(new Promise(() => {}))
     const w = await render({ scope: 'inventory:read alerts:read ups:read offline_access' })

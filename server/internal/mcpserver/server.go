@@ -53,6 +53,7 @@ type Sources struct {
 	UPS        UPS
 	Probes     Probes
 	Certs      Certificates
+	Proxmox    Proxmox
 	Watch      Watch
 	// WatchWriter is the only way this server writes anything.
 	WatchWriter WatchWriter

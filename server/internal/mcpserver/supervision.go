@@ -27,6 +27,7 @@ type Hosts interface {
 	GetRootDiskPercentAll(ctx context.Context) map[string]float64
 	GetLatestDiskMetrics(ctx context.Context, hostID string) ([]models.DiskMetrics, error)
 	ListProxmoxGuestLinks(ctx context.Context, status string) ([]models.ProxmoxGuestLink, error)
+	ListProxmoxGuests(ctx context.Context, connectionID, guestType, status string) ([]models.ProxmoxGuest, error)
 }
 
 // Containers reads the Docker containers.
@@ -145,9 +146,19 @@ func (t *tools) states(ctx context.Context, hosts []models.Host) ([]hostState, m
 	if err != nil {
 		return nil, nil, err
 	}
-	guests := make(map[string]models.ProxmoxGuestLink, len(links))
+	all, err := t.Hosts.ListProxmoxGuests(ctx, "", "", "")
+	if err != nil {
+		return nil, nil, err
+	}
+	byID := make(map[string]models.ProxmoxGuest, len(all))
+	for _, g := range all {
+		byID[g.ID] = g
+	}
+	guests := make(map[string]models.ProxmoxGuest, len(links))
 	for _, l := range links {
-		guests[l.HostID] = l
+		if g := byID[l.GuestID]; l.MetricsSource != "agent" && measured(g) {
+			guests[l.HostID] = g
+		}
 	}
 	roots := t.Hosts.GetRootDiskPercentAll(ctx)
 
@@ -158,15 +169,16 @@ func (t *tools) states(ctx context.Context, hosts []models.Host) ([]hostState, m
 			s.LastSeen = &h.LastSeen
 		}
 		if m := metrics[h.ID]; m != nil {
-			s.CPUPercent, s.MemoryPercent, s.Source, s.MeasuredAt = &m.CPUUsagePercent, &m.MemoryPercent, "agent", &m.Timestamp
+			if fullSample(m) {
+				s.CPUPercent, s.MemoryPercent, s.Source, s.MeasuredAt = &m.CPUUsagePercent, &m.MemoryPercent, "agent", &m.Timestamp
+			}
 			if m.Uptime > 0 {
 				s.UptimeSec = &m.Uptime
 			}
 		}
 		// The agent of such a guest stops measuring CPU and memory.
-		if g, ok := guests[h.ID]; ok && g.MetricsSource != "agent" && g.MemAlloc > 0 {
-			cpu, mem := g.CPUUsage*100, float64(g.MemUsage)/float64(g.MemAlloc)*100
-			s.CPUPercent, s.MemoryPercent, s.Source, s.MeasuredAt = &cpu, &mem, "proxmox", nil
+		if g, ok := guests[h.ID]; ok {
+			s.CPUPercent, s.MemoryPercent, s.Source, s.MeasuredAt = percent(g.CPUUsage, 1), share(g.MemUsage, g.MemAlloc), "proxmox", &g.LastSeenAt
 		}
 		if p, ok := roots[h.ID]; ok {
 			s.RootDisk = &p
@@ -175,6 +187,11 @@ func (t *tools) states(ctx context.Context, hosts []models.Host) ([]hostState, m
 	}
 	return out, metrics, nil
 }
+
+// fullSample tells whether a reading of an agent measured the machine: when
+// Proxmox is the source, the agent only records the uptime, and the rest of the
+// row reads as zeros.
+func fullSample(m *models.SystemMetrics) bool { return m.MemoryTotal > 0 }
 
 func (t *tools) hostStates(ctx context.Context, in hostStatesIn) (any, error) {
 	if err := oneOf("status", in.Status, "online", "offline", "warning"); err != nil {
@@ -206,7 +223,7 @@ func (t *tools) hostState(ctx context.Context, in hostStateIn) (any, error) {
 		return nil, err
 	}
 	out := hostStateOut{Host: states[0], Disks: []disk{}}
-	if m := metrics[h.ID]; m != nil {
+	if m := metrics[h.ID]; m != nil && fullSample(m) {
 		out.Load = []float64{m.LoadAvg1, m.LoadAvg5, m.LoadAvg15}
 		if m.CPUTemperature > 0 {
 			out.Temperature = &m.CPUTemperature
@@ -315,6 +332,7 @@ type alert struct {
 	Container string  `json:"container,omitempty"`
 	// Target identifies what the alert is about when it is not a machine.
 	Target         string     `json:"target,omitempty"`
+	TargetName     string     `json:"target_name,omitempty"`
 	TriggeredAt    time.Time  `json:"triggered_at"`
 	ResolvedAt     *time.Time `json:"resolved_at"`
 	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
@@ -330,7 +348,7 @@ func (t *tools) registerAlerts(s *mcp.Server) {
 	add(s, "list_alerts", "List alerts",
 		"Alerts, newest first, open ones by default. severity is warn or crit; value is the measure when the alert fired, not the current one. "+
 			"caused_by is the id of the alert for the machine being down that explains this one. "+
-			"target names what is not a machine: ups:<id>, synthetic:…, proxmox:… or docker:….", t.alerts)
+			"target names what is not a machine: ups:<id>, synthetic:…, proxmox:… or docker:…; target_name is the name of a Proxmox object or of a UPS, absent when it no longer exists.", t.alerts)
 }
 
 func (t *tools) alerts(ctx context.Context, in alertsIn) (any, error) {
@@ -364,7 +382,7 @@ func (t *tools) alerts(ctx context.Context, in alertsIn) (any, error) {
 				Container: i.Container, TriggeredAt: i.TriggeredAt, ResolvedAt: i.ResolvedAt, AcknowledgedAt: i.AcknowledgedAt, CausedBy: i.CorrelatedWith,
 			}
 			if i.HostID != i.OwnerID {
-				a.Target = i.HostID
+				a.Target, a.TargetName = i.HostID, i.TargetName
 			}
 			out.Alerts = append(out.Alerts, a)
 		}
@@ -495,7 +513,7 @@ type probesOut struct {
 }
 
 type certsIn struct {
-	ExpiresWithin int `json:"expires_within_days,omitempty" jsonschema:"only certificates that end within this number of days, already expired ones included"`
+	ExpiresWithin int `json:"expires_within_days,omitempty" jsonschema:"only certificates still checked that end within this number of days, already expired ones included"`
 	pageIn
 }
 
@@ -522,7 +540,7 @@ func (t *tools) registerMonitoring(s *mcp.Server) {
 	add(s, "list_probes", "List availability checks",
 		"Checks run by the server on websites, ports and addresses, with the result of the last one. A check with enabled false is no longer run: its status is old.", t.probes)
 	add(s, "list_certificates", "List certificates",
-		"Monitored TLS certificates with their end date. A certificate that could not be read has an error, and possibly the dates of the previous reading.", t.certificates)
+		"Monitored TLS certificates with their end date. One with enabled false is no longer checked: its dates are those of the last check and it may have been renewed since. A certificate that could not be read has an error, and possibly the dates of the previous reading.", t.certificates)
 }
 
 func (t *tools) probes(ctx context.Context, in probesIn) (any, error) {
@@ -555,7 +573,7 @@ func (t *tools) certificates(ctx context.Context, in certsIn) (any, error) {
 	}
 	kept := []certificate{}
 	for _, c := range list {
-		if in.ExpiresWithin > 0 && (c.DaysRemaining == nil || *c.DaysRemaining > in.ExpiresWithin) {
+		if in.ExpiresWithin > 0 && (!c.Enabled || c.DaysRemaining == nil || *c.DaysRemaining > in.ExpiresWithin) {
 			continue
 		}
 		kept = append(kept, certificate{
