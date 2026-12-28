@@ -163,6 +163,11 @@ const (
 	CodeSettingsWebhookNotConfigured  = "SETTINGS_WEBHOOK_NOT_CONFIGURED"
 	CodeSettingsWebhookSendFailed     = "SETTINGS_WEBHOOK_SEND_FAILED"
 
+	// Security watch (internal/services/vulnwatch) and its MCP rights
+	CodeOAuthWriteNeedsRead      = "OAUTH_WRITE_NEEDS_READ"
+	CodeVulnWatchContextConflict = "VULNWATCH_CONTEXT_CONFLICT"
+	CodeVulnWatchContextInvalid  = "VULNWATCH_CONTEXT_INVALID"
+
 	// API keys (internal/services/apikey, api.APIKeyOrSessionMiddleware)
 	CodeAPIKeyInvalid        = "API_KEY_INVALID"
 	CodeAPIKeyExpired        = "API_KEY_EXPIRED"
@@ -533,6 +538,9 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeOAuthNotAllowed:               {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
 	CodeOAuthMFARequired:              {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},
 	CodeOAuthNoScope:                  {"en": "choose at least one right to give", "fr": "choisissez au moins un droit à donner"},
+	CodeOAuthWriteNeedsRead:           {"en": "allowing an application to modify the security watch also requires allowing it to read it", "fr": "autoriser une application à modifier la veille sécurité exige de l'autoriser aussi à la lire"},
+	CodeVulnWatchContextConflict:      {"en": "the context was changed elsewhere since you opened it: reload it", "fr": "le contexte a été modifié ailleurs depuis son ouverture : rechargez-le"},
+	CodeVulnWatchContextInvalid:       {"en": "the context holds 20,000 characters at most, without control or invisible characters", "fr": "le contexte contient 20 000 caractères au plus, sans caractère de contrôle ni invisible"},
 	CodeOAuthGrantNotFound:            {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
 	CodeUserNotFound:                  {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:          {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},

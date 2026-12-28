@@ -21,6 +21,14 @@ type AuditLogFilter struct {
 }
 
 func (db *DB) CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error) {
+	return insertAuditLog(ctx, db.conn, username, action, hostID, ipAddress, details, status)
+}
+
+// insertAuditLog also serves the writes that must not happen without their
+// entry: they pass their transaction.
+func insertAuditLog(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, username, action, hostID, ipAddress, details, status string) (int64, error) {
 	// The API key that authenticated the request, if any, is read from ctx
 	// (set by the API-key middleware) so every audit writer records it
 	// without threading it through each call site.
@@ -29,7 +37,7 @@ func (db *DB) CreateAuditLog(ctx context.Context, username, action, hostID, ipAd
 		apiKeyID = &id
 	}
 	var id int64
-	err := db.conn.QueryRowContext(ctx,
+	err := q.QueryRowContext(ctx,
 		`INSERT INTO audit_logs (username, action, host_id, ip_address, details, status, category, api_key_id)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		 RETURNING id`,

@@ -686,6 +686,15 @@ export const AuditCategoryAuth = "auth";
  */
 export const AuditCategoryCommand = "command";
 /**
+ * Audit log categories (ROADMAP.md item #13: per-category retention +
+ * export). Low-maintenance by design — action is free text with no strict
+ * enum anywhere else (any CreateAuditLog caller can pass a new string), so
+ * CategorizeAuditAction buckets by a handful of known prefixes/exact matches
+ * and defaults everything else to "command" rather than requiring every new
+ * action string to be taught to a growing switch statement.
+ */
+export const AuditCategorySecurity = "security";
+/**
  * AuditCategory describes one bucket for the retention-settings UI and the
  * audit log browser's category filter.
  */

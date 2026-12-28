@@ -13,6 +13,7 @@ const (
 	AuditCategorySettings = "settings"
 	AuditCategoryAuth     = "auth"
 	AuditCategoryCommand  = "command"
+	AuditCategorySecurity = "security"
 )
 
 // AuditCategory describes one bucket for the retention-settings UI and the
@@ -29,6 +30,7 @@ func AuditCategories() []AuditCategory {
 		{Key: AuditCategoryAuth, Label: "Authentification"},
 		{Key: AuditCategorySettings, Label: "Réglages"},
 		{Key: AuditCategoryCommand, Label: "Commandes"},
+		{Key: AuditCategorySecurity, Label: "Veille sécurité"},
 	}
 }
 
@@ -46,6 +48,8 @@ func CategorizeAuditAction(action string) string {
 		return AuditCategoryAuth
 	case strings.HasPrefix(action, "ups_connection_") || action == "update_settings" || action == "cleanup_metrics" || action == "cleanup_audit_logs":
 		return AuditCategorySettings
+	case strings.HasPrefix(action, "vulnwatch_"):
+		return AuditCategorySecurity
 	default:
 		return AuditCategoryCommand
 	}
