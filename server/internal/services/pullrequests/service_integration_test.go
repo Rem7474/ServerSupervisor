@@ -2,183 +2,23 @@ package pullrequests
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
-	"crypto/x509"
 	"encoding/json"
-	"encoding/pem"
-	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
-	"sync"
 	"testing"
 	"time"
-
-	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/serversupervisor/server/internal/gitprovider"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/testutil"
+	"github.com/serversupervisor/server/internal/testutil/fakegithub"
 )
 
-const (
-	userToken    = "ghp_user-token"
-	appToken     = "ghs_installation-token"
-	appID        = 4242
-	installation = 77
-)
-
-// fakeGitHub answers for one repository, octo/app, and one GitHub App.
-type fakeGitHub struct {
-	*httptest.Server
-	mu  sync.Mutex
-	key *rsa.PrivateKey
-	pem string
-
-	private bool
-	pulls   []map[string]any
-	// broken answers every read of the pull requests with this status.
-	broken      int
-	graphErrors []map[string]any
-	prState     map[string]any
-	alertStatus int
-	alertBody   string
-	limited     bool
-	requests    []string
-}
-
-func newFakeGitHub(t *testing.T) *fakeGitHub {
-	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &fakeGitHub{
-		key:         key,
-		pem:         string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
-		alertStatus: http.StatusOK,
-		alertBody: `[{"number":3,"created_at":"2026-12-01T00:00:00Z",
-			"dependency":{"package":{"ecosystem":"npm","name":"vite"},"manifest_path":"package.json","scope":"development"},
-			"security_advisory":{"summary":"Path traversal","identifiers":[{"value":"CVE-2026-1"}]},
-			"security_vulnerability":{"severity":"high","vulnerable_version_range":"< 8.4.2","first_patched_version":{"identifier":"8.4.2"}}}]`,
-	}
-	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
-	t.Cleanup(f.Close)
-	return f
-}
-
-func (f *fakeGitHub) pull(number int, sha string) map[string]any {
-	commit := map[string]any{"message": "Bumps x\n\n---\nupdated-dependencies:\n- dependency-name: vite\n  dependency-version: 8.4.2\n  dependency-type: direct:development\n...\n"}
-	return map[string]any{
-		"number": number, "title": "Bump vite from 8.3.4 to 8.4.2", "body": "Bumps [vite](https://example.com) from 8.3.4 to 8.4.2.",
-		"isDraft": false, "mergeable": "MERGEABLE", "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-02T00:00:00Z",
-		"baseRefName": "main", "headRefName": "dependabot/npm_and_yarn/vite-8.4.2", "headRefOid": sha,
-		"author":      map[string]any{"login": "dependabot", "__typename": "Bot"},
-		"firstCommit": map[string]any{"nodes": []any{map[string]any{"commit": commit}}},
-		"lastCommit": map[string]any{"nodes": []any{map[string]any{"commit": map[string]any{
-			"statusCheckRollup": map[string]any{"state": "SUCCESS"}}}}},
-	}
-}
-
-func (f *fakeGitHub) appJWT(r *http.Request) bool {
-	raw := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	token, err := jwt.Parse(raw, func(*jwt.Token) (any, error) { return &f.key.PublicKey, nil }, jwt.WithValidMethods([]string{"RS256"}))
-	if err != nil {
-		return false
-	}
-	issuer, _ := token.Claims.GetIssuer()
-	return issuer == "4242"
-}
-
-func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.requests = append(f.requests, r.Method+" "+r.URL.Path)
-	reply := func(status int, body any) {
-		w.WriteHeader(status)
-		if s, ok := body.(string); ok {
-			_, _ = w.Write([]byte(s))
-			return
-		}
-		_ = json.NewEncoder(w).Encode(body)
-	}
-	message := func(status int, m string) { reply(status, map[string]string{"message": m}) }
-	auth := r.Header.Get("Authorization")
-	repo := map[string]any{"name": "app", "private": f.private, "owner": map[string]any{"login": "octo"}}
-
-	switch r.URL.Path {
-	case "/app-manifests/good-code/conversions":
-		reply(201, map[string]any{"id": appID, "slug": "ss-test", "pem": f.pem, "webhook_secret": "hook",
-			"owner": map[string]any{"login": "octo"}})
-		return
-	case "/app/installations/77", "/app/installations/77/access_tokens", "/app/installations", "/app/installations/99":
-		switch {
-		case !f.appJWT(r):
-			message(401, "Bad credentials")
-		case r.URL.Path == "/app/installations/99":
-			message(404, "Not Found")
-		case r.URL.Path == "/app/installations/77":
-			reply(200, map[string]any{"id": installation, "app_id": appID})
-		case r.URL.Path == "/app/installations":
-			reply(200, []any{map[string]any{"id": installation, "app_id": appID}})
-		default:
-			reply(201, map[string]any{"token": appToken})
-		}
-		return
-	}
-	if auth != "Bearer "+userToken && auth != "Bearer "+appToken {
-		if auth != "" {
-			message(401, "Bad credentials")
-			return
-		}
-		if f.private {
-			message(404, "Not Found")
-			return
-		}
-	}
-	if f.limited {
-		w.Header().Set("X-RateLimit-Remaining", "0")
-		w.Header().Set("X-RateLimit-Reset", "4000000000")
-		message(403, "API rate limit exceeded")
-		return
-	}
-	switch r.URL.Path {
-	case "/user":
-		reply(200, map[string]any{"login": "octocat"})
-	case "/user/repos":
-		reply(200, []any{repo})
-	case "/installation/repositories":
-		reply(200, map[string]any{"total_count": 1, "repositories": []any{repo}})
-	case "/repos/octo/app":
-		reply(200, repo)
-	case "/graphql":
-		if f.broken != 0 {
-			message(f.broken, "boom")
-			return
-		}
-		reply(200, map[string]any{"errors": f.graphErrors, "data": map[string]any{"repository": map[string]any{
-			"pullRequests": map[string]any{"pageInfo": map[string]any{"hasNextPage": false}, "nodes": f.pulls}}}})
-	case "/repos/octo/app/pulls/7":
-		reply(200, f.prState)
-	case "/repos/octo/app/dependabot/alerts":
-		reply(f.alertStatus, f.alertBody)
-	default:
-		message(404, "Not Found")
-	}
-}
-
-func (f *fakeGitHub) set(change func()) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	change()
-}
-
-func newService(t *testing.T) (*Service, *fakeGitHub) {
+func newService(t *testing.T) (*Service, *fakegithub.GitHub) {
 	t.Helper()
 	db, cfg := testutil.NewPostgresDBWithConfig(t)
 	cfg.BaseURL, cfg.DemoMode = "https://ss.example.com", false
-	f := newFakeGitHub(t)
+	f := fakegithub.New(t)
 	return NewService(db, gitprovider.NewGitHubAt(f.URL, nil), cfg), f
 }
 
@@ -211,14 +51,14 @@ func overview(t *testing.T, s *Service) *models.GitOverview {
 	return o
 }
 
-func noSecret(t *testing.T, f *fakeGitHub, values ...any) {
+func noSecret(t *testing.T, f *fakegithub.GitHub, values ...any) {
 	t.Helper()
 	for _, v := range values {
 		raw, err := json.Marshal(v)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, secret := range []string{userToken, appToken, "PRIVATE KEY", f.pem[40:80], "hook"} {
+		for _, secret := range f.Secrets() {
 			if strings.Contains(string(raw), secret) {
 				t.Errorf("secret %q in %s", secret, raw)
 			}
@@ -276,8 +116,8 @@ func TestManifestState(t *testing.T) {
 		t.Error("expired state accepted")
 	}
 	s.now = time.Now
-	if len(f.requests) != 0 {
-		t.Errorf("a refused state reached GitHub: %v", f.requests)
+	if len(f.Requests) != 0 {
+		t.Errorf("a refused state reached GitHub: %v", f.Requests)
 	}
 
 	state = startState(t, s, admin)
@@ -300,7 +140,7 @@ func TestManifestState(t *testing.T) {
 	if overview(t, s).Accounts[0].Installed {
 		t.Error("forged installation recorded")
 	}
-	if _, err := s.CompleteInstallation(ctx, admin, installation); err != nil {
+	if _, err := s.CompleteInstallation(ctx, admin, fakegithub.Installation); err != nil {
 		t.Fatal(err)
 	}
 	account := overview(t, s).Accounts[0]
@@ -317,7 +157,7 @@ func TestManifestState(t *testing.T) {
 // trackWithToken tracks octo/app with a new token and returns the repository.
 func trackWithToken(t *testing.T, s *Service) models.GitRepository {
 	t.Helper()
-	if err := s.AddRepository(ctx, admin, models.GitRepositoryAdd{URL: "https://github.com/octo/app", Token: userToken}); err != nil {
+	if err := s.AddRepository(ctx, admin, models.GitRepositoryAdd{URL: "https://github.com/octo/app", Token: fakegithub.UserToken}); err != nil {
 		t.Fatal(err)
 	}
 	idle(t, s)
@@ -335,8 +175,8 @@ func pulls(t *testing.T, s *Service) []models.GitPullRequest {
 
 func TestReadKeepsWhatItKnowsWhenGitHubFails(t *testing.T) {
 	s, f := newService(t)
-	f.private = true
-	f.pulls = []map[string]any{f.pull(7, "aaa")}
+	f.Private = true
+	f.Pulls = []map[string]any{fakegithub.Pull(7, "aaa")}
 	repo := trackWithToken(t, s)
 
 	if repo.ClaudeVisible || !repo.Private || repo.AlertsState != models.GitAlertsActive || repo.LastErrorReason != "" {
@@ -355,13 +195,13 @@ func TestReadKeepsWhatItKnowsWhenGitHubFails(t *testing.T) {
 
 	// Neither a failure nor a partial answer closes a pull request.
 	for name, breakIt := range map[string]func(){
-		"server error": func() { f.broken = 500 },
+		"server error": func() { f.Broken = 500 },
 		"partial data": func() {
-			f.broken, f.pulls = 0, []map[string]any{}
-			f.graphErrors = []map[string]any{{"message": "timeout", "path": []any{"repository", "pullRequests"}}}
+			f.Broken, f.Pulls = 0, []map[string]any{}
+			f.GraphErrors = []map[string]any{{"message": "timeout", "path": []any{"repository", "pullRequests"}}}
 		},
 	} {
-		f.set(breakIt)
+		f.Set(breakIt)
 		s.Poll(ctx)
 		if got := pulls(t, s); len(got) != 1 {
 			t.Fatalf("%s: pulls %+v", name, got)
@@ -372,16 +212,16 @@ func TestReadKeepsWhatItKnowsWhenGitHubFails(t *testing.T) {
 	}
 
 	// A refused alert list keeps the alerts read before.
-	f.set(func() {
-		f.graphErrors, f.pulls = nil, []map[string]any{f.pull(7, "aaa")}
-		f.alertStatus, f.alertBody = 403, `{"message":"Resource not accessible by personal access token"}`
+	f.Set(func() {
+		f.GraphErrors, f.Pulls = nil, []map[string]any{fakegithub.Pull(7, "aaa")}
+		f.AlertStatus, f.AlertBody = 403, `{"message":"Resource not accessible by personal access token"}`
 	})
 	s.Poll(ctx)
 	detail, err = s.Get(ctx, list[0].ID)
 	if err != nil || len(detail.Alerts) != 1 || overview(t, s).Repositories[0].AlertsState != models.GitAlertsRefused {
 		t.Fatalf("refused alerts %+v %v", detail, err)
 	}
-	f.set(func() { f.alertBody = `{"message":"Dependabot alerts are disabled for this repository."}` })
+	f.Set(func() { f.AlertBody = `{"message":"Dependabot alerts are disabled for this repository."}` })
 	s.Poll(ctx)
 	detail, err = s.Get(ctx, list[0].ID)
 	if err != nil || len(detail.Alerts) != 0 || overview(t, s).Repositories[0].AlertsState != models.GitAlertsDisabled {
@@ -389,9 +229,9 @@ func TestReadKeepsWhatItKnowsWhenGitHubFails(t *testing.T) {
 	}
 
 	// Gone from a complete list: merged, according to GitHub.
-	f.set(func() {
-		f.pulls = []map[string]any{}
-		f.prState = map[string]any{"state": "closed", "merged": true, "closed_at": "2026-12-20T00:00:00Z"}
+	f.Set(func() {
+		f.Pulls = []map[string]any{}
+		f.PRState = map[string]any{"state": "closed", "merged": true, "closed_at": "2026-12-20T00:00:00Z"}
 	})
 	s.Poll(ctx)
 	if got := pulls(t, s); len(got) != 0 {
@@ -407,15 +247,15 @@ func TestReadKeepsWhatItKnowsWhenGitHubFails(t *testing.T) {
 
 func TestReadStopsOnBadTokenAndRateLimit(t *testing.T) {
 	s, f := newService(t)
-	f.pulls = []map[string]any{f.pull(7, "aaa")}
+	f.Pulls = []map[string]any{fakegithub.Pull(7, "aaa")}
 	trackWithToken(t, s)
 
-	f.set(func() { f.limited = true })
+	f.Set(func() { f.Limited = true })
 	s.Poll(ctx)
-	sent := len(f.requests)
+	sent := len(f.Requests)
 	s.Poll(ctx)
-	if len(f.requests) != sent {
-		t.Errorf("asked GitHub again during the rate limit: %v", f.requests[sent:])
+	if len(f.Requests) != sent {
+		t.Errorf("asked GitHub again during the rate limit: %v", f.Requests[sent:])
 	}
 	o := overview(t, s)
 	if o.Accounts[0].LastErrorReason != models.GitReasonRateLimited || len(pulls(t, s)) != 1 {
@@ -423,11 +263,11 @@ func TestReadStopsOnBadTokenAndRateLimit(t *testing.T) {
 	}
 
 	// A replaced token clears the error and the wait.
-	f.set(func() { f.limited = false })
+	f.Set(func() { f.Limited = false })
 	if s.SetToken(ctx, admin, o.Accounts[0].ID, "ghp_wrong") == nil {
 		t.Error("refused token saved")
 	}
-	if err := s.SetToken(ctx, admin, o.Accounts[0].ID, userToken); err != nil {
+	if err := s.SetToken(ctx, admin, o.Accounts[0].ID, fakegithub.UserToken); err != nil {
 		t.Fatal(err)
 	}
 	idle(t, s)
@@ -449,14 +289,14 @@ func TestAddressAndAnonymousAccess(t *testing.T) {
 			t.Errorf("%s accepted", address)
 		}
 	}
-	if len(f.requests) != 0 {
-		t.Errorf("refused addresses reached GitHub: %v", f.requests)
+	if len(f.Requests) != 0 {
+		t.Errorf("refused addresses reached GitHub: %v", f.Requests)
 	}
-	f.private = true
+	f.Private = true
 	if add("https://github.com/octo/app") == nil {
 		t.Error("private repository added without a credential")
 	}
-	f.set(func() { f.private = false })
+	f.Set(func() { f.Private = false })
 	if err := add("https://github.com/octo/app.git"); err != nil {
 		t.Fatal(err)
 	}
