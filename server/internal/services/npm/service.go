@@ -371,19 +371,22 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 	// A host that has been deleted from NPM outright (not just toggled off)
 	// never appears in `hosts` at all, so the loop above never sees it. Left
 	// alone, its linked cert/probe stay enabled and become invisible orphans
-	// (see DeleteConnection above for the same underlying gap). Cascade
-	// monitoring off for any previously-imported host missing from this sync.
+	// (see DeleteConnection above for the same underlying gap), and its domain
+	// still reads as served. Mark it disabled and cascade monitoring off. Only a
+	// successful read gets here: an unreachable NPM disables nothing.
 	if existing, err := s.repo.ListNPMProxyHosts(ctx, connectionID); err == nil {
-		var stale []models.NPMProxyHost
 		for _, h := range existing {
-			if !seenNPMIDs[h.NPMID] && h.MonitoringEnabled {
-				stale = append(stale, h)
+			if seenNPMIDs[h.NPMID] {
+				continue
 			}
-		}
-		for _, h := range stale {
-			_, _ = s.UpdateProxyHostMonitoring(ctx, h.ID, models.NPMProxyHostUpdateRequest{
-				MonitoringEnabled: &falseVal,
-			})
+			if h.NPMEnabled {
+				_ = s.repo.UpdateNPMProxyHostNPMEnabled(ctx, h.ID, false)
+			}
+			if h.MonitoringEnabled {
+				_, _ = s.UpdateProxyHostMonitoring(ctx, h.ID, models.NPMProxyHostUpdateRequest{
+					MonitoringEnabled: &falseVal,
+				})
+			}
 		}
 	}
 

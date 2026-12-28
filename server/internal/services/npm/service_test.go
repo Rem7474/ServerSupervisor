@@ -2,6 +2,7 @@ package npm
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -231,6 +232,35 @@ func TestRefreshSync_DisablesMonitoringForHostRemovedFromNPM(t *testing.T) {
 	}
 	if repo.probes["probe-a"] {
 		t.Error("linked uptime probe should be disabled once its host disappears from NPM")
+	}
+}
+
+// A domain deleted from NPM must stop reading as served, monitored or not. An NPM
+// that cannot be read says nothing of its hosts.
+func TestRefreshSync_DisablesHostRemovedFromNPM(t *testing.T) {
+	cases := []struct {
+		name    string
+		readErr error
+		enabled bool
+	}{
+		{"absent from a successful read", nil, false},
+		{"unreadable NPM", errors.New("boom"), true},
+	}
+	for _, c := range cases {
+		repo := newFakeRepo()
+		repo.connections["conn1"] = models.NPMConnection{ID: "conn1", APIURL: "https://npm.local"}
+		repo.hosts["host1"] = models.NPMProxyHost{ID: "host1", ConnectionID: "conn1", NPMID: 42, NPMEnabled: true}
+
+		svc := NewService(repo)
+		svc.authFn = func(context.Context, string, string, string) (string, error) { return "tok", nil }
+		svc.listFn = func(context.Context, string, string) ([]npmclient.ProxyHost, error) { return nil, c.readErr }
+
+		if err := svc.RefreshSync(context.Background(), "conn1"); !errors.Is(err, c.readErr) {
+			t.Fatalf("%s: RefreshSync: %v", c.name, err)
+		}
+		if got := repo.hosts["host1"].NPMEnabled; got != c.enabled {
+			t.Errorf("%s: NPMEnabled = %v, want %v", c.name, got, c.enabled)
+		}
 	}
 }
 

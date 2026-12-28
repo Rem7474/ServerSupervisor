@@ -98,7 +98,7 @@ intervention manuelle :
 |---|---|
 | Suppression de la connexion NPM | Sonde uptime et certificat SSL liés sont **désactivés**, pas supprimés — ils restent visibles ailleurs (Monitoring) mais n'émettent plus de vérifications |
 | Un host est désactivé côté NPM lui-même (hors ServerSupervisor) | Détecté au prochain sync, monitoring désactivé en cascade |
-| Un host est supprimé côté NPM (plus du tout dans la réponse API) | Idem — détecté par comparaison avec le cycle précédent, monitoring désactivé en cascade |
+| Un host est supprimé côté NPM (plus du tout dans la réponse API) | Détecté par comparaison avec les hosts déjà importés : le host est marqué inactif, son domaine n’a plus d’accès par le proxy sur la carte Topologie, et le monitoring est désactivé en cascade |
 
 Dans les trois cas, **le proxy host, la sonde et le certificat ne sont
 jamais supprimés automatiquement** — seule leur activation est coupée,
