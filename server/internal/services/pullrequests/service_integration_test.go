@@ -294,13 +294,13 @@ func TestManifestState(t *testing.T) {
 	noSecret(t, f, o)
 
 	// The installation number comes from the address: GitHub has the last word.
-	if s.CompleteInstallation(ctx, admin, 99) == nil {
+	if _, err := s.CompleteInstallation(ctx, admin, 99); err == nil {
 		t.Error("forged installation accepted")
 	}
 	if overview(t, s).Accounts[0].Installed {
 		t.Error("forged installation recorded")
 	}
-	if err := s.CompleteInstallation(ctx, admin, installation); err != nil {
+	if _, err := s.CompleteInstallation(ctx, admin, installation); err != nil {
 		t.Fatal(err)
 	}
 	account := overview(t, s).Accounts[0]

@@ -3074,6 +3074,12 @@ export interface GitConversionResult {
 export interface GitInstallationRequest {
   installation_id: number /* int64 */;
 }
+/**
+ * GitInstallationResult names the account that was installed.
+ */
+export interface GitInstallationResult {
+  account_id: string;
+}
 
 //////////
 // source: report.go

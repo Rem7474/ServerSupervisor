@@ -150,13 +150,13 @@ func (s *Service) CompleteConnection(ctx context.Context, actor Actor, in models
 
 // CompleteInstallation records an installation, once GitHub confirms that it
 // belongs to one of the Apps: the number comes from the address of the page.
-func (s *Service) CompleteInstallation(ctx context.Context, actor Actor, installationID int64) error {
+func (s *Service) CompleteInstallation(ctx context.Context, actor Actor, installationID int64) (*models.GitInstallationResult, error) {
 	if s.cfg.DemoMode {
-		return errDemo()
+		return nil, errDemo()
 	}
 	accounts, err := s.repo.ListGitAccounts(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var failure error
 	for _, a := range accounts {
@@ -176,18 +176,18 @@ func (s *Service) CompleteInstallation(ctx context.Context, actor Actor, install
 			err = s.repo.SetGitInstallation(ctx, a.ID, installationID)
 			s.audit(ctx, actor, "git_account_install", fmt.Sprintf("name=%q installation=%d", a.Name, installationID), err)
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
 		s.accountResult(ctx, a.ID, "")
 		s.TriggerRefresh(ctx)
-		return nil
+		return &models.GitInstallationResult{AccountID: a.ID}, nil
 	}
 	if failure != nil {
-		return githubError(ctx, failure)
+		return nil, githubError(ctx, failure)
 	}
 	slog.WarnContext(ctx, "pull requests: unknown installation refused", slog.Int64("installation_id", installationID))
-	return apperr.Validation("unknown installation").I18n(apperr.CodeGitInstallationUnknown, nil)
+	return nil, apperr.Validation("unknown installation").I18n(apperr.CodeGitInstallationUnknown, nil)
 }
 
 // parseRepositoryURL reads the address of a GitHub repository.

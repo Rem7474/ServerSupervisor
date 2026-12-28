@@ -198,3 +198,8 @@ type GitConversionResult struct {
 type GitInstallationRequest struct {
 	InstallationID int64 `json:"installation_id"`
 }
+
+// GitInstallationResult names the account that was installed.
+type GitInstallationResult struct {
+	AccountID string `json:"account_id"`
+}

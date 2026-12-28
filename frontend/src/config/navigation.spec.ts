@@ -78,7 +78,7 @@ describe('menu entries that follow the configuration', () => {
   it('keeps only the screens where one creates things while nothing is in use', () => {
     expect(menu()).toEqual([
       '/', '/alerts', '/inventory', '/monitoring', '/security', '/security/policy',
-      '/audit?tab=commands', '/scheduled-tasks', '/runbooks', '/git-webhooks',
+      '/audit?tab=commands', '/scheduled-tasks', '/runbooks', '/git-webhooks', '/pull-requests',
       '/settings', '/users', '/audit?tab=audit-log',
     ])
   })

@@ -108,7 +108,12 @@ func (h *PullRequestsHandler) CompleteInstallation(c *gin.Context) {
 	if !ok {
 		return
 	}
-	done(c, h.svc.CompleteInstallation(c.Request.Context(), pullActor(c), req.InstallationID))
+	out, err := h.svc.CompleteInstallation(c.Request.Context(), pullActor(c), req.InstallationID)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 func (h *PullRequestsHandler) AccountRepositories(c *gin.Context) {
