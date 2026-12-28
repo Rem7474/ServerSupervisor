@@ -162,6 +162,12 @@ const { t } = useI18n()
 }
 
 .vuln-expand {
+  /* The default hover hides the muted identifier. */
+  --tblr-btn-hover-bg: rgba(var(--tblr-secondary-rgb), 0.12);
+  --tblr-btn-hover-color: inherit;
+  --tblr-btn-active-bg: rgba(var(--tblr-secondary-rgb), 0.12);
+  --tblr-btn-active-color: inherit;
+
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
