@@ -89,7 +89,7 @@
   "kindToken": "Token",
   "notInstalled": "Installation to finish",
   "inError": "Error",
-  "lastSuccess": "last successful access {when}",
+  "lastSuccess": "Last successful access {when}",
   "finishInstall": "Finish the installation",
   "chooseAria": "Choose the repositories of {name}",
   "manageOnGitHub": "Manage the access on GitHub",

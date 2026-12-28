@@ -47,6 +47,7 @@ export function useRepositoryChoice(accountId: Readonly<Ref<string>>, onSaved: (
   return {
     shown, all, count, search, set, save, saving: select.isPending,
     loading: query.isPending,
+    loadFailed: query.isError,
     failure: computed(() => failure.value || errorText(query.error.value, 'load')),
   }
 }

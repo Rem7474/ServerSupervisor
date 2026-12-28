@@ -42,9 +42,12 @@
             class="text-danger small"
           >
             {{ reasonText(a.last_error_reason) }}
-            <template v-if="a.last_success_at">
-              · {{ t('pullrequests.lastSuccess', { when: formatRelativeTime(a.last_success_at) }) }}
-            </template>
+          </div>
+          <div
+            v-if="a.installed && a.last_error_reason && a.last_success_at"
+            class="text-secondary small"
+          >
+            {{ t('pullrequests.lastSuccess', { when: formatRelativeTime(a.last_success_at) }) }}
           </div>
         </div>
         <div

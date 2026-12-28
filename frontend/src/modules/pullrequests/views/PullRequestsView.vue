@@ -26,6 +26,7 @@
       >
         <EmptyState
           :icon="IconGitPullRequest"
+          class="px-3"
           :title="t('pullrequests.emptyTitle')"
           :subtitle="t('pullrequests.emptyHint')"
         />

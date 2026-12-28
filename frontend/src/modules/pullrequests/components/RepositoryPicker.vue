@@ -18,7 +18,7 @@
       v-if="loading && !failure"
       variant="list"
     />
-    <template v-else-if="!loading">
+    <template v-else-if="!loading && !loadFailed">
       <EmptyState
         v-if="!all.length"
         :icon="IconGitPullRequest"
@@ -77,7 +77,9 @@
       </template>
     </template>
     <template #footer>
-      <span class="me-auto text-secondary small">{{ t('pullrequests.trackedCount', { n: count }, count) }}</span>
+      <span class="me-auto text-secondary small">
+        <template v-if="!loading && !loadFailed">{{ t('pullrequests.trackedCount', { n: count }, count) }}</template>
+      </span>
       <button
         type="button"
         class="btn"
@@ -88,7 +90,7 @@
       <button
         type="submit"
         class="btn btn-primary"
-        :disabled="loading || saving"
+        :disabled="loading || loadFailed || saving"
       >
         {{ t('common.save') }}
       </button>
@@ -110,7 +112,7 @@ const props = defineProps<{ account?: GitAccount }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
-const { shown, all, count, search, set, save, saving, loading, failure } =
+const { shown, all, count, search, set, save, saving, loading, loadFailed, failure } =
   useRepositoryChoice(computed(() => props.account?.id ?? ''), () => emit('close'))
 </script>
 

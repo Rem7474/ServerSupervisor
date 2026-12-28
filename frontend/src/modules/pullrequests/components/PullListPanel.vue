@@ -133,8 +133,9 @@ const list = usePullList(toRef(props, 'pulls'))
 const refresh = useRefresh()
 const refreshError = computed(() => errorText(refresh.error.value, 'refresh'))
 const unread = computed(() => props.overview.repositories.filter((r) => r.last_error_reason))
-// The oldest read: nothing listed is older.
-const lastRead = computed(() => props.overview.repositories.map((r) => r.last_read_at).filter(Boolean).sort()[0])
+// The oldest read of those that answer; the others have their own warning.
+const lastRead = computed(() => props.overview.repositories
+  .filter((r) => !r.last_error_reason).map((r) => r.last_read_at).filter(Boolean).sort()[0])
 </script>
 
 <style scoped>
