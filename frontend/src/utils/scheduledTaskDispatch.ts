@@ -21,7 +21,7 @@ export function scheduledTaskModules(): DispatchOption[] {
 }
 
 // Advisory only — the scheduled-task backend validates the module but not
-// the action string (see root CLAUDE.md), so these lists just drive the
+// the action string (see docs/architecture/runbooks.md), so these lists just drive the
 // picker UX. A module with no entry here falls back to a free-text action
 // input (see DispatchStepEditor's actionsForModule prop doc).
 const MODULE_ACTIONS: Record<string, string[]> = {

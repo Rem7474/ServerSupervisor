@@ -130,7 +130,7 @@ packagée plus large) — à valider avant d'investir, pas à anticiper par déf
 
 **Valeur technique** : les gros chantiers d'architecture (scale-out notamment) doivent être
 groupés — event bus + WS hubs + rate limiter migrent ensemble vers un backend partagé (Redis),
-jamais pièce par pièce (voir `CLAUDE.md`, section serveur).
+jamais pièce par pièce (voir `docs/architecture/server.md`).
 
 ---
 
@@ -164,7 +164,7 @@ jamais pièce par pièce (voir `CLAUDE.md`, section serveur).
 8. Marketplace communautaire de plugins
 9. Refonte de la navigation/structure frontend (déjà saine, pruning actif en cours)
 10. Fusion forcée des onglets systemd/historique Host vs Proxmox (différence de modèle de
-    données assumée et documentée — `CLAUDE.md`, section « Host detail / Proxmox node tab
+    données assumée et documentée — `docs/architecture/proxmox.md`, section « Host detail / Proxmox node tab
     shell » — ne pas artificialiser une cohérence UX qui n'existe pas dans les données)
 
 ### 5 paris stratégiques les plus intéressants

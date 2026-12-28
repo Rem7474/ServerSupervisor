@@ -10,8 +10,7 @@ import (
 
 // maxTimeRangeWindow caps how far apart from/to can be, to bound the cost of
 // unindexed captured_at/timestamp range scans — see GetWebLogsSummary's
-// ~10-way goroutine fan-out (root CLAUDE.md's "Web-logs dashboard
-// performance" section): the only index on captured_at is a plain
+// ~10-way goroutine fan-out (docs/architecture/web-logs.md): the only index on captured_at is a plain
 // (captured_at DESC), not composite with host_id, so an unbounded custom
 // range on a busy, unfiltered install would be expensive.
 const maxTimeRangeWindow = 90 * 24 * time.Hour

@@ -8,7 +8,7 @@ export interface DispatchOption {
 }
 
 // The module set every dispatch-step backend validator shares (runbooks,
-// alert rule command_trigger, scheduled tasks — see root CLAUDE.md). The
+// alert rule command_trigger, scheduled tasks — see docs/architecture/runbooks.md). The
 // *actions* allowed per module differ by caller (some validators enforce a
 // strict per-module whitelist, others accept anything), so those aren't
 // included here — see DispatchStepEditor.vue's actionsForModule/targetConfig

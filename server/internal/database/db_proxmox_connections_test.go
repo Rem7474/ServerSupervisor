@@ -21,8 +21,8 @@ func baseConnRequest(name string) models.ProxmoxConnectionRequest {
 
 // TestProxmoxConnectionsCRUD exercises the full lifecycle including the
 // console-credential columns (pve_username/pve_password) added alongside the
-// interactive LXC console feature — see root CLAUDE.md's "Proxmox
-// integration" section.
+// interactive LXC console feature — see
+// docs/architecture/proxmox.md.
 func TestProxmoxConnectionsCRUD(t *testing.T) {
 	db := testutil.NewPostgresDB(t)
 	ctx := context.Background()

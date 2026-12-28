@@ -14,8 +14,8 @@ const testBackupHostID = "host-backup-test"
 // TestCreateBackupRun_PersistsFullyPopulatedRow guards the scheduled-task
 // backup path: HandleCommandCompletion's insert branch (taken when no
 // TriggerBackup placeholder row exists yet — the case for a scheduler-
-// dispatched restic run_backup, see server/CLAUDE.md's "Restic backups"
-// section) passes a fully-populated models.BackupRun straight into
+// dispatched restic run_backup, see docs/architecture/restic.md)
+// passes a fully-populated models.BackupRun straight into
 // CreateBackupRun. It must come back out with duration/volume/etc intact —
 // previously the INSERT only wrote the 6 "running placeholder" columns
 // (host_id/profile/command_id/triggered_by/status/started_at) and silently
