@@ -1,5 +1,5 @@
-// Package oauth lets an account give an MCP client read access. The
-// server is both the authorization server and the protected resource: the
+// Package oauth lets an account give an MCP client access to what it may see,
+// with the rights it accepts. The server is both the authorization server and the protected resource: the
 // protocol handling comes from zitadel/oidc, and this package supplies the
 // rules it leaves out (accepted clients, strict redirect and PKCE checks,
 // audience, consent, single-use codes, refresh token rotation).
@@ -201,7 +201,8 @@ func (s *Service) Request(ctx context.Context, username, id string) (*models.OAu
 	}
 	out := &models.OAuthConsentRequest{
 		ID: r.ID, ClientName: r.ClientName, ClientID: r.ClientID, RedirectHost: redirectHost(r.RedirectURI),
-		ClientHost: clientHost(r.ClientID), Loopback: isLocalApp(r.RedirectURI), Scope: r.Scope, ExpiresAt: r.ExpiresAt,
+		ClientHost: clientHost(r.ClientID), Loopback: isLocalApp(r.RedirectURI), ExpiresAt: r.ExpiresAt,
+		Scope:   strings.Join(roleScopes(user.Role, strings.Fields(r.Scope)), " "),
 		Allowed: user.CanAuthorizeMCP, MFA: s.factors.SecondFactors(ctx, user), HostNames: []string{},
 	}
 	ids, all, err := s.visibleHosts(ctx, user.Username, user.Role)
@@ -269,9 +270,12 @@ func (s *Service) Approve(ctx context.Context, by Actor, id string, accepted []s
 		s.audit(ctx, by.Username, "oauth_authorize", details+" reason=no_second_factor", "failed")
 		return "", apperr.Forbidden("a second factor is required").I18n(apperr.CodeOAuthMFARequired, nil)
 	}
-	scope := grantedScopes(r.Scope, accepted)
+	scope := grantedScopes(r.Scope, roleScopes(user.Role, accepted))
 	if scope == "" {
 		return "", apperr.Validation("at least one right must be accepted").I18n(apperr.CodeOAuthNoScope, nil)
+	}
+	if granted := strings.Fields(scope); slices.Contains(granted, ScopeVulnWrite) && !slices.Contains(granted, ScopeVulnRead) {
+		return "", apperr.Validation("writing the security watch also requires reading it").I18n(apperr.CodeOAuthWriteNeedsRead, nil)
 	}
 	if len(proof.WebAuthnAnswer) > 0 {
 		err = s.factors.FinishSecondFactorWebAuthn(ctx, by.Username, proof.WebAuthnSession, proof.WebAuthnAnswer, by.IP, by.UserAgent)
@@ -393,6 +397,7 @@ var (
 // are now.
 type Principal struct {
 	GrantID, Username string
+	ClientName        string
 	AllHosts          bool
 	HostIDs           []string
 	Scopes            []string
@@ -417,7 +422,7 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Principa
 	if !s.matcher(token)(a.Hash) || a.Resource != s.Resource() || !s.clients.isAllowed(a.ClientID) {
 		return nil, ErrTokenInvalid
 	}
-	scopes := keepScopes(Scopes(), strings.Fields(a.Scope))
+	scopes := roleScopes(a.Role, keepScopes(Scopes(), strings.Fields(a.Scope)))
 	if len(scopes) == 0 {
 		return nil, ErrInsufficientScope
 	}
@@ -428,7 +433,7 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Principa
 	if err := s.repo.TouchOAuthGrant(ctx, a.ID, ip, now); err != nil {
 		slog.WarnContext(ctx, "oauth last use not recorded", slog.Any("err", err))
 	}
-	return &Principal{GrantID: a.ID, Username: a.Username, AllHosts: all, HostIDs: ids, Scopes: scopes, ExpiresAt: a.TokenExpiresAt}, nil
+	return &Principal{GrantID: a.ID, ClientName: a.ClientName, Username: a.Username, AllHosts: all, HostIDs: ids, Scopes: scopes, ExpiresAt: a.TokenExpiresAt}, nil
 }
 
 // --- Request context ------------------------------------------------------

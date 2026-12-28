@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/services/features"
 )
 
@@ -21,7 +22,7 @@ func (h *FeaturesHandler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	out, err := h.svc.Get(c.Request.Context(), scope)
+	out, err := h.svc.Get(c.Request.Context(), scope, c.GetString("role") == models.RoleAdmin)
 	if err != nil {
 		respondError(c, err)
 		return
