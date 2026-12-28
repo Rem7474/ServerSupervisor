@@ -18,6 +18,9 @@ var (
 	// ErrOAuthReuse is a code or refresh token presented after it was used: the
 	// authorization it belongs to has just been revoked.
 	ErrOAuthReuse = errors.New("oauth: code or token already used")
+	// ErrOAuthScopeChanged is a change of rights decided on rights that have
+	// changed since.
+	ErrOAuthScopeChanged = errors.New("oauth: rights changed meanwhile")
 )
 
 // Reasons stored with a revoked authorization.
@@ -397,13 +400,13 @@ func (db *DB) TouchOAuthGrant(ctx context.Context, id, ip string, now time.Time)
 // username lists every account's.
 func (db *DB) ListActiveOAuthGrants(ctx context.Context, username string, now time.Time) ([]models.OAuthGrant, error) {
 	rows, err := db.conn.QueryContext(ctx, `
-		SELECT g.id, u.username, g.client_name, g.client_id, g.redirect_host, g.scope, g.created_at, g.expires_at,
+		SELECT g.id, u.username, u.role, g.client_name, g.client_id, g.redirect_host, g.scope, g.created_at, g.expires_at,
 		       g.last_used_at, g.last_used_ip, MAX(t.expires_at)
 		FROM oauth_grants g
 		JOIN users u ON u.id = g.user_id
 		JOIN oauth_refresh_tokens t ON t.grant_id = g.id AND t.used_at IS NULL AND t.expires_at > $2
 		WHERE g.revoked_at IS NULL AND g.expires_at > $2 AND ($1 = '' OR u.username = $1)
-		GROUP BY g.id, u.username
+		GROUP BY g.id, u.username, u.role
 		ORDER BY g.created_at DESC`, username, now)
 	if err != nil {
 		return nil, err
@@ -412,7 +415,7 @@ func (db *DB) ListActiveOAuthGrants(ctx context.Context, username string, now ti
 	out := []models.OAuthGrant{}
 	for rows.Next() {
 		var g models.OAuthGrant
-		if err := rows.Scan(&g.ID, &g.Username, &g.ClientName, &g.ClientID, &g.RedirectHost, &g.Scope, &g.CreatedAt,
+		if err := rows.Scan(&g.ID, &g.Username, &g.HolderRole, &g.ClientName, &g.ClientID, &g.RedirectHost, &g.Scope, &g.CreatedAt,
 			&g.ExpiresAt, &g.LastUsedAt, &g.LastUsedIP, &g.IdleExpiresAt); err != nil {
 			return nil, err
 		}
@@ -430,6 +433,43 @@ func (db *DB) RevokeOAuthGrant(ctx context.Context, id, username, reason string,
 		WHERE g.id::text = $1 AND u.id = g.user_id AND ($2 = '' OR u.username = $2) AND g.revoked_at IS NULL
 		RETURNING u.username`, id, username, now, reason).Scan(&owner)
 	return owner, err
+}
+
+// OAuthScopeChange replaces the rights of an authorization.
+type OAuthScopeChange struct {
+	ID string
+	// Seen is the scope the change was decided on; Scope replaces it.
+	Seen, Scope string
+	// The audit entry written with the change.
+	Actor, IP, Details string
+	Now                time.Time
+}
+
+// UpdateOAuthGrantScope writes the new rights of a live authorization and their
+// audit entry together. It returns sql.ErrNoRows when the authorization has
+// ended and ErrOAuthScopeChanged when its rights are no longer the ones seen.
+func (db *DB) UpdateOAuthGrantScope(ctx context.Context, c OAuthScopeChange) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var stored string
+	if err := tx.QueryRowContext(ctx,
+		`SELECT scope FROM oauth_grants WHERE id::text = $1 AND revoked_at IS NULL AND expires_at > $2 FOR UPDATE`,
+		c.ID, c.Now).Scan(&stored); err != nil {
+		return err
+	}
+	if stored != c.Seen {
+		return ErrOAuthScopeChanged
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE oauth_grants SET scope = $2 WHERE id::text = $1`, c.ID, c.Scope); err != nil {
+		return err
+	}
+	if _, err := insertAuditLog(ctx, tx, c.Actor, "oauth_grant_rights", "", c.IP, c.Details, "success"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RevokeOAuthGrantsForUser revokes every authorization of an account and drops

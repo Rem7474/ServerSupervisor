@@ -41,7 +41,7 @@ var apiKeyForbiddenPrefixes = []string{
 	"/api/v1/inventory",        // installed versions: a map of what is vulnerable
 	"/api/v1/security/watch",   // the known vulnerabilities and what is exposed
 	"/api/v1/pull-requests",    // private repositories and the connections opening them
-	"/api/v1/oauth",            // giving and revoking MCP accesses
+	"/api/v1/oauth",            // giving, changing and revoking MCP accesses
 	"/api/v1/npm/connections",
 	"/api/v1/ups/connections",
 	"/api/v1/webhooks/git",

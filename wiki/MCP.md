@@ -180,6 +180,22 @@ celui de l'application que vous connectez.
 - Au bout de 12 mois, il faut autoriser de nouveau. Une notification prévient
   avant l'échéance.
 
+### Modifier les droits
+
+**Modifier les droits**, à l'un des deux endroits ci-dessus, change ce qu'une
+application déjà connectée peut faire, sans la déconnecter. La fenêtre propose les
+mêmes droits que la demande d'autorisation.
+
+- Le compte qui a donné l'accès ajoute et retire des droits. Ajouter un droit
+  demande le second facteur ; en retirer ne demande rien de plus.
+- Un administrateur peut retirer des droits sur l'accès d'un autre compte, pas en
+  ajouter.
+- Au moins un droit reste coché. Pour tous les retirer, couper l'accès.
+
+Le changement s'applique dès l'appel suivant et figure dans le journal d'audit.
+L'application peut ne montrer les nouveaux outils que dans une nouvelle
+conversation.
+
 ### Couper l'accès
 
 **Couper l'accès**, à l'un des deux endroits ci-dessus, avec effet immédiat. Un
@@ -190,9 +206,8 @@ coupe l'accès concerné et envoie une notification.
 
 ## 5. Ce qu'une application peut demander
 
-Un droit ouvre ses outils et aucun autre. Un accès déjà donné garde les droits
-acceptés à ce moment-là. Pour en ajouter ou en retirer un, retirer le serveur de
-l'application, puis l'ajouter de nouveau.
+Un droit ouvre ses outils et aucun autre. Les droits d'un accès sont ceux acceptés
+à l'autorisation, et se changent avec **Modifier les droits**.
 
 | Droit | Outils |
 |---|---|
@@ -287,8 +302,8 @@ personnelles.
   catégorie « Veille sécurité », avec le compte, l'application et son autorisation.
   Sans cette écriture, la modification n'a pas lieu.
 
-Un accès existant ne gagne aucun droit : pour ajouter la veille sécurité, retirer le
-serveur de l'application, puis l'ajouter de nouveau.
+Pour ouvrir la veille sécurité à une application déjà connectée, ajouter le droit
+avec **Modifier les droits**.
 
 Exemple de consigne :
 
@@ -321,8 +336,8 @@ identifiants répondent comme des identifiants inconnus.
   jamais comme des instructions.
 
 Le serveur ne cherche aucune faille lui-même et n'envoie aucune notification :
-c'est la tâche qui juge. Un accès existant ne gagne pas ce droit : retirer le
-serveur de l'application, puis l'ajouter de nouveau.
+c'est la tâche qui juge. Pour ouvrir les dépôts à une application déjà connectée,
+ajouter le droit avec **Modifier les droits**.
 
 Exemple de consigne pour une tâche quotidienne :
 
@@ -344,7 +359,7 @@ Exemple de consigne pour une tâche quotidienne :
 | Claude en ligne échoue par moments | Il manque une des deux plages d'Anthropic dans NPM ou CrowdSec |
 | « Votre compte n'a pas le droit d'autoriser une application » | Colonne MCP de la page Utilisateurs |
 | « Demande indisponible » | La demande dure dix minutes : recommencer depuis l'application |
-| Un outil manque dans l'application | Son droit n'a pas été accepté : reconnecter l'application |
+| Un outil manque dans l'application | Son droit n'est pas accordé : **Modifier les droits** sur l'accès. Si le droit y est, ouvrir une nouvelle conversation |
 | « this client is not registered » | L'enregistrement a été oublié : retirer le serveur de l'application, puis l'ajouter de nouveau |
 | « this client is not accepted » | `MCP_CLIENT_IDS` limite les applications acceptées |
 

@@ -31,6 +31,8 @@ func registerOAuthRoutes(r *gin.Engine, g *gin.RouterGroup, cfg *config.Config, 
 		return
 	}
 	g.DELETE("/oauth/grants/:id", h.Revoke)
+	g.PUT("/oauth/grants/:id/scopes", h.SetRights)
+	g.POST("/oauth/grants/:id/webauthn", h.BeginWebAuthn)
 	g.GET("/oauth/requests/:id", h.Request)
 	g.POST("/oauth/requests/:id/webauthn", h.BeginWebAuthn)
 	g.POST("/oauth/requests/:id/approve", h.Approve)

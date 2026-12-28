@@ -79,5 +79,14 @@
   },
   "writeHints": {
     "vulnerabilities": "Ajouter et mettre à jour des vulnérabilités, enregistrer les passages et l'examen des pull requests."
-  }
+  },
+  "editRights": "Modifier les droits",
+  "editRightsAria": "Modifier les droits de {client} autorisé par {user}",
+  "rightsTitle": "Droits de {client}",
+  "rightsRemoveOnly": "Seul {user} peut ajouter un droit. Vous pouvez en retirer.",
+  "rightsKeepOne": "Gardez au moins un droit. Pour tous les retirer, coupez l'accès.",
+  "rightsConfirm": "Pour ajouter un droit, confirmez avec votre second facteur.",
+  "saveWithKey": "Enregistrer avec une clé de sécurité",
+  "rightsSaved": "Les droits de {client} sont enregistrés et s'appliquent dès maintenant. L'application peut ne montrer les nouveaux outils que dans une nouvelle conversation.",
+  "rightsError": "Impossible d'enregistrer les droits"
 }

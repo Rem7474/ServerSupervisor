@@ -75,7 +75,7 @@ Pull requests: list_pull_requests with to_examine, then list_dependency_alerts; 
 ` + untrustedRepository
 
 const instructions = `
-Tools are limited to what the user accepted, and to the machines their account sees. When no tool answers a question, say that the right may be missing: it is given by connecting again.
+Tools are limited to what the user accepted, and to the machines their account sees. When no tool answers a question, say that the right may be missing: the account holder can add it to this access in ServerSupervisor, under MCP access.
 A null value is unknown, never zero. Each value has its reading date: say so when it is old.
 ` + untrusted
 

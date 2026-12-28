@@ -224,6 +224,10 @@ const (
 	CodeOAuthMFARequired    = "OAUTH_MFA_REQUIRED"
 	CodeOAuthNoScope        = "OAUTH_NO_SCOPE"
 	CodeOAuthGrantNotFound  = "OAUTH_GRANT_NOT_FOUND"
+	CodeOAuthRightsChanged   = "OAUTH_RIGHTS_CHANGED"
+	CodeOAuthAddByHolder     = "OAUTH_ADD_BY_HOLDER"
+	CodeOAuthScopeNotAllowed = "OAUTH_SCOPE_NOT_ALLOWED"
+	CodeOAuthKeepOneRight    = "OAUTH_KEEP_ONE_RIGHT"
 	CodeUserNotFound        = "USER_NOT_FOUND"
 
 	CodeLogsUnavailable      = "LOGS_UNAVAILABLE"
@@ -586,6 +590,10 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeGitUnreachable:           {"en": "GitHub did not answer: try again", "fr": "GitHub n'a pas répondu : réessayez"},
 	CodeGitDemo:                  {"en": "GitHub cannot be reached from the demo", "fr": "GitHub n'est pas joignable depuis la démonstration"},
 	CodeOAuthGrantNotFound:       {"en": "this access no longer exists", "fr": "cet accès n'existe plus"},
+	CodeOAuthRightsChanged: {"en": "the rights of this access changed meanwhile: check them and start again", "fr": "les droits de cet accès ont changé entre-temps : vérifiez-les et recommencez"},
+	CodeOAuthAddByHolder: {"en": "only the account that gave this access can add a right", "fr": "seul le compte qui a donné cet accès peut ajouter un droit"},
+	CodeOAuthScopeNotAllowed: {"en": "this right cannot be given to this account", "fr": "ce droit ne peut pas être donné à ce compte"},
+	CodeOAuthKeepOneRight: {"en": "keep at least one right: to remove them all, remove the access", "fr": "gardez au moins un droit : pour tous les retirer, coupez l'accès"},
 	CodeUserNotFound:             {"en": "user not found", "fr": "utilisateur introuvable"},
 	CodeDiscoveryPrefixRange:     {"en": "the prefix must be between /{min} and /{max} (254 addresses max)", "fr": "le préfixe doit être compris entre /{min} et /{max} (254 adresses max)"},
 }

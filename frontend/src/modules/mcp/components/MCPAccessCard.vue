@@ -140,7 +140,16 @@
                 {{ day(g.expires_at) }}
               </div>
             </div>
-            <div class="col-12 col-md-auto">
+            <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :aria-label="t('mcp.editRightsAria', { client: g.client_name, user: g.username })"
+                data-test="edit-rights"
+                @click="edit(g)"
+              >
+                {{ t('mcp.editRights') }}
+              </button>
               <button
                 type="button"
                 class="btn btn-sm btn-outline-danger"
@@ -154,6 +163,12 @@
         </div>
       </div>
     </template>
+    <GrantRightsDialog
+      :opened="editing"
+      @close="editing = null"
+      @saved="saved"
+      @gone="gone"
+    />
   </div>
 </template>
 
@@ -171,6 +186,7 @@ import { MCP_DOC_URL } from '../../../utils/docLinks'
 import { readScopes, writeScopes } from '../lib/scopes'
 import { useMCPAccess } from '../lib/useMCPAccess'
 import { useScopeText } from '../lib/useScopeText'
+import GrantRightsDialog from './GrantRightsDialog.vue'
 
 const SOON_MS = 30 * 24 * 3600 * 1000
 
@@ -181,7 +197,7 @@ const props = defineProps<{
 
 const uid = useId()
 const { t, locale } = useI18n()
-const { access, grants, loading, loadError, message, revoke } = useMCPAccess(() => props.own)
+const { access, grants, loading, loadError, message, revoke, editing, edit, saved, gone } = useMCPAccess(() => props.own)
 
 const day = (iso: string): string => new Date(iso).toLocaleDateString(locale.value, { dateStyle: 'long' })
 const scope = useScopeText()

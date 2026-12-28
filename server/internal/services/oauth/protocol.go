@@ -256,9 +256,13 @@ func (p *protocolServer) RefreshToken(ctx context.Context, r *op.ClientRequest[o
 			if g.ClientID != clientID {
 				return database.ErrOAuthInvalid
 			}
+			// The rights of an authorization can be reduced after the client
+			// got them. A right asked for and no longer held is left out of the
+			// answer, which names the scope given (RFC 6749 section 3.3): an
+			// error would disconnect the client. Only an unknown scope is one.
 			for _, scope := range r.Data.Scopes {
-				if !slices.Contains(strings.Fields(g.Scope), scope) {
-					return oidc.ErrInvalidScope().WithDescription("scope exceeds what was authorized")
+				if scope != scopeOffline && !slices.Contains(Scopes(), scope) && !slices.Contains(strings.Fields(g.Scope), scope) {
+					return oidc.ErrInvalidScope().WithDescription("unknown scope")
 				}
 			}
 			return p.checkResource(r.Form, g.Resource)

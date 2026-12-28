@@ -2477,6 +2477,11 @@ export interface OAuthGrant {
    * IdleExpiresAt is when the access ends if the client does not use it.
    */
   idle_expires_at: string;
+  /**
+   * Choices are the rights the signed-in account may leave on this access:
+   * every right its role allows on its own, only the ones held on another's.
+   */
+  choices: string[];
 }
 /**
  * OAuthAccess lists the authorizations and says how to add one.
@@ -2487,6 +2492,10 @@ export interface OAuthAccess {
   can_authorize: boolean;
   has_mfa: boolean;
   grants: OAuthGrant[];
+  /**
+   * MFA says which second factors the signed-in account can give.
+   */
+  mfa: MFARequirement;
 }
 
 //////////
