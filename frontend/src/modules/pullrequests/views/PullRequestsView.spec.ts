@@ -154,6 +154,12 @@ describe('pull requests', () => {
     expect(w.findAll('[data-test="pull"]').map((r) => r.text().match(/pull \d/)?.[0])).toEqual(['pull 2', 'pull 5'])
   })
 
+  it('puts the most urgent first, and leaves the others in their order', async () => {
+    api.getPulls.mockResolvedValue({ data: [bot(1), bot(2, { priority: 'P2' }), bot(3), bot(4, { priority: 'P0' })] })
+    const { w } = await mountAt()
+    expect(w.findAll('[data-test="pull"]').map((r) => r.text().match(/pull \d/)?.[0])).toEqual(['pull 4', 'pull 2', 'pull 1', 'pull 3'])
+  })
+
   it('shows nothing about examinations while Claude sees no repository', async () => {
     api.getOverview.mockResolvedValue({ data: overview({ repositories: [repository({ claude_visible: false })], waiting: 2 }) })
     api.getPulls.mockResolvedValue({ data: [bot(1, { claude_visible: false })] })

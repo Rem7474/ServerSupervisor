@@ -222,6 +222,7 @@ const { t } = useI18n()
   .cell-priority {
     grid-area: priority;
     align-self: start;
+    text-align: right;
   }
 
   .cell-title {

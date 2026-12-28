@@ -41,7 +41,11 @@ export function usePullList(pulls: Readonly<Ref<GitPullRequest[]>>, exam: Readon
   const narrowed = computed(() => pulls.value.filter((p) =>
     (!repository.value || p.repository === repository.value)
     && (!author.value || p.author === author.value)))
-  const visible = computed(() => narrowed.value.filter(KEPT[scope.value]))
+  // The most urgent first, then the newest: the order they come in.
+  const visible = computed(() => {
+    const kept = narrowed.value.filter(KEPT[scope.value])
+    return exam.value ? kept.sort((a, b) => compareStrings(a.priority || 'P9', b.priority || 'P9')) : kept
+  })
   const count = (s: Scope): number => narrowed.value.filter(KEPT[s]).length
 
   // One navigation: three writes in a row would each start from the same address.

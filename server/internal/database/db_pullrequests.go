@@ -492,15 +492,19 @@ func (db *DB) InGitCheckTx(ctx context.Context, fn func(*GitCheckTx) error) erro
 }
 
 // Target locks a pull request of a repository visible by Claude, so that a read
-// of GitHub cannot move its commit meanwhile. sql.ErrNoRows for any other.
+// of GitHub cannot move its commit meanwhile. sql.ErrNoRows for any other. The
+// repository is locked first, as SaveGitPulls does: the other order can deadlock.
 func (t *GitCheckTx) Target(ctx context.Context, id int64) (*GitCheckTarget, error) {
 	var out GitCheckTarget
-	err := t.tx.QueryRowContext(ctx, `
-		SELECT r.owner || '/' || r.name, p.number, p.head_sha, p.state
-		FROM git_pull_requests p JOIN git_repositories r ON r.id = p.repository_id
-		WHERE p.id = $1 AND r.claude_visible FOR UPDATE OF p FOR SHARE OF r`, id).
-		Scan(&out.Repository, &out.Number, &out.HeadSHA, &out.State)
-	if err != nil {
+	if err := t.tx.QueryRowContext(ctx, `
+		SELECT owner || '/' || name FROM git_repositories
+		WHERE id = (SELECT repository_id FROM git_pull_requests WHERE id = $1) AND claude_visible FOR SHARE`, id).
+		Scan(&out.Repository); err != nil {
+		return nil, err
+	}
+	if err := t.tx.QueryRowContext(ctx,
+		`SELECT number, head_sha, state FROM git_pull_requests WHERE id = $1 FOR UPDATE`, id).
+		Scan(&out.Number, &out.HeadSHA, &out.State); err != nil {
 		return nil, err
 	}
 	return &out, nil

@@ -70,7 +70,8 @@ Dès qu'un dépôt est visible, la page propose les filtres *Corrigent une faill
 *À examiner* et *Toutes*, et deux colonnes :
 
 - **Priorité** : la plus haute des lignes de la veille sécurité liées, encore
-  ouvertes ou à vérifier et dont le risque n'est pas accepté ;
+  ouvertes ou à vérifier et dont le risque n'est pas accepté. Les plus urgentes
+  sont en tête ;
 - **Examen** : *Corrige une faille*, *Corrige en partie*, *Aucune faille
   trouvée*, *Non vérifiable* ou *Pas encore examinée*. *Modifiée depuis l'examen*
   signale un commit arrivé après lui. Aucune de ces mentions ne garantit que la
