@@ -1,7 +1,14 @@
 <template>
   <div class="card">
     <EmptyState
-      v-if="!items.length"
+      v-if="!items.length && filtered"
+      :title="t('vulnwatch.noMatch')"
+      :cta-label="t('vulnwatch.clearFilters')"
+      data-test="no-match"
+      @cta="emit('clear')"
+    />
+    <EmptyState
+      v-else-if="!items.length"
       :title="t('vulnwatch.noneOpen')"
       :subtitle="t('vulnwatch.noneOpenHint')"
     />
@@ -39,27 +46,29 @@
             <button
               type="button"
               class="btn btn-ghost-secondary vuln-expand"
-              :aria-expanded="expanded.has(item.id)"
-              :aria-controls="`${uid}-${item.id}`"
-              @click="emit('toggle', item.id)"
+              aria-haspopup="dialog"
+              @click="emit('open', item.id)"
             >
-              <component
-                :is="expanded.has(item.id) ? IconChevronDown : IconChevronRight"
-                :size="16"
-                class="flex-shrink-0 mt-1"
-                aria-hidden="true"
-              />
               <span class="min-w-0">
                 <span class="d-block fw-medium text-body text-break">{{ item.product }}</span>
                 <span class="d-block small text-secondary text-break">
                   {{ item.identifiers[0] }}<template v-if="item.identifiers.length > 1"> +{{ item.identifiers.length - 1 }}</template>
                 </span>
               </span>
+              <IconChevronRight
+                :size="16"
+                class="flex-shrink-0 ms-auto align-self-center text-secondary"
+                aria-hidden="true"
+              />
             </button>
-            <span
-              v-if="item.status === 'to_check'"
-              class="badge bg-warning-lt text-warning vuln-status"
-            >{{ t('vulnwatch.toCheck') }}</span>
+            <VulnStatusBadge
+              :status="shownStatus(item)"
+              class="vuln-status"
+            />
+            <VulnDecisionNotice
+              :decision="item.decision"
+              class="mt-2"
+            />
           </td>
           <td class="cell-machines text-break">
             <div
@@ -100,38 +109,25 @@
             />
           </td>
         </tr>
-        <tr
-          v-show="expanded.has(item.id)"
-          :id="`${uid}-${item.id}`"
-          class="vuln-detail-row"
-        >
-          <td colspan="5">
-            <VulnDetails
-              v-if="expanded.has(item.id)"
-              :item="item"
-            />
-          </td>
-        </tr>
       </tbody>
     </table>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconChevronDown, IconChevronRight } from '@tabler/icons-vue'
+import { IconChevronRight } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import type { Vulnerability } from '../../../types/generated'
-import { installedVersion, machineRoute } from '../lib/vulnwatch'
-import VulnDetails from './VulnDetails.vue'
+import { installedVersion, machineRoute, shownStatus } from '../lib/vulnwatch'
+import VulnDecisionNotice from './VulnDecisionNotice.vue'
 import VulnDue from './VulnDue.vue'
 import VulnPriorityBadge from './VulnPriorityBadge.vue'
+import VulnStatusBadge from './VulnStatusBadge.vue'
 
-defineProps<{ items: Vulnerability[]; expanded: Set<number>; now: number }>()
-const emit = defineEmits<{ toggle: [id: number] }>()
+defineProps<{ items: Vulnerability[]; filtered: boolean; now: number }>()
+const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 
-const uid = useId()
 const { t } = useI18n()
 </script>
 
@@ -182,7 +178,6 @@ const { t } = useI18n()
 
 .vuln-status {
   margin-top: 0.5rem;
-  margin-left: 1.5rem;
 }
 
 .vuln-machine {
@@ -248,16 +243,6 @@ const { t } = useI18n()
   .cell-due {
     grid-area: due;
     text-align: right;
-  }
-
-  .vuln-detail-row,
-  .vuln-detail-row > td {
-    display: block;
-    border: 0;
-  }
-
-  .vuln-detail-row[style*='display: none'] {
-    display: none;
   }
 }
 </style>

@@ -2,14 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { useConfirmDialog } from '../../../composables/useConfirmDialog'
 import { visibleNavSections } from '../../../config/navigation'
 import { setLocale } from '../../../i18n'
 import { can } from '../../../shared/auth'
 import { signIn } from '../../../shared/auth/testing'
 import { queryClient } from '../../../shared/data/queryClient'
-import type { Vulnerability, VulnContext, VulnSummary } from '../../../types/generated'
+import type { Vulnerability, VulnContext, VulnDecision, VulnSummary } from '../../../types/generated'
 
-const api = vi.hoisted(() => ({ getSummary: vi.fn(), getItems: vi.fn(), getContext: vi.fn(), saveContext: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getSummary: vi.fn(), getItems: vi.fn(), getRuns: vi.fn(), acceptRisk: vi.fn(), revokeDecision: vi.fn(),
+  saveComment: vi.fn(), deleteItem: vi.fn(), getContext: vi.fn(), saveContext: vi.fn(),
+}))
 vi.mock('../api', () => ({ vulnwatchApi: api }))
 
 import manifest from '../manifest'
@@ -38,7 +42,7 @@ const summary = (o: { age?: number; p3?: number } = {}): VulnSummary => ({
 })
 const context = (o: Partial<VulnContext> = {}): VulnContext => ({ body: 'rien d\'exposé', version: 3, updated_by: '', ...o })
 
-async function mountView(url = '/security/watch', role = 'admin') {
+async function mountAt(url = '/security/watch', role = 'admin') {
   setActivePinia(createPinia())
   signIn(role)
   const stub = { template: '<div />' }
@@ -49,8 +53,15 @@ async function mountView(url = '/security/watch', role = 'admin') {
   await router.push(url)
   const w = mount(VulnWatchView, { global: { plugins: [router] } })
   await flushPromises()
-  return w
+  return { w, router }
 }
+
+const mountView = async (url?: string, role?: string) => (await mountAt(url, role)).w
+const products = (w: Awaited<ReturnType<typeof mountView>>) => w.findAll('[data-test=item] .fw-medium').map((x) => x.text())
+const decision = (o: Partial<VulnDecision> = {}): VulnDecision => ({
+  accepted_at: inHours(-48), accepted_by: 'remy', reason: 'réseau isolé', priority: 'P2',
+  priority_raised: false, review_due: false, ...o,
+})
 
 beforeEach(() => {
   queryClient.clear()
@@ -58,6 +69,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   api.getSummary.mockResolvedValue({ data: summary() })
   api.getItems.mockResolvedValue({ data: [] })
+  api.getRuns.mockResolvedValue({ data: [] })
   api.getContext.mockResolvedValue({ data: context() })
 })
 
@@ -78,20 +90,21 @@ describe('list', () => {
   it('shows what the watch wrote as text and links only https sources', async () => {
     api.getItems.mockResolvedValue({ data: [vuln({
       product: '<img src=x onerror=alert(1)>', identifiers: ['CVE-1', 'GHSA-2'], action: '<b>sudo</b>',
+      status_reason: '<i>lu</i>',
       sources: ['https://example.org/avis', 'http://example.org/clair', 'javascript:alert(1)', 'https://u:p@example.org/'],
     })] })
     const w = await mountView()
-    const expand = w.get('button[aria-expanded]')
-    expect(expand.attributes('aria-expanded')).toBe('false')
-    await expand.trigger('click')
+    await w.get('[data-test=item] button').trigger('click')
+    await flushPromises()
 
-    expect(expand.attributes('aria-expanded')).toBe('true')
     expect(w.text()).toContain('CVE-1 +1')
+    expect(w.get('[data-test=detail]').text()).toContain('CVE-1, GHSA-2')
     expect(w.text()).toContain('<img src=x onerror=alert(1)>')
     expect(w.get('[data-test=action]').text()).toBe('<b>sudo</b>')
+    expect(w.get('[data-test=proof]').text()).toBe('<i>lu</i>')
     expect(w.text()).toContain('Aucun <b>P0</b>.')
     expect(w.text()).toContain('<script>x()</script>')
-    expect(w.find('b, img, script').exists()).toBe(false)
+    expect(w.find('b, i, img, script').exists()).toBe(false)
     const links = w.findAll('[data-test=source] a')
     expect(links.map((a) => [a.text(), a.attributes('rel')])).toEqual([['example.org', 'noopener noreferrer']])
     expect(w.findAll('[data-test=source]')[2]!.text()).toBe('javascript:alert(1)')
@@ -192,6 +205,160 @@ describe('context', () => {
     expect(box(w).element.value).toBe('neuf')
     expect(w.get('[data-test=context-updated]').text()).toContain('par remy')
     expect(save.attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('filters', () => {
+  const lines = () => [
+    vuln({ id: 1, product: 'nginx', priority: 'P1', machines: [{ host_id: 'h1', name: 'web', kind: 'host', installed_version: '' }] }),
+    vuln({ id: 2, product: 'redis', status: 'to_check', location: 'site.example' }),
+    vuln({ id: 3, product: 'accepte', accepted: true, decision: decision() }),
+    vuln({ id: 4, product: 'corrige', status: 'fixed' }),
+  ]
+  beforeEach(() => api.getItems.mockResolvedValue({ data: lines() }))
+
+  it('lists by default what is still to handle, and reads the other statuses from the address', async () => {
+    expect(products(await mountView())).toEqual(['nginx', 'redis'])
+    expect(products(await mountView('/security/watch?status=accepted'))).toEqual(['accepte'])
+    expect(products(await mountView('/security/watch?status=fixed'))).toEqual(['corrige'])
+    expect(products(await mountView('/security/watch?machine=site.example'))).toEqual(['redis'])
+    expect(products(await mountView('/security/watch?machine=web&product=nginx'))).toEqual(['nginx'])
+  })
+
+  it('keeps what is chosen in the address, and a counter toggles its priority', async () => {
+    const { w, router } = await mountAt()
+    await w.get('[data-test=count-P1]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ priority: 'P1' })
+    expect(products(w)).toEqual(['nginx'])
+    await w.get('[data-test=count-P1]').trigger('click')
+    await flushPromises()
+    await w.get('[data-test=filter-product]').setValue('redis')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ product: 'redis' })
+    expect(products(w)).toEqual(['redis'])
+  })
+
+  it('says that the filters hide everything, and clears them all at once', async () => {
+    const { w, router } = await mountAt('/security/watch?priority=P0&product=nginx&status=all')
+    expect(w.get('[data-test=no-match]').text()).toContain('Aucune vulnérabilité ne correspond aux filtres')
+    await w.get('[data-test=no-match] button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(products(w)).toEqual(['nginx', 'redis'])
+  })
+})
+
+describe('decision', () => {
+  const at = (url = '/security/watch?item=1', role = 'admin') => mountAt(url, role)
+  const form = (w: Awaited<ReturnType<typeof mountView>>) => w.get('[data-test=decision-form]')
+
+  it('brings an accepted risk back in the open list once the server says it no longer applies', async () => {
+    api.getItems.mockResolvedValue({ data: [
+      vuln({ id: 1, product: 'monte', priority: 'P1', decision: decision({ priority_raised: true }) }),
+      vuln({ id: 2, product: 'echue', decision: decision({ review_due: true, review_on: '2026-03-05' }) }),
+    ] })
+    const notices = (await mountView()).findAll('[data-test=decision-notice]').map((n) => n.text())
+    expect(notices).toEqual(['Risque accepté en P2, priorité relevée depuis', 'Décision à revoir depuis le 5 mars 2026'])
+  })
+
+  it('accepts at the priority shown, and keeps what was typed when refused', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P2' })] })
+    api.acceptRisk.mockRejectedValueOnce({ response: { status: 409, data: { error: 'priorité changée' } } })
+    const { w } = await at()
+    await w.get('[data-test=accept]').trigger('click')
+    expect(form(w).get('input[type=date]').attributes('min')).toBe(day(0))
+    await form(w).get('textarea').setValue('  service interne  ')
+    api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P1' })] })
+    await form(w).trigger('submit')
+    await flushPromises()
+    expect(api.acceptRisk).toHaveBeenCalledWith(1, { reason: 'service interne', priority: 'P2', review_on: undefined })
+    expect(w.get('[data-test=decision-error]').text()).toBe('priorité changée')
+    expect(form(w).get('textarea').element.value).toBe('  service interne  ')
+    expect(form(w).text()).toContain('en P1')
+
+    api.acceptRisk.mockResolvedValue({ data: vuln({}) })
+    api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P1', accepted: true, decision: decision({ priority: 'P1' }) })] })
+    await form(w).trigger('submit')
+    await flushPromises()
+    expect(api.acceptRisk).toHaveBeenLastCalledWith(1, { reason: 'service interne', priority: 'P1', review_on: undefined })
+    expect(w.find('[data-test=decision-form]').exists()).toBe(false)
+    expect(w.get('[data-test=decision]').text()).toContain('Risque accepté en P1')
+  })
+
+  it('withdraws a decision only once confirmed', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({ accepted: true, decision: decision() })] })
+    api.revokeDecision.mockResolvedValue({ data: vuln({}) })
+    const { w } = await at()
+    await w.get('[data-test=revoke]').trigger('click')
+    useConfirmDialog().onCancel()
+    await flushPromises()
+    expect(api.revokeDecision).not.toHaveBeenCalled()
+    await w.get('[data-test=revoke]').trigger('click')
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(api.revokeDecision).toHaveBeenCalledWith(1)
+  })
+
+  it('keeps a refused comment in its box', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({})] })
+    api.saveComment.mockRejectedValue(new Error('hors ligne'))
+    const { w } = await at()
+    const box = w.get('[data-test=comment-form] textarea')
+    await box.setValue('à voir lundi')
+    await w.get('[data-test=comment-form]').trigger('submit')
+    await flushPromises()
+    expect(api.saveComment).toHaveBeenCalledWith(1, 'à voir lundi')
+    expect((box.element as HTMLTextAreaElement).value).toBe('à voir lundi')
+    expect(w.get('[data-test=comment-form]').text()).toContain('hors ligne')
+  })
+
+  it('offers no action without the right to manage', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({ decision: decision(), owner_comment: 'noté' })] })
+    setActivePinia(createPinia())
+    const { w } = await at('/security/watch?item=1', 'viewer')
+    const detail = w.get('[data-test=detail]')
+    expect(detail.text()).toContain('réseau isolé')
+    expect(detail.get('[data-test=comment]').text()).toContain('noté')
+    expect(detail.find('form, textarea').exists()).toBe(false)
+    expect(detail.findAll('button').map((b) => b.text() || b.attributes('aria-label'))).toEqual(['Fermer', 'Fermer'])
+  })
+})
+
+describe('detail', () => {
+  it('says that the address names no line', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({})] })
+    const w = await mountView('/security/watch?item=99')
+    expect(w.find('[data-test=unknown-item]').exists()).toBe(true)
+    expect(w.find('[data-test=delete]').exists()).toBe(false)
+  })
+
+  it('deletes after a warning that the watch may add the line again', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({ product: 'nginx' })] })
+    api.deleteItem.mockResolvedValue({})
+    const { w, router } = await mountAt('/security/watch?item=1')
+    await w.get('[data-test=delete]').trigger('click')
+    expect(useConfirmDialog().message.value).toContain('nginx (CVE-1)')
+    expect(useConfirmDialog().message.value).toContain('Le prochain passage peut l\'ajouter à nouveau.')
+    api.getItems.mockResolvedValue({ data: [] })
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(api.deleteItem).toHaveBeenCalledWith(1)
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('opens a recently closed line from the head of the page', async () => {
+    const closed = vuln({ id: 7, product: 'openssl', status: 'fixed', status_reason: '3.0.14 relevée' })
+    api.getSummary.mockResolvedValue({ data: { ...summary(), recently_closed: [closed] } })
+    api.getItems.mockResolvedValue({ data: [closed] })
+    const { w, router } = await mountAt()
+    const head = w.get('[data-test=recently-closed]')
+    expect(head.get('summary').text()).toBe('1 vulnérabilité close récemment')
+    expect(head.text()).toContain('3.0.14 relevée')
+    await head.get('button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ item: '7' })
+    expect(w.get('[data-test=proof]').text()).toBe('3.0.14 relevée')
   })
 })
 

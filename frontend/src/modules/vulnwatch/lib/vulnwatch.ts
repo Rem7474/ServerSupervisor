@@ -78,6 +78,36 @@ export function installedVersion(item: Vulnerability): string | null {
   return versions.size > 1 ? null : [...versions][0] ?? ''
 }
 
+export const STATUS_FILTERS = ['active', 'to_check', 'accepted', 'fixed', 'not_affected', 'all'] as const
+export type StatusFilter = (typeof STATUS_FILTERS)[number]
+
+/** Still to be handled by the watch: the only lines a risk can be accepted on. */
+export const isOpen = (item: Vulnerability): boolean => item.status === 'open' || item.status === 'to_check'
+
+/** What the line is for its owner: an accepted risk hides the status of the watch. */
+export const shownStatus = (item: Vulnerability): string => (item.accepted ? 'accepted' : item.status)
+
+function hasStatus(item: Vulnerability, filter: StatusFilter): boolean {
+  if (filter === 'all') return true
+  if (filter === 'active') return isOpen(item) && !item.accepted
+  return shownStatus(item) === filter
+}
+
+export interface VulnFilterValues {
+  priority: Priority | ''
+  product: string
+  /** A machine name, or a location outside supervision. */
+  machine: string
+  status: StatusFilter
+}
+
+export const filterItems = (items: readonly Vulnerability[], f: VulnFilterValues): Vulnerability[] =>
+  items.filter((v) =>
+    hasStatus(v, f.status)
+    && (!f.priority || v.priority === f.priority)
+    && (!f.product || v.product === f.product)
+    && (!f.machine || v.location === f.machine || v.machines.some((m) => m.name === f.machine)))
+
 /** A date without time, in local time: read as UTC it could show the day before. */
 export const calendarDay = (date: string): Date => dayjs(date).toDate()
 

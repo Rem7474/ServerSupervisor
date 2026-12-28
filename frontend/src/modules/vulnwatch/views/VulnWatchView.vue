@@ -34,7 +34,16 @@
               :run="run"
               :stale-days="staleDays"
             />
-            <VulnCounters :counts="summary.counts" />
+            <VulnRecentlyClosed
+              v-if="summary.recently_closed?.length"
+              :items="summary.recently_closed"
+              @open="show"
+            />
+            <VulnCounters
+              :counts="summary.counts"
+              :selected="filters.priority.value"
+              @toggle="filters.togglePriority"
+            />
             <p
               v-if="uncountedP3"
               class="text-secondary small"
@@ -42,11 +51,22 @@
             >
               {{ t('vulnwatch.uncountedP3', uncountedP3) }}
             </p>
+            <VulnFilters
+              v-model:product="filters.product.value"
+              v-model:machine="filters.machine.value"
+              v-model:status="filters.status.value"
+              :products="filters.products.value"
+              :machines="filters.machines.value"
+              :locations="filters.locations.value"
+              :count="filters.count.value"
+              @clear="filters.clear"
+            />
             <VulnList
-              :items="items"
-              :expanded="expanded"
+              :items="filters.visible.value"
+              :filtered="filters.count.value > 0"
               :now="now"
-              @toggle="toggle"
+              @open="show"
+              @clear="filters.clear"
             />
           </template>
         </template>
@@ -58,6 +78,17 @@
         <VulnContextPanel />
       </template>
     </EntityTabShell>
+    <VulnDetailModal
+      :open="itemId !== ''"
+      :item="item"
+      :loading="loading || (!item && itemsFetching)"
+      :error="error"
+      :failure="failure"
+      :removing="removing"
+      :now="now"
+      @close="close"
+      @remove="removeItem"
+    />
   </PageLayout>
 </template>
 
@@ -71,13 +102,18 @@ import { useQueryParam } from '../../../shared/lib/useQueryParam'
 import PageLayout from '../../../shared/ui/PageLayout.vue'
 import VulnContextPanel from '../components/VulnContextPanel.vue'
 import VulnCounters from '../components/VulnCounters.vue'
+import VulnDetailModal from '../components/VulnDetailModal.vue'
+import VulnFilters from '../components/VulnFilters.vue'
 import VulnList from '../components/VulnList.vue'
+import VulnRecentlyClosed from '../components/VulnRecentlyClosed.vue'
 import VulnRunHead from '../components/VulnRunHead.vue'
 import VulnRuns from '../components/VulnRuns.vue'
+import { useVulnDetail } from '../lib/useVulnDetail'
 import { useVulnWatch } from '../lib/useVulnWatch'
 
 const { t } = useI18n()
-const { summary, run, items, now, staleDays, uncountedP3, loading, error, expanded, toggle } = useVulnWatch()
+const { summary, run, items, now, staleDays, uncountedP3, loading, error, filters, itemsFetching } = useVulnWatch()
+const { id: itemId, item, failure, show, close, removeItem, removing } = useVulnDetail(() => items.value)
 
 const tabs = computed<EntityTab[]>(() => [
   { key: 'vulnerabilities', label: t('vulnwatch.tabVulnerabilities') },
