@@ -470,6 +470,11 @@ func registerVulnWatchRoutes(g *gin.RouterGroup, h *handlers.VulnWatchHandler) {
 	admin.Use(AdminOnlyMiddleware())
 	admin.GET("/summary", h.Summary)
 	admin.GET("/items", h.Items)
+	admin.PUT("/items/:id/decision", h.PutDecision)
+	admin.DELETE("/items/:id/decision", h.DeleteDecision)
+	admin.PUT("/items/:id/comment", h.PutComment)
+	admin.DELETE("/items/:id", h.DeleteItem)
+	admin.GET("/runs", h.Runs)
 	admin.GET("/context", h.GetContext)
 	admin.PUT("/context", h.PutContext)
 }
