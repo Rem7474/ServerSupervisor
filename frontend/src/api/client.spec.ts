@@ -147,6 +147,44 @@ describe('api/client', () => {
       expect(events).toHaveLength(0)
     })
 
+    it('leaves a refused sign-in to the form, without reloading it', async () => {
+      const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {})
+      vi.resetModules()
+      const client = await import('./client')
+      const [handler] = (client.api.interceptors.response as unknown as { handlers: { rejected: (e: unknown) => Promise<unknown> }[] }).handlers
+      const reject = (url: string) => handler!.rejected({ ...axiosErrorWithStatus(401), config: { method: 'post', url } }).catch(() => {})
+
+      for (const url of ['/auth/login', '/auth/webauthn/login/finish', '/auth/webauthn/login/discoverable/finish']) await reject(url)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(replace).not.toHaveBeenCalled()
+
+      await reject('/v1/auth/webauthn/register/begin')
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1))
+      replace.mockRestore()
+    })
+
+    it('leaves /login to the sign-out that is under way', async () => {
+      const replace = vi.spyOn(window.location, 'replace').mockImplementation(() => {})
+      const late401 = async () => {
+        vi.resetModules()
+        const client = await import('./client')
+        const handlers = (client.api.interceptors.response as unknown as { handlers: { rejected: (e: unknown) => Promise<unknown> }[] }).handlers
+        return { client, reject: () => handlers[0]!.rejected(axiosErrorWithStatus(401)).catch(() => {}) }
+      }
+
+      const expired = await late401()
+      await expired.reject()
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1))
+
+      replace.mockClear()
+      const signingOut = await late401()
+      signingOut.client.claimLoginRedirect()
+      await signingOut.reject()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(replace).not.toHaveBeenCalled()
+      replace.mockRestore()
+    })
+
     it('stays silent on a cancelled request', async () => {
       // axios.isCancel() keys off the __CANCEL__ marker CanceledError sets,
       // not the error code — a hand-rolled lookalike would fall through.

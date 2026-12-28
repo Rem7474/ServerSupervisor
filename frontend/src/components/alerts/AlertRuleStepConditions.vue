@@ -209,6 +209,56 @@
       </div>
     </template>
 
+    <!-- ── UPS conditions ───────────────────────────────────────────── -->
+    <template v-else-if="form.source_type === 'ups'">
+      <fieldset class="mb-3">
+        <legend class="form-label">
+          {{ t('alerts.conditionsUPSSeverityLabel') }}
+        </legend>
+        <div
+          class="btn-group w-100"
+          role="group"
+        >
+          <button
+            v-for="severity in (['warn', 'crit'] as const)"
+            :key="severity"
+            type="button"
+            class="btn"
+            :class="upsSeverity === severity ? 'btn-primary' : 'btn-outline-primary'"
+            :aria-pressed="upsSeverity === severity"
+            @click="emit('update:form', { ...form, ...upsThresholds(severity) })"
+          >
+            {{ severity === 'warn' ? t('alerts.warRoomWarningColumn') : t('alerts.warRoomCriticalColumn') }}
+          </button>
+        </div>
+      </fieldset>
+      <div class="mb-3">
+        <label
+          for="alert-cond-ups-duration"
+          class="form-label"
+        >{{ t('alerts.conditionsDurationSecondsLabel') }}</label>
+        <input
+          id="alert-cond-ups-duration"
+          v-model.number="durationModel"
+          type="number"
+          min="0"
+          class="form-control"
+          placeholder="0"
+          aria-describedby="alert-cond-ups-duration-hint"
+        >
+        <small
+          id="alert-cond-ups-duration-hint"
+          class="form-hint"
+        >{{ t('alerts.conditionsUPSDurationHint') }}</small>
+      </div>
+      <p
+        v-if="form.metric !== 'ups_comm_lost'"
+        class="text-secondary small"
+      >
+        {{ t('alerts.conditionsUPSUnknownHint') }}
+      </p>
+    </template>
+
     <!-- ── heartbeat_timeout ────────────────────────────────────────── -->
     <template v-else-if="form.metric === 'heartbeat_timeout'">
       <div class="row">
@@ -475,7 +525,9 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
-import type { AlertRuleFormData } from '../../composables/useAlertRuleForm'
+import { upsThresholds, type AlertRuleFormData } from '../../composables/useAlertRuleForm'
+import { isUPSMetric } from '../../utils/alertMetrics'
+import { formatIncidentValue } from '../../utils/incidentFormat'
 import { formatDateTimeSeconds } from '../../utils/formatters'
 
 interface TestResultRow {
@@ -542,6 +594,7 @@ const thresholdClearWarnModel = fieldModel('threshold_clear_warn')
 const thresholdClearCritModel = fieldModel('threshold_clear_crit')
 const baselineWindowModel = fieldModel('baseline_window_seconds')
 const operatorModel = fieldModel('operator')
+const upsSeverity = computed<Severity>(() => (props.form.threshold_crit === 1 ? 'crit' : 'warn'))
 
 // ── Docker state helpers ─────────────────────────────────────────────
 
@@ -612,7 +665,8 @@ const testResultColLabel = computed(() => {
     case 'docker_container_state': return t('alerts.conditionsContainerColumnLabel')
     case 'docker_compose_degraded_services': return t('alerts.conditionsComposeProjectColumnLabel')
     case 'proxmox_storage_percent': return t('alerts.conditionsStorageColumnLabel')
-    default: return props.form.source_type === 'proxmox' ? t('alerts.conditionsScopeColumnLabel') : t('alerts.hostLabel')
+    default: if (props.form.source_type === 'ups') return t('alerts.sourceUPSLabel')
+      return props.form.source_type === 'proxmox' ? t('alerts.conditionsScopeColumnLabel') : t('alerts.hostLabel')
   }
 })
 
@@ -625,6 +679,7 @@ function formatTestValue(value: number): string {
     case 'docker_compose_degraded_services':
       return t('alerts.degradedServicesCount', { count: Math.round(value) }, Math.round(value))
     default:
+      if (isUPSMetric(props.form.metric)) return formatIncidentValue({ metric: props.form.metric, value })
       return `${value.toFixed(1)}${unitLabel.value}`
   }
 }

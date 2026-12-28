@@ -24,6 +24,7 @@ describe('opening another entity of the same type', () => {
     ['uptime probe', '/monitoring/probes/', entities.probes],
     ['certificate', '/monitoring/ssl/', entities.certificates],
     ['inventory target', '/inventory/', entities.targets],
+    ['UPS', '/ups/', entities.ups],
     ['published service', '/monitoring/host/', samples],
     ['Git webhook', '/git-webhooks/', samples],
     ['release tracker', '/release-trackers/', samples],

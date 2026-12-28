@@ -126,11 +126,8 @@ export default [
       // Proxmox node view is decomposed in Phase 7.
       '**/components/proxmox/ProxmoxNodeGuestsTab.vue',
       '**/components/proxmox/ProxmoxNodeSecurityTab.vue',
-      // Visualisation components driven by cytoscape / d3 — their `any` are tied
-      // to the graph/geo library callbacks and element shapes; typed with the
-      // cytoscape/d3 type packages in a dedicated follow-up.
-      '**/views/NetworkView.vue',
-      '**/components/network/NetworkGraph.vue',
+      // Map driven by d3: its `any` are tied to the callbacks and shapes of the
+      // library; typed with the d3 type packages in a dedicated follow-up.
       '**/components/security/TrafficWorldMap.vue',
     ],
     rules: {

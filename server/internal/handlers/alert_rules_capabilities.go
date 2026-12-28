@@ -17,6 +17,16 @@ func (h *AlertRulesHandler) GetSyntheticAlertRuleCapabilities(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"metrics": h.svc.SyntheticCapabilities()})
 }
 
+// GetUPSAlertRuleCapabilities returns the UPS conditions and the UPS to pick from.
+func (h *AlertRulesHandler) GetUPSAlertRuleCapabilities(c *gin.Context) {
+	resp, err := h.svc.UPSCapabilities(c.Request.Context())
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
 // GetProxmoxAlertRuleCapabilities returns the Proxmox metric catalog + scope options.
 func (h *AlertRulesHandler) GetProxmoxAlertRuleCapabilities(c *gin.Context) {
 	resp, err := h.svc.ProxmoxCapabilities(c.Request.Context())

@@ -44,7 +44,7 @@ func CategorizeAuditAction(action string) string {
 	case action == "unblock_ip" || strings.HasPrefix(action, "api_key_") ||
 		strings.HasPrefix(action, "inventory_") || strings.HasPrefix(action, "oauth_"):
 		return AuditCategoryAuth
-	case action == "update_settings" || action == "cleanup_metrics" || action == "cleanup_audit_logs":
+	case strings.HasPrefix(action, "ups_connection_") || action == "update_settings" || action == "cleanup_metrics" || action == "cleanup_audit_logs":
 		return AuditCategorySettings
 	default:
 		return AuditCategoryCommand

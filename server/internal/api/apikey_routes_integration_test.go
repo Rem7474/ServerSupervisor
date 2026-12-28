@@ -18,6 +18,7 @@ import (
 // them, so a new endpoint is exposed to keys only by a deliberate choice —
 // document it, refuse it in apiKeyForbiddenRoute, or add it here.
 var apiKeyOpenUndocumentedRoutes = map[string]bool{
+	"GET /api/v1/features":                                     true,
 	"GET /api/v1/alert-rule-templates":                         true,
 	"POST /api/v1/alert-rule-templates":                        true,
 	"DELETE /api/v1/alert-rule-templates/:id":                  true,
@@ -32,10 +33,12 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 	"GET /api/v1/alert-rules/capabilities/docker":              true,
 	"GET /api/v1/alert-rules/capabilities/proxmox":             true,
 	"GET /api/v1/alert-rules/capabilities/synthetic":           true,
+	"GET /api/v1/alert-rules/capabilities/ups":                 true,
 	"POST /api/v1/alert-rules/test":                            true,
 	"POST /api/v1/alert-rules/test/logs":                       true,
 	"POST /api/v1/alerts/incidents/:id/resolve":                true,
 	"POST /api/v1/apt/command":                                 true,
+	"POST /api/v1/hosts/:id/apt/repositories/fix":              true,
 	"GET /api/v1/audit/commands":                               true,
 	"GET /api/v1/audit/logs":                                   true,
 	"GET /api/v1/audit/logs/export":                            true,
@@ -193,6 +196,7 @@ var apiKeyOpenUndocumentedRoutes = map[string]bool{
 	"POST /api/v1/uptime/probes/:id/check-now":                 true,
 	"GET /api/v1/uptime/probes/:id/history/buckets":            true,
 	"GET /api/v1/uptime/probes/:id/stats":                      true,
+	"GET /api/v1/uptime/board":                                 true,
 	"GET /api/v1/uptime/sla":                                   true,
 }
 
@@ -204,7 +208,7 @@ func TestAPIKeyRouteClassification(t *testing.T) {
 	cfg.MCPEnabled, cfg.OAuthTokenKey = true, strings.Repeat("k", 32) // every route, optional ones included
 	disp := dispatch.New(db)
 	cfg.LogsEnabled = true
-	r, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 
 	documented, _ := documentedRoutes(t)

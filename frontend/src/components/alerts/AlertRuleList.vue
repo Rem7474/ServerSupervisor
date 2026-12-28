@@ -123,6 +123,10 @@
                 class="badge bg-purple-lt text-purple"
               >{{ t('alerts.syntheticLabel') }}</span>
               <span
+                v-else-if="ruleSourceType(rule) === 'ups'"
+                class="badge bg-orange-lt text-orange"
+              >{{ upsScopeLabel(rule) }}</span>
+              <span
                 v-else
                 class="badge bg-cyan-lt text-cyan"
               >{{ proxmoxScopeLabel(rule) }}</span>
@@ -140,6 +144,11 @@
               >
                 <code>{{ rule.operator }} {{ rule.threshold_crit }}s</code>
               </div>
+              <span
+                v-else-if="ruleSourceType(rule) === 'ups'"
+                class="badge"
+                :class="rule.threshold_crit === 1 ? 'bg-danger-lt text-danger' : 'bg-warning-lt text-warning'"
+              >{{ rule.threshold_crit === 1 ? t('alerts.warRoomCriticalColumn') : t('alerts.warRoomWarningColumn') }}</span>
               <div
                 v-else
                 class="condition-cell"
@@ -224,7 +233,7 @@ import { IconPencil, IconTrash } from '@tabler/icons-vue'
 import { formatDurationSecs } from '../../utils/formatters'
 import { getAlertMetricMeta } from '../../utils/alertMetrics'
 import { notificationChannelBadgeClass } from '../../utils/categoryBadges'
-import type { AlertRule } from '../../types/alert'
+import type { AlertRule, AlertScopeOption } from '../../types/alert'
 
 const { t } = useI18n()
 
@@ -248,6 +257,7 @@ const props = withDefaults(defineProps<{
   rules?: AlertRule[]
   hosts?: Host[]
   hostGroups?: { id: string; name: string }[]
+  ups?: AlertScopeOption[]
   loading?: boolean
   fetched?: boolean
   error?: string
@@ -261,6 +271,7 @@ const props = withDefaults(defineProps<{
   fetched: false,
   error: '',
   isAdmin: false,
+  ups: undefined,
 })
 
 defineEmits<{
@@ -365,6 +376,14 @@ function proxmoxScopeLabel(rule: AlertRule): string {
   if (scope.scope_mode === 'storage') return t('alerts.proxmoxStorage', { id: scope.storage_id || '' }).trim()
   if (scope.scope_mode === 'disk') return t('alerts.proxmoxDisk', { id: scope.disk_id || '' }).trim()
   return t('alerts.proxmoxUnknownScope')
+}
+
+function upsScopeLabel(rule: AlertRule): string {
+  const id = rule.ups_scope?.ups_id
+  if (!id) return t('alerts.upsAllLabel')
+  // Only an administrator receives the list of UPS a rule can name.
+  if (!props.ups) return t('alerts.upsOneLabel')
+  return props.ups.find((u) => u.id === id)?.label ?? t('alerts.upsUnknownLabel')
 }
 
 function dockerScopeLabel(rule: AlertRule): string {

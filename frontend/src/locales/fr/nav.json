@@ -30,14 +30,12 @@
         "exposure": "Exposition réseau",
         "firewall": "Pare-feu Proxmox",
         "netpolicy": "Politique réseau",
-        "webThreats": "Menaces web",
-        "claudeAccess": "Accès de Claude"
+        "webThreats": "Menaces web"
       }
     },
     "network": {
       "label": "Réseau",
       "items": {
-        "topology": "Topologie",
         "npm": "NPM"
       }
     },

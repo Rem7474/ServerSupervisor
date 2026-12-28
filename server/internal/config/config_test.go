@@ -309,7 +309,7 @@ func TestValidateDiscovery(t *testing.T) {
 
 func TestValidateMCP(t *testing.T) {
 	key := strings.Repeat("k", 32)
-	base := Config{MCPEnabled: true, OAuthTokenKey: key, BaseURL: "https://ss.example.org", MCPClientIDs: strings.Split(DefaultMCPClientIDs, ",")}
+	base := Config{MCPEnabled: true, OAuthTokenKey: key, BaseURL: "https://ss.example.org"}
 	with := func(f func(*Config)) Config { c := base; f(&c); return c }
 	for name, tc := range map[string]struct {
 		cfg Config
@@ -323,6 +323,7 @@ func TestValidateMCP(t *testing.T) {
 		"short previous key": {with(func(c *Config) { c.OAuthTokenKeyPrevious = "short" }), false},
 		"plain http":         {with(func(c *Config) { c.BaseURL = "http://ss.example.org" }), false},
 		"sub-path":           {with(func(c *Config) { c.BaseURL = "https://example.org/ss" }), false},
+		"listed client":      {with(func(c *Config) { c.MCPClientIDs = []string{"https://claude.ai/c"} }), true},
 		"client over http":   {with(func(c *Config) { c.MCPClientIDs = []string{"http://claude.ai/c"} }), false},
 	} {
 		if err := tc.cfg.ValidateMCP(); (err == nil) != tc.ok {

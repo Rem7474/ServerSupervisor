@@ -1,5 +1,5 @@
 import type { NotificationItem } from '../types/generated'
-import { getAlertMetricMeta } from './alertMetrics'
+import { getAlertMetricMeta, isUPSMetric } from './alertMetrics'
 import { resolveIncidentHostRoute } from './incidentRouting'
 import { i18n } from '../i18n'
 
@@ -82,6 +82,7 @@ export function formatIncidentValue(item: ValueFields): string {
   if (value == null) return '-'
   if (metric === 'status_offline') return value === 1 ? t('alerts.valueOffline') : t('alerts.valueOnline')
   if (metric === 'disk_smart_status') return Number(value) >= 1 ? t('alerts.valueFailed') : t('alerts.valueOk')
+  if (metric && isUPSMetric(metric)) return Number(value) >= 1 ? t('alerts.upsConditionActive') : t('alerts.upsConditionOver')
   if (metric === 'docker_container_state') {
     if (valueLabel) return valueLabel
     const n = Number(value)
@@ -100,7 +101,7 @@ export function formatIncidentValue(item: ValueFields): string {
 // resolve, e.g. "repasse OK ≤ 70°C" for a ">" rule.
 export function resolveHint(item: HintFields): string {
   const clearThreshold = item.clear_threshold
-  if (clearThreshold == null) return ''
+  if (clearThreshold == null || isUPSMetric(item.metric)) return ''
   const formatted = formatIncidentValue({ metric: item.metric, value: clearThreshold })
   const op = item.operator || ''
   if (op === '>' || op === '>=') return t('alerts.resolveHintLessEqual', { value: formatted })

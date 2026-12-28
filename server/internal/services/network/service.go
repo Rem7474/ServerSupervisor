@@ -6,7 +6,10 @@ package network
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/serversupervisor/server/internal/apperr"
@@ -69,14 +72,40 @@ func (s *Service) TopologyConfig(ctx context.Context) (*models.NetworkTopologyCo
 
 // SaveTopologyConfig persists the topology configuration, records an audit
 // log entry for the acting user, then wakes the network view subscribers
-// (nil-safe when no bus is wired).
+// (nil-safe when no bus is wired). The map is one object: when cfg.UpdatedAt is
+// set and someone else saved since, the save is refused instead of undoing theirs.
 func (s *Service) SaveTopologyConfig(ctx context.Context, cfg *models.NetworkTopologyConfig, username, clientIP string) error {
-	if err := s.repo.SaveNetworkTopologyConfig(ctx, cfg); err != nil {
+	if err := normalizeConfig(cfg); err != nil {
+		return err
+	}
+	err := s.repo.SaveNetworkTopologyConfig(ctx, cfg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apperr.Conflict("the network map was changed by someone else").I18n(apperr.CodeTopologyChanged, nil)
+	}
+	if err != nil {
 		_, _ = s.repo.CreateAuditLog(ctx, username, "update_network_config", "", clientIP, "Network topology config update failed", "failed")
 		return err
 	}
 	_, _ = s.repo.CreateAuditLog(ctx, username, "update_network_config", "", clientIP, "Network topology config updated", "success")
 	s.bus.Publish(events.TopicNetwork)
+	return nil
+}
+
+// normalizeConfig refuses JSON fields the map could not be read from again.
+func normalizeConfig(cfg *models.NetworkTopologyConfig) error {
+	for _, f := range []struct {
+		value *string
+		empty string
+	}{
+		{&cfg.HostOverrides, "[]"}, {&cfg.ManualServices, "[]"}, {&cfg.ServiceMap, "{}"}, {&cfg.NodePositions, "{}"},
+	} {
+		if *f.value == "" {
+			*f.value = f.empty
+		}
+		if !json.Valid([]byte(*f.value)) || strings.TrimSpace(*f.value)[0] != f.empty[0] {
+			return apperr.Validation("invalid network map").I18n(apperr.CodeInvalidInput, nil)
+		}
+	}
 	return nil
 }
 

@@ -3,7 +3,10 @@
 **Intégrations**
 - [Proxmox](Proxmox.md)
 - [NPM](NPM.md)
-- [Inventory-and-Claude](Inventory-and-Claude.md)
+- [UPS](UPS.md)
+- [Inventory](Inventory.md)
+- [Apt-Repositories](Apt-Repositories.md)
+- [MCP](MCP.md)
 - [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md)
 
 **Automatisation**
@@ -28,6 +31,7 @@
 - [SSO-OIDC](SSO-OIDC.md)
 
 **Hôtes**
+- [Agent](Agent.md)
 - [Host-Discovery](Host-Discovery.md)
 - [Exposure](Exposure.md)
 

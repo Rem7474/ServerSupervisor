@@ -113,10 +113,15 @@ function baseUseHostDetail() {
 }
 
 const useHostDetailMock = vi.hoisted(() => vi.fn())
+// The tabs of the modules are listed for a host that has something to show there.
+const moduleContent = vi.hoisted(() => ({ ups: [{ id: 'u1' }] as unknown[], inventory: 'current' }))
+vi.mock('../modules/ups/api', () => ({ upsApi: { listByHost: async () => ({ data: moduleContent.ups }) } }))
+vi.mock('../modules/inventory/api', () => ({ inventoryApi: { getInventoryTarget: async () => ({ data: { status: moduleContent.inventory } }) } }))
 vi.mock('../composables/useHostDetail', () => ({ useHostDetail: useHostDetailMock }))
 
 import HostDetailView from './HostDetailView.vue'
 import { signIn } from '../shared/auth/testing'
+import { queryClient } from '../shared/data/queryClient'
 
 beforeEach(() => { signIn('admin') })
 
@@ -321,7 +326,7 @@ describe('HostDetailView — overview KPIs and alerts', () => {
 })
 
 describe('HostDetailView — tabs', () => {
-  it('renders 9 top-level tabs (incl. Logs and Capacités) and shows harmonized badges', () => {
+  it('renders 11 top-level tabs (incl. Logs, Chronologie and Capacités) and shows harmonized badges', async () => {
     const api = baseUseHostDetail()
     api.hostActiveIncidents = ref([{ id: 'i1' }] as never)
     api.containers = ref([{ state: 'running' }] as never)
@@ -330,8 +335,8 @@ describe('HostDetailView — tabs', () => {
     api.tasksCount = ref(7)
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
+    await vi.waitFor(() => expect(wrapper.findAll('.nav-tabs .nav-link')).toHaveLength(11))
     const navTabs = wrapper.findAll('.nav-tabs .nav-link')
-    expect(navTabs).toHaveLength(9)
     expect(navTabs.map((t) => t.text())).toContain('Logs')
     expect(navTabs.map((t) => t.text())).toContain('Capacités')
     const navText = wrapper.find('.nav-tabs').text()
@@ -369,6 +374,20 @@ describe('HostDetailView — tabs', () => {
     expect(labels).not.toContain('Maintenance')
     expect(labels).not.toContain('Réseau & Exposition')
     expect(labels).toContain('Capacités')
+  })
+
+  it('leaves out the tabs of the modules the host does not use', async () => {
+    moduleContent.ups = []
+    moduleContent.inventory = 'never'
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+    // Both checks have answered: the tabs are not just still unknown.
+    await vi.waitFor(() => expect(queryClient.getQueryCache().findAll().map((q) => q.state.data)).toEqual([false, false]))
+    await flushPromises()
+    const labels = wrapper.findAll('.nav-tabs .nav-link').map((t) => t.text().trim())
+    expect(labels).not.toContain('Onduleur')
+    expect(labels).not.toContain('Inventaire')
+    moduleContent.ups = [{ id: 'u1' }]
+    moduleContent.inventory = 'current'
   })
 
   it('shows the Système/Processus sub-pills only when canRunApt is true', () => {
@@ -588,5 +607,70 @@ describe('HostDetailView — logs tab', () => {
     const viewer = wrapper.find('log-viewer-stub')
     expect(viewer.exists()).toBe(true)
     expect(viewer.attributes('hostid')).toBe('h1')
+  })
+})
+
+describe('HostDetailView — timeline tab', () => {
+  const filterCommands = vi.fn()
+  const timelineStubs = {
+    ...stubs,
+    HostTimelineTab: defineComponent({
+      name: 'HostTimelineTab',
+      setup(_, { expose }) {
+        expose({ filterCommands })
+        return () => h('div', { class: 'timeline-stub' })
+      },
+    }),
+    LogViewer: defineComponent({
+      name: 'LogViewer',
+      emits: ['open-timeline'],
+      setup: (_, { emit }) => () => h('button', { class: 'logs-stub', onClick: () => emit('open-timeline') }),
+    }),
+  }
+  const activeTopTab = (wrapper: ReturnType<typeof mount>) => wrapper.find('.nav-tabs .nav-link.active').text()
+
+  function view(tab = 'overview') {
+    const api = baseUseHostDetail()
+    api.activeTab = ref(tab)
+    useHostDetailMock.mockReturnValue(api)
+    return { api, wrapper: mount(HostDetailView, { global: { stubs: timelineStubs } }) }
+  }
+
+  it('sits right after Logs and is read only once opened', async () => {
+    const { wrapper } = view()
+    const labels = wrapper.findAll('.nav-tabs .nav-link').map((t) => t.text())
+    expect(labels[labels.indexOf('Logs') + 1]).toBe('Chronologie')
+    expect(wrapper.find('.timeline-stub').exists()).toBe(false)
+  })
+
+  it('opens from its address', () => {
+    const { wrapper } = view('timeline')
+    expect(activeTopTab(wrapper)).toBe('Chronologie')
+    expect(wrapper.find('.timeline-stub').exists()).toBe(true)
+  })
+
+  it('stays available when the agent collects no logs', () => {
+    const api = baseUseHostDetail()
+    api.host = ref({ id: 'h1', name: 'web-01', status: 'online', collectors: { journal: false, docker: false } })
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs: timelineStubs } })
+    const labels = wrapper.findAll('.nav-tabs .nav-link').map((t) => t.text())
+    expect(labels).not.toContain('Logs')
+    expect(labels).toContain('Chronologie')
+  })
+
+  it('opens filtered on commands from the recent commands card, before it was ever opened', async () => {
+    const { api, wrapper } = view()
+    wrapper.findComponent({ name: 'HostOverviewTab' }).vm.$emit('go-commands')
+    await flushPromises()
+    expect(api.activeTab.value).toBe('timeline')
+    expect(filterCommands).toHaveBeenCalledOnce()
+  })
+
+  it('opens from the logs tab', async () => {
+    const { api, wrapper } = view('logs')
+    await wrapper.find('.logs-stub').trigger('click')
+    expect(api.activeTab.value).toBe('timeline')
+    expect(activeTopTab(wrapper)).toBe('Chronologie')
   })
 })

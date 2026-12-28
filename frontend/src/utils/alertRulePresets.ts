@@ -3,7 +3,7 @@
  * metric/thresholds/name of AlertRuleModal's form — every field stays
  * editable afterwards (host filter, thresholds, notification channels), this
  * only removes the "start from a blank field" tax for the handful of rules
- * almost everyone wants (host down, CPU high, disk full, SSL expiring).
+ * almost everyone wants (host down, CPU high, disk full, SSL expiring, power cut).
  */
 export interface AlertRulePreset {
   key: string
@@ -55,6 +55,16 @@ export const ALERT_RULE_PRESETS: AlertRulePreset[] = [
     operator: '<',
     thresholdWarn: 30,
     thresholdCrit: 7,
+    duration: 0,
+  },
+  {
+    key: 'ups-on-battery',
+    labelKey: 'alerts.presetUPSOnBatteryLabel',
+    icon: '🔋',
+    metric: 'ups_on_battery',
+    operator: '>=',
+    thresholdWarn: 1,
+    thresholdCrit: 1,
     duration: 0,
   },
 ]

@@ -28,6 +28,10 @@ func buildAlertMessage(rule models.AlertRule, host models.Host, value float64) s
 			host.Name, totalSecs, host.LastSeen.Local().Format("15:04:05"))
 	}
 
+	if models.IsUPSMetric(rule.Metric) {
+		return upsAlertMessage(rule.Metric, host.Name)
+	}
+
 	// Format Proxmox metrics in French with scope information
 	if isProxmoxMetric(rule.Metric) {
 		metricLabel := rule.Metric
@@ -108,6 +112,11 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 		smtpBody = html
 	}
 
+	pushBody := fmt.Sprintf("%s — Valeur : %.2f%s", host.Name, value, alertMetricUnit(rule.Metric))
+	if models.IsUPSMetric(rule.Metric) {
+		pushBody = msg // a condition, not a measure
+	}
+
 	return notifychannels.Event{
 		LogID:       fmt.Sprintf("rule:%d", rule.ID),
 		Channels:    rule.Actions.Channels,
@@ -133,7 +142,7 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 		},
 		Push: &push.Payload{
 			Title:  "Alerte : " + rule.DisplayName(),
-			Body:   fmt.Sprintf("%s — Valeur : %.2f%s", host.Name, value, alertMetricUnit(rule.Metric)),
+			Body:   pushBody,
 			Tag:    fmt.Sprintf("alert-%d-%s", rule.ID, host.ID),
 			URL:    "/alerts?tab=incidents",
 			Status: "fired",
@@ -159,7 +168,7 @@ func alertEmailData(cfg *config.Config, rule models.AlertRule, host models.Host,
 		cooldownMsg = formatDuration(rule.Actions.Cooldown)
 	}
 
-	return notify.AlertEmailData{
+	data := notify.AlertEmailData{
 		RuleName:        rule.DisplayName(),
 		RuleID:          rule.ID,
 		HostName:        host.Name,
@@ -173,6 +182,15 @@ func alertEmailData(cfg *config.Config, rule models.AlertRule, host models.Host,
 		IncidentLink:    strings.TrimRight(cfg.BaseURL, "/") + "/alerts?tab=incidents",
 		CooldownMessage: cooldownMsg,
 	}
+	if models.IsUPSMetric(rule.Metric) {
+		// A condition that holds: "1.00 >= 1.00" would say nothing.
+		data.Metric, data.Value = upsConditionLabel(rule.Metric), "Actif"
+		data.Operator, data.Threshold = "", "Dès que la condition est vraie"
+		if rule.DurationSeconds > 0 {
+			data.Threshold = "Condition vraie depuis " + formatDuration(rule.DurationSeconds)
+		}
+	}
+	return data
 }
 
 // formatDuration renders a number of seconds as a short human string. Used

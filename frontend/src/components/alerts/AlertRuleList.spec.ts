@@ -207,3 +207,22 @@ describe('AlertRuleList — agent rule target label', () => {
     expect(badge?.attributes('title')).toBe(hint)
   })
 })
+
+describe('AlertRuleList — UPS rules', () => {
+  const rule = { id: 1, name: 'r', metric: 'ups_on_battery', operator: '>=', source_type: 'ups', threshold_warn: 1, threshold_crit: 2 }
+  const ups = [{ id: 'u1', label: 'rack (salle)' }]
+
+  it('shows the severity rather than the thresholds', () => {
+    const text = mountList({ rules: [rule], fetched: true, ups }).text()
+    expect(text).toContain('Avertissement')
+    expect(text).not.toContain('>= 1')
+    expect(text).toContain('Tous les onduleurs')
+  })
+
+  it('names the UPS, and never calls it "every UPS" when it cannot', () => {
+    const scoped = { ...rule, ups_scope: { ups_id: 'u1' } }
+    expect(mountList({ rules: [scoped], fetched: true, ups }).text()).toContain('rack (salle)')
+    expect(mountList({ rules: [scoped], fetched: true, ups: [] }).text()).toContain('Onduleur supprimé')
+    expect(mountList({ rules: [scoped], fetched: true }).text()).toContain('Un onduleur')
+  })
+})

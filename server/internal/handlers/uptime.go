@@ -145,3 +145,14 @@ func (h *UptimeHandler) SLA(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, report)
 }
+
+// Board returns every probe with its recent availability and the recent
+// outages, in one answer.
+func (h *UptimeHandler) Board(c *gin.Context) {
+	board, err := h.svc.Board(c.Request.Context())
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, board)
+}

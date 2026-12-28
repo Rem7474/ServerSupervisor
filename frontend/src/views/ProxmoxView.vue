@@ -377,7 +377,7 @@
                 <EmptyState
                   :title="t('proxmox.noNodesFoundTitle')"
                   :cta-label="can('proxmox.connections') ? t('proxmox.configureConnectionCta') : ''"
-                  cta-to="/settings"
+                  cta-to="/settings?tab=integrations"
                 />
               </td>
             </tr>

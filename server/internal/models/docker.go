@@ -94,7 +94,7 @@ type VersionComparison struct {
 	ImageTag        string `json:"image_tag"` // container tag this row describes; empty on tracker-aggregated rows
 	RunningVersion  string `json:"running_version"`
 	LatestVersion   string `json:"latest_version"`
-	Status          string `json:"status"`           // up_to_date | update_available | unknown
+	Status          string `json:"status"` // up_to_date | update_available | unknown
 	IsUpToDate      bool   `json:"is_up_to_date"`
 	UpdateConfirmed bool   `json:"update_confirmed"` // true when digest comparison confirms an update (even if running version is unknown)
 	ContainerCount  int    `json:"container_count"`  // number of containers using this image on the host
@@ -153,6 +153,9 @@ type AptStatus struct {
 	// touches CVE data — lets a consumer tell "package count is fresh" apart
 	// from "CVE detail is fresh".
 	CVEUpdatedAt *time.Time `json:"cve_updated_at,omitempty" db:"cve_updated_at"`
+	// Repositories says which apt repositories cannot be relied on, which makes
+	// the counts above incomplete. Nil when the agent does not report it.
+	Repositories *AptRepositoryReport `json:"repositories,omitempty" db:"-"`
 }
 
 // AptCVESummary aggregates CVE severity counts across all hosts.

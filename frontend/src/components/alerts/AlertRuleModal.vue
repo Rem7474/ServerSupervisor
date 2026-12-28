@@ -88,6 +88,7 @@
                 :proxmox-guests="proxmoxGuests"
                 :proxmox-disks="proxmoxDisks"
                 :docker-hosts="dockerHosts"
+                :ups="ups"
                 :docker-capabilities-loading="dockerCapabilitiesLoading"
                 @select-metric="selectMetric"
                 @set-source-type="setSourceType"
@@ -205,13 +206,13 @@ import apiClient from '../../api'
 import AlertRuleStepSource from './AlertRuleStepSource.vue'
 import AlertRuleStepConditions from './AlertRuleStepConditions.vue'
 import AlertRuleStepNotifications from './AlertRuleStepNotifications.vue'
-import { useAlertRuleForm, type AlertRuleInput } from '../../composables/useAlertRuleForm'
+import { useAlertRuleForm, type AlertRuleInput, type AlertRuleSource } from '../../composables/useAlertRuleForm'
 import type {
   AlertRule, AlertRulePayload as ApiAlertRulePayload, AlertRuleCapabilities, AlertMetricCapability,
   AlertDockerCapabilities, AlertDockerHostScope, AlertHostCapabilities,
 } from '../../types/alert'
 import { useModalChrome } from '../../composables/useModalChrome'
-import { ALERT_METRIC_ORDER, getAlertMetricMeta } from '../../utils/alertMetrics'
+import { ALERT_METRIC_ORDER, getAlertMetricMeta, isUPSMetric } from '../../utils/alertMetrics'
 import { ALERT_RULE_PRESETS, type AlertRulePreset } from '../../utils/alertRulePresets'
 import { getApiErrorMessage } from '../../api/client'
 
@@ -298,12 +299,13 @@ const metricCards = computed(() => {
     if (metricSource === 'proxmox') return cat === 'proxmox'
     if (metricSource === 'synthetic') return cat === 'synthetic'
     if (metricSource === 'docker') return cat === 'docker'
+    if (metricSource === 'ups') return cat === 'ups'
     return cat === 'host'
   }
 
   // Otherwise, use global capabilities (all hosts)
   const fromCapabilities = props.capabilities?.metrics
-  if (Array.isArray(fromCapabilities) && fromCapabilities.length > 0) {
+  if (Array.isArray(fromCapabilities) && fromCapabilities.some((metric) => matchesSource(metric.metric))) {
     return fromCapabilities
       .filter((metric: AlertMetricCapability) => matchesSource(metric.metric))
       .map((metric: AlertMetricCapability) => ({
@@ -327,6 +329,8 @@ const proxmoxDisks = computed(() => props.capabilities?.proxmox_scope?.disks || 
 const dockerCapabilities = ref<AlertDockerCapabilities | null>(null)
 const dockerCapabilitiesLoading = ref(false)
 const dockerHosts = computed<AlertDockerHostScope[]>(() => dockerCapabilities.value?.hosts || [])
+
+const ups = computed(() => props.capabilities?.ups || [])
 
 const metricMetaByKey = computed<Record<string, AlertMetricCapability>>(() => {
   const items = props.capabilities?.metrics || []
@@ -376,6 +380,8 @@ const canProceedStep = computed(() => {
     }
     // Synthetic rules are global by construction — no scope to validate.
     if (form.value.source_type === 'synthetic') return true
+    // No UPS named means every UPS.
+    if (form.value.source_type === 'ups') return isUPSMetric(form.value.metric)
 
     if (form.value.source_type === 'docker') {
       const ds = form.value.docker_scope
@@ -489,6 +495,7 @@ watch(
     form.value.docker_scope?.scope_mode,
     form.value.docker_scope?.container_id,
     form.value.docker_scope?.project_name,
+    form.value.ups_scope?.ups_id,
   ],
   () => {
     if (!props.visible) return
@@ -616,7 +623,8 @@ function selectMetric(metric: string): void {
   onMetricChange()
 }
 
-const alertRulePresets = ALERT_RULE_PRESETS
+// The UPS preset only makes sense once a UPS is known.
+const alertRulePresets = computed(() => ALERT_RULE_PRESETS.filter((p) => !isUPSMetric(p.metric) || ups.value.length > 0))
 
 function applyPreset(preset: AlertRulePreset): void {
   form.value.metric = preset.metric
@@ -630,9 +638,9 @@ function applyPreset(preset: AlertRulePreset): void {
 }
 
 function setSourceType(sourceType: string): void {
-  form.value.source_type = sourceType as 'agent' | 'proxmox' | 'synthetic' | 'docker'
+  form.value.source_type = sourceType as AlertRuleSource
   const currentCat = getAlertMetricMeta(form.value.metric).category
-  const wantedCat = sourceType === 'proxmox' ? 'proxmox' : sourceType === 'synthetic' ? 'synthetic' : sourceType === 'docker' ? 'docker' : 'host'
+  const wantedCat = sourceType === 'proxmox' ? 'proxmox' : sourceType === 'synthetic' ? 'synthetic' : sourceType === 'docker' ? 'docker' : sourceType === 'ups' ? 'ups' : 'host'
 
   // Host filter only applies to agent rules.
   if (sourceType !== 'agent') {

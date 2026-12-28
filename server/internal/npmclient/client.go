@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -27,11 +28,51 @@ type ProxyHost struct {
 	Enabled   bool `json:"enabled"`
 	// certificate_id handled via raw map — see sslEnabled()
 	Meta map[string]any `json:"meta"`
+	// Nginx configuration added by hand, to the host or to one of its locations.
+	AdvancedConfig string     `json:"advanced_config"`
+	Locations      []Location `json:"locations"`
+}
+
+// Location is a custom location of a proxy host.
+type Location struct {
+	Path           string `json:"path"`
+	AdvancedConfig string `json:"advanced_config"`
 }
 
 // SSLEnabled returns true when the proxy host has an active SSL certificate.
 func (p *ProxyHost) SSLEnabled() bool {
 	return p.SSLForced
+}
+
+var (
+	nginxComment  = regexp.MustCompile(`(?m)#.*$`)
+	authRequest   = regexp.MustCompile(`(?:^|[;{}\s])auth_request\s+([^;\s]+)\s*;`)
+	authInclusion = regexp.MustCompile(`(?i)(?:^|[;{}\s])include\s+[^;\s]*auth[-_]?request[^;\s]*\s*;`)
+)
+
+// ForwardAuth says whether the whole site asks an external service (Authelia,
+// Authentik…) to authenticate: an `auth_request`, or the inclusion of a snippet
+// holding one, on the host or on its "/" location. A protected sub-path does not
+// make the site protected.
+func (p *ProxyHost) ForwardAuth() bool {
+	configs := []string{p.AdvancedConfig}
+	for _, l := range p.Locations {
+		if strings.TrimSpace(l.Path) == "/" {
+			configs = append(configs, l.AdvancedConfig)
+		}
+	}
+	for _, config := range configs {
+		config = nginxComment.ReplaceAllString(config, "")
+		if authInclusion.MatchString(config) {
+			return true
+		}
+		for _, m := range authRequest.FindAllStringSubmatch(config, -1) {
+			if m[1] != "off" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 type tokenResponse struct {

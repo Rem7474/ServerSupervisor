@@ -19,6 +19,8 @@ vi.mock('../api', () => ({
     (e as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback || String(e),
 }))
 
+vi.mock('../modules/mcp/api', () => ({ mcpApi: { access: vi.fn().mockResolvedValue({ data: { enabled: false, grants: [] } }) } }))
+
 import AccountView from './AccountView.vue'
 import { signIn } from '../shared/auth/testing'
 

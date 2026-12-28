@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/serversupervisor/agent/internal/aptrepo"
 	"github.com/serversupervisor/agent/internal/collector"
 	"github.com/serversupervisor/agent/internal/config"
 	"github.com/serversupervisor/agent/internal/logship"
@@ -42,6 +43,13 @@ type Capabilities struct {
 	// scan and SNMP probes).
 	NetworkDiscovery bool `json:"network_discovery"`
 	NetworkScan      bool `json:"network_scan"`
+	// Options that live inside another collector, reported so the interface can
+	// tell each of them apart.
+	DockerLogs         bool `json:"docker_logs"`
+	CrowdSec           bool `json:"crowdsec"`
+	NetworkFlowsL7     bool `json:"network_flows_l7"`
+	CustomTasks        bool `json:"custom_tasks"`
+	InventoryAppProbes bool `json:"inventory_app_probes"`
 }
 
 // DockerPayload is the "docker" section of a report. The server decodes it into
@@ -70,7 +78,10 @@ type Report struct {
 	// slower CVE-enriched security_updates/cve_list refresh is triggered
 	// alongside this (see reporter.Send) but pushed separately and
 	// out-of-band via SendAptStatus, same as after a live-dispatched command.
-	AptStatus       *collector.AptStatus          `json:"apt_status,omitempty"`
+	AptStatus *collector.AptStatus `json:"apt_status,omitempty"`
+	// AptRepositories lists the apt repositories that cannot be relied on; nil
+	// (not read yet, or apt not collected) leaves the server's last reading.
+	AptRepositories *aptrepo.Report               `json:"apt_repositories,omitempty"`
 	WebLogs         *collector.WebLogReport       `json:"web_logs,omitempty"`
 	DockerNetworks  []collector.DockerNetwork     `json:"docker_networks,omitempty"`   // Network topology data
 	ComposeProjects []collector.ComposeProject    `json:"compose_projects,omitempty"`  // Docker Compose projects
@@ -113,6 +124,8 @@ type CommandResult struct {
 	// same fast/synchronous pattern as AptStatus above, so the UU section doesn't
 	// have to wait for the agent's next periodic report to reflect the change.
 	UnattendedUpgrades interface{} `json:"unattended_upgrades,omitempty"`
+	// AptRepositories is the reading taken after a command that changes it.
+	AptRepositories *aptrepo.Report `json:"apt_repositories,omitempty"`
 }
 
 func New(cfg *config.Config) *Sender {

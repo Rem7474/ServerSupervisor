@@ -25,6 +25,8 @@
       :diagnostics="hostDiagnostics"
       :last-seen="host?.last_seen"
       :host-status="host?.status"
+      :apt-problem-count="tabVisibility.apt ? repositoryProblems(aptStatus).length : 0"
+      @open-apt="navigateToTab('apt')"
     />
 
     <LoadingSkeleton
@@ -260,6 +262,7 @@
                 :uu-form="(uuForm as any)"
                 :uu-loading="uuLoading"
                 @run-apt-command="sendAptCmd"
+                @fix-repository="fixAptRepository"
                 @uu-install="handleUUInstall"
                 @uu-configure="handleUUConfigure"
                 @uu-run-now="handleUURunNow"
@@ -358,7 +361,18 @@
           </template>
 
           <template #logs>
-            <LogViewer :host-id="hostId" />
+            <LogViewer
+              :host-id="hostId"
+              @open-timeline="navigateToTab('timeline')"
+            />
+          </template>
+
+          <template #timeline>
+            <HostTimelineTab
+              ref="timelineRef"
+              :host-id="hostId"
+              @watch-command="(openCommand as any)"
+            />
           </template>
 
           <template #automation>
@@ -406,21 +420,6 @@
                 </button>
               </li>
               <li
-                class="nav-item"
-                role="presentation"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  class="nav-link"
-                  :class="{ active: automationSubTab === 'timeline' }"
-                  :aria-selected="automationSubTab === 'timeline'"
-                  @click="selectSubTab('automation', 'timeline')"
-                >
-                  Timeline
-                </button>
-              </li>
-              <li
                 v-if="can('hosts.permissions')"
                 class="nav-item"
                 role="presentation"
@@ -460,16 +459,6 @@
               />
             </div>
             <div
-              v-if="visitedSubTabs.has('timeline')"
-              v-show="automationSubTab === 'timeline'"
-            >
-              <HostTimelineTab
-                ref="timelineRef"
-                :host-id="hostId"
-                @watch-command="(openCommand as any)"
-              />
-            </div>
-            <div
               v-if="can('hosts.permissions')"
               v-show="automationSubTab === 'securite'"
             >
@@ -484,6 +473,7 @@
 
           <template #capabilities>
             <HostCapabilitiesTab
+              :host-id="hostId"
               :collectors="hostCollectors"
               :diagnostics="hostDiagnostics"
               :agent-version="hostAgentVersion"
@@ -491,6 +481,7 @@
               :is-up-to-date="isAgentUpToDate(hostAgentVersion)"
               :can-update-agent="canUpdateAgent"
               :agent-update-loading="agentUpdateLoading"
+              :modules="moduleCapabilities"
               @go-tab="navigateToTab"
               @update-agent="sendAgentUpdate"
             />
@@ -550,6 +541,7 @@
 </template>
 
 <script setup lang="ts">
+import { repositoryProblems } from '../utils/aptRepositories'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHostDetail } from '../composables/useHostDetail'
@@ -585,6 +577,7 @@ import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
 import { can } from '../shared/auth'
 import { moduleHostTabs } from '../app/registry'
+import { useModuleCapabilities, useModuleHostTabs } from '../composables/useModuleHostTabs'
 
 const { t } = useI18n()
 
@@ -624,6 +617,7 @@ const {
   reconnect,
   openCommand,
   sendAptCmd,
+  fixAptRepository,
   sendAgentUpdate,
   latestAgentVersion,
   isAgentUpToDate,
@@ -661,11 +655,11 @@ const {
   openUULog,
 } = useHostDetail()
 
-type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'automation' | 'capabilities'
+type TopTab = 'overview' | 'metrics' | 'services' | 'maintenance' | 'network' | 'logs' | 'timeline' | 'automation' | 'capabilities'
 type ServicesSubTab = 'docker' | 'systeme' | 'processus'
 type MaintenanceSubTab = 'apt' | 'backup'
 type NetworkSubTab = 'reseau-flux' | 'exposition'
-type AutomationSubTab = 'planifiees' | 'taches-personnalisees' | 'timeline' | 'securite'
+type AutomationSubTab = 'planifiees' | 'taches-personnalisees' | 'securite'
 
 const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   overview: { top: 'overview' },
@@ -684,7 +678,7 @@ const TAB_MAPPING: Record<string, { top: TopTab; sub?: string }> = {
   automation: { top: 'automation' },
   planifiees: { top: 'automation', sub: 'planifiees' },
   'taches-personnalisees': { top: 'automation', sub: 'taches-personnalisees' },
-  timeline: { top: 'automation', sub: 'timeline' },
+  timeline: { top: 'timeline' },
   securite: { top: 'automation', sub: 'securite' },
   capabilities: { top: 'capabilities' },
 }
@@ -717,7 +711,7 @@ const networkVisibleSubTabCount = computed(
 )
 
 const capabilitiesAlertCount = computed(() => {
-  const diagCount = hostDiagnostics.value?.length ?? 0
+  const diagCount = hostDiagnostics.value?.filter((d) => d.severity !== 'info').length ?? 0
   const updatePending = hostAgentVersion.value && latestAgentVersion?.value && !isAgentUpToDate(hostAgentVersion.value) ? 1 : 0
   return diagCount + updatePending
 })
@@ -825,10 +819,7 @@ function navigateToTab(tab: string): void {
   applyTabSelection(tab)
 }
 
-// "Recent commands" KPI card jumps to the Timeline sub-view pre-filtered to
-// command-type events — the Timeline tab absorbed the standalone Commands
-// tab (same underlying remote_commands data, Timeline already merged it in
-// as one of its type filters plus richer context).
+// The "Recent commands" KPI card opens the timeline filtered to commands.
 const timelineRef = ref<{ filterCommands: () => void } | null>(null)
 function goToTimelineCommands(): void {
   activeTab.value = 'timeline'
@@ -878,7 +869,12 @@ function handleOpenConsole(): void {
   else if (hasLxcConsole.value) openLxcConsole()
 }
 
+const moduleTabs = useModuleHostTabs(hostId)
+const moduleCapabilities = useModuleCapabilities(moduleTabs)
+
 const hostTabs = useHostTabs({
+  moduleTabs,
+  openTab: topTab,
   aptStatus,
   containers,
   hostActiveIncidents,
@@ -900,6 +896,20 @@ const hostTabs = useHostTabs({
 
 :deep(.host-detail-tabs .nav-item) {
   flex: 0 0 auto;
+}
+
+/* With a mouse, a tab beyond the edge goes unnoticed: a second row shows them
+   all. !important because the shell sets the opposite with utility classes. */
+@media (min-width: 992px) {
+  :deep(.host-detail-tabs) {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+  }
+
+  :deep(.host-detail-tabs .nav-link) {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
 }
 
 :deep(.side-panel) {

@@ -64,7 +64,7 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
-// SetMCPAccess gives or removes a user's right to authorize Claude.
+// SetMCPAccess gives or removes a user's right to authorize MCP clients.
 func (h *UserHandler) SetMCPAccess(c *gin.Context) {
 	if !h.requireAdmin(c) {
 		return

@@ -36,18 +36,20 @@ type GuestNetworksProvider interface {
 	AllGuestNetworks(ctx context.Context) (map[string]map[int][]proxmoxclient.GuestNetworkIface, error)
 }
 
-// ProxyHostLister is the subset of npm.Service.ListAllProxyHosts BuildIPInventory needs.
+// ProxyHostLister is the subset of npm.Service BuildIPInventory needs.
 type ProxyHostLister interface {
+	ListConnections(ctx context.Context) ([]models.NPMConnection, error)
 	ListAllProxyHosts(ctx context.Context) ([]models.NPMProxyHostEnriched, error)
 }
 
 // BuildIPInventory assembles a real-time, non-persisted view of every known
 // IP address coming from Proxmox guests (correlated with a ServerSupervisor
 // Host when a confirmed proxmox_guest_links entry exists) and every Nginx
-// Proxy Manager proxy host (correlated by IP with a Host or a Proxmox guest
-// when possible). Nothing here is cached or written to the database — every
-// call re-fetches guest network interfaces live from Proxmox.
-func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetworksProvider, npmSvc ProxyHostLister) (*models.NetworkIPInventory, error) {
+// Proxy Manager proxy host (correlated with a Host or a Proxmox guest by the
+// address or the name it forwards to, when possible). Nothing here is cached or
+// written to the database — every call re-fetches guest network interfaces live
+// from Proxmox.
+func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetworksProvider, npmSvc ProxyHostLister, resolve NameResolver) (*models.NetworkIPInventory, error) {
 	guests, err := db.ListProxmoxGuests(ctx, "", "", "")
 	if err != nil {
 		return nil, err
@@ -70,13 +72,8 @@ func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetw
 	}
 
 	hostIDToName := make(map[string]string, len(hosts))
-	ipToHost := make(map[string]*models.Host, len(hosts))
-	for i := range hosts {
-		h := &hosts[i]
+	for _, h := range hosts {
 		hostIDToName[h.ID] = displayHostName(h.Name, h.Hostname)
-		if h.IPAddress != "" {
-			ipToHost[h.IPAddress] = h
-		}
 	}
 
 	linkByGuestID := make(map[string]models.ProxmoxGuestLink, len(links))
@@ -93,16 +90,16 @@ func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetw
 	}
 
 	proxmoxGuests := make([]models.NetworkProxmoxGuestIP, 0, len(guests))
-	ipToGuest := make(map[string]*models.NetworkProxmoxGuestIP)
 	for _, g := range guests {
 		entry := models.NetworkProxmoxGuestIP{
-			GuestID:     g.ID,
-			Name:        g.Name,
-			Node:        g.NodeName,
-			GuestType:   g.GuestType,
-			VMID:        g.VMID,
-			Status:      g.Status,
-			IPAddresses: []string{},
+			GuestID:      g.ID,
+			ConnectionID: g.ConnectionID,
+			Name:         g.Name,
+			Node:         g.NodeName,
+			GuestType:    g.GuestType,
+			VMID:         g.VMID,
+			Status:       g.Status,
+			IPAddresses:  []string{},
 		}
 		if link, ok := linkByGuestID[g.ID]; ok {
 			entry.HostID = link.HostID
@@ -120,32 +117,59 @@ func BuildIPInventory(ctx context.Context, db *database.DB, proxmoxSvc GuestNetw
 			entry.IPAddresses = extractRoutableIPs(ifaces)
 		}
 		proxmoxGuests = append(proxmoxGuests, entry)
-		idx := len(proxmoxGuests) - 1
-		for _, ip := range entry.IPAddresses {
-			ipToGuest[ip] = &proxmoxGuests[idx]
-		}
 	}
 
 	npmProxyHosts, err := npmSvc.ListAllProxyHosts(ctx)
 	if err != nil {
 		return nil, err
 	}
+	connections, err := npmSvc.ListConnections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	containers, err := db.GetAllDockerContainers(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	topology, err := db.GetNetworkTopologyConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	lookups, cancel := context.WithTimeout(ctx, lookupBudget)
+	defer cancel()
+	machines := newDirectory(hosts, proxmoxGuests, resolve)
+	proxies := make(map[string]machineRef, len(connections))
+	if len(npmProxyHosts) > 0 {
+		for _, c := range connections {
+			if ref, ok := proxyMachine(lookups, c, topology, hosts, containers, machines); ok {
+				proxies[c.ID] = ref
+			}
+		}
+	}
+
 	npmEntries := make([]models.NetworkNPMEntry, 0, len(npmProxyHosts))
 	for _, p := range npmProxyHosts {
 		entry := models.NetworkNPMEntry{
+			ID:          p.ID,
 			ProxyHostID: p.NPMID,
 			DomainNames: p.DomainNames,
 			ForwardHost: p.ForwardHost,
 			ForwardPort: p.ForwardPort,
+			Enabled:     p.NPMEnabled,
+			ForwardAuth: p.ForwardAuth,
 		}
-		if h, ok := ipToHost[p.ForwardHost]; ok {
-			entry.MatchedType = "host"
-			entry.MatchedID = h.ID
-			entry.MatchedName = displayHostName(h.Name, h.Hostname)
-		} else if g, ok := ipToGuest[p.ForwardHost]; ok {
-			entry.MatchedType = "proxmox_guest"
-			entry.MatchedID = g.GuestID
-			entry.MatchedName = g.Name
+		proxy, known := proxies[p.ConnectionID]
+		if known {
+			entry.ProxyType, entry.ProxyID = proxy.kind, proxy.id
+		}
+		ref, how, ok := machines.find(lookups, p.ForwardHost)
+		if !ok && known && isProxyItself(p.ForwardHost) {
+			ref, how, ok = proxy, "proxy", true
+		}
+		if ok {
+			entry.MatchedType, entry.MatchedID, entry.MatchedName, entry.MatchedBy = ref.kind, ref.id, ref.name, how
 		}
 		npmEntries = append(npmEntries, entry)
 	}

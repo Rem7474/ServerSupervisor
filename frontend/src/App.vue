@@ -310,7 +310,9 @@ import { subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'
 import { useCommandPalette } from './composables/useCommandPalette'
 import { useAttentionCenter } from './composables/useAttentionCenter'
 import apiClient from './api'
+import { claimLoginRedirect } from './api/client'
 import { visibleSidebarNav } from './config/navigation'
+import { useFeatures } from './shared/data/features'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -386,7 +388,9 @@ function handlePageShow(event: PageTransitionEvent): void {
   }
 }
 
-const sidebarNav = computed(() => visibleSidebarNav(can, t))
+// A standalone page has no menu, and the public one may only call its own endpoint.
+const { has: hasFeature } = useFeatures(() => auth.isAuthenticated && !isStandalone.value)
+const sidebarNav = computed(() => visibleSidebarNav(can, t, hasFeature))
 
 function isPathPrefix(base: string, path: string): boolean {
   return path === base || path.startsWith(base + '/')
@@ -416,6 +420,7 @@ function isItemActive(to: string): boolean {
 
 async function handleLogout(): Promise<void> {
   userMenuOpen.value = false
+  claimLoginRedirect()
   // Remove push subscription before clearing auth token so the DELETE /push/subscribe call succeeds
   if ('serviceWorker' in navigator && 'PushManager' in window) {
     try {

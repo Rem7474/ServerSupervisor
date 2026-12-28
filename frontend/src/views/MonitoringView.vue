@@ -20,15 +20,23 @@
             {{ t('monitoring.pageSubtitle') }}
           </div>
         </div>
-        <div
-          v-if="can('monitoring.manage')"
-          class="d-flex gap-2"
-        >
+        <div class="d-flex flex-wrap gap-2">
+          <router-link
+            to="/monitoring/board"
+            class="btn btn-sm"
+          >
+            <IconLayoutGrid
+              :size="14"
+              class="icon me-1"
+            />
+            {{ t('monitoringBoard.open') }}
+          </router-link>
           <!-- One entry point into the shared create modal (see
                MonitoringOverviewPanel.vue), which already lets the user pick
                uptime, SSL, or both inside — two separate buttons here used to
                just pre-select a type the modal's own toggle already covers. -->
           <button
+            v-if="can('monitoring.manage')"
             type="button"
             class="btn btn-sm"
             @click="statusPageOpen = true"
@@ -40,6 +48,7 @@
             {{ t('monitoring.statusPage.openButton') }}
           </button>
           <button
+            v-if="can('monitoring.manage')"
             type="button"
             class="btn btn-primary btn-sm"
             @click="panelRef?.openCreateProbe()"
@@ -68,7 +77,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconPlus, IconWorld } from '@tabler/icons-vue'
+import { IconLayoutGrid, IconPlus, IconWorld } from '@tabler/icons-vue'
 import MonitoringOverviewPanel from '../components/monitoring/MonitoringOverviewPanel.vue'
 import MonitoringSlaPanel from '../components/monitoring/MonitoringSlaPanel.vue'
 import StatusPageSettingsModal from '../components/monitoring/StatusPageSettingsModal.vue'

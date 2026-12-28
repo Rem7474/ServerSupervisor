@@ -390,14 +390,18 @@
 
       <!-- ── Onglet Clés API ── -->
       <template #apiKeys>
-        <AccountApiKeysPanel />
+        <component
+          :is="card.component"
+          v-for="card in apiKeysCards"
+          :key="card.key"
+        />
       </template>
     </EntityTabShell>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, useId, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconClock, IconFileText, IconKey, IconLock } from '@tabler/icons-vue'
 import AccountApiKeysPanel from '../components/account/AccountApiKeysPanel.vue'
@@ -409,6 +413,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { useAccount } from '../composables/useAccount'
 import { can } from '../shared/auth'
+import { moduleAccountSections, placed } from '../app/registry'
 
 const uid = useId()
 
@@ -456,6 +461,11 @@ const accountTabs = computed<EntityTab[]>(() => [
   }] : []),
   { key: 'logins', label: t('account.connectionsTab'), lazy: true },
   { key: 'apiKeys', label: t('account.apiKeysTab'), lazy: true },
+])
+
+const apiKeysCards = placed<{ key: string; component: Component }>([
+  { order: 10, entry: { key: 'apiKeys', component: AccountApiKeysPanel } },
+  ...moduleAccountSections.map(({ order, key, component }) => ({ order, entry: { key, component } })),
 ])
 
 function onAccountTabChange(key: string): void {

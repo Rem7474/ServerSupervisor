@@ -257,19 +257,19 @@ onUnmounted(() => {
 }
 
 .overall-operational {
-  border-left: 4px solid var(--tblr-success);
+  background: var(--tblr-success-lt);
 }
 
 .overall-partial_outage {
-  border-left: 4px solid var(--tblr-warning);
+  background: var(--tblr-warning-lt);
 }
 
 .overall-major_outage {
-  border-left: 4px solid var(--tblr-danger);
+  background: var(--tblr-danger-lt);
 }
 
 .overall-unknown {
-  border-left: 4px solid var(--tblr-secondary);
+  background: var(--tblr-secondary-lt);
 }
 
 .uptime-bar {

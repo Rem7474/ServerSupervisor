@@ -37,7 +37,7 @@ func TestEvaluateAlerts_TagTargetFollowsHostTags(t *testing.T) {
 	}
 	cfg, disp, pusher := &config.Config{}, dispatch.New(db), &stubPusher{}
 
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, "tag-host-db"); err == nil {
 		t.Fatal("untagged host must not be evaluated yet")
 	}
@@ -46,7 +46,7 @@ func TestEvaluateAlerts_TagTargetFollowsHostTags(t *testing.T) {
 	if err := db.UpdateHost(ctx, "tag-host-db", &models.HostUpdate{Tags: &tags}); err != nil {
 		t.Fatalf("tag host: %v", err)
 	}
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, "tag-host-db"); err != nil {
 		t.Fatalf("tagged host should have an open incident: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestEvaluateAlerts_TagTargetFollowsHostTags(t *testing.T) {
 	if err := db.UpdateHost(ctx, "tag-host-db", &models.HostUpdate{Tags: &none}); err != nil {
 		t.Fatalf("untag host: %v", err)
 	}
-	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil)
+	alerts.EvaluateAlerts(ctx, db, cfg, disp, pusher, nil, alerts.NewHoldTracker())
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, "tag-host-db"); err == nil {
 		t.Error("incident must be resolved once the host leaves the rule's scope")
 	}
@@ -106,7 +106,7 @@ func TestEvaluateAlerts_GroupTarget(t *testing.T) {
 		t.Fatalf("create rule: %v", err)
 	}
 
-	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil)
+	alerts.EvaluateAlerts(ctx, db, &config.Config{}, dispatch.New(db), &stubPusher{}, nil, alerts.NewHoldTracker())
 	if _, err := db.GetOpenAlertIncident(ctx, rule.ID, "grp-prod"); err != nil {
 		t.Errorf("group member should have an incident: %v", err)
 	}

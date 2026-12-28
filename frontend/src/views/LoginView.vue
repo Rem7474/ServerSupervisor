@@ -126,8 +126,20 @@
                 :disabled="webauthnLoading"
                 @click="loginWithWebAuthn"
               >
+                <span
+                  v-if="webauthnLoading"
+                  class="spinner-border spinner-border-sm me-2"
+                  aria-hidden="true"
+                />
                 {{ webauthnLoading ? t('auth.verifying') : t('auth.useSecurityKey') }}
               </button>
+              <div
+                v-if="mfaMethods?.webauthn && (webauthnLoading || !webauthnAvailable)"
+                class="text-secondary small text-center mt-2"
+                role="status"
+              >
+                {{ webauthnAvailable ? t('auth.securityKeyPrompt') : t('auth.securityKeyUnsupported') }}
+              </div>
             </div>
           </Transition>
 
@@ -146,8 +158,13 @@
             <button
               type="submit"
               class="btn btn-primary w-100"
-              :disabled="loading"
+              :disabled="loading || webauthnLoading"
             >
+              <span
+                v-if="loading"
+                class="spinner-border spinner-border-sm me-2"
+                aria-hidden="true"
+              />
               {{ loading ? t('auth.signingIn') : (needsMFA ? t('auth.verifyCode') : t('auth.signIn')) }}
             </button>
           </div>

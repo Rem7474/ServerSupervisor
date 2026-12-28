@@ -158,12 +158,19 @@ func (s Scope) IPInventory(inv *models.NetworkIPInventory) *models.NetworkIPInve
 			return guests[g.GuestID]
 		}),
 	}
-	out.NPMHosts = Filter(s, inv.NPMHosts, func(e models.NetworkNPMEntry) bool {
-		if e.MatchedType == "host" {
-			return s.Allows(e.MatchedID)
+	allowed := func(kind, id string) bool {
+		if kind == "host" {
+			return s.Allows(id)
 		}
-		return guests[e.MatchedID]
-	})
+		return guests[id]
+	}
+	out.NPMHosts = Filter(s, inv.NPMHosts, func(e models.NetworkNPMEntry) bool { return allowed(e.MatchedType, e.MatchedID) })
+	// The machine of the proxy is another one: it is named only to who may see it.
+	for i := range out.NPMHosts {
+		if e := &out.NPMHosts[i]; e.ProxyID != "" && !allowed(e.ProxyType, e.ProxyID) {
+			e.ProxyType, e.ProxyID = "", ""
+		}
+	}
 	return out
 }
 

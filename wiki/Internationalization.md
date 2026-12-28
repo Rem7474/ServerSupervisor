@@ -7,10 +7,11 @@ manque.
 
 ## Choisir sa langue
 
-Le sélecteur (deux drapeaux) est disponible à deux endroits :
+Le sélecteur (deux drapeaux) est disponible à trois endroits :
 
 - sur la page de connexion, sous le titre ;
-- une fois connecté, dans le menu utilisateur (en haut à droite).
+- une fois connecté, dans le menu utilisateur (en haut à droite) ;
+- sur la page de statut publique.
 
 Le choix est stocké dans le `localStorage` du navigateur, sous la clé `locale`.
 Il est donc propre à un navigateur et à un appareil : il n'est pas rattaché au
@@ -39,15 +40,14 @@ son propre en-tête `Accept-Language`, que JavaScript n'a pas le droit de
 modifier : sans ce code, une erreur serveur s'afficherait dans la langue du
 navigateur et non dans celle choisie dans l'interface.
 
-Tous les sites d'erreur ne sont pas encore migrés. Ceux qui ne le sont pas
-renvoient un message rédigé en français, affiché tel quel. Cela concerne
-aujourd'hui les modules Proxmox, suivi de releases, découverte réseau et
-permissions par hôte.
+Une erreur sans code de traduction s'affiche telle que le serveur l'a rédigée,
+le plus souvent en anglais, quelle que soit la langue de l'interface. Le module
+Proxmox est le principal concerné.
 
 ## Ajouter une langue
 
 Le tour complet représente quelques dizaines de lignes de code et la traduction
-de ~2 900 messages. Exemple ci-dessous avec l'espagnol (`es`).
+d'environ 4 400 messages. Exemple ci-dessous avec l'espagnol (`es`).
 
 ### 1. Créer les fichiers de messages
 

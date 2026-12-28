@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/serversupervisor/server/internal/apperr"
@@ -29,6 +30,9 @@ type Repository interface {
 	GetUptimeHistoryBuckets(ctx context.Context, probeID string, windowHours int, buckets int) ([]models.UptimeHistoryBucket, error)
 	RecordUptimeProbeResult(ctx context.Context, r models.UptimeProbeResult) error
 	GetUptimeDailyCounts(ctx context.Context, probeIDs []string, days int) ([]models.UptimeDailyCount, error)
+	GetUptimeSlotCounts(ctx context.Context, probeIDs []string, since time.Time, slot time.Duration) ([]models.UptimeSlotCount, error)
+	GetUptimeDownSince(ctx context.Context) (map[string]time.Time, error)
+	ListUptimeDownPeriods(ctx context.Context, probeIDs []string, since time.Time, limit int) ([]models.UptimeDownPeriod, error)
 }
 
 // HistoryBucketCount is the fixed number of time slices returned by HistoryBuckets,
@@ -45,6 +49,9 @@ type Service struct {
 	repo    Repository
 	runOnce ProbeRunner
 	now     func() time.Time
+
+	boardMu sync.Mutex
+	board   *models.UptimeBoard
 }
 
 // NewService wires the service with the production probe runner.

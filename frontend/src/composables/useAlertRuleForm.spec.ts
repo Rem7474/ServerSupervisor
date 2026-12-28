@@ -123,3 +123,38 @@ describe('useAlertRuleForm — Proxmox firewall metrics', () => {
     expect(form.value.proxmox_scope.scope_mode).toBe('node')
   })
 })
+
+describe('useAlertRuleForm — UPS metrics', () => {
+  it('turns the severity into thresholds and sends the scope alone', () => {
+    const { form, onMetricChange, buildPayload, commandTriggerEnabled } = useAlertRuleForm()
+    form.value.metric = 'ups_on_battery'
+    onMetricChange()
+    form.value.ups_scope.ups_id = 'u1'
+    commandTriggerEnabled.value = true
+    const payload = buildPayload()
+    expect(payload).toMatchObject({
+      source_type: 'ups', operator: '>=', threshold_warn: 1, threshold_crit: 1, duration: 0,
+      ups_scope: { ups_id: 'u1' }, docker_scope: null, proxmox_scope: null,
+    })
+    expect(payload.actions.command_trigger).toBeUndefined()
+    expect(payload.actions.cooldown).toBe(0)
+  })
+
+  it('keeps severity and duration from one condition to another', () => {
+    const { form, onMetricChange, hydrateFormFromRule } = useAlertRuleForm()
+    hydrateFormFromRule({ metric: 'ups_on_battery', operator: '>=', threshold_warn: 1, threshold_crit: 2, duration_seconds: 60, ups_scope: { ups_id: 'u1' } })
+    form.value.metric = 'ups_low_battery'
+    onMetricChange()
+    expect(form.value).toMatchObject({ source_type: 'ups', threshold_warn: 1, threshold_crit: 2, duration: 60, ups_scope: { ups_id: 'u1' } })
+  })
+
+  it('does not leave the UPS thresholds on another metric', () => {
+    const { form, onMetricChange, buildPayload } = useAlertRuleForm()
+    form.value.metric = 'ups_comm_lost'
+    onMetricChange()
+    form.value.metric = 'cpu'
+    onMetricChange()
+    expect(buildPayload()).toMatchObject({ source_type: 'agent', operator: '>', threshold_warn: 70, threshold_crit: 85, ups_scope: null })
+    expect(form.value.actions.cooldown).toBe(3600)
+  })
+})

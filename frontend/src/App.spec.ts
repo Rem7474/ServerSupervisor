@@ -15,6 +15,15 @@ vi.mock('./api', () => ({
   default: { logout, unsubscribePush },
 }))
 
+const unused = vi.hoisted(() => new Set<string>())
+const featuresRead = vi.hoisted(() => ({ enabled: (() => false) as () => boolean }))
+vi.mock('./shared/data/features', () => ({
+  useFeatures: (enabled: () => boolean) => {
+    featuresRead.enabled = enabled
+    return { has: (feature: string) => !unused.has(feature) }
+  },
+}))
+
 // Both are module-level singletons with their own network/timer side
 // effects unrelated to App.vue's own logic under test here (navbar
 // dropdowns, connectivity banners, logout) — stubbed to plain static state.
@@ -180,6 +189,35 @@ describe('App.vue — vertical sidebar structure & active state', () => {
     expect(toggler.attributes('aria-expanded')).toBe('true')
     expect(sidebar.find('#sidebar-menu').classes()).toContain('show')
 
+    wrapper.unmount()
+  })
+})
+
+describe('App.vue — menu following the configuration', () => {
+  afterEach(() => unused.clear())
+
+  it('reads what is in use for the shell only, never from a standalone page', async () => {
+    const { wrapper, router } = mountApp()
+    await router.push('/')
+    await flushPromises()
+    expect(featuresRead.enabled()).toBe(true)
+
+    await router.push('/status')
+    await flushPromises()
+    expect(featuresRead.enabled()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('leaves out of the sidebar the screens whose source is not in use', async () => {
+    unused.add('proxmox').add('npm')
+    const { wrapper, router } = mountApp()
+    await router.push('/')
+    await flushPromises()
+
+    const links = wrapper.findAll('aside a.dropdown-item, aside a.nav-link').map((a) => a.attributes('href'))
+    expect(links).toContain('/docker')
+    expect(links).not.toContain('/proxmox')
+    expect(links).not.toContain('/npm')
     wrapper.unmount()
   })
 })

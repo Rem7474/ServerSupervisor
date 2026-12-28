@@ -365,6 +365,8 @@ func formatPortBindings(ports map[docker.Port][]docker.PortBinding) string {
 			}
 		}
 	}
+	// A map has no order: the same ports must give the same text at each report.
+	sort.Strings(parts)
 	return strings.Join(parts, ", ")
 }
 

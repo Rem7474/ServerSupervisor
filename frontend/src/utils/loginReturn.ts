@@ -1,5 +1,5 @@
 // Signing in normally leads to the dashboard. The consent page is the one
-// destination worth coming back to: Claude sends people there, often signed
+// destination worth coming back to: an MCP client sends people there, often signed
 // out, and its request expires after ten minutes. Anything else is ignored, so
 // a crafted login link cannot choose where a person lands.
 const CONSENT = /^\/oauth\/consent\?request=[A-Za-z0-9_-]{1,128}$/

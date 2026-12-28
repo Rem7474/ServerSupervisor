@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import MonitoringRowsTable from './MonitoringRowsTable.vue'
-import type { MonitoringRow } from '../../composables/useMonitoringOverview'
+import type { MonitoringRow } from '../../utils/monitoringRows'
 import type { UptimeProbe } from '../../types/uptime'
 import type { SSLCertificate } from '../../types/ssl'
 

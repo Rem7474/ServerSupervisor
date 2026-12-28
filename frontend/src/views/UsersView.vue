@@ -174,7 +174,7 @@
                   @toggle="toggleSort('created_at')"
                 />
               </th>
-              <th>{{ t('account.claudeColumnLabel') }}</th>
+              <th>{{ t('account.mcpColumnLabel') }}</th>
               <th class="users-actions-col" />
             </tr>
           </thead>
@@ -231,10 +231,10 @@
                     class="form-check-input"
                     :checked="user.can_authorize_mcp"
                     :disabled="saving"
-                    :aria-label="t('account.claudeSwitchAria', { username: user.username })"
-                    @click.prevent="toggleClaudeAccess(user)"
+                    :aria-label="t('account.mcpSwitchAria', { username: user.username })"
+                    @click.prevent="toggleMCPAccess(user)"
                   >
-                  <span class="form-check-label text-secondary small">{{ user.can_authorize_mcp ? t('account.claudeAllowed') : t('account.claudeNotAllowed') }}</span>
+                  <span class="form-check-label text-secondary small">{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
                 </label>
               </td>
               <td class="text-end">
@@ -311,7 +311,7 @@ const {
   getDeleteButtonTitle,
   createUser,
   saveRole,
-  toggleClaudeAccess,
+  toggleMCPAccess,
   deleteUser,
 } = useUsers()
 

@@ -2,7 +2,7 @@
 
 Quatre profils regroupés sous un groupe unique (`full-immich-backup`), pour
 sauvegarder bibliothèque, uploads, profils et dump de base en un seul appel.
-Bibliothèque et uploads basculent Immich en mode maintenance le temps du
+Bibliothèque, uploads et profils basculent chacun Immich en mode maintenance le temps du
 backup ; le dump de base est supposé déjà généré en amont (ex : par un
 `run-before` séparé ou un cron dédié) puisqu'il source directement le
 dossier `backups`.
@@ -64,6 +64,7 @@ immich-db:
 ```
 
 Points à noter :
+- Lancé par le groupe, le mode maintenance est activé puis désactivé trois fois de suite, une fois par profil : Immich redevient brièvement accessible entre deux profils.
 - `/UPLOAD_LOCATION` est le point de montage que vous avez défini dans le `.env` d'Immich — adaptez le chemin réel.
 - Pour déclencher les quatre profils en une fois (backup manuel ou tâche planifiée), utilisez le nom du groupe `full-immich-backup` comme cible — voir la section 4 du [guide principal](Restic-Backups.md#4-resticprofileyaml--définir-vos-profils-de-sauvegarde) pour la syntaxe `groups:`.
 

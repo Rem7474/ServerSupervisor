@@ -71,7 +71,7 @@ func (h *NetworkHandler) SaveTopologyConfig(c *gin.Context) {
 		respondError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true})
+	c.JSON(http.StatusOK, gin.H{"success": true, "updated_at": cfg.UpdatedAt})
 }
 
 // GetTopologySnapshot returns topology with config.

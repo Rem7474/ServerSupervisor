@@ -1,12 +1,16 @@
 package authn
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
+	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/serversupervisor/server/internal/config"
@@ -201,5 +205,17 @@ func TestHasWebAuthnCredentials_FalseWhenUnconfigured(t *testing.T) {
 	svc := &Service{}
 	if svc.HasWebAuthnCredentials(context.Background(), 1) {
 		t.Error("expected false when webauthn is unconfigured, regardless of stored credentials")
+	}
+}
+
+func TestLogWebAuthnRefusal_KeepsTheReasonOnOneLine(t *testing.T) {
+	var out bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	defer slog.SetDefault(previous)
+
+	logWebAuthnRefusal(context.Background(), protocol.ErrVerification.WithDetails("Error validating origin").WithInfo("got https://other\nforged line"))
+	if got := out.String(); !strings.Contains(got, "Error validating origin") || !strings.Contains(got, "https://other") || strings.Contains(got, `\n`) {
+		t.Fatalf("expected the reason and the detail without a line break, got %q", got)
 	}
 }

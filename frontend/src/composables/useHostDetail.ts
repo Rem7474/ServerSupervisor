@@ -8,6 +8,8 @@ import { useConfirmDialog } from './useConfirmDialog'
 import { useWebSocket } from './useWebSocket'
 import type { WSHostSnapshot } from '../types/ws'
 import { confirmAptCommand } from '../utils/aptConfirm'
+import { repositoryFixLabel, repositoryFixMessage } from '../utils/aptRepositories'
+import type { AptRepositoryProblem } from '../types/generated'
 import { i18n } from '../i18n'
 import { formatBytes } from '../utils/formatters'
 import { can } from '../shared/auth'
@@ -298,6 +300,28 @@ export function useHostDetail() {
         message: getApiErrorMessage(e),
         variant: 'danger',
       })
+    } finally {
+      aptCmdLoading.value = ''
+    }
+  }
+
+  async function fixAptRepository(problem: AptRepositoryProblem) {
+    const confirmed = await dialog.confirm({
+      title: repositoryFixLabel(problem),
+      message: repositoryFixMessage(problem),
+      variant: problem.fix === 'disable' ? 'danger' : 'warning',
+    })
+    if (!confirmed) return
+
+    aptCmdLoading.value = `fix:${problem.id}`
+    try {
+      const { data } = await apiClient.fixAptRepository(hostId, problem.id, problem.fix ?? '')
+      if (data?.command_id) {
+        openCommand({ id: data.command_id, module: 'apt', action: 'repair_repository', status: 'pending', output: '' })
+        await pendingCommand.track(data.command_id)
+      }
+    } catch (e: unknown) {
+      await dialog.confirm({ title: i18n.global.t('common.errorTitle'), message: getApiErrorMessage(e), variant: 'danger' })
     } finally {
       aptCmdLoading.value = ''
     }
@@ -704,6 +728,7 @@ export function useHostDetail() {
     reconnect,
     openCommand,
     sendAptCmd,
+    fixAptRepository,
     sendAgentUpdate,
     latestAgentVersion,
     isAgentUpToDate,

@@ -49,7 +49,7 @@ func (n *ChannelNotifier) send(ctx context.Context, tag, title, body string) {
 			LogID: tag, Channels: channels,
 			SMTPSubject: "[ServerSupervisor] " + title, SMTPBody: body, SMTPTo: n.cfg.SMTPTo,
 			NtfyTitle: title, NtfyBody: body, NtfyURL: n.cfg.NotifyURL,
-			Push: &push.Payload{Title: title, Body: body, Tag: tag, URL: "/claude-access"},
+			Push: &push.Payload{Title: title, Body: body, Tag: tag, URL: "/connected-apps"},
 		})
 	})
 }

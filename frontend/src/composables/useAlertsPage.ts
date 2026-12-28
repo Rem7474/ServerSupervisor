@@ -95,13 +95,14 @@ export function useAlertsPage(): UseAlertsPageApi {
       return
     }
 
-    const [rulesResult, hostsResult, agentCapsResult, proxmoxCapsResult, syntheticCapsResult, dockerCapsResult] = await Promise.allSettled([
+    const [rulesResult, hostsResult, agentCapsResult, proxmoxCapsResult, syntheticCapsResult, dockerCapsResult, upsCapsResult] = await Promise.allSettled([
       rulesStore.fetchRules(),
       hostsStore.fetchHosts(),
       apiClient.getAgentAlertRuleCapabilities(),
       apiClient.getProxmoxAlertRuleCapabilities(),
       apiClient.getSyntheticAlertRuleCapabilities(),
       apiClient.getDockerAlertCapabilities(),
+      apiClient.getUPSAlertCapabilities(),
       loadHostGroups(),
     ])
 
@@ -116,6 +117,7 @@ export function useAlertsPage(): UseAlertsPageApi {
         dockerCapsResult.status === 'fulfilled'
           ? dockerCapsResult.value?.data?.metrics || []
           : []
+      const ups = upsCapsResult.status === 'fulfilled' ? upsCapsResult.value?.data : undefined
       const proxmoxScope = proxmoxCapsResult.value?.data?.proxmox_scope || {
         modes: [],
         connections: [],
@@ -125,12 +127,13 @@ export function useAlertsPage(): UseAlertsPageApi {
         disks: [],
       }
       capabilities.value = {
-        metrics: [...agentMetrics, ...proxmoxMetrics, ...syntheticMetrics, ...dockerMetrics],
+        metrics: [...agentMetrics, ...proxmoxMetrics, ...syntheticMetrics, ...dockerMetrics, ...(ups?.metrics || [])],
         agent_metrics: agentMetrics,
         proxmox_metrics: proxmoxMetrics,
         synthetic_metrics: syntheticMetrics,
         docker_metrics: dockerMetrics,
         proxmox_scope: proxmoxScope,
+        ups: ups?.ups || [],
       }
     } else {
       capabilitiesError.value = i18n.global.t('alerts.metricCapabilitiesLoadError')

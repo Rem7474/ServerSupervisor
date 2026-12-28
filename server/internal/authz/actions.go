@@ -47,7 +47,9 @@ var Actions = []Action{
 		"POST /inventory/agents/:id/token", "DELETE /inventory/agents/:id/token",
 	}},
 	{Name: "docker.run", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /docker/command"}},
-	{Name: "apt.run", Role: models.RoleOperator, PerHost: true, Routes: []string{"POST /apt/command"}},
+	{Name: "apt.run", Role: models.RoleOperator, PerHost: true, Routes: []string{
+		"POST /apt/command", "POST /hosts/:id/apt/repositories/fix",
+	}},
 	{Name: "apt.unattended", Role: models.RoleOperator, PerHost: true, AnyRole: true, Routes: []string{
 		"PUT /hosts/:id/apt/unattended-upgrades", "POST /hosts/:id/apt/unattended-upgrades/install",
 		"POST /hosts/:id/apt/unattended-upgrades/run-now",
@@ -101,6 +103,13 @@ var Actions = []Action{
 	}},
 	// Also the LXC and VNC consoles, which are WebSockets.
 	{Name: "proxmox.guests", Role: models.RoleAdmin, Routes: []string{"POST /proxmox/guests/:id/action"}},
+	{Name: "ups.manage", Role: models.RoleAdmin, Routes: []string{
+		"GET /ups/connections", "POST /ups/connections", "POST /ups/connections/*", "PUT /ups/connections/:id",
+		"DELETE /ups/connections/:id", "PUT /ups/:id/hosts", "DELETE /ups/:id",
+	}},
+	{Name: "ups.command", Role: models.RoleAdmin, Routes: []string{
+		"GET /ups/:id/controls", "POST /ups/:id/commands", "PUT /ups/:id/variables",
+	}},
 	{Name: "weblogs.read", Role: models.RoleAdmin, Routes: []string{"GET /security/web-logs", "GET /security/web-logs/*"}},
 	{Name: "weblogs.ban", Role: models.RoleAdmin, Routes: []string{
 		"POST /security/web-logs/ip/:ip/decisions", "DELETE /security/web-logs/ip/:ip/decisions",

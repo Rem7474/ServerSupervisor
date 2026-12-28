@@ -101,3 +101,33 @@ func TestRunLogs_RejectsNonAuthFailureMetric(t *testing.T) {
 		t.Fatalf("want 400 validation for non-auth-failure metric, got %v", err)
 	}
 }
+
+// The preview of a UPS rule counts its duration, and names only known UPS.
+func TestRun_UPSSource(t *testing.T) {
+	var durations []int
+	engine := newEngineStub(1, true, true)
+	engine.MetricValue = func(_ context.Context, _ models.Host, r models.AlertRule) (float64, bool) {
+		durations = append(durations, r.DurationSeconds)
+		return 1, true
+	}
+	engine.UPSTargets = func(_ context.Context, r models.AlertRule) ([]models.Host, error) {
+		return []models.Host{{ID: "ups:" + r.UPSScope.UPSID, Name: "rack"}}, nil
+	}
+	s := NewService(&fakeRepo{}, nil, engine)
+	in := TestRunInput{Metric: models.MetricUPSOnBattery, Operator: ">=", ThresholdWarn: 1, ThresholdCrit: 1, Duration: 120, UPSScope: &models.UPSMetricScope{UPSID: "ups-1"}}
+	results, fires, err := s.TestRun(context.Background(), in)
+	if err != nil || !fires || len(results) != 1 || results[0].HostID != "ups:ups-1" {
+		t.Fatalf("results = %+v, fires = %t, err = %v", results, fires, err)
+	}
+	for _, d := range durations {
+		if d != 120 {
+			t.Errorf("evaluated with a duration of %d", d)
+		}
+	}
+	in.UPSScope = &models.UPSMetricScope{UPSID: "deleted"}
+	_, _, err = s.TestRun(context.Background(), in)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.I18nKey != apperr.CodeAlertUPSNotFound {
+		t.Errorf("unknown UPS: %v", err)
+	}
+}

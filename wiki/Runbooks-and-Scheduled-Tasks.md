@@ -2,7 +2,7 @@
 
 Deux mécanismes pour déclencher une action agent (apt/docker/systemd/journal/
 processus/custom/restic) sans passer par un clic manuel à chaque fois. Ils
-partagent le même composant de formulaire (`DispatchStepEditor`) mais
+partagent le même formulaire mais
 reposent sur des modèles de confiance très différents — c'est le point le
 plus important à comprendre avant de choisir lequel utiliser.
 
@@ -103,7 +103,7 @@ pas prétendre connaître la liste exhaustive.
 
 ### 2.4 Fuseau horaire d'exécution
 
-Le scheduler cron (`robfig/cron`) interprète les champs heure/minute de
+Le planificateur interprète les champs heure/minute de
 chaque tâche dans le fuseau horaire du **process serveur** (`time.Local`),
 pas dans celui du navigateur utilisé pour la créer. Sans configuration
 explicite, le conteneur Docker tourne en UTC : une tâche planifiée pour

@@ -86,6 +86,10 @@ func (f *fakeRepo) ProxmoxStorageExists(context.Context, string) (bool, error) {
 func (f *fakeRepo) ProxmoxGuestExists(context.Context, string) (bool, error) {
 	return f.missingProxmoxKind != "guest", nil
 }
+func (f *fakeRepo) UPSExists(_ context.Context, id string) (bool, error) { return id == "ups-1", nil }
+func (f *fakeRepo) ListAlertUPS(context.Context) ([]models.AlertScopeOption, error) {
+	return []models.AlertScopeOption{{ID: "ups-1", Label: "rack"}}, nil
+}
 func (f *fakeRepo) ProxmoxDiskExists(context.Context, string) (bool, error) {
 	return f.missingProxmoxKind != "disk", nil
 }

@@ -33,6 +33,7 @@ import type {
   UptimeProbe,
 } from '../types/generated'
 import { visibleNavSections } from '../config/navigation'
+import { useFeatures } from '../shared/data/features'
 import { moduleSearches } from '../app/registry'
 import type { SearchItem } from '../shared/module'
 import { can } from '../shared/auth'
@@ -154,6 +155,7 @@ export function useCommandPalette() {
   const auth = useAuthStore()
   const hostsStore = useHostsStore()
   const alertRulesStore = useAlertRulesStore()
+  const { has: hasFeature } = useFeatures(() => isOpen.value)
 
   async function ensureContainersLoaded(): Promise<void> {
     if (containersLoaded.value || containersLoading.value) return
@@ -322,7 +324,7 @@ export function useCommandPalette() {
   const navResults = computed<PaletteResult[]>(() => {
     const q = query.value.trim().toLowerCase()
     const results: PaletteResult[] = []
-    for (const section of visibleNavSections(can, t)) {
+    for (const section of visibleNavSections(can, t, hasFeature)) {
       for (const item of section.items) {
         if (!q || item.label.toLowerCase().includes(q) || section.label.toLowerCase().includes(q)) {
           results.push({
@@ -478,7 +480,7 @@ export function useCommandPalette() {
           ? `/hosts/${n.matched_id}`
           : n.matched_type === 'proxmox_guest'
             ? `/proxmox/guests/${n.matched_id}`
-            : '/network'
+            : '/network?tab=domains'
         return {
           key: `domain:${n.proxy_host_id}`,
           label: (n.domain_names || []).join(', ') || n.forward_host,

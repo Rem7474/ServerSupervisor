@@ -12,7 +12,7 @@ déclarée dans `tasks.yaml`.
 
 ## 1. Suivi de releases (Release Trackers)
 
-Dashboard → **Git / Automatisation** → onglet **Suivi de releases**.
+Dashboard → **Git / Automatisation** → onglet **Suivi de versions**.
 
 ### 1.1 Tracker Git (GitHub / GitLab / Gitea)
 
@@ -58,8 +58,10 @@ jointe par son adresse LAN, pas par `localhost`.
 
 | Champ | Valeur |
 |---|---|
-| Image Docker | Requis (ex : `linuxserver/sonarr`) |
-| Tag surveillé | Défaut `latest` |
+| Hôte | L'hôte sur lequel tourne le conteneur à suivre |
+| Conteneur | Un conteneur en cours d'exécution sur cet hôte. L'image et le tag surveillés en sont déduits |
+| Registre privé | Optionnel. Les identifiants se gèrent dans **Paramètres** ; à la vérification, ceux qui servent sont retrouvés d'après l'hôte du registre de l'image |
+| Dépôt Git lié | Optionnel et informatif : affiche les notes de version à côté de l'historique des digests. La détection reste fondée sur le registre |
 | Déclencher une tâche lors d'une mise à jour | Idem — décoché = surveillance seule |
 | Mode | **Compose (natif)** ou **Tâche (`tasks.yaml`)** |
 
@@ -75,7 +77,6 @@ script à écrire :
 | Nettoyer les images orphelines | `docker image prune` ciblé après mise à jour |
 | Pré/post-update task | Deux hooks `tasks.yaml` optionnels autour du déploiement |
 | Réconcilier automatiquement en cas de dérive | Voir [§1.3](#13-réconciliation-de-dérive-mode-compose) |
-| Identifiants de registre | Sélection d'un `RegistryCredential` sauvegardé, pour un registre privé |
 
 **Mode Tâche** — comme un tracker Git avec dispatch : exécute une tâche
 `tasks.yaml` de votre choix sur l'hôte cible.
@@ -87,21 +88,25 @@ résultat liste succès/erreurs par item).
 
 ### 1.3 Réconciliation de dérive (mode Compose)
 
-Si `reconcile_drift` est activé, le poller ne se limite pas à "y a-t-il une
-nouvelle image en amont ?" — quand le digest du registre est inchangé mais
-que le digest **réellement déployé** (rapporté par l'agent) ne correspond
-plus à ce que le tracker a enregistré (modification manuelle, échec
+Si `reconcile_drift` est activé, la vérification ne se limite pas à « y a-t-il
+une nouvelle image en amont ? » : quand le digest du registre est inchangé mais
+que le digest **réellement déployé** (rapporté par l'agent) diffère
+de ce que le tracker a enregistré (modification manuelle, échec
 silencieux, rollback externe…), il redispatche le même `compose_pull` +
 `up -d` pour ramener le déploiement en conformité. Désactivé par défaut ;
-sans ce flag, une dérive est seulement signalée en lecture (`DriftDetected`,
-recalculé à chaque affichage, jamais stocké).
+sans cette option, une dérive est seulement signalée sur le tracker.
 
 ### 1.4 Cadence de vérification
 
-Un seul intervalle global pilote **tous** les trackers, Git comme Docker :
-`GITHUB_POLL_INTERVAL` (défaut `15m`). Il n'y a pas de fréquence par
-tracker — utilisez **Vérifier maintenant** sur un tracker pour forcer un
-check immédiat sans attendre le cycle.
+Deux intervalles globaux s'appliquent ; il n'y a pas de fréquence par tracker.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `GITHUB_POLL_INTERVAL` | `15m` | Passage sur tous les trackers. Un tracker Git (GitHub, GitLab ou Gitea) interroge son dépôt à chaque passage |
+| `DOCKER_IMAGE_POLL_INTERVAL` | `6h` | Interrogation des registres Docker. Un tracker Docker lit ce résultat à chaque passage : une nouvelle image peut donc mettre jusqu'à 6 heures à être détectée |
+
+**Vérifier maintenant** sur un tracker force un check immédiat, registre
+compris si le dernier résultat est plus ancien que l'intervalle.
 
 ### 1.5 Notifications
 
@@ -112,7 +117,7 @@ chaque mise à jour détectée" (grisée tant qu'aucun canal n'est coché).
 
 ## 2. Webhooks Git
 
-Dashboard → **Git / Automatisation** → onglet **Webhooks**.
+Dashboard → **Git / Automatisation** → onglet **Webhooks entrants**.
 
 ### 2.1 Créer un webhook
 
@@ -123,6 +128,7 @@ Dashboard → **Git / Automatisation** → onglet **Webhooks**.
 | Événement | `push` (défaut) / `tag` (couvre aussi `create`/`tag_push`) / `release` |
 | Filtre repo | Glob optionnel (ex : `myorg/*`) |
 | Filtre branche | Glob optionnel (ex : `main`) |
+| VM cible | Requis — l'hôte dont l'agent exécute la tâche |
 | Tâche (`tasks.yaml`) | Requis — l'id de la tâche à exécuter côté agent |
 | Notifications | En cas de succès / échec, canaux `smtp`/`ntfy`/`browser` |
 | Activer ce webhook | Switch |
@@ -157,15 +163,29 @@ Disponibles dans la commande/le script `tasks.yaml` déclenché :
 | `SS_COMMIT_MESSAGE` | Message du commit |
 | `SS_PUSHER` | Auteur du push |
 | `SS_WEBHOOK_NAME` | Nom du webhook ServerSupervisor |
-| `SS_EVENT_TYPE` | Événement normalisé (`push`/`tag`/`release`) |
+| `SS_EVENT_TYPE` | Type d'événement : `push`, `tag` ou `release` |
 
 ### 2.5 Filtres et anti-doublon
 
 À la réception, dans l'ordre : vérification de signature → filtre
-événement (ignoré seulement si non vide et différent de `push`) → filtre
-repo (glob) → filtre branche (glob) → garde anti-doublon (si une exécution
-est déjà `pending`/`running` pour ce webhook, la nouvelle requête est
-ignorée) → dispatch de la tâche.
+événement → filtre repo (glob) → filtre branche (glob) → garde anti-doublon
+(si une exécution est déjà `pending`/`running` pour ce webhook, la nouvelle
+requête est ignorée) → dispatch de la tâche.
+
+Le filtre événement n'accepte que l'événement choisi : un webhook réglé sur
+`push` ignore les releases, les annonces de tag et le ping de la plateforme.
+Chez GitHub, Gitea et Forgejo, pousser un tag envoie aussi un événement
+`push` ; filtrez sur la branche pour l'écarter. Pour réagir à plusieurs
+événements, créez un webhook par événement. Une requête qui n'annonce aucun
+événement (provider `custom`) est traitée comme un `push`.
+
+Un événement `release` ne contient ni branche ni commit : `SS_BRANCH` et
+`SS_COMMIT_SHA` sont vides, et un filtre branche l'écarte.
+
+Une requête écartée par un filtre ne laisse **aucune ligne** dans
+l'historique ; la réponse HTTP, visible côté plateforme Git, en donne la raison
+(`event_filter`, `repo_filter`, `branch_filter`). Une requête écartée par la
+garde anti-doublon y figure avec le statut `skipped`.
 
 ### 2.6 Limites
 
@@ -182,12 +202,12 @@ ignorée) → dispatch de la tâche.
 
 ## 3. Historique d'exécution
 
-Commun aux deux features (`WebhookExecutionList.vue`, paginé 20/page) :
+Commun aux deux fonctions, 20 lignes par page :
 
 - **Trackers** : date, release (tag + nom, lien vers la release), hôte,
   statut, un badge cliquable **⚠ N** quand N incidents d'alerte se sont
   déclenchés sur l'hôte cible dans les 15 minutes suivant le déploiement
-  (renvoie vers `/alertes` → onglet Incidents), et l'accès aux logs de la
+  (renvoie vers `/alerts` → onglet Incidents), et l'accès aux logs de la
   commande.
 - **Webhooks** : date, repo + branche, commit (SHA court + message tronqué),
   statut, logs, et le bouton **Voir le payload reçu** si disponible.
@@ -197,12 +217,12 @@ Commun aux deux features (`WebhookExecutionList.vue`, paginé 20/page) :
 | Symptôme | Cause probable |
 |---|---|
 | Tracker GitHub bloqué en erreur de rate limit | `GITHUB_TOKEN` non configuré (60 req/h en anonyme, partagé par tous les trackers GitHub) |
-| Tracker GitLab/Gitea sur une instance self-hosted ne trouve jamais de release | Non supporté actuellement — les clients sont codés en dur sur `gitlab.com`/`gitea.io` (voir [§1.1](#11-tracker-git-github--gitlab--gitea)) |
+| Tracker GitLab/Gitea sur une instance auto-hébergée ne trouve jamais de release | **URL de l'instance** vide (l'instance publique est alors interrogée), adresse refusée (`localhost`, loopback, lien-local), ou token d'accès manquant pour un dépôt privé (voir [§1.1](#11-tracker-git-github--gitlab--gitea)) |
 | Tracker Docker en mode Compose échoue silencieusement | Vérifiez `Hôte cible`/`Projet compose` (les deux sont requis ensemble) et que le projet compose existe bien sur l'agent visé |
-| Webhook reçu par la plateforme Git mais rien ne se passe côté ServerSupervisor | Vérifiez le filtre événement/repo/branche (glob), ou qu'une exécution n'est pas déjà `pending`/`running` pour ce webhook (garde anti-doublon) |
+| Webhook reçu par la plateforme Git mais rien ne se passe côté ServerSupervisor | Vérifiez les filtres événement/repo/branche : une requête filtrée n'apparaît pas dans l'historique, la raison est dans la réponse HTTP côté plateforme. Une exécution déjà `pending`/`running` écarte aussi la requête (voir [§2.5](#25-filtres-et-anti-doublon)) |
 | Webhook renvoie une erreur de signature | Secret désynchronisé après un **Régénérer**, ou header de signature absent/mal formé côté plateforme (voir [§2.3](#23-vérification-de-signature-par-provider) pour le header attendu par provider) |
 | Payload volumineux tronqué dans "Voir le payload reçu" | Normal — seuls les 64 premiers Ko du payload sont conservés, même si jusqu'à 5 Mo sont acceptés en entrée |
-| `reconcile_drift` ne redéploie jamais malgré une dérive visible | Le flag doit être explicitement activé sur le tracker — par défaut la dérive est seulement affichée, jamais corrigée automatiquement |
+| `reconcile_drift` ne redéploie jamais malgré une dérive visible | L'option doit être explicitement activée sur le tracker — par défaut la dérive est seulement affichée, jamais corrigée automatiquement |
 
 ## Pour aller plus loin
 

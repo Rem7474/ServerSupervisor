@@ -1,9 +1,9 @@
 # ServerSupervisor
 
 Système de supervision d'infrastructure : monitoring de VMs, conteneurs Docker, mises à jour
-APT, services systemd, tâches planifiées, suivi des releases GitHub, supervision Proxmox VE
-via API et monitoring synthétique (sondes uptime, certificats SSL, intégration Nginx Proxy
-Manager).
+APT, services systemd, logs, tâches planifiées, sauvegardes Restic, suivi des releases Git et des
+images Docker, supervision Proxmox VE et onduleurs, exposition réseau, inventaire des versions et
+monitoring synthétique (sondes uptime, certificats SSL, intégration Nginx Proxy Manager).
 
 Ce wiki couvre les intégrations qui demandent une vraie procédure de configuration côté
 service tiers (dépannage inclus). Pour l'installation, la liste complète des fonctionnalités
@@ -14,8 +14,13 @@ et la référence API, voir le
 
 | Guide | Sujet |
 |---|---|
+| [Agent](Agent.md) | Installer, mettre à jour et configurer l'agent : toutes les options et les prérequis |
 | [Proxmox](Proxmox.md) | Connecter un cluster Proxmox VE (token API, permissions, actions en écriture) |
 | [NPM](NPM.md) | Connecter Nginx Proxy Manager (sync, monitoring auto par proxy host) |
+| [Apt-Repositories](Apt-Repositories.md) | Dépôts apt à corriger : détection, corrections proposées, limites |
+| [UPS](UPS.md) | Superviser les onduleurs avec NUT (`upsd`, droits, alertes, commandes) |
+| [Inventory](Inventory.md) | Versions installées sur chaque machine : collecte, fraîcheur, consultation |
+| [MCP](MCP.md) | Donner à un assistant un accès en lecture aux données de supervision |
 | [Git-Webhooks-and-Releases](Git-Webhooks-and-Releases.md) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
 | [Runbooks-and-Scheduled-Tasks](Runbooks-and-Scheduled-Tasks.md) | Runbooks multi-étapes vs tâches planifiées par hôte |
 | [Restic-Backups](Restic-Backups.md) | Sauvegardes Restic (installation, resticprofile, déclenchement) |

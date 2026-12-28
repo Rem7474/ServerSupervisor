@@ -130,9 +130,12 @@
 
         <!-- Integrations -->
         <div v-show="tab === 'integrations'">
-          <SettingsProxmoxCard :auth-is-admin="can('proxmox.connections')" />
-          <SettingsNPMCard :auth-is-admin="can('npm.manage')" />
-          <SettingsRegistryCredentialsCard :auth-is-admin="can('settings.manage')" />
+          <component
+            :is="card.component"
+            v-for="card in integrations"
+            :key="card.key"
+            v-bind="card.props"
+          />
         </div>
 
         <!-- Host groups -->
@@ -198,7 +201,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   IconAdjustments, IconAlertTriangle, IconBell, IconBrandDocker, IconDatabase, IconFileText, IconPlugConnected, IconShieldSearch, IconTags,
@@ -220,6 +223,7 @@ import SettingsChatWebhooksCard from '../components/settings/SettingsChatWebhook
 import { useSettings } from '../composables/useSettings'
 import { useChatWebhooks } from '../composables/useChatWebhooks'
 import { can } from '../shared/auth'
+import { moduleSettingsSections, placed } from '../app/registry'
 
 const { t } = useI18n()
 
@@ -278,4 +282,13 @@ const {
 } = useSettings()
 
 const chatWebhooks = useChatWebhooks(fetchSettings)
+
+const integrations = computed(() => placed<{ key: string; component: Component; props?: { authIsAdmin: boolean } }>([
+  { order: 10, entry: { key: 'proxmox', component: SettingsProxmoxCard, props: { authIsAdmin: can('proxmox.connections') } } },
+  { order: 20, entry: { key: 'npm', component: SettingsNPMCard, props: { authIsAdmin: can('npm.manage') } } },
+  { order: 30, entry: { key: 'registries', component: SettingsRegistryCredentialsCard, props: { authIsAdmin: can('settings.manage') } } },
+  ...moduleSettingsSections
+    .filter((s) => s.tab === tab.value && (!s.action || can(s.action)))
+    .map(({ order, key, component }) => ({ order, entry: { key, component } })),
+]))
 </script>

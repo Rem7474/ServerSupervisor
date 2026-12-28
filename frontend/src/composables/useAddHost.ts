@@ -95,6 +95,7 @@ export function useAddHost() {
   const copiedApiKey = ref(false)
   const copiedConfig = ref(false)
   const copiedInstall = ref(false)
+  const installAutoCopied = ref(false)
   const agentConnected = ref(false)
 
   let agentPollTimer: ReturnType<typeof setInterval> | null = null
@@ -151,6 +152,7 @@ export function useAddHost() {
         tags: parseTagsInput(form.value.tags),
       })
       result.value = res.data
+      void autoCopyInstallCmd()
       if (res.data?.id) startAgentPolling(res.data.id)
     } catch (e: unknown) {
       error.value = getApiErrorMessage(e, t('host.registerError'))
@@ -159,9 +161,22 @@ export function useAddHost() {
     }
   }
 
+  // The clipboard may refuse (page served over http, browser asking for a
+  // click): the copy button stays the way to get the command.
+  async function autoCopyInstallCmd(): Promise<void> {
+    if (!installCmd.value) return
+    try {
+      await navigator.clipboard.writeText(installCmd.value)
+      installAutoCopied.value = true
+    } catch {
+      installAutoCopied.value = false
+    }
+  }
+
   async function copyApiKey(): Promise<void> {
     if (!result.value?.api_key) return
     await navigator.clipboard.writeText(result.value.api_key)
+    installAutoCopied.value = false
     copiedApiKey.value = true
     setTimeout(() => { copiedApiKey.value = false }, 1500)
   }
@@ -169,6 +184,7 @@ export function useAddHost() {
   async function copyAgentConfig(): Promise<void> {
     if (!agentConfig.value) return
     await navigator.clipboard.writeText(agentConfig.value)
+    installAutoCopied.value = false
     copiedConfig.value = true
     setTimeout(() => { copiedConfig.value = false }, 1500)
   }
@@ -206,6 +222,7 @@ export function useAddHost() {
     copiedApiKey,
     copiedConfig,
     copiedInstall,
+    installAutoCopied,
     agentConnected,
     installCmd,
     agentConfig,

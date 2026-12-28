@@ -128,7 +128,7 @@ describe('LoginView', () => {
     expect(wrapper.text()).toContain('Réponse de connexion invalide.')
   })
 
-  it('offers the security-key button when the server supports it, and shows a translated error if verification fails', async () => {
+  it('asks for the key by itself, and leaves the button to retry with a translated error if verification fails', async () => {
     login.mockResolvedValueOnce({ data: { require_mfa: true, mfa_methods: { totp: false, webauthn: true } } })
     beginWebAuthnLogin.mockRejectedValueOnce({ response: { data: {} } })
     const wrapper = mount(LoginView)
@@ -139,12 +139,13 @@ describe('LoginView', () => {
     await flushPromises()
 
     const webauthnButton = wrapper.findAll('button').find((b) => b.text().includes('clé de sécurité'))
-    expect(webauthnButton).toBeTruthy()
-
-    await webauthnButton!.trigger('click')
-    await flushPromises()
-
     expect(wrapper.text()).toContain('Échec de la vérification de la clé de sécurité')
+    expect(webauthnButton?.attributes('disabled')).toBeUndefined()
+
+    beginWebAuthnLogin.mockReturnValueOnce(new Promise(() => {}))
+    await webauthnButton!.trigger('click')
+    expect(beginWebAuthnLogin).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="status"]').text()).toContain('Confirmez avec votre clé de sécurité')
   })
 
   it('renders in English once the UI locale is switched', () => {

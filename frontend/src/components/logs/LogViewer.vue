@@ -5,6 +5,8 @@
       data-test="logs-disabled"
       :title="t('logs.disabledTitle')"
       :description="t('logs.disabledHint')"
+      :cta-label="timelineLabel"
+      @cta="emit('open-timeline')"
     />
     <template v-else>
       <div class="card mb-3">
@@ -160,6 +162,8 @@
           v-else-if="!entries.length"
           data-test="no-logs"
           :title="t('logs.empty')"
+          :cta-label="timelineLabel"
+          @cta="emit('open-timeline')"
         />
         <div
           v-else
@@ -226,7 +230,11 @@ const props = defineProps<{
   initial?: Partial<LogFilters>
 }>()
 
+// On a host page, the timeline tells what happened when the logs do not.
+const emit = defineEmits<{ (e: 'open-timeline'): void }>()
+
 const { t } = useI18n()
+const timelineLabel = computed(() => (props.hostId ? t('logs.viewTimeline') : ''))
 const hostsStore = useHostsStore()
 const hosts = computed(() => hostsStore.hosts)
 const { filters, entries, hits, loading, error, disabled, customWindow, load, setRange } = useLogs(

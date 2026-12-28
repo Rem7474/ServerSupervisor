@@ -101,16 +101,29 @@ func TestBuildIPInventory(t *testing.T) {
 	// Resolves to guest B by its (fake, live-fetched) IP.
 	if _, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{
 		ConnectionID: npmConn.ID, NPMID: 2, DomainNames: []string{"db.example.com"},
-		ForwardHost: "10.0.5.6", ForwardPort: 5432, NPMEnabled: true,
+		ForwardHost: "10.0.5.6", ForwardPort: 5432, NPMEnabled: true, ForwardAuth: true,
 	}); err != nil {
 		t.Fatalf("upsert proxy host 2: %v", err)
 	}
 	// Resolves to nothing known.
 	if _, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{
 		ConnectionID: npmConn.ID, NPMID: 3, DomainNames: []string{"external.example.com"},
-		ForwardHost: "1.2.3.4", ForwardPort: 443, NPMEnabled: true,
+		ForwardHost: "1.2.3.4", ForwardPort: 443, NPMEnabled: false,
 	}); err != nil {
 		t.Fatalf("upsert proxy host 3: %v", err)
+	}
+
+	// The gateway of a Docker bridge, as the proxy sees its own machine.
+	if _, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{
+		ConnectionID: npmConn.ID, NPMID: 4, DomainNames: []string{"local.example.com"},
+		ForwardHost: "172.17.0.1", ForwardPort: 3000, NPMEnabled: true,
+	}); err != nil {
+		t.Fatalf("upsert proxy host 4: %v", err)
+	}
+	if err := db.UpsertDockerContainers(ctx, "web-host", []models.DockerContainer{
+		{ID: "npm", ContainerID: "npm", Name: "npm", Image: "jc21/nginx-proxy-manager", State: "running"},
+	}); err != nil {
+		t.Fatalf("upsert containers: %v", err)
 	}
 
 	guestNets := fakeGuestNetworks{nets: map[string]map[int][]proxmoxclient.GuestNetworkIface{
@@ -126,7 +139,7 @@ func TestBuildIPInventory(t *testing.T) {
 	}}
 	npmSvc := npmsvc.NewService(db)
 
-	inventory, err := networkview.BuildIPInventory(ctx, db, guestNets, npmSvc)
+	inventory, err := networkview.BuildIPInventory(ctx, db, guestNets, npmSvc, nil)
 	if err != nil {
 		t.Fatalf("BuildIPInventory: %v", err)
 	}
@@ -154,8 +167,8 @@ func TestBuildIPInventory(t *testing.T) {
 		t.Errorf("guest B has no confirmed link, expected empty host_id, got %+v", gotB)
 	}
 
-	if len(inventory.NPMHosts) != 3 {
-		t.Fatalf("expected 3 npm entries, got %d: %+v", len(inventory.NPMHosts), inventory.NPMHosts)
+	if len(inventory.NPMHosts) != 4 {
+		t.Fatalf("expected 4 npm entries, got %d: %+v", len(inventory.NPMHosts), inventory.NPMHosts)
 	}
 	byNPMID := map[int]models.NetworkNPMEntry{}
 	for _, n := range inventory.NPMHosts {
@@ -167,7 +180,17 @@ func TestBuildIPInventory(t *testing.T) {
 	if e := byNPMID[2]; e.MatchedType != "proxmox_guest" || e.MatchedID != guestB.ID {
 		t.Errorf("proxy host 2 should match guest B by IP, got %+v (guestB.ID=%s)", e, guestB.ID)
 	}
-	if e := byNPMID[3]; e.MatchedType != "" {
-		t.Errorf("proxy host 3 should resolve to nothing, got %+v", e)
+	if e := byNPMID[3]; e.MatchedType != "" || e.Enabled {
+		t.Errorf("proxy host 3 should resolve to nothing and be disabled, got %+v", e)
+	}
+	if e := byNPMID[2]; !e.ForwardAuth || byNPMID[1].ForwardAuth {
+		t.Errorf("only proxy host 2 asks for authentication, got %+v", e)
+	}
+	// The API address says nothing here: the container of the proxy does.
+	if e := byNPMID[4]; e.MatchedID != "web-host" || e.MatchedBy != "proxy" || e.ProxyID != "web-host" || e.ProxyType != "host" {
+		t.Errorf("proxy host 4 should match the machine of the proxy, got %+v", e)
+	}
+	if e := byNPMID[1]; e.ID == "" || !e.Enabled {
+		t.Errorf("proxy host 1 should carry its id and be enabled, got %+v", e)
 	}
 }

@@ -28,6 +28,9 @@ const routes: RouteRecordRaw[] = [
     path: '/login',
     name: 'Login',
     component: () => import('../views/LoginView.vue'),
+    // The account is signed in before the next page has loaded: without this the
+    // shell would appear meanwhile and mount a second, blank sign-in form.
+    meta: { standalone: true },
   },
   {
     // Public, unauthenticated, read-only. The server answers 404 for this
@@ -53,12 +56,6 @@ const routes: RouteRecordRaw[] = [
     path: '/docker',
     name: 'Docker',
     component: () => import('../views/DockerView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: '/network',
-    name: 'Network',
-    component: () => import('../views/NetworkView.vue'),
     meta: { requiresAuth: true },
   },
   {
@@ -214,20 +211,6 @@ const routes: RouteRecordRaw[] = [
     name: 'ProxmoxGuest',
     component: () => import('../views/ProxmoxGuestView.vue'),
     meta: { requiresAuth: true },
-  },
-  {
-    path: '/claude-access',
-    name: 'ClaudeAccess',
-    component: () => import('../views/ClaudeAccessView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
-    // Opened by Claude, in a browser window of its own: no menus around the
-    // question.
-    path: '/oauth/consent',
-    name: 'OAuthConsent',
-    component: () => import('../views/ConsentView.vue'),
-    meta: { requiresAuth: true, standalone: true },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
   // Reached by name from the guard only, so that the address stays the one the

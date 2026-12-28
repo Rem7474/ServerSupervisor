@@ -77,6 +77,11 @@ func validate(req *models.ScheduledTaskRequest) error {
 	if req.Module != "custom" && req.Action == "" {
 		return apperr.Validation("action is required").I18n(apperr.CodeScheduledTaskActionRequired, nil)
 	}
+	// A repository correction names one problem as the machine reported it at one
+	// moment: it is asked for, never scheduled.
+	if req.Module == "apt" && req.Action == models.AptRepositoryAction {
+		return apperr.Validation("invalid action for module apt: "+req.Action).I18n(apperr.CodeScheduledTaskModuleInvalid, map[string]string{"module": req.Module + "/" + req.Action})
+	}
 	if req.CronExpression != "" {
 		if _, err := cron.ParseStandard(req.CronExpression); err != nil {
 			return apperr.Validation("invalid cron expression: "+err.Error()).I18n(apperr.CodeScheduledTaskCronInvalid, map[string]string{"reason": err.Error()})

@@ -472,3 +472,15 @@ func APIKeyMiddleware(db *database.DB, cfg *config.Config) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// WithoutForwardedPrefix drops X-Forwarded-Prefix before next sees the request.
+// The server is never mounted under a prefix, and Gin copies that header into
+// its trailing-slash redirects, where a crafted value makes the target
+// "//host/...", an address outside this server (CVE-2026-160081). Gin redirects
+// without running the middlewares of the router, hence a wrapper around it.
+func WithoutForwardedPrefix(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("X-Forwarded-Prefix")
+		next.ServeHTTP(w, r)
+	})
+}

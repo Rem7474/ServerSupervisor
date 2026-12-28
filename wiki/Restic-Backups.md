@@ -54,12 +54,16 @@ export OS_REGION_NAME="RegionOne"
 Créez aussi le fichier contenant le mot de passe de chiffrement du dépôt
 restic :
 ```bash
-echo "MotDePasseTresLong" > /home/user/restic-backups/restic-password.txt
+# Génère un mot de passe aléatoire, lisible par vous seul et absent de l'historique du shell
+(umask 077 && openssl rand -base64 32 > /home/user/restic-backups/restic-password.txt)
 ```
-Verrouillez les deux fichiers :
+**Conservez-en une copie hors de cette machine** : sans ce mot de passe, les
+sauvegardes sont illisibles. Pour en choisir un vous-même, écrivez-le avec un
+éditeur plutôt qu'avec `echo`.
+
+Verrouillez aussi le fichier d'identifiants :
 ```bash
 chmod 600 /home/user/restic-backups/resticconf
-chmod 600 /home/user/restic-backups/restic-password.txt
 ```
 
 Seules les variables dont le nom commence par `RESTIC_`, `OS_`, `SWIFT_`,
@@ -81,7 +85,7 @@ resticconf.
 ## 4. `resticprofile.yaml` — définir vos profils de sauvegarde
 
 Créez `/home/user/restic-backups/resticprofile.yaml` (un profil par
-périmètre à sauvegarder, par exemple `profil_name` et `db`) :
+périmètre à sauvegarder, par exemple `files` et `db`) :
 
 ```yaml
 version: "1"
@@ -91,7 +95,7 @@ global:
   # sans lui l'agent retombe sur `restic snapshots --json`/`stats --json`).
   status-file: /home/user/restic-backups/backup-status.json
 
-profil_name:
+files:
   backup:
     source:
       - /home/user/data
@@ -117,7 +121,7 @@ un nom unique, exécutés ensemble en une seule invocation :
 ```yaml
 groups:
   full-backup:
-    - profil_name
+    - files
     - db
 ```
 
@@ -138,7 +142,7 @@ nom du profil en premier argument (vide = profil par défaut de votre script) :
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROFILE="${1:-profil_name}"
+PROFILE="${1:-files}"
 CONFIG_DIR="/home/user/restic-backups"
 
 exec resticprofile --config "${CONFIG_DIR}/resticprofile.yaml" --name "${PROFILE}" backup --json
@@ -152,7 +156,7 @@ Testez le script manuellement avant de le brancher à ServerSupervisor :
 
 ```bash
 source /home/user/restic-backups/resticconf
-/home/user/restic-backups/run_backup.sh profil_name
+/home/user/restic-backups/run_backup.sh files
 ```
 
 ## 6. Activer la collecte côté agent (`agent.yaml`)
