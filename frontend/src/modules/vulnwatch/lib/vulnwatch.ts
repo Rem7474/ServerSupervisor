@@ -1,8 +1,10 @@
+import { localeTag } from '../../../i18n'
 import dayjs from '../../../utils/dayjs'
-import type { Vulnerability, VulnMachine } from '../../../types/generated'
+import type { Vulnerability, VulnCounts, VulnMachine } from '../../../types/generated'
 
 export const PRIORITIES = ['P0', 'P1', 'P2', 'P3'] as const
 export type Priority = (typeof PRIORITIES)[number]
+export const COUNT_KEYS: Record<Priority, keyof VulnCounts> = { P0: 'p0', P1: 'p1', P2: 'p2', P3: 'p3' }
 
 /** The one place that says how a priority looks. */
 export const PRIORITY_CLASS: Record<Priority, string> = {
@@ -75,3 +77,9 @@ export function installedVersion(item: Vulnerability): string | null {
   const versions = new Set(item.machines.map((m) => m.installed_version))
   return versions.size > 1 ? null : [...versions][0] ?? ''
 }
+
+/** A date without time, in local time: read as UTC it could show the day before. */
+export const calendarDay = (date: string): Date => dayjs(date).toDate()
+
+export const runDayLabel = (runDate: string): string =>
+  calendarDay(runDate).toLocaleDateString(localeTag(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })

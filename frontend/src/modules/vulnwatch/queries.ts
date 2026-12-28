@@ -25,6 +25,14 @@ export function useActiveItems() {
   })
 }
 
+export function useRuns() {
+  return useQuery({
+    queryKey: [...ALL, 'runs'],
+    queryFn: async ({ signal }) => (await vulnwatchApi.getRuns(signal)).data ?? [],
+    refetchInterval: REFRESH_MS,
+  })
+}
+
 export function useContextQuery() {
   return useQuery({
     queryKey: CONTEXT,

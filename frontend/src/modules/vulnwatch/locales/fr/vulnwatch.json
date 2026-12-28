@@ -1,8 +1,10 @@
 {
   "title": "Veille sécurité",
   "tabVulnerabilities": "Vulnérabilités",
+  "tabRuns": "Passages",
   "tabContext": "Contexte",
   "loadError": "Impossible de charger la veille sécurité",
+  "runsLoadError": "Impossible de charger les passages",
   "runOf": "Passage du {date}",
   "staleRun": "Dernier passage il y a {count} jour | Dernier passage il y a {count} jours",
   "notVerified": "{count} élément non vérifié | {count} éléments non vérifiés",

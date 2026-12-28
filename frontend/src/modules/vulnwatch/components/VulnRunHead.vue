@@ -19,24 +19,7 @@
         <div class="text-secondary small">
           {{ t('vulnwatch.runOf', { date: runDay }) }}
         </div>
-        <details
-          v-if="run.not_verified.length"
-          class="mt-2"
-          data-test="not-verified"
-        >
-          <summary class="not-verified-toggle">
-            {{ t('vulnwatch.notVerified', run.not_verified.length) }}
-          </summary>
-          <ul class="mb-0 mt-1 ps-3">
-            <li
-              v-for="(entry, i) in run.not_verified"
-              :key="i"
-              class="text-break"
-            >
-              {{ entry }}
-            </li>
-          </ul>
-        </details>
+        <VulnNotVerified :entries="run.not_verified" />
       </div>
     </div>
   </div>
@@ -45,9 +28,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { localeTag } from '../../../i18n'
 import type { VulnRun } from '../../../types/generated'
-import dayjs from '../../../utils/dayjs'
+import { runDayLabel } from '../lib/vulnwatch'
+import VulnNotVerified from './VulnNotVerified.vue'
 
 const props = defineProps<{
   run: VulnRun
@@ -56,14 +39,5 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const runDay = computed(() => dayjs(props.run.run_date).toDate()
-  .toLocaleDateString(localeTag(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+const runDay = computed(() => runDayLabel(props.run.run_date))
 </script>
-
-<style scoped>
-.not-verified-toggle {
-  cursor: pointer;
-  min-height: 2rem;
-  line-height: 2rem;
-}
-</style>

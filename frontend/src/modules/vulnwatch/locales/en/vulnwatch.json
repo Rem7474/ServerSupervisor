@@ -1,8 +1,10 @@
 {
   "title": "Security watch",
   "tabVulnerabilities": "Vulnerabilities",
+  "tabRuns": "Passes",
   "tabContext": "Context",
   "loadError": "Could not load the security watch",
+  "runsLoadError": "Could not load the passes",
   "runOf": "Pass of {date}",
   "staleRun": "Last pass {count} day ago | Last pass {count} days ago",
   "notVerified": "{count} item not verified | {count} items not verified",

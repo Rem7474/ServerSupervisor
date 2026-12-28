@@ -51,6 +51,9 @@
           </template>
         </template>
       </template>
+      <template #runs>
+        <VulnRuns />
+      </template>
       <template #context>
         <VulnContextPanel />
       </template>
@@ -70,6 +73,7 @@ import VulnContextPanel from '../components/VulnContextPanel.vue'
 import VulnCounters from '../components/VulnCounters.vue'
 import VulnList from '../components/VulnList.vue'
 import VulnRunHead from '../components/VulnRunHead.vue'
+import VulnRuns from '../components/VulnRuns.vue'
 import { useVulnWatch } from '../lib/useVulnWatch'
 
 const { t } = useI18n()
@@ -77,6 +81,7 @@ const { summary, run, items, now, staleDays, uncountedP3, loading, error, expand
 
 const tabs = computed<EntityTab[]>(() => [
   { key: 'vulnerabilities', label: t('vulnwatch.tabVulnerabilities') },
+  { key: 'runs', label: t('vulnwatch.tabRuns'), lazy: true },
   { key: 'context', label: t('vulnwatch.tabContext'), lazy: true },
 ])
 const requested = useQueryParam<string>('tab', 'vulnerabilities')

@@ -20,10 +20,8 @@
 
 <script setup lang="ts">
 import type { VulnCounts } from '../../../types/generated'
-import { PRIORITIES, type Priority } from '../lib/vulnwatch'
+import { COUNT_KEYS as KEYS, PRIORITIES } from '../lib/vulnwatch'
 import VulnPriorityBadge from './VulnPriorityBadge.vue'
-
-const KEYS: Record<Priority, keyof VulnCounts> = { P0: 'p0', P1: 'p1', P2: 'p2', P3: 'p3' }
 
 defineProps<{ counts: VulnCounts }>()
 </script>

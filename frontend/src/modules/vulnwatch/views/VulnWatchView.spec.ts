@@ -25,10 +25,12 @@ const day = (ago: number) => {
 const vuln = (o: Partial<Vulnerability>): Vulnerability => ({
   id: 1, identifiers: ['CVE-1'], product: 'x', location: '', machines: [], priority: 'P2', status: 'open', status_reason: '',
   installed_version: '', fixed_version: '', action: '', sources: [], first_seen_at: inHours(-30), updated_at: inHours(-3),
-  last_checked_at: inHours(-3), ...o,
+  last_checked_at: inHours(-3), accepted: false, owner_comment: '', ...o,
 })
 const summary = (o: { age?: number; p3?: number } = {}): VulnSummary => ({
   counts: { p0: 0, p1: 1, p2: 1, p3: o.p3 ?? 0 },
+  accepted: 0,
+  recently_closed: [],
   last_run: {
     run_date: day(o.age ?? 0), verdict: 'Aucun <b>P0</b>.', not_verified: ['<script>x()</script>'],
     counts: { p0: 0, p1: 1, p2: 1, p3: 0 }, recorded_at: inHours(-1), recorded_by: 'remy',
