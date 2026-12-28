@@ -10,8 +10,8 @@ import (
 
 const testImageVersionsHostID = "host-image-versions-test"
 
-// Covers migration 093 end to end: the ambient image-version cache's work list
-// (distinct running image:tag), its upsert/error/read paths and the prune that
+// Covers the published-image table end to end: the installed images it is fed
+// from, its upsert/error/read paths and the prune that
 // keeps the table following the fleet. The unit tests in
 // internal/services/dockerversions fake this repository, so this is the only
 // place the actual SQL (unique key, tag normalization, UNNEST-based prune) runs.
@@ -35,19 +35,12 @@ func TestDockerImageVersions_CachePaths(t *testing.T) {
 		t.Fatalf("upsert containers: %v", err)
 	}
 
-	refs, err := db.ListDistinctDockerImages(ctx)
+	installed, err := db.ListInstalledImages(ctx)
 	if err != nil {
-		t.Fatalf("ListDistinctDockerImages: %v", err)
+		t.Fatalf("ListInstalledImages: %v", err)
 	}
-	got := map[string]string{}
-	for _, r := range refs {
-		got[r.Image] = r.ImageTag
-	}
-	if len(refs) != 3 {
-		t.Fatalf("got %d distinct image refs (%v), want 3", len(refs), got)
-	}
-	if got["redis"] != "latest" {
-		t.Errorf("empty image_tag = %q, want it normalized to latest", got["redis"])
+	if len(installed) != 4 {
+		t.Fatalf("got %d installed images, want 4: %+v", len(installed), installed)
 	}
 
 	// Upsert twice: the unique (image, image_tag) key must update in place.
@@ -74,12 +67,15 @@ func TestDockerImageVersions_CachePaths(t *testing.T) {
 	}
 
 	// A failed check records the reason without discarding the known digest.
-	if err := db.SetDockerImageVersionError(ctx, "nginx", "latest", "registry-1.docker.io", "boom"); err != nil {
+	if err := db.SetDockerImageVersionError(ctx, "nginx", "latest", "registry-1.docker.io", models.UnknownReasonTagMissing, "boom"); err != nil {
 		t.Fatalf("SetDockerImageVersionError: %v", err)
 	}
 	row, err = db.GetDockerImageVersion(ctx, "nginx", "latest")
 	if err != nil {
 		t.Fatalf("GetDockerImageVersion after error: %v", err)
+	}
+	if row.UnknownReason != models.UnknownReasonTagMissing {
+		t.Errorf("unknown_reason = %q", row.UnknownReason)
 	}
 	if row.LastError != "boom" {
 		t.Errorf("last_error = %q, want boom", row.LastError)

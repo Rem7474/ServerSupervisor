@@ -23,29 +23,6 @@ func normalizeImageTag(tag string) string {
 	return tag
 }
 
-// ListDistinctDockerImages returns every distinct (image, tag) currently
-// reported by any host's containers — the work list of the refresh job.
-func (db *DB) ListDistinctDockerImages(ctx context.Context) ([]models.DockerImageRef, error) {
-	rows, err := db.conn.QueryContext(ctx,
-		`SELECT DISTINCT image, COALESCE(NULLIF(image_tag, ''), 'latest')
-		 FROM docker_containers
-		 WHERE image <> ''`)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := make([]models.DockerImageRef, 0)
-	for rows.Next() {
-		var ref models.DockerImageRef
-		if err := rows.Scan(&ref.Image, &ref.ImageTag); err != nil {
-			return nil, err
-		}
-		out = append(out, ref)
-	}
-	return out, rows.Err()
-}
-
 // ListDockerTrackerImageRefs returns the (image, tag) pairs named by docker
 // release trackers. Included in the refresh work list so a tracker whose image
 // happens not to be running anywhere right now still gets a fresh digest —
@@ -72,13 +49,13 @@ func (db *DB) ListDockerTrackerImageRefs(ctx context.Context) ([]models.DockerIm
 }
 
 const dockerImageVersionCols = `image, image_tag, registry, latest_digest, latest_tag,
-	COALESCE(registry_credentials_id::text, ''), checked_at, last_error`
+	COALESCE(registry_credentials_id::text, ''), checked_at, last_error, unknown_reason`
 
 func scanDockerImageVersion(scan func(dest ...any) error) (models.DockerImageVersion, error) {
 	var v models.DockerImageVersion
 	var checkedAt sql.NullTime
 	err := scan(&v.Image, &v.ImageTag, &v.Registry, &v.LatestDigest, &v.LatestTag,
-		&v.RegistryCredentialsID, &checkedAt, &v.LastError)
+		&v.RegistryCredentialsID, &checkedAt, &v.LastError, &v.UnknownReason)
 	if checkedAt.Valid {
 		t := checkedAt.Time
 		v.CheckedAt = &t
@@ -136,6 +113,7 @@ func (db *DB) UpsertDockerImageVersion(ctx context.Context, v models.DockerImage
 		   registry_credentials_id = EXCLUDED.registry_credentials_id,
 		   checked_at = NOW(),
 		   last_error = '',
+		   unknown_reason = '',
 		   updated_at = NOW()`,
 		v.Image, normalizeImageTag(v.ImageTag), v.Registry, v.LatestDigest, v.LatestTag,
 		nullStrTracker(v.RegistryCredentialsID))
@@ -145,16 +123,17 @@ func (db *DB) UpsertDockerImageVersion(ctx context.Context, v models.DockerImage
 // SetDockerImageVersionError records a failed check without discarding the last
 // known good digest — a transient registry outage degrades the row to "stale",
 // it doesn't blank out every badge that depends on it.
-func (db *DB) SetDockerImageVersionError(ctx context.Context, image, tag, registry, errMsg string) error {
+func (db *DB) SetDockerImageVersionError(ctx context.Context, image, tag, registry, reason, errMsg string) error {
 	_, err := db.conn.ExecContext(ctx,
-		`INSERT INTO docker_image_versions (image, image_tag, registry, checked_at, last_error)
-		 VALUES ($1,$2,$3,NOW(),$4)
+		`INSERT INTO docker_image_versions (image, image_tag, registry, checked_at, last_error, unknown_reason)
+		 VALUES ($1,$2,$3,NOW(),$4,$5)
 		 ON CONFLICT (image, image_tag) DO UPDATE SET
 		   registry = EXCLUDED.registry,
 		   checked_at = NOW(),
 		   last_error = EXCLUDED.last_error,
+		   unknown_reason = EXCLUDED.unknown_reason,
 		   updated_at = NOW()`,
-		image, normalizeImageTag(tag), registry, errMsg)
+		image, normalizeImageTag(tag), registry, errMsg, reason)
 	return err
 }
 

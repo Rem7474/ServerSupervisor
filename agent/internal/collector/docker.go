@@ -14,25 +14,29 @@ import (
 	docker "github.com/fsouza/go-dockerclient"
 
 	"github.com/serversupervisor/agent/internal/boundedbuf"
+	"github.com/serversupervisor/agent/internal/dockerref"
 	"github.com/serversupervisor/agent/internal/security"
 )
 
 type DockerContainer struct {
-	ID          string            `json:"id"`
-	ContainerID string            `json:"container_id"`
-	Name        string            `json:"name"`
-	Image       string            `json:"image"`
-	ImageTag    string            `json:"image_tag"`
-	ImageID     string            `json:"image_id"`
-	ImageDigest string            `json:"image_digest,omitempty"` // manifest sha256 from RepoDigests
-	State       string            `json:"state"`
-	Status      string            `json:"status"`
-	Created     time.Time         `json:"created"`
-	Ports       string            `json:"ports"`
-	Labels      map[string]string `json:"labels"`
-	EnvVars     map[string]string `json:"env_vars,omitempty"`
-	Volumes     []string          `json:"volumes,omitempty"`
-	Networks    []string          `json:"networks,omitempty"`
+	ID          string `json:"id"`
+	ContainerID string `json:"container_id"`
+	Name        string `json:"name"`
+	Image       string `json:"image"`
+	ImageTag    string `json:"image_tag"`
+	ImageID     string `json:"image_id"`
+	ImageDigest string `json:"image_digest,omitempty"` // manifest sha256 from RepoDigests
+	// ImageDigests are all the digests of the container's repository; any of
+	// them identifies the image.
+	ImageDigests []string          `json:"image_digests,omitempty"`
+	State        string            `json:"state"`
+	Status       string            `json:"status"`
+	Created      time.Time         `json:"created"`
+	Ports        string            `json:"ports"`
+	Labels       map[string]string `json:"labels"`
+	EnvVars      map[string]string `json:"env_vars,omitempty"`
+	Volumes      []string          `json:"volumes,omitempty"`
+	Networks     []string          `json:"networks,omitempty"`
 	// IPAddresses holds every address Docker assigned this container across its
 	// attached networks (one IPv4 and/or one IPv6 per network), sorted for a
 	// stable payload. Used locally by the network-flow collector to recognize
@@ -53,11 +57,11 @@ var readBufPool = sync.Pool{
 	},
 }
 
-// imageDigestCache caches Docker image RepoDigests (sha256 manifest hashes).
+// imageDigestCache caches Docker image RepoDigests.
 // Image metadata is static until the image is replaced, so a 5-minute TTL is safe.
 type imageDigestEntry struct {
-	digest   string
-	cachedAt time.Time
+	repoDigests []string
+	cachedAt    time.Time
 }
 
 var (
@@ -213,24 +217,22 @@ func CollectDocker() ([]DockerContainer, error) {
 			sort.Strings(networks)
 			sort.Strings(ipAddresses)
 
-			var imageDigest string
 			imageDigestCacheMu.RLock()
 			cached, ok := imageDigestCache[container.Image]
 			imageDigestCacheMu.RUnlock()
-			if ok && time.Since(cached.cachedAt) < imageDigestTTL {
-				imageDigest = cached.digest
-			} else {
+			if !ok || time.Since(cached.cachedAt) >= imageDigestTTL {
+				cached = imageDigestEntry{cachedAt: time.Now()}
 				if imgInfo, err := client.InspectImage(container.Image); err == nil {
-					for _, rd := range imgInfo.RepoDigests {
-						if at := strings.Index(rd, "@sha256:"); at >= 0 {
-							imageDigest = rd[at+1:]
-							break
-						}
-					}
+					cached.repoDigests = imgInfo.RepoDigests
 				}
 				imageDigestCacheMu.Lock()
-				imageDigestCache[container.Image] = imageDigestEntry{digest: imageDigest, cachedAt: time.Now()}
+				imageDigestCache[container.Image] = cached
 				imageDigestCacheMu.Unlock()
+			}
+			imageDigests := dockerref.RepoDigests(image, cached.repoDigests)
+			var imageDigest string
+			if len(imageDigests) > 0 {
+				imageDigest = imageDigests[0]
 			}
 
 			imageID := container.Image
@@ -243,22 +245,23 @@ func CollectDocker() ([]DockerContainer, error) {
 			}
 
 			slots[idx] = inspectSlot{dc: DockerContainer{
-				ID:          fmt.Sprintf("%s-%s", containerID, name),
-				ContainerID: containerID,
-				Name:        name,
-				Image:       image,
-				ImageTag:    tag,
-				ImageID:     imageID,
-				ImageDigest: imageDigest,
-				State:       state,
-				Status:      status,
-				Created:     container.Created,
-				Ports:       ports,
-				Labels:      container.Config.Labels,
-				EnvVars:     envVars,
-				Volumes:     volumes,
-				Networks:    networks,
-				IPAddresses: ipAddresses,
+				ID:           fmt.Sprintf("%s-%s", containerID, name),
+				ContainerID:  containerID,
+				Name:         name,
+				Image:        image,
+				ImageTag:     tag,
+				ImageID:      imageID,
+				ImageDigest:  imageDigest,
+				ImageDigests: imageDigests,
+				State:        state,
+				Status:       status,
+				Created:      container.Created,
+				Ports:        ports,
+				Labels:       container.Config.Labels,
+				EnvVars:      envVars,
+				Volumes:      volumes,
+				Networks:     networks,
+				IPAddresses:  ipAddresses,
 			}, valid: true}
 		}(i, ac.ID)
 	}

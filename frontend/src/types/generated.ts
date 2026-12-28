@@ -1101,6 +1101,11 @@ export interface DockerContainer {
   image_tag: string;
   image_id: string;
   image_digest: string; // manifest sha256 (RepoDigest)
+  /**
+   * ImageDigests are all the digests of the container's repository; empty
+   * with an agent that only reports ImageDigest.
+   */
+  image_digests?: string[];
   state: string; // running, stopped, paused, etc.
   status: string;
   created: string;
@@ -1161,7 +1166,36 @@ export interface DockerImageVersion {
   registry_credentials_id?: string;
   checked_at?: string;
   last_error?: string;
+  /**
+   * UnknownReason is why the published image could not be read: one of the
+   * UnknownReason* codes, empty after a successful check.
+   */
+  unknown_reason?: string;
 }
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonNotChecked = "not_checked";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonPrivateRegistry = "private_registry";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonRegistryUnreachable = "registry_unreachable";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonTagMissing = "tag_missing";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonLocalImage = "local_image";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonRateLimited = "rate_limited";
 /**
  * Version comparison statuses, computed server-side so the host Docker tab and
  * the global Docker page can't drift on how they classify the same row.
@@ -1177,16 +1211,32 @@ export const VersionStatusUpdateAvailable = "update_available";
  * the global Docker page can't drift on how they classify the same row.
  */
 export const VersionStatusUnknown = "unknown";
+/**
+ * VersionStatusRebuilt is the same version published again (base image
+ * fixes): shown, never counted as an update.
+ */
+export const VersionStatusRebuilt = "rebuilt";
 export interface VersionComparison {
   tracker_id: string;
   docker_image: string;
-  image_tag: string; // container tag this row describes; empty on tracker-aggregated rows
+  /**
+   * ImageTag and ImageDigest name, with HostID and DockerImage, the containers
+   * this row describes. Empty on a tracker with no container.
+   */
+  image_tag: string;
+  image_digest: string;
   running_version: string;
   latest_version: string;
-  status: string; // up_to_date | update_available | unknown
+  status: string; // up_to_date | update_available | rebuilt | unknown
   is_up_to_date: boolean;
-  update_confirmed: boolean; // true when digest comparison confirms an update (even if running version is unknown)
-  container_count: number /* int */; // number of containers using this image on the host
+  /**
+   * UpdateConfirmed is true when the digests differ and the verdict is
+   * update_available.
+   */
+  update_confirmed: boolean;
+  running_built_at?: string;
+  latest_built_at?: string;
+  container_count: number /* int */; // containers this row describes
   custom_task_id: string; // empty if monitoring-only (no auto-deployment task)
   repo_owner: string;
   repo_name: string;
@@ -1194,12 +1244,10 @@ export interface VersionComparison {
   host_id: string;
   hostname: string;
   /**
-   * LastError explains an "unknown" status coming from the ambient engine
-   * (private registry with no matching credential, registry unreachable, …).
-   * Always empty on tracker-derived rows, which surface their own error on
-   * the tracker itself.
+   * UnknownReason explains an "unknown" status: one of the UnknownReason*
+   * codes, empty when there is nothing more to say.
    */
-  last_error?: string;
+  unknown_reason?: string;
 }
 /**
  * DockerNetwork represents a Docker network and its connected containers

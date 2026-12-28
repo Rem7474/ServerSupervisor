@@ -243,8 +243,9 @@ Exemple de consigne pour une veille hebdomadaire :
 - Ubuntu et Debian corrigent les failles sans changer le numéro de version amont :
   `3.0.2-0ubuntu1.18` peut être corrigé alors que « 3.0.2 » est annoncé
   vulnérable. Comparer à l'avis de la distribution.
-- Un conteneur sans version lisible reste « inconnu ». Son tag n'est pas une
-  version ; son digest identifie l'image exacte.
+- La version d'un conteneur est celle lue dans son image, ou dans le registre
+  pour le même digest. Sans version lisible, il reste « inconnu » : son tag n'est
+  pas une version ; son digest identifie l'image exacte.
 
 ## 6. Veille sécurité
 

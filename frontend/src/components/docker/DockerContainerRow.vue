@@ -31,22 +31,14 @@
       <div>{{ container.image }}</div>
       <div class="mt-1 d-flex align-items-center gap-1 flex-wrap">
         <code>{{ version?.running_version || container.image_tag }}</code>
-        <template v-if="version">
-          <span
-            v-if="version?.status === 'up_to_date'"
-            class="badge bg-success-lt text-success"
-          >{{ t('docker.upToDateBadge') }}</span>
-          <span
-            v-else-if="version?.status === 'update_available'"
-            class="badge bg-warning-lt text-warning"
-            :title="t('docker.latestVersionTooltip', { version: version?.latest_version })"
-          >{{ t('docker.updateAvailableBadge') }}</span>
-          <span
-            v-else
-            class="badge bg-secondary-lt text-secondary"
-            :title="unknownVersionTitle"
-          >{{ t('docker.unknownVersionBadge') }}</span>
-        </template>
+        <span
+          v-if="version && !version.running_version && version.running_built_at"
+          class="text-secondary text-nowrap"
+        >{{ builtOn(version.running_built_at) }}</span>
+        <DockerVersionBadge
+          v-if="version"
+          :version="version"
+        />
       </div>
     </td>
     <td>
@@ -241,6 +233,8 @@ import { useI18n } from 'vue-i18n'
 import { IconActivity, IconChevronRight, IconClipboard, IconList, IconPlayerPlay, IconRefresh, IconSearch, IconPlayerStop } from '@tabler/icons-vue'
 import DockerPortBadges from '../common/DockerPortBadges.vue'
 import DockerComposeBadge from './DockerComposeBadge.vue'
+import DockerVersionBadge from './DockerVersionBadge.vue'
+import { useImageVersionLabels } from '../../composables/useImageVersion'
 import { getEntityStateClass, getEntityStateLabel } from '../../utils/statusClasses'
 import { getComposeInfo } from '../../utils/dockerCompose'
 import { formatBytes as formatBytesShared } from '../../utils/formatters'
@@ -260,7 +254,6 @@ const props = defineProps<{
   trackerRunLoading: boolean
   trackerRunDisabled: boolean
   trackerRunTooltip: string
-  unknownVersionTitle: string
 }>()
 
 const emit = defineEmits<{
@@ -274,6 +267,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { builtOn } = useImageVersionLabels()
 
 const composeInfo = computed(() => getComposeInfo(props.container.labels))
 const hasExposedPorts = computed(() => props.ports.some((p) => Boolean(p.hostPort)))

@@ -15,6 +15,7 @@ import (
 
 	"github.com/serversupervisor/agent/internal/apt"
 	"github.com/serversupervisor/agent/internal/boundedbuf"
+	"github.com/serversupervisor/agent/internal/dockerref"
 )
 
 const (
@@ -112,7 +113,9 @@ func (e engine) list(ctx context.Context) (dockerAPI, []container, error) {
 		repo, tag, digest := splitRef(ref)
 		if digest == "" && imageID != "" {
 			if img, err := api.InspectImage(imageID); err == nil {
-				digest = repoDigest(repo, img.RepoDigests)
+				if digests := dockerref.RepoDigests(repo, img.RepoDigests); len(digests) > 0 {
+					digest = digests[0]
+				}
 			}
 		}
 		c.image, c.tag, c.digest = clean(repo, maxImage), clean(tag, maxValue), clean(digest, maxValue)
@@ -138,21 +141,6 @@ func splitRef(ref string) (repo, tag, digest string) {
 		tag = "latest"
 	}
 	return repo, tag, digest
-}
-
-// repoDigest picks the digest under which this repository published the image;
-// an image pulled from one repository only has a single one.
-func repoDigest(repo string, digests []string) string {
-	for _, d := range digests {
-		if r, sum, ok := strings.Cut(d, "@"); ok && r == repo {
-			return sum
-		}
-	}
-	if len(digests) == 1 {
-		_, sum, _ := strings.Cut(digests[0], "@")
-		return sum
-	}
-	return ""
 }
 
 // labelledVersion reads the OCI version label. An image inherits the labels of

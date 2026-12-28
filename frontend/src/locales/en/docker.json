@@ -62,11 +62,6 @@
   "portsColumn": "Ports",
   "networkRxTxColumn": "Network (Rx / Tx)",
   "selectContainerAriaLabel": "Select {name}",
-  "upToDateBadge": "Up to date",
-  "updateAvailableBadge": "Update available",
-  "latestVersionTooltip": "Latest version: {version}",
-  "unknownVersionBadge": "Unknown version",
-  "unknownVersionTitle": "No version information available for this image (registry unreachable or not yet checked).",
   "startContainerAriaLabel": "Start the container",
   "viewContainerLogsAriaLabel": "View the container's logs",
   "inspectTooltip": "Inspect",
@@ -101,5 +96,28 @@
   "runningCountBadge": "{count} running | {count} running",
   "composeProjectsTab": "Compose projects",
   "liveConsoleTitle": "Live console",
-  "liveConsoleEmptyText": "No active console"
+  "liveConsoleEmptyText": "No active console",
+  "rebuiltCountBadge": "{count} rebuilt image | {count} rebuilt images",
+  "version": {
+    "upToDate": "Up to date",
+    "updateAvailable": "Update available",
+    "rebuilt": "Image rebuilt",
+    "unknown": "Unknown version",
+    "notVerified": "Not checked",
+    "latestVersion": "Latest version: {version}",
+    "latestBuiltOn": "Newer image published on {date}",
+    "newerAvailable": "A newer image is published",
+    "rebuiltHelp": "The image was published again with the same version",
+    "rebuiltOn": "The image was published again on {date} with the same version",
+    "imageOfDate": "image of {date}",
+    "noInformation": "No version information available for this image",
+    "reason": {
+      "not_checked": "Not checked yet",
+      "private_registry": "Access to this image is restricted: it cannot be checked",
+      "registry_unreachable": "The service publishing this image does not answer. It will be retried automatically",
+      "tag_missing": "This tag is no longer published",
+      "local_image": "Image built on the machine: there is nothing to compare online",
+      "rate_limited": "Too many checks for now. It will be retried automatically"
+    }
+  }
 }

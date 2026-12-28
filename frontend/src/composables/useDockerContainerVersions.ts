@@ -2,6 +2,7 @@ import { computed, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import apiClient from '../api'
 import { getApiErrorMessage } from '../api/client'
+import { findVersion, indexVersions } from './useImageVersion'
 import type { Container, VersionComparison } from '../types/dockerContainersTab'
 
 type VersionComparisonRef = Ref<VersionComparison[]>
@@ -16,37 +17,15 @@ export function useDockerContainerVersions(
 ) {
   const { t } = useI18n()
 
-  // Two kinds of rows land here: ambient ones (one per host+image+tag group,
-  // carrying image_tag) and tracker ones (aggregated across tags, image_tag
-  // empty). Indexing both under distinct keys keeps the exact-tag ambient row
-  // preferred while the tracker row stays reachable as the fallback — the server
-  // never emits both for the same container group.
-  const versionMap = computed<Record<string, VersionComparison>>(() => {
-    const m: Record<string, VersionComparison> = {}
-    for (const vc of versionComparisons.value) {
-      if (vc.image_tag) m[`${vc.host_id}|${vc.docker_image}|${vc.image_tag}`] = vc
-      else m[`${vc.host_id}|${vc.docker_image}`] = vc
-    }
-    return m
-  })
+  const versionMap = computed(() => indexVersions(versionComparisons.value))
 
   function containerVersion(c: Container): VersionComparison | null {
-    return versionMap.value[`${c.host_id}|${c.image}|${c.image_tag || 'latest'}`] ||
-           versionMap.value[`${c.host_id}|${c.image}`] ||
-           versionMap.value[`${c.host_id}|${c.image}:${c.image_tag}`] ||
-           null
+    return findVersion(versionMap.value, c)
   }
 
   const trackerRunLoading = ref<Record<string, boolean>>({})
   const trackerFeedback = ref('')
   const trackerFeedbackIsError = ref(false)
-
-  // The ambient engine records why it couldn't classify an image (private
-  // registry with no matching credential, registry unreachable, not swept yet) —
-  // surface it rather than leaving "Version inconnue" unexplained.
-  function unknownVersionTitle(vc: VersionComparison | null | undefined): string {
-    return vc?.last_error || t('docker.unknownVersionTitle')
-  }
 
   function canRunTracker(vc: VersionComparison | null | undefined): boolean {
     return canRunDocker() && !!vc?.tracker_id
@@ -93,7 +72,6 @@ export function useDockerContainerVersions(
     trackerRunLoading,
     trackerFeedback,
     trackerFeedbackIsError,
-    unknownVersionTitle,
     isTrackerRunDisabled,
     trackerRunTooltip,
     runTracker,

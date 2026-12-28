@@ -3,33 +3,42 @@ package dockerversions
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/serversupervisor/server/internal/config"
+	"github.com/serversupervisor/server/internal/imageversion"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/registry"
 )
 
 // ===== fakes =====
 
 type fakeRepo struct {
-	running  []models.DockerImageRef
-	trackers []models.DockerImageRef
-	creds    []models.RegistryCredential
-	auth     map[string][2]string
-	rows     map[string]models.DockerImageVersion
+	installed []models.InstalledImage
+	trackers  []models.DockerImageRef
+	creds     []models.RegistryCredential
+	auth      map[string][2]string
+	rows      map[string]models.DockerImageVersion
+	releases  map[string]models.ImageRelease
 
 	upserts []models.DockerImageVersion
 	errors  []string
+	reasons map[string]string
 	pruned  []models.DockerImageRef
 }
 
 func newFakeRepo() *fakeRepo {
-	return &fakeRepo{auth: map[string][2]string{}, rows: map[string]models.DockerImageVersion{}}
+	return &fakeRepo{
+		auth: map[string][2]string{}, rows: map[string]models.DockerImageVersion{},
+		releases: map[string]models.ImageRelease{}, reasons: map[string]string{},
+	}
 }
 
-func (f *fakeRepo) ListDistinctDockerImages(context.Context) ([]models.DockerImageRef, error) {
-	return f.running, nil
+func (f *fakeRepo) ListInstalledImages(context.Context) ([]models.InstalledImage, error) {
+	return f.installed, nil
 }
 func (f *fakeRepo) ListDockerTrackerImageRefs(context.Context) ([]models.DockerImageRef, error) {
 	return f.trackers, nil
@@ -38,10 +47,8 @@ func (f *fakeRepo) ListRegistryCredentials(context.Context) ([]models.RegistryCr
 	return f.creds, nil
 }
 func (f *fakeRepo) GetRegistryCredentialAuth(_ context.Context, id string) (string, string, error) {
-	if a, ok := f.auth[id]; ok {
-		return a[0], a[1], nil
-	}
-	return "", "", nil
+	a := f.auth[id]
+	return a[0], a[1], nil
 }
 func (f *fakeRepo) GetDockerImageVersion(_ context.Context, image, tag string) (*models.DockerImageVersion, error) {
 	if v, ok := f.rows[image+":"+tag]; ok {
@@ -56,11 +63,12 @@ func (f *fakeRepo) UpsertDockerImageVersion(_ context.Context, v models.DockerIm
 	f.rows[v.Image+":"+v.ImageTag] = v
 	return nil
 }
-func (f *fakeRepo) SetDockerImageVersionError(_ context.Context, image, tag, _, errMsg string) error {
+func (f *fakeRepo) SetDockerImageVersionError(_ context.Context, image, tag, _, reason, errMsg string) error {
 	f.errors = append(f.errors, image+":"+tag+" -> "+errMsg)
+	f.reasons[image+":"+tag] = reason
 	now := time.Now()
 	row := f.rows[image+":"+tag]
-	row.Image, row.ImageTag, row.LastError, row.CheckedAt = image, tag, errMsg, &now
+	row.Image, row.ImageTag, row.LastError, row.UnknownReason, row.CheckedAt = image, tag, errMsg, reason, &now
 	f.rows[image+":"+tag] = row
 	return nil
 }
@@ -68,223 +76,437 @@ func (f *fakeRepo) PruneDockerImageVersions(_ context.Context, keep []models.Doc
 	f.pruned = keep
 	return 0, nil
 }
-
-type fakeRegistry struct {
-	digests  map[string]string
-	versions map[string]string
-	err      error
-	calls    int
-	authSeen [2]string
-}
-
-func (r *fakeRegistry) ManifestDigest(image, tag, _, user, pass string) (string, error) {
-	r.calls++
-	r.authSeen = [2]string{user, pass}
-	if r.err != nil {
-		return "", r.err
+func (f *fakeRepo) GetImageRelease(_ context.Context, repository, digest string) (*models.ImageRelease, error) {
+	if r, ok := f.releases[repository+"@"+digest]; ok {
+		return &r, nil
 	}
-	return r.digests[image+":"+tag], nil
+	return nil, nil
+}
+func (f *fakeRepo) UpsertImageRelease(_ context.Context, r models.ImageRelease) error {
+	f.releases[r.Repository+"@"+r.Digest] = r
+	return nil
+}
+func (f *fakeRepo) PruneImageReleases(context.Context, time.Time) (int64, error) { return 0, nil }
+
+// fakeRegistry holds the tags and images of some repositories, keyed by their
+// canonical name, and records every call.
+type fakeRegistry struct {
+	tags   map[string]map[string]string // repository → tag → digest
+	images map[string]registry.Image    // digest → image
+	hub    map[string][]registry.HubTag
+	errs   map[string]error // repository → error of every call
+	calls  []string
+	creds  []registry.Credentials
 }
 
-func (r *fakeRegistry) VersionForDigest(image, digest, _, _, _ string) string {
-	return r.versions[image+"@"+digest]
+func newRegistry() *fakeRegistry {
+	return &fakeRegistry{
+		tags: map[string]map[string]string{}, images: map[string]registry.Image{},
+		hub: map[string][]registry.HubTag{}, errs: map[string]error{},
+	}
+}
+
+func dg(s string) string { return "sha256:" + s }
+
+// publish adds tags naming a digest, and the image behind it.
+func (r *fakeRegistry) publish(image, digest string, content registry.Image, tags ...string) {
+	ref, err := registry.ParseRef(image)
+	if err != nil {
+		panic(err)
+	}
+	if r.tags[ref.String()] == nil {
+		r.tags[ref.String()] = map[string]string{}
+	}
+	for _, t := range tags {
+		r.tags[ref.String()][t] = dg(digest)
+	}
+	content.Digest = dg(digest)
+	r.images[dg(digest)] = content
+}
+
+func (r *fakeRegistry) Digest(_ context.Context, ref registry.Ref, tag string, creds registry.Credentials) (string, error) {
+	r.calls = append(r.calls, "digest "+ref.String()+":"+tag)
+	r.creds = append(r.creds, creds)
+	if err := r.errs[ref.String()]; err != nil {
+		return "", err
+	}
+	if d, ok := r.tags[ref.String()][tag]; ok {
+		return d, nil
+	}
+	return "", registry.ErrNotFound
+}
+func (r *fakeRegistry) Image(_ context.Context, ref registry.Ref, digest string, _ registry.Credentials) (registry.Image, error) {
+	r.calls = append(r.calls, "image "+ref.String()+"@"+digest)
+	if err := r.errs[ref.String()]; err != nil {
+		return registry.Image{}, err
+	}
+	if img, ok := r.images[digest]; ok {
+		return img, nil
+	}
+	return registry.Image{}, registry.ErrNotFound
+}
+func (r *fakeRegistry) Tags(_ context.Context, ref registry.Ref, _ registry.Credentials) ([]string, error) {
+	r.calls = append(r.calls, "tags "+ref.String())
+	var out []string
+	for t := range r.tags[ref.String()] {
+		out = append(out, t)
+	}
+	return out, nil
+}
+func (r *fakeRegistry) HubTags(_ context.Context, ref registry.Ref) ([]registry.HubTag, error) {
+	r.calls = append(r.calls, "hubtags "+ref.String())
+	return r.hub[ref.String()], nil
+}
+
+func (r *fakeRegistry) count(prefix string) int {
+	n := 0
+	for _, c := range r.calls {
+		if strings.HasPrefix(c, prefix) {
+			n++
+		}
+	}
+	return n
 }
 
 func newSvc(repo Repository, reg RegistryClient) *Service {
-	s := NewService(repo, &config.Config{DockerImagePollInterval: time.Hour})
-	s.reg = reg
+	s := NewService(repo, &config.Config{DockerImagePollInterval: time.Hour, GitHubToken: "pat"})
+	s.SetRegistryClient(reg)
 	return s
 }
 
+func container(image, tag, digest string) models.InstalledImage {
+	i := models.InstalledImage{Image: image, Tag: tag}
+	if digest != "" {
+		i.Digests = []string{dg(digest)}
+	}
+	return i
+}
+
+func withVersion(version string) registry.Image {
+	return registry.Image{Labels: map[string]string{"org.opencontainers.image.version": version}}
+}
+
+const app = "ghcr.io/org/app"
+
 // ===== tests =====
 
-func TestRefreshAll_ChecksRunningAndTrackedImagesOnce(t *testing.T) {
-	repo := newFakeRepo()
-	repo.running = []models.DockerImageRef{
-		{Image: "nginx", ImageTag: "latest"},
-		{Image: "nginx", ImageTag: ""}, // same row as above once normalized
-		{Image: "ghcr.io/org/app", ImageTag: "v1.2.3"},
+func TestRefreshAllChecksInstalledAndTrackedImagesOnce(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.installed = []models.InstalledImage{
+		container("nginx", "latest", "n1"),
+		container("nginx", "", "n1"), // same ref once normalized, same image
+		container(app, "v1.2.3", "a1"),
 	}
 	// A tracker whose image isn't running right now must still be refreshed.
 	repo.trackers = []models.DockerImageRef{{Image: "redis", ImageTag: "7"}}
-	reg := &fakeRegistry{digests: map[string]string{
-		"nginx:latest":           "d-nginx",
-		"ghcr.io/org/app:v1.2.3": "d-app",
-		"redis:7":                "d-redis",
-	}, versions: map[string]string{"redis@d-redis": "7.2.4"}}
+	reg.publish("nginx", "n1", withVersion("1.30.9"), "latest", "1.30.9")
+	reg.publish(app, "a1", registry.Image{}, "v1.2.3")
+	reg.publish("redis", "r1", registry.Image{Env: map[string]string{"REDIS_VERSION": "7.2.4"}}, "7", "7.2.4")
 
 	newSvc(repo, reg).RefreshAll(context.Background())
 
-	if reg.calls != 3 {
-		t.Fatalf("registry called %d times, want 3 (deduplicated by normalized image:tag)", reg.calls)
+	if len(repo.upserts) != 3 || len(repo.pruned) != 3 {
+		t.Fatalf("got %d cache writes and %d kept refs, want 3", len(repo.upserts), len(repo.pruned))
 	}
-	if len(repo.upserts) != 3 {
-		t.Fatalf("got %d cache writes, want 3", len(repo.upserts))
+	if got := repo.rows["redis:7"]; got.LatestDigest != "r1" || got.LatestTag != "7.2.4" {
+		t.Errorf("redis = %+v, want digest r1 and the verified tag 7.2.4", got)
 	}
-	byRef := map[string]models.DockerImageVersion{}
-	for _, u := range repo.upserts {
-		byRef[u.Image+":"+u.ImageTag] = u
+	// An already fixed tag stays itself.
+	if got := repo.rows[app+":v1.2.3"].LatestTag; got != "v1.2.3" {
+		t.Errorf("fixed tag latest_tag = %q", got)
 	}
-	if got := byRef["nginx:latest"].LatestDigest; got != "d-nginx" {
-		t.Errorf("nginx digest = %q, want d-nginx", got)
-	}
-	// A broad tag resolves to the exact release behind it...
-	if got := byRef["redis:7"].LatestTag; got != "7.2.4" {
-		t.Errorf("redis latest_tag = %q, want 7.2.4 (resolved from digest)", got)
-	}
-	// ...while an already-pinned one stays itself and is never resolved.
-	if got := byRef["ghcr.io/org/app:v1.2.3"].LatestTag; got != "v1.2.3" {
-		t.Errorf("pinned latest_tag = %q, want v1.2.3", got)
-	}
-	if len(repo.pruned) != 3 {
-		t.Errorf("prune keep-list has %d refs, want the 3 deduplicated ones", len(repo.pruned))
+	if got := reg.count("image "); got != 3 {
+		t.Errorf("images read %d times, want once per digest", got)
 	}
 }
 
-func TestRefreshAll_OneFailingImageDoesNotAbortTheSweep(t *testing.T) {
-	repo := newFakeRepo()
-	repo.running = []models.DockerImageRef{{Image: "broken", ImageTag: "latest"}, {Image: "nginx", ImageTag: "latest"}}
-	// digests map has no entry for "broken" → empty digest → recorded error.
-	reg := &fakeRegistry{digests: map[string]string{"nginx:latest": "d-nginx"}}
+func TestAResolvedDigestIsNotReadAgain(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.installed = []models.InstalledImage{container(app, "latest", "a0")}
+	reg.publish(app, "a1", withVersion("2.0.0"), "latest", "2.0.0")
+	reg.publish(app, "a0", withVersion("1.0.0"), "1.0.0")
+	svc := newSvc(repo, reg)
+
+	svc.RefreshAll(context.Background())
+	svc.RefreshAll(context.Background())
+	if got := reg.count("image "); got != 2 {
+		t.Fatalf("images read %d times over two passes, want 2", got)
+	}
+	if got := repo.releases[app+"@a0"].Version; got != "1.0.0" {
+		t.Errorf("installed version = %q", got)
+	}
+
+	// Results of older rules are computed again.
+	for k, r := range repo.releases {
+		r.RulesVersion = imageversion.RulesVersion - 1
+		repo.releases[k] = r
+	}
+	svc.RefreshAll(context.Background())
+	if got := reg.count("image "); got != 4 {
+		t.Errorf("images read %d times after a rules change, want 4", got)
+	}
+}
+
+func TestAFailureIsRetriedAfterADayOnly(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.installed = []models.InstalledImage{container(app, "latest", "a1")}
+	reg.publish(app, "a1", registry.Image{}, "latest")
+	svc := newSvc(repo, reg)
+
+	svc.RefreshAll(context.Background())
+	rel := repo.releases[app+"@a1"]
+	if rel.Version != "" || rel.RetryAfter == nil || time.Until(*rel.RetryAfter) < 23*time.Hour {
+		t.Fatalf("unknown version not scheduled for a retry: %+v", rel)
+	}
+	svc.RefreshAll(context.Background())
+	if reg.count("image ") != 1 {
+		t.Fatalf("read again before the retry time: %v", reg.calls)
+	}
+	past := time.Now().Add(-time.Minute)
+	rel.RetryAfter = &past
+	repo.releases[app+"@a1"] = rel
+	svc.RefreshAll(context.Background())
+	if reg.count("image ") != 2 {
+		t.Errorf("not read again after the retry time: %v", reg.calls)
+	}
+}
+
+func TestTheLatestTagIsAlwaysATagOfTheRegistry(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.trackers = []models.DockerImageRef{{Image: "jc21/nginx-proxy-manager", ImageTag: "latest"}}
+	// The version comes from a variable and no tag of that name exists.
+	reg.publish("jc21/nginx-proxy-manager", "d1", registry.Image{Env: map[string]string{"NPM_BUILD_VERSION": "2.17.1"}}, "latest")
 
 	newSvc(repo, reg).RefreshAll(context.Background())
 
-	if len(repo.errors) != 1 {
-		t.Fatalf("got %d recorded errors, want 1", len(repo.errors))
+	if got := repo.rows["jc21/nginx-proxy-manager:latest"].LatestTag; got != "latest" {
+		t.Errorf("latest_tag = %q, want the followed tag", got)
 	}
-	if len(repo.upserts) != 1 || repo.upserts[0].Image != "nginx" {
-		t.Fatalf("the healthy image was not refreshed after the failing one: %+v", repo.upserts)
+	rel := repo.releases[registry.DockerHub+"/jc21/nginx-proxy-manager@d1"]
+	if rel.Version != "2.17.1" || rel.RegistryTag != "" {
+		t.Errorf("release = %+v", rel)
 	}
 }
 
-func TestRefresh_MatchesRegistryCredentialByHost(t *testing.T) {
-	repo := newFakeRepo()
-	repo.running = []models.DockerImageRef{{Image: "ghcr.io/org/app", ImageTag: "latest"}}
-	repo.creds = []models.RegistryCredential{
-		{ID: "hub", RegistryHost: "docker.io"},
-		{ID: "ghcr", RegistryHost: "https://ghcr.io/"},
+func TestAVersionTagPushedLaterIsFound(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.trackers = []models.DockerImageRef{{Image: app, ImageTag: "latest"}}
+	reg.publish(app, "a1", withVersion("2.0.0"), "latest")
+	svc := newSvc(repo, reg)
+	svc.RefreshAll(context.Background())
+	if got := repo.rows[app+":latest"].LatestTag; got != "latest" {
+		t.Fatalf("latest_tag = %q", got)
 	}
+
+	reg.publish(app, "a1", withVersion("2.0.0"), "v2.0.0")
+	rel := repo.releases[app+"@a1"]
+	rel.ResolvedAt = time.Now().Add(-25 * time.Hour)
+	repo.releases[app+"@a1"] = rel
+	svc.RefreshAll(context.Background())
+
+	if got := repo.rows[app+":latest"].LatestTag; got != "v2.0.0" {
+		t.Errorf("latest_tag = %q, want v2.0.0", got)
+	}
+	if reg.count("image ") != 1 {
+		t.Errorf("the image was read again")
+	}
+}
+
+func TestTagSearch(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.trackers = []models.DockerImageRef{{Image: "ghcr.io/org/app", ImageTag: "latest"}, {Image: "barassistant/salt-rim", ImageTag: "v5"}}
+	reg.publish(app, "a1", registry.Image{}, "latest", "1.87.0", "1")
+	for i := range 60 {
+		reg.publish(app, fmt.Sprintf("old%d", i), registry.Image{}, fmt.Sprintf("1.%d.0", i))
+	}
+	reg.publish("barassistant/salt-rim", "s1", registry.Image{
+		Labels: map[string]string{"org.opencontainers.image.title": "docker-nginx-unprivileged", "org.opencontainers.image.version": "1.30.9"},
+	}, "v5")
+	reg.hub[registry.DockerHub+"/barassistant/salt-rim"] = []registry.HubTag{{Name: "v5", Digest: dg("s1")}, {Name: "5.15.1", Digest: dg("s1")}, {Name: "5.15.0", Digest: dg("s0")}}
+
+	newSvc(repo, reg).RefreshAll(context.Background())
+
+	if got := repo.releases[app+"@a1"]; got.Version != "1.87.0" || got.RegistryTag != "1.87.0" {
+		t.Errorf("app release = %+v", got)
+	}
+	if got := repo.rows["barassistant/salt-rim:v5"].LatestTag; got != "5.15.1" {
+		t.Errorf("salt-rim latest_tag = %q, want 5.15.1", got)
+	}
+}
+
+func TestTagSearchIsBounded(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.trackers = []models.DockerImageRef{{Image: app, ImageTag: "latest"}}
+	reg.publish(app, "a1", registry.Image{}, "latest")
+	for i := range 60 {
+		reg.publish(app, fmt.Sprintf("old%d", i), registry.Image{}, fmt.Sprintf("1.%d.0", i))
+	}
+	newSvc(repo, reg).RefreshAll(context.Background())
+	// The followed tag itself, then the search.
+	if got := reg.count("digest "); got != 1+maxTagSearch {
+		t.Errorf("%d digest requests, want %d", got, 1+maxTagSearch)
+	}
+}
+
+func TestAnImageGoneFromTheRegistryIsReadFromTheContainer(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	gone := container(app, "latest", "gone")
+	gone.Labels = map[string]string{"org.opencontainers.image.version": "12.4.0"}
+	repo.installed = []models.InstalledImage{gone}
+	reg.publish(app, "a1", withVersion("12.5.0"), "latest")
+
+	newSvc(repo, reg).RefreshAll(context.Background())
+
+	rel := repo.releases[app+"@gone"]
+	if rel.Version != "12.4.0" || rel.RetryAfter == nil {
+		t.Errorf("release = %+v", rel)
+	}
+}
+
+func TestAnUnreachableRegistryDoesNotEraseWhatIsKnown(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.installed = []models.InstalledImage{container(app, "latest", "a1")}
+	repo.releases[app+"@a1"] = models.ImageRelease{Repository: app, Digest: "a1", Version: "1.0.0", RulesVersion: imageversion.RulesVersion - 1}
+	reg.errs[app] = registry.ErrUnavailable
+
+	newSvc(repo, reg).RefreshAll(context.Background())
+
+	rel := repo.releases[app+"@a1"]
+	if rel.Version != "1.0.0" || rel.RetryAfter == nil {
+		t.Errorf("release = %+v", rel)
+	}
+	if got := repo.reasons[app+":latest"]; got != models.UnknownReasonRegistryUnreachable {
+		t.Errorf("reason = %q", got)
+	}
+}
+
+func TestRateLimitStopsTheRegistryForThePass(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.installed = []models.InstalledImage{container("ghcr.io/org/a", "latest", "x"), container("ghcr.io/org/b", "latest", "y"), container("nginx", "latest", "n1")}
+	reg.errs["ghcr.io/org/a"] = registry.ErrRateLimited
+	reg.publish("nginx", "n1", withVersion("1.30.9"), "latest")
+	svc := newSvc(repo, reg)
+
+	svc.RefreshAll(context.Background())
+
+	if reg.count("digest ghcr.io/org/b") != 0 || reg.count("image ghcr.io/") != 0 {
+		t.Errorf("the limited registry was asked again: %v", reg.calls)
+	}
+	if repo.reasons["ghcr.io/org/b:latest"] != models.UnknownReasonRateLimited {
+		t.Errorf("reasons = %v", repo.reasons)
+	}
+	if repo.rows["nginx:latest"].LatestDigest != "n1" {
+		t.Errorf("another registry was not checked")
+	}
+	if len(repo.releases) != 1 {
+		t.Errorf("a rate limit was stored as a result: %v", repo.releases)
+	}
+}
+
+func TestImagesBuiltOnTheMachineAreNotLookedUp(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	built := container("annecypark-annecy-park", "latest", "")
+	built.Labels = map[string]string{labelProject: "annecypark", labelService: "annecy-park"}
+	// The inventory of the same machine lists it without labels.
+	repo.installed = []models.InstalledImage{container("annecypark-annecy-park", "latest", "b1"), built}
+
+	newSvc(repo, reg).RefreshAll(context.Background())
+
+	if len(reg.calls) != 0 {
+		t.Errorf("a locally built image was looked up: %v", reg.calls)
+	}
+	if got := repo.reasons["annecypark-annecy-park:latest"]; got != models.UnknownReasonLocalImage {
+		t.Errorf("reason = %q", got)
+	}
+	// The name alone is not enough, and a namespaced image is never local.
+	if isLocalImage("nginx", map[string]string{labelProject: "web", labelService: "proxy"}) ||
+		isLocalImage("org/web-proxy", map[string]string{labelProject: "org/web", labelService: "proxy"}) ||
+		!isLocalImage("web_proxy", map[string]string{labelProject: "web", labelService: "proxy"}) {
+		t.Error("local image detection")
+	}
+}
+
+func TestCredentialsOnlyGoToTheirRegistry(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
+	repo.installed = []models.InstalledImage{container(app, "latest", ""), container("registry.internal/app", "latest", "")}
+	repo.creds = []models.RegistryCredential{{ID: "hub", RegistryHost: "docker.io"}, {ID: "ghcr", RegistryHost: "https://ghcr.io/"}}
 	repo.auth["ghcr"] = [2]string{"user", "secret"}
-	reg := &fakeRegistry{digests: map[string]string{"ghcr.io/org/app:latest": "d"}}
+	repo.auth["hub"] = [2]string{"hubuser", "hubsecret"}
+	reg.publish(app, "a1", withVersion("1.0.0"), "latest")
+	reg.errs["registry.internal/app"] = registry.ErrUnauthorized
 
 	newSvc(repo, reg).RefreshAll(context.Background())
 
-	if reg.authSeen != [2]string{"user", "secret"} {
-		t.Fatalf("credential not applied, registry saw %v", reg.authSeen)
+	for i, call := range reg.calls {
+		if !strings.HasPrefix(call, "digest ") {
+			continue
+		}
+		creds := reg.creds[0]
+		reg.creds = reg.creds[1:]
+		if strings.Contains(call, "ghcr.io") != (creds.Username == "user") || creds.Username == "hubuser" {
+			t.Errorf("call %d %q used %q", i, call, creds.Username)
+		}
 	}
-	if len(repo.upserts) != 1 || repo.upserts[0].RegistryCredentialsID != "ghcr" {
-		t.Fatalf("credential id not recorded on the cache row: %+v", repo.upserts)
+	if repo.rows[app+":latest"].RegistryCredentialsID != "ghcr" {
+		t.Errorf("credential id not recorded: %+v", repo.rows)
 	}
-}
-
-func TestRefresh_NoMatchingCredentialIsUnknownNotFatal(t *testing.T) {
-	repo := newFakeRepo()
-	repo.running = []models.DockerImageRef{{Image: "registry.internal/app", ImageTag: "latest"}}
-	repo.creds = []models.RegistryCredential{{ID: "ghcr", RegistryHost: "ghcr.io"}}
-	reg := &fakeRegistry{err: errors.New("registry registry.internal returned status 401 for app:latest")}
-
-	newSvc(repo, reg).RefreshAll(context.Background())
-
-	if reg.authSeen != [2]string{"", ""} {
-		t.Fatalf("a non-matching credential was applied: %v", reg.authSeen)
+	if repo.reasons["registry.internal/app:latest"] != models.UnknownReasonPrivateRegistry {
+		t.Errorf("reasons = %v", repo.reasons)
 	}
-	if len(repo.errors) != 1 {
-		t.Fatalf("got %d recorded errors, want 1 (skipped, not fatal)", len(repo.errors))
-	}
-	if want := "identifiant"; !contains(repo.errors[0], want) {
-		t.Errorf("error %q should explain the missing credential", repo.errors[0])
+	if !strings.Contains(repo.rows["registry.internal/app:latest"].LastError, "identifiant") {
+		t.Errorf("error = %q", repo.rows["registry.internal/app:latest"].LastError)
 	}
 }
 
-func TestLatest_UsesCacheThenRefreshesWhenStale(t *testing.T) {
-	repo := newFakeRepo()
+func TestLatestUsesTheCacheThenRefreshes(t *testing.T) {
+	repo, reg := newFakeRepo(), newRegistry()
 	fresh := time.Now()
-	repo.rows["nginx:latest"] = models.DockerImageVersion{
-		Image: "nginx", ImageTag: "latest", LatestDigest: "cached", CheckedAt: &fresh,
-	}
-	reg := &fakeRegistry{digests: map[string]string{"nginx:latest": "refreshed"}}
+	repo.rows["nginx:latest"] = models.DockerImageVersion{Image: "nginx", ImageTag: "latest", LatestDigest: "cached", CheckedAt: &fresh}
+	reg.publish("nginx", "refreshed", withVersion("1.0.0"), "latest")
 	svc := newSvc(repo, reg)
 
 	got, err := svc.Latest(context.Background(), "nginx", "")
-	if err != nil {
-		t.Fatalf("Latest: %v", err)
-	}
-	if got.LatestDigest != "cached" || reg.calls != 0 {
-		t.Fatalf("a fresh row must be served from cache without a registry call (digest=%q calls=%d)", got.LatestDigest, reg.calls)
+	if err != nil || got.LatestDigest != "cached" || len(reg.calls) != 0 {
+		t.Fatalf("a fresh row must be served without a registry call: %+v %v %v", got, err, reg.calls)
 	}
 
 	stale := time.Now().Add(-2 * time.Hour)
-	repo.rows["nginx:latest"] = models.DockerImageVersion{
-		Image: "nginx", ImageTag: "latest", LatestDigest: "cached", CheckedAt: &stale,
-	}
+	repo.rows["nginx:latest"] = models.DockerImageVersion{Image: "nginx", ImageTag: "latest", LatestDigest: "cached", CheckedAt: &stale}
 	got, err = svc.Latest(context.Background(), "nginx", "latest")
-	if err != nil {
-		t.Fatalf("Latest (stale): %v", err)
+	if err != nil || got.LatestDigest != "refreshed" {
+		t.Fatalf("a stale row must be refreshed: %+v %v", got, err)
 	}
-	if got.LatestDigest != "refreshed" || reg.calls != 1 {
-		t.Fatalf("a stale row must trigger exactly one on-demand refresh (digest=%q calls=%d)", got.LatestDigest, reg.calls)
-	}
-}
 
-func TestLatest_MissingRowRefreshesOnDemand(t *testing.T) {
-	repo := newFakeRepo()
-	reg := &fakeRegistry{digests: map[string]string{"nginx:latest": "d"}}
-
-	got, err := newSvc(repo, reg).Latest(context.Background(), "nginx", "latest")
-	if err != nil {
-		t.Fatalf("Latest: %v", err)
-	}
-	if got.LatestDigest != "d" || reg.calls != 1 {
-		t.Fatalf("cold cache should refresh once, got digest=%q calls=%d", got.LatestDigest, reg.calls)
-	}
-}
-
-// A registry outage must not blank out a digest we already know: the tracker
-// poller would otherwise treat "no answer" as "nothing to compare against".
-func TestLatest_FallsBackToStaleRowOnRegistryFailure(t *testing.T) {
-	repo := newFakeRepo()
-	old := time.Now().Add(-48 * time.Hour)
-	repo.rows["nginx:latest"] = models.DockerImageVersion{
-		Image: "nginx", ImageTag: "latest", LatestDigest: "known", CheckedAt: &old,
-	}
-	reg := &fakeRegistry{err: errors.New("dial tcp: connection refused")}
-
-	got, err := newSvc(repo, reg).Latest(context.Background(), "nginx", "latest")
-	if err != nil {
-		t.Fatalf("Latest should degrade gracefully, got error %v", err)
-	}
-	if got.LatestDigest != "known" {
-		t.Errorf("digest = %q, want the last known good one", got.LatestDigest)
-	}
-	if got.LastError == "" {
-		t.Error("the stale fallback should still report why it is stale")
+	// A registry outage must not blank out a digest we already know.
+	repo.rows["nginx:latest"] = models.DockerImageVersion{Image: "nginx", ImageTag: "latest", LatestDigest: "known", CheckedAt: &stale}
+	reg.errs[registry.DockerHub+"/library/nginx"] = registry.ErrUnavailable
+	got, err = svc.Latest(context.Background(), "nginx", "latest")
+	if err != nil || got.LatestDigest != "known" || got.LastError == "" {
+		t.Fatalf("fallback = %+v, %v", got, err)
 	}
 }
 
 func TestFriendlyRegistryError(t *testing.T) {
-	cases := []struct {
-		name     string
+	for _, tc := range []struct {
 		err      error
 		tag      string
 		hadCreds bool
 		want     string
 	}{
-		{"latest 404 keeps the pinned-tag hint", errors.New("registry x returned status 404 for a:latest"), "latest", false, "tag latest introuvable"},
-		{"401 without credentials explains the gap", errors.New("auth: status 401"), "v1", false, "identifiant"},
-		{"401 with credentials is passed through", errors.New("auth: status 401"), "v1", true, "status 401"},
-		{"anything else is passed through", errors.New("boom"), "v1", false, "boom"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := friendlyRegistryError(tc.err, tc.tag, tc.hadCreds); !contains(got, tc.want) {
-				t.Errorf("friendlyRegistryError() = %q, want it to contain %q", got, tc.want)
-			}
-		})
+		{registry.ErrNotFound, "latest", false, "tag latest introuvable"},
+		{registry.ErrNotFound, "v1", false, "not found"},
+		{registry.ErrUnauthorized, "v1", false, "identifiant"},
+		{registry.ErrUnauthorized, "v1", true, "refused"},
+		{errors.New("boom"), "v1", false, "boom"},
+	} {
+		if got := friendlyRegistryError(tc.err, tc.tag, tc.hadCreds); !strings.Contains(got, tc.want) {
+			t.Errorf("friendlyRegistryError(%v) = %q, want %q", tc.err, got, tc.want)
+		}
 	}
 }
 
 func TestSameRegistryHost(t *testing.T) {
-	cases := []struct {
+	for _, tc := range []struct {
 		configured, parsed string
 		want               bool
 	}{
@@ -295,38 +517,9 @@ func TestSameRegistryHost(t *testing.T) {
 		{"index.docker.io", "registry-1.docker.io", true},
 		{"ghcr.io", "registry-1.docker.io", false},
 		{"", "ghcr.io", false},
-	}
-	for _, tc := range cases {
+	} {
 		if got := sameRegistryHost(tc.configured, tc.parsed); got != tc.want {
 			t.Errorf("sameRegistryHost(%q, %q) = %v, want %v", tc.configured, tc.parsed, got, tc.want)
 		}
 	}
-}
-
-func TestShouldResolveTag(t *testing.T) {
-	truthy := []string{"", "latest", "LATEST", "v4", "4", "v4.4", "4.4"}
-	for _, tag := range truthy {
-		if !ShouldResolveTag(tag) {
-			t.Errorf("ShouldResolveTag(%q) = false, want true (mutable/broad tag)", tag)
-		}
-	}
-	falsy := []string{"v4.4.1", "4.4.1", "v1.2.3", "stable", "bookworm", "v4-rc1"}
-	for _, tag := range falsy {
-		if ShouldResolveTag(tag) {
-			t.Errorf("ShouldResolveTag(%q) = true, want false (already-pinned tag)", tag)
-		}
-	}
-}
-
-func contains(haystack, needle string) bool {
-	return len(needle) == 0 || (len(haystack) >= len(needle) && indexOf(haystack, needle) >= 0)
-}
-
-func indexOf(haystack, needle string) int {
-	for i := 0; i+len(needle) <= len(haystack); i++ {
-		if haystack[i:i+len(needle)] == needle {
-			return i
-		}
-	}
-	return -1
 }

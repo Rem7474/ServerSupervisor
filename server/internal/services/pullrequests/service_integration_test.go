@@ -213,7 +213,7 @@ func TestReadKeepsWhatItKnowsWhenGitHubFails(t *testing.T) {
 
 	// A refused alert list keeps the alerts read before.
 	f.Set(func() {
-		f.GraphErrors, f.Pulls = nil, []map[string]any{fakegithub.Pull(7, "aaa")}
+		f.Broken, f.GraphErrors, f.Pulls = 0, nil, []map[string]any{fakegithub.Pull(7, "aaa")}
 		f.AlertStatus, f.AlertBody = 403, `{"message":"Resource not accessible by personal access token"}`
 	})
 	s.Poll(ctx)
