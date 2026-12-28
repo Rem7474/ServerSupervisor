@@ -59,6 +59,7 @@ func main() {
 		{"topology", seedTopology},
 		{"ups", seedUPS},
 		{"vulnwatch", seedVulnWatch},
+		{"pull_requests", seedPullRequests},
 	}
 
 	for _, s := range steps {
