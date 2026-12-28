@@ -9,9 +9,9 @@ import (
 	"github.com/serversupervisor/server/internal/services/vulnwatch"
 )
 
-// seedVulnWatch empties the security watch and records one pass, through the
-// service so that the sample obeys its rules. Products and advisories are made
-// up.
+// seedVulnWatch empties the security watch and fills it again through the
+// service, so that the sample obeys its rules; only the past is written
+// directly. Products and advisories are made up.
 func seedVulnWatch(ctx context.Context, db *database.DB) error {
 	for _, q := range []string{
 		`DELETE FROM vulnwatch_items`, `DELETE FROM vulnwatch_runs`, `DELETE FROM vulnwatch_context`,
@@ -66,7 +66,19 @@ func seedVulnWatch(ctx context.Context, db *database.DB) error {
 			InstalledVersion: str("9.8p3"), FixedVersion: str("9.8p2"),
 			Machines: machines(vulnwatch.MachineInput{HostID: "demo-web-01", InstalledVersion: "9.8p3"}),
 		}},
+		{age: 6 * 24 * time.Hour, in: vulnwatch.ItemInput{
+			Identifiers: []string{"CVE-2026-22090"}, Product: str("Harbor Mail"), Priority: str("P2"), Status: str("open"),
+			InstalledVersion: str("2.8.0"), FixedVersion: str("2.8.3"), Action: str("Update the mail relay."),
+			Machines: machines(vulnwatch.MachineInput{HostID: "demo-db-01", InstalledVersion: "2.8.0"}),
+		}},
+		{age: 8 * 24 * time.Hour, in: vulnwatch.ItemInput{
+			Identifiers: []string{"GHSA-demo-9vcw-3hft"}, Product: str("Ferry VPN"), Priority: str("P2"), Status: str("open"),
+			InstalledVersion: str("1.12.4"), FixedVersion: str("1.13.0"), Action: str("Update the VPN server."),
+			Sources:  links("https://advisories.example.com/ferry/9vcw"),
+			Machines: machines(vulnwatch.MachineInput{HostID: "demo-web-01", InstalledVersion: "1.12.4"}),
+		}},
 	}
+	ids := map[string]int64{}
 	for _, item := range items {
 		out, err := svc.Upsert(ctx, watch, item.in)
 		if err != nil {
@@ -80,11 +92,60 @@ func seedVulnWatch(ctx context.Context, db *database.DB) error {
 			out.Item.ID, seen, anchor.Add(-24*time.Hour)); err != nil {
 			return err
 		}
+		ids[out.Item.Product] = out.Item.ID
+	}
+
+	// An accepted risk, and another whose priority rose after the decision.
+	review := anchor.AddDate(0, 3, 0).Format(time.DateOnly)
+	for _, d := range []struct {
+		product, reason string
+		reviewOn        *string
+	}{
+		{"Harbor Mail", "The relay only accepts messages from the internal network.", &review},
+		{"Ferry VPN", "The affected option is disabled.", nil},
+	} {
+		if _, err := svc.Accept(ctx, owner, ids[d.product], models.VulnDecisionUpdate{Reason: d.reason, Priority: "P2", ReviewOn: d.reviewOn}); err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, `UPDATE vulnwatch_items SET risk_accepted_at = $2, owner_updated_at = $2 WHERE id = $1`,
+			ids[d.product], anchor.Add(-5*24*time.Hour)); err != nil {
+			return err
+		}
+	}
+	ferry := ids["Ferry VPN"]
+	if _, err := svc.Upsert(ctx, watch, vulnwatch.ItemInput{ID: &ferry, Priority: str("P1")}); err != nil {
+		return err
+	}
+	if _, err := db.Exec(ctx, `UPDATE vulnwatch_items SET updated_at = $2, due_from = $2 WHERE id = $1`,
+		ferry, anchor.Add(-24*time.Hour)); err != nil {
+		return err
+	}
+	if _, err := svc.SetComment(ctx, owner, ids["Orbit CMS"], models.VulnCommentUpdate{
+		Comment: "The site is maintained by a provider.\nAsked them for the installed version.",
+	}); err != nil {
+		return err
+	}
+
+	// Earlier passes: the service only records recent days.
+	for i, run := range []struct {
+		verdict    string
+		p1, p2, p3 int
+	}{
+		{"No P0 nor P1. Two P2 to plan.", 0, 2, 2},
+		{"One P1 on Beacon SSH, to update this week.", 1, 2, 3},
+		{"Beacon SSH is still to update. Lumen Proxy to watch.", 1, 3, 3},
+	} {
+		at := anchor.AddDate(0, 0, -7*(3-i))
+		if _, err := db.Exec(ctx, `INSERT INTO vulnwatch_runs (run_date, verdict, count_p0, count_p1, count_p2, count_p3, recorded_at, recorded_by)
+			VALUES ($1, $2, 0, $3, $4, $5, $6, $7)`,
+			at.Format(time.DateOnly), run.verdict, run.p1, run.p2, run.p3, at, demoAuditActor); err != nil {
+			return err
+		}
 	}
 
 	_, err := svc.RecordRun(ctx, watch, vulnwatch.RunInput{
 		RunDate:      anchor.Format(time.DateOnly),
-		Verdict:      "No P0. Lumen Proxy is overdue on two machines and Orbit CMS remains to be checked.",
+		Verdict:      "No P0. Lumen Proxy is overdue on two machines, Ferry VPN rose to P1 and Orbit CMS remains to be checked.",
 		UndetailedP3: 3,
 		NotVerified:  []string{"The version of the Orbit CMS site", "The firmware of the network equipment"},
 	})
