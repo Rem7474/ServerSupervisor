@@ -15,4 +15,5 @@ export default defineModule({
     section: 'security', label: 'vulnwatch.title', to: '/security/watch', icon: IconShieldSearch, order: 15,
     action: 'vulnwatch.read', feature: ['vulnwatch'],
   }],
+  search: { label: 'vulnwatch.title', items: async () => (await import('./search')).searchItems() },
 })

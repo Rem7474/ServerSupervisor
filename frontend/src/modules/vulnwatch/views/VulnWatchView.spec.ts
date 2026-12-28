@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => ({ vulnwatchApi: api }))
 
 import manifest from '../manifest'
+import { searchItems } from '../search'
 import VulnWatchView from './VulnWatchView.vue'
 
 const HOUR = 3_600_000
@@ -359,6 +360,19 @@ describe('detail', () => {
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ item: '7' })
     expect(w.get('[data-test=proof]').text()).toBe('3.0.14 relevée')
+  })
+})
+
+describe('search', () => {
+  it('finds a line by identifier, and reads nothing without the right', async () => {
+    api.getItems.mockResolvedValue({ data: [vuln({ id: 5, product: 'nginx', identifiers: ['CVE-9', 'GHSA-z'] })] })
+    setActivePinia(createPinia())
+    signIn('viewer')
+    expect(await searchItems()).toEqual([])
+    expect(api.getItems).not.toHaveBeenCalled()
+    signIn('admin')
+    const [found] = await searchItems()
+    expect(found).toMatchObject({ label: 'nginx', to: '/security/watch?item=5', keywords: ['CVE-9', 'GHSA-z'] })
   })
 })
 
