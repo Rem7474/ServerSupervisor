@@ -1342,6 +1342,8 @@ ServerSupervisor/
 │       ├── dispatch/                # Persistance des remote_commands (file de commandes agent)
 │       ├── proxmoxclient/           # Client HTTP Proxmox VE
 │       ├── npmclient/               # Client HTTP Nginx Proxy Manager
+│       ├── registry/                # Client OCI en lecture seule (digests, configuration d'image, tags)
+│       ├── imageversion/            # Règles de version et de mise à jour des images Docker
 │       ├── gitprovider/             # Client releases GitHub/GitLab/Gitea
 │       ├── releasetracker/          # Helpers purs de comparaison de version (pas le tracker lui-même)
 │       ├── synthetic/               # Sondes uptime HTTP/TCP + vérification de certificats SSL
