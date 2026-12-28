@@ -29,7 +29,7 @@ func oauthRouter(t *testing.T, enabled bool) (*gin.Engine, *database.DB, *config
 	cfg.BaseURL = "https://ss.example.org"
 	cfg.MCPEnabled, cfg.OAuthTokenKey = enabled, strings.Repeat("k", 32)
 	disp := dispatch.New(db)
-	r, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	r, _, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 	return r, db, cfg
 }
@@ -156,7 +156,7 @@ func TestOAuthRegistration(t *testing.T) {
 	// With a list of accepted clients, registration does not exist.
 	cfg.MCPClientIDs = []string{"https://app.example/client"}
 	disp := dispatch.New(db)
-	closed, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
+	closed, _, _, _, _, _, cleanup := SetupRouter(db, cfg, ws.NewNotificationHub(), events.NewBus(), scheduler.New(db, disp), disp)
 	t.Cleanup(cleanup)
 	if w := post(closed); w.Code != 404 {
 		t.Errorf("registration with a list: %d, want 404", w.Code)

@@ -14,6 +14,7 @@ import (
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/dispatch"
 	"github.com/serversupervisor/server/internal/events"
+	"github.com/serversupervisor/server/internal/gitprovider"
 	"github.com/serversupervisor/server/internal/handlers"
 	"github.com/serversupervisor/server/internal/logstore"
 	"github.com/serversupervisor/server/internal/mcpserver"
@@ -49,6 +50,7 @@ import (
 	oauthsvc "github.com/serversupervisor/server/internal/services/oauth"
 	oidcsvc "github.com/serversupervisor/server/internal/services/oidc"
 	proxmoxsvc "github.com/serversupervisor/server/internal/services/proxmox"
+	pullsvc "github.com/serversupervisor/server/internal/services/pullrequests"
 	pushsvc "github.com/serversupervisor/server/internal/services/push"
 	releasetrackersvc "github.com/serversupervisor/server/internal/services/releasetracker"
 	runbooksvc "github.com/serversupervisor/server/internal/services/runbook"
@@ -68,7 +70,7 @@ import (
 // SetupRouter wires all handlers and registers route groups.
 // The caller is responsible for starting long-running poller services after this function returns.
 // The returned cleanup func must be called on shutdown to stop background goroutines (rate limiters).
-func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, *handlers.UPSHandler, func()) {
+func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationHub, bus *events.Bus, sched *scheduler.TaskScheduler, dispatcher *dispatch.Dispatcher) (*gin.Engine, *handlers.ReleaseTrackerHandler, *handlers.ProxmoxHandler, *handlers.NPMHandler, *handlers.UPSHandler, *handlers.PullRequestsHandler, func()) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	configureTrustedProxies(r, cfg.TrustedProxyCIDRs)
@@ -209,6 +211,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
+	pullsH := handlers.NewPullRequestsHandler(pullsvc.NewService(db, gitprovider.NewGitHub(), cfg))
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
 	upsService := upssvc.NewService(db, bus)
@@ -295,6 +298,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerBackupRoutes(v1, backupH)
 	registerNPMRoutes(v1, npmH)
 	registerUPSRoutes(v1, upsH)
+	registerPullRequestRoutes(v1, pullsH)
 	registerDashboardRoutes(v1, dashboardH)
 	v1.GET("/dashboard/init", wsH.DashboardInit)
 	v1.GET("/features", featuresH.Get)
@@ -313,7 +317,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 		statusPageRateLimiter.Stop()
 		stopDiscoverySweep()
 	}
-	return r, releaseTrackerH, proxmoxH, npmH, upsH, cleanup
+	return r, releaseTrackerH, proxmoxH, npmH, upsH, pullsH, cleanup
 }
 
 func registerPublicRoutes(r *gin.Engine, h *handlers.AuthHandler, oidcH *handlers.OIDCHandler, db *database.DB) {
@@ -478,6 +482,27 @@ func registerVulnWatchRoutes(g *gin.RouterGroup, h *handlers.VulnWatchHandler) {
 	admin.GET("/runs", h.Runs)
 	admin.GET("/context", h.GetContext)
 	admin.PUT("/context", h.PutContext)
+}
+
+// registerPullRequestRoutes: pull requests may come from private repositories,
+// and the connections open them; for administrators.
+func registerPullRequestRoutes(g *gin.RouterGroup, h *handlers.PullRequestsHandler) {
+	admin := g.Group("/pull-requests")
+	admin.Use(AdminOnlyMiddleware())
+	admin.GET("/overview", h.Overview)
+	admin.GET("/items", h.List)
+	admin.GET("/items/:id", h.Get)
+	admin.POST("/refresh", h.Refresh)
+	admin.POST("/github/manifest", h.StartConnection)
+	admin.POST("/github/conversions", h.CompleteConnection)
+	admin.POST("/github/installations", h.CompleteInstallation)
+	admin.GET("/accounts/:id/repositories", h.AccountRepositories)
+	admin.PUT("/accounts/:id/repositories", h.SelectRepositories)
+	admin.PUT("/accounts/:id/token", h.SetToken)
+	admin.DELETE("/accounts/:id", h.DeleteAccount)
+	admin.POST("/repositories", h.AddRepository)
+	admin.PATCH("/repositories/:id", h.UpdateRepository)
+	admin.DELETE("/repositories/:id", h.RemoveRepository)
 }
 
 func registerLogsRoutes(g *gin.RouterGroup, h *handlers.LogsHandler) {

@@ -2815,6 +2815,267 @@ export interface ProxmoxGuestLinkUpdate {
 }
 
 //////////
+// source: pullrequest.go
+
+/**
+ * Kinds of a GitHub connection.
+ */
+export const GitAccountApp = "github_app";
+/**
+ * Kinds of a GitHub connection.
+ */
+export const GitAccountToken = "token";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonUnauthorized = "unauthorized";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonForbidden = "forbidden";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonNotFound = "not_found";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonRateLimited = "rate_limited";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonUninstalled = "uninstalled";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonUnreachable = "unreachable";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsActive = "active";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsDisabled = "disabled";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsRefused = "refused";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsUnknown = "unknown";
+/**
+ * How much of a dependency update could be read from its pull request.
+ */
+export const GitUpdatesNotApplicable = "not_applicable";
+/**
+ * How much of a dependency update could be read from its pull request.
+ */
+export const GitUpdatesRead = "read";
+/**
+ * How much of a dependency update could be read from its pull request.
+ */
+export const GitUpdatesNotRead = "not_read";
+/**
+ * GitAccount is a connection to GitHub. Its credentials are never sent back.
+ */
+export interface GitAccount {
+  id: string;
+  name: string;
+  kind: string;
+  /**
+   * Installed is false while a GitHub App awaits its installation.
+   */
+  installed: boolean;
+  /**
+   * ManageURL is where its repositories are chosen on GitHub; empty for a token.
+   */
+  manage_url: string;
+  last_error_reason: string;
+  last_error_at?: string;
+  last_success_at?: string;
+}
+/**
+ * GitRepository is a tracked repository.
+ */
+export interface GitRepository {
+  id: string;
+  /**
+   * AccountID is null for a public repository read without a token.
+   */
+  account_id?: string;
+  full_name: string;
+  private: boolean;
+  claude_visible: boolean;
+  html_url: string;
+  alerts_state: string;
+  /**
+   * AlertsSettingsURL is where the alerts are turned on, on GitHub.
+   */
+  alerts_settings_url: string;
+  last_read_at?: string;
+  last_error_reason: string;
+  last_error_at?: string;
+}
+/**
+ * GitDependencyUpdate is one package a pull request moves. An empty version is
+ * unknown.
+ */
+export interface GitDependencyUpdate {
+  ecosystem: string;
+  package: string;
+  from_version: string;
+  to_version: string;
+  /**
+   * Scope is production, development, indirect or unknown.
+   */
+  scope: string;
+}
+/**
+ * GitPullRequest is a pull request of a tracked repository. Its texts are
+ * untrusted and shown as plain text.
+ */
+export interface GitPullRequest {
+  id: number /* int64 */;
+  repository_id: string;
+  repository: string;
+  number: number /* int */;
+  title: string;
+  author: string;
+  bot: boolean;
+  draft: boolean;
+  /**
+   * CIState is success, failure, pending, none or unknown.
+   */
+  ci_state: string;
+  /**
+   * Mergeable is mergeable, conflicting or unknown.
+   */
+  mergeable: string;
+  state: string;
+  base_ref: string;
+  head_ref: string;
+  html_url: string;
+  created_at: string;
+  updated_at: string;
+  updates_read: string;
+  updates: GitDependencyUpdate[];
+}
+/**
+ * GitDependencyAlert is an open Dependabot alert.
+ */
+export interface GitDependencyAlert {
+  number: number /* int */;
+  ecosystem: string;
+  package: string;
+  manifest_path: string;
+  scope: string;
+  severity: string;
+  identifiers: string[];
+  summary: string;
+  vulnerable_range: string;
+  fixed_version: string;
+  html_url: string;
+  created_at: string;
+}
+/**
+ * GitPullRequestDetail is one pull request with its text and the open alerts of
+ * its repository.
+ */
+export interface GitPullRequestDetail {
+  pull_request: GitPullRequest;
+  body: string;
+  body_truncated: boolean;
+  alerts: GitDependencyAlert[];
+}
+/**
+ * GitOverview is the head of the pull requests page.
+ */
+export interface GitOverview {
+  accounts: GitAccount[];
+  repositories: GitRepository[];
+  refreshing: boolean;
+  /**
+   * PublicURL is the configured address of this instance, empty when it cannot
+   * receive GitHub's answer.
+   */
+  public_url: string;
+}
+/**
+ * GitRepositoryOption is a repository an account can read.
+ */
+export interface GitRepositoryOption {
+  full_name: string;
+  private: boolean;
+  tracked: boolean;
+  claude_visible: boolean;
+}
+/**
+ * GitRepositoryChoice is what the owner ticked for one repository. A null
+ * ClaudeVisible takes the default: visible when the repository is public.
+ */
+export interface GitRepositoryChoice {
+  full_name: string;
+  tracked: boolean;
+  claude_visible?: boolean;
+}
+/**
+ * GitRepositorySelection changes the repositories of an account. The ones it
+ * does not name are left as they are.
+ */
+export interface GitRepositorySelection {
+  repositories: GitRepositoryChoice[];
+}
+/**
+ * GitRepositoryAdd tracks a repository by its address, with an existing account,
+ * a new token saved as an account, or neither for a public one.
+ */
+export interface GitRepositoryAdd {
+  url: string;
+  account_id: string;
+  token: string;
+}
+/**
+ * GitRepositoryUpdate changes what is visible by Claude.
+ */
+export interface GitRepositoryUpdate {
+  claude_visible: boolean;
+}
+/**
+ * GitTokenUpdate replaces the token of an account.
+ */
+export interface GitTokenUpdate {
+  token: string;
+}
+/**
+ * GitManifestStart is the form the browser posts to GitHub.
+ */
+export interface GitManifestStart {
+  action_url: string;
+  manifest: string;
+}
+/**
+ * GitConversionRequest is what GitHub sends back once the app is created.
+ */
+export interface GitConversionRequest {
+  code: string;
+  state: string;
+}
+/**
+ * GitConversionResult says where to install the app that was just created.
+ */
+export interface GitConversionResult {
+  install_url: string;
+}
+/**
+ * GitInstallationRequest is what GitHub sends back once the app is installed.
+ */
+export interface GitInstallationRequest {
+  installation_id: number /* int64 */;
+}
+
+//////////
 // source: report.go
 
 /**
