@@ -244,10 +244,13 @@ func (db *DB) GetInventoryTargetName(ctx context.Context, id string) (string, er
 	return name, err
 }
 
+// selectVulnRuns reads the pass of day $1, or the latest ones when it is empty.
 const selectVulnRuns = `
 	SELECT to_char(run_date, 'YYYY-MM-DD'), verdict, unverified, count_p0, count_p1, count_p2, count_p3,
 	       undetailed_p3, recorded_at, recorded_by
-	FROM vulnwatch_runs`
+	FROM vulnwatch_runs
+	WHERE $1 = '' OR run_date = NULLIF($1, '')::date
+	ORDER BY run_date DESC LIMIT $2`
 
 // scanVulnRun reads one row of selectVulnRuns.
 func scanVulnRun(row interface{ Scan(...any) error }) (*VulnRunRow, error) {
@@ -264,7 +267,7 @@ func scanVulnRun(row interface{ Scan(...any) error }) (*VulnRunRow, error) {
 
 // ListVulnRuns returns the latest passes, newest first.
 func (db *DB) ListVulnRuns(ctx context.Context, limit int) ([]VulnRunRow, error) {
-	rows, err := db.conn.QueryContext(ctx, selectVulnRuns+` ORDER BY run_date DESC LIMIT $1`, limit)
+	rows, err := db.conn.QueryContext(ctx, selectVulnRuns, "", limit)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +290,7 @@ func (t *VulnTx) ActiveItems(ctx context.Context) ([]VulnItem, error) {
 
 // Run returns sql.ErrNoRows when that day has no pass.
 func (t *VulnTx) Run(ctx context.Context, date string) (*VulnRunRow, error) {
-	return scanVulnRun(t.tx.QueryRowContext(ctx, selectVulnRuns+` WHERE run_date = $1`, date))
+	return scanVulnRun(t.tx.QueryRowContext(ctx, selectVulnRuns, date, 1))
 }
 
 func (t *VulnTx) SaveRun(ctx context.Context, r *VulnRunRow) error {
