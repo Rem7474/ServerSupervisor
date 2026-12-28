@@ -69,6 +69,29 @@ func TestTrackerDriftDetected(t *testing.T) {
 		}
 	})
 
+	// The agent reports "sha256:…", the registry digest is stored without the
+	// prefix: they are the same image.
+	t.Run("prefixed deployed digest matches the stored digest", func(t *testing.T) {
+		for _, stored := range []string{"deployed", "sha256:deployed"} {
+			tracker.LatestImageDigest = stored
+			if drifted, err := db.TrackerDriftDetected(ctx, *tracker); err != nil || drifted {
+				t.Errorf("%s: drift = %v, %v", stored, drifted, err)
+			}
+		}
+	})
+
+	t.Run("platform image of the published index is not drift", func(t *testing.T) {
+		if err := db.UpsertImageRelease(ctx, models.ImageRelease{
+			Repository: "registry-1.docker.io/library/nginx", Digest: "index", PlatformDigests: []string{"deployed"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		tracker.LatestImageDigest = "index"
+		if drifted, err := db.TrackerDriftDetected(ctx, *tracker); err != nil || drifted {
+			t.Errorf("drift = %v, %v", drifted, err)
+		}
+	})
+
 	t.Run("non-compose trackers never report drift", func(t *testing.T) {
 		custom := *tracker
 		custom.UpdateAction = "custom"

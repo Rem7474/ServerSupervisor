@@ -1,6 +1,8 @@
 package database
 
 import (
+	"github.com/serversupervisor/server/internal/imageversion"
+	"errors"
 	"context"
 	"database/sql"
 	"strconv"
@@ -358,23 +360,31 @@ func (db *DB) ListPickableContainers(ctx context.Context) ([]models.TrackableCon
 	return out, rows.Err()
 }
 
-// GetDeployedImageDigest returns the manifest digest of a container currently
-// running image:tag on the given host, or "" if none is found. Used for drift
-// detection: if the deployed digest already matches the registry's latest, a
-// compose update would be a no-op and is skipped.
-func (db *DB) GetDeployedImageDigest(ctx context.Context, hostID, image, tag string) (string, error) {
+// DeployedImageState tells whether the containers running image:tag on a host
+// hold the published digest. known is false when none of them reports a digest.
+// One matching container is enough: several projects may run the same
+// reference, and redeploying on a doubt is the costly mistake.
+func (db *DB) DeployedImageState(ctx context.Context, hostID, image, tag, published string) (known, current bool, err error) {
 	if tag == "" {
 		tag = "latest"
 	}
-	var digest string
-	err := db.conn.QueryRowContext(ctx,
-		`SELECT image_digest FROM docker_containers
-		 WHERE host_id=$1 AND image=$2 AND image_tag=$3 AND image_digest <> ''
-		 LIMIT 1`, hostID, image, tag).Scan(&digest)
-	if err == sql.ErrNoRows {
-		return "", nil
+	var deployed []string
+	err = db.conn.QueryRowContext(ctx,
+		`SELECT COALESCE(array_agg(d) FILTER (WHERE d <> ''), '{}')
+		   FROM docker_containers, unnest(array_prepend(image_digest, image_digests)) AS d
+		  WHERE host_id=$1 AND image=$2 AND image_tag=$3`, hostID, image, tag).Scan(pq.Array(&deployed))
+	if err != nil || len(deployed) == 0 {
+		return false, false, err
 	}
-	return digest, err
+	latest := imageversion.Published{Digest: published}
+	// A container pulled by platform digest runs what the published index holds.
+	err = db.conn.QueryRowContext(ctx,
+		`SELECT platform_digests FROM image_releases WHERE digest=$1 LIMIT 1`,
+		strings.TrimPrefix(published, "sha256:")).Scan(pq.Array(&latest.PlatformDigests))
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, false, err
+	}
+	return true, imageversion.SameImage(deployed, latest), nil
 }
 
 // TrackerDriftDetected reports whether a compose tracker's actually-deployed
@@ -387,11 +397,8 @@ func (db *DB) TrackerDriftDetected(ctx context.Context, t models.ReleaseTracker)
 	if t.UpdateAction != "compose" || t.HostID == "" || t.ComposeProject == "" || t.LatestImageDigest == "" {
 		return false, nil
 	}
-	deployed, err := db.GetDeployedImageDigest(ctx, t.HostID, t.DockerImage, t.DockerTag)
-	if err != nil || deployed == "" {
-		return false, err
-	}
-	return deployed != t.LatestImageDigest, nil
+	known, current, err := db.DeployedImageState(ctx, t.HostID, t.DockerImage, t.DockerTag, t.LatestImageDigest)
+	return err == nil && known && !current, err
 }
 
 // GetEnabledReleaseTrackers returns all enabled trackers for polling.

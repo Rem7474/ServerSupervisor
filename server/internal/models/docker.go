@@ -76,6 +76,47 @@ type DockerImageVersion struct {
 	RegistryCredentialsID string     `json:"registry_credentials_id,omitempty"`
 	CheckedAt             *time.Time `json:"checked_at,omitempty"`
 	LastError             string     `json:"last_error,omitempty"`
+	// UnknownReason is why the published image could not be read: one of the
+	// UnknownReason* codes, empty after a successful check.
+	UnknownReason string `json:"unknown_reason,omitempty"`
+}
+
+// Why the published image of a reference is not known.
+const (
+	UnknownReasonNotChecked          = "not_checked"
+	UnknownReasonPrivateRegistry     = "private_registry"
+	UnknownReasonRegistryUnreachable = "registry_unreachable"
+	UnknownReasonTagMissing          = "tag_missing"
+	UnknownReasonLocalImage          = "local_image"
+	UnknownReasonRateLimited         = "rate_limited"
+)
+
+// ImageRelease is what is known about the image behind one digest of one
+// repository (image_releases).
+type ImageRelease struct {
+	Repository string // canonical: registry host and path
+	Digest     string // without "sha256:"
+	Version    string
+	Source     string
+	// RegistryTag is a real tag verified to name this digest, the only value
+	// that may be handed to a deployment as a tag.
+	RegistryTag     string
+	Reason          string
+	BuiltAt         *time.Time
+	PlatformDigests []string
+	RulesVersion    int
+	ResolvedAt      time.Time
+	RetryAfter      *time.Time
+}
+
+// InstalledImage is an image present on a machine: a container, or a container
+// line of a standalone inventory.
+type InstalledImage struct {
+	Image   string
+	Tag     string
+	Digests []string
+	Labels  map[string]string
+	Env     map[string]string
 }
 
 // ========== Version Comparison ==========

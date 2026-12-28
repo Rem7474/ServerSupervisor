@@ -1,6 +1,7 @@
 package imageversion
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/serversupervisor/server/internal/models"
@@ -153,5 +154,35 @@ func TestVerdict(t *testing.T) {
 		if got := Verdict(c.installed, c.latest); got != c.want {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
+	}
+}
+
+func TestSearchOrder(t *testing.T) {
+	tags := []string{"latest", "1", "4.17.0", "v5.15.1", "5.15.0", "5.15", "6.0.0", "5.15.1-alpine", "pg16", "2.27.2-pg16", "2.27.1-pg16"}
+	for _, c := range []struct {
+		tag  string
+		want string
+	}{
+		{"v5", "v5.15.1 5.15.0 5.15 5.15.1-alpine"},
+		{"latest", "6.0.0 v5.15.1 5.15.0"},
+		{"5-alpine", "5.15.1-alpine v5.15.1 5.15.0"},
+		{"pg16", "2.27.2-pg16 2.27.1-pg16"},
+	} {
+		limit := len(strings.Fields(c.want))
+		if got := strings.Join(SearchOrder(tags, c.tag, limit), " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.tag, got, c.want)
+		}
+	}
+}
+
+func TestTagFor(t *testing.T) {
+	if got := TagFor("2.1.4", []string{"2.1.4-alpine", "2.1.4", "2"}); got != "2.1.4" {
+		t.Errorf("bare tag not preferred: %q", got)
+	}
+	if got := TagFor("4.0.1", []string{"v4.0.1"}); got != "v4.0.1" {
+		t.Errorf("v tag: %q", got)
+	}
+	if got := TagFor("4.0.1", []string{"4.0.0"}); got != "" {
+		t.Errorf("another version: %q", got)
 	}
 }

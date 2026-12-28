@@ -374,7 +374,7 @@ func (s *Service) Run(reqCtx, pollCtx context.Context, id string) error {
 		}
 		go func() {
 			defer safego.Recover(pollCtx, "releasetracker.Run.dispatchDocker")
-			s.poller.DispatchDockerTracker(pollCtx, *t, tag, t.LastReleaseTag, t.LatestImageDigest, t.LatestImageDigest)
+			s.poller.RunDockerTracker(pollCtx, *t, tag, t.LastReleaseTag, t.LatestImageDigest)
 		}()
 		return nil
 	}
