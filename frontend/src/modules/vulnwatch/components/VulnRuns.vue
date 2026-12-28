@@ -28,12 +28,14 @@
       >
         <div class="d-flex flex-wrap align-items-center gap-2">
           <span class="text-secondary small me-auto">{{ runDayLabel(run.run_date) }}</span>
-          <span
-            v-for="p in PRIORITIES"
-            :key="p"
-            class="badge"
-            :class="priorityClass(p)"
-          >{{ p }} : {{ run.counts[KEYS[p]] }}</span>
+          <span class="d-flex gap-2">
+            <span
+              v-for="p in PRIORITIES"
+              :key="p"
+              class="badge"
+              :class="priorityClass(p)"
+            >{{ p }} : {{ run.counts[KEYS[p]] }}</span>
+          </span>
         </div>
         <div class="fw-medium text-break mt-1">
           {{ run.verdict }}
