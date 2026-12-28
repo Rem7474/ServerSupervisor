@@ -1,52 +1,28 @@
 <template>
   <div class="d-flex flex-wrap gap-2">
-    <div
-      v-if="!publicUrl"
-      class="alert alert-warning w-100 mb-0"
-      role="status"
-    >
-      {{ t('pullrequests.publicUrlMissing') }}
-      <router-link
-        to="/settings"
-        class="alert-link"
-      >
-        {{ t('pullrequests.openSettings') }}
-      </router-link>
-    </div>
-    <div
-      v-else-if="otherAddress"
-      class="alert alert-warning w-100 mb-0 text-break"
-      role="status"
-    >
-      {{ t('pullrequests.otherAddress') }}
-      <a
-        :href="`${otherAddress}/pull-requests`"
-        class="alert-link"
-      >{{ otherAddress }}</a>
-    </div>
     <button
       type="button"
-      class="btn btn-primary"
-      :disabled="busy || !publicUrl || !!otherAddress"
+      class="btn btn-sm btn-primary"
+      :disabled="busy || disabled"
       data-test="connect"
       @click="emit('connect')"
     >
       <IconBrandGithub
         :size="16"
-        class="icon"
+        class="icon me-1"
         aria-hidden="true"
       />
       {{ t('pullrequests.connect') }}
     </button>
     <button
       type="button"
-      class="btn"
+      class="btn btn-sm"
       data-test="add-by-address"
       @click="emit('add')"
     >
       <IconPlus
         :size="16"
-        class="icon"
+        class="icon me-1"
         aria-hidden="true"
       />
       {{ t('pullrequests.addByAddress') }}
@@ -58,7 +34,7 @@
 import { useI18n } from 'vue-i18n'
 import { IconBrandGithub, IconPlus } from '@tabler/icons-vue'
 
-defineProps<{ publicUrl: string; otherAddress: string; busy: boolean }>()
+defineProps<{ busy: boolean; disabled: boolean }>()
 const emit = defineEmits<{ connect: []; add: [] }>()
 
 const { t } = useI18n()

@@ -1,17 +1,12 @@
 {
   "title": "Pull requests",
-  "tabList": "Pull requests",
-  "tabRepositories": "Repositories and accounts",
   "loadError": "Could not load the pull requests",
   "connectError": "The connection to GitHub failed",
   "saveError": "Saving failed",
   "refreshError": "The refresh failed",
-  "emptyTitle": "No repository tracked",
-  "emptyHint": "Connect GitHub to see the pull requests of your repositories. The access is read-only.",
   "connect": "Connect GitHub",
   "addByAddress": "Add by address",
   "publicUrlMissing": "To connect GitHub, set the public address of this instance first.",
-  "openSettings": "Open the settings",
   "otherAddress": "To connect GitHub, open ServerSupervisor at this address:",
   "unreadRepositories": "{n} repository could not be read: the list may be out of date. | {n} repositories could not be read: the list may be out of date.",
   "seeRepositories": "See the repositories",
@@ -131,5 +126,11 @@
   "publicHint": "Without a token, alerts, CI and conflicts are not read, and reading is less frequent.",
   "accessHint": "The repository is read with this access.",
   "tokenHint": "A read-only token is enough. It is saved as a reusable account.",
-  "track": "Track"
+  "track": "Track",
+  "connectionsTitle": "GitHub",
+  "connectionsHint": "Accounts and repositories whose pull requests are followed, read-only.",
+  "noConnection": "No connection to GitHub",
+  "noConnectionHint": "Connect GitHub, or add a repository by its address.",
+  "noRepositoryHint": "The repositories to follow are chosen in the settings.",
+  "openConnections": "Open the integrations"
 }

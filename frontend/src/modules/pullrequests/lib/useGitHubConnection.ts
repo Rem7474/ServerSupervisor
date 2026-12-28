@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorText } from './pullrequests'
 import type { GitManifestStart } from '../../../types/generated'
 import { pullRequestsApi } from '../api'
-import { invalidatePullRequests } from '../queries'
+import { invalidateConnections } from '../queries'
 
 /** Posts the manifest to GitHub: it only takes it from a form of the browser. */
 export function submitManifest(start: GitManifestStart): void {
@@ -21,7 +21,7 @@ export function submitManifest(start: GitManifestStart): void {
 }
 
 /**
- * The way to GitHub and back. GitHub returns the browser to this page, first
+ * The way to GitHub and back. GitHub returns the browser to the card, first
  * with the code of the new application, then with its installation.
  */
 export function useGitHubConnection(publicURL: Readonly<Ref<string | undefined>>, onInstalled: (accountId: string) => void) {
@@ -53,20 +53,22 @@ export function useGitHubConnection(publicURL: Readonly<Ref<string | undefined>>
   })
 
   onMounted(async () => {
-    const { code, state, installation_id: installation, setup_action: _, ...rest } = route.query
-    if (typeof code !== 'string' && typeof installation !== 'string') return
+    const { code, state, installation_id: installation, setup_action: action, ...rest } = route.query
+    if (code === undefined && installation === undefined && action === undefined) return
     // Out of the address first: a reload must not send them again.
-    await router.replace({ query: { ...rest, tab: 'repositories' } })
+    await router.replace({ query: { ...rest, tab: 'integrations' } })
     await run(async () => {
       if (typeof code === 'string' && typeof state === 'string') {
-        window.location.assign((await pullRequestsApi.completeConnection(code, state)).data.install_url)
+        const { data } = await pullRequestsApi.completeConnection(code, state)
+        await invalidateConnections()
+        window.location.assign(data.install_url)
       } else if (typeof installation === 'string') {
         const { data } = await pullRequestsApi.completeInstallation(Number(installation))
-        await invalidatePullRequests()
+        await invalidateConnections()
         onInstalled(data.account_id)
       }
     })
-    void invalidatePullRequests()
+    void invalidateConnections()
   })
 
   return { busy, error, otherAddress, connect }

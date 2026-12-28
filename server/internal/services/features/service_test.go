@@ -19,6 +19,7 @@ type fakeRepo struct {
 	data    map[string]models.Features
 	fail    string
 	watch   bool
+	git     bool
 }
 
 func (f fakeRepo) err(name string) error {
@@ -58,6 +59,10 @@ func (f fakeRepo) GetReportedFeatures(_ context.Context, hostIDs []string) (mode
 
 func (f fakeRepo) HasVulnWatch(_ context.Context, scopes []string) (bool, error) {
 	return f.watch && slices.Contains(scopes, oauth.ScopeVulnWrite), f.err("vulnwatch")
+}
+
+func (f fakeRepo) HasGitConnections(context.Context) (bool, error) {
+	return f.git, f.err("git")
 }
 
 func TestGet(t *testing.T) {
@@ -120,6 +125,18 @@ func TestGet(t *testing.T) {
 			scope: hostscope.All(),
 		},
 		{
+			name:  "GitHub connections for an administrator",
+			repo:  fakeRepo{git: true},
+			scope: hostscope.All(),
+			admin: true,
+			want:  models.Features{PullRequests: true},
+		},
+		{
+			name:  "no pull requests for another account",
+			repo:  fakeRepo{git: true},
+			scope: hostscope.All(),
+		},
+		{
 			name:  "an agent listing no collector may use APT",
 			repo:  fakeRepo{hosts: []models.Host{{ID: "old", AgentVersion: "9.0.0"}}},
 			scope: hostscope.All(),
@@ -141,7 +158,7 @@ func TestGet(t *testing.T) {
 
 // A partial answer would hide sections that are in use: any failed read fails.
 func TestGetFailsWhenASourceCannotBeRead(t *testing.T) {
-	for _, source := range []string{"hosts", "proxmox", "npm", "ups", "data", "vulnwatch"} {
+	for _, source := range []string{"hosts", "proxmox", "npm", "ups", "data", "vulnwatch", "git"} {
 		t.Run(source, func(t *testing.T) {
 			if _, err := NewService(fakeRepo{fail: source}, false).Get(context.Background(), hostscope.All(), true); err == nil {
 				t.Fatal("expected an error")

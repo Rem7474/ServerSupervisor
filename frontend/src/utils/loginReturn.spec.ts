@@ -6,7 +6,16 @@ describe('loginReturn', () => {
     expect(returnQuery('/oauth/consent?request=abc-DEF_1')).toEqual({ redirect: '/oauth/consent?request=abc-DEF_1' })
   })
 
+  it('keeps what GitHub sends back', () => {
+    const path = '/settings?tab=integrations&code=a1B2&state=x-y_Z'
+    expect(returnQuery(path)).toEqual({ redirect: path })
+    expect(safeReturnPath('/settings?tab=integrations&installation_id=77&setup_action=install')).not.toBeNull()
+  })
+
   it.each([
+    '/settings?tab=integrations',
+    '/settings?tab=integrations&next=//evil.example',
+    '/settings?tab=integrations&code=a%2F&state=b',
     'https://evil.example/oauth/consent?request=a',
     '//evil.example/oauth/consent?request=a',
     '/oauth/consent?request=a&next=//evil.example',

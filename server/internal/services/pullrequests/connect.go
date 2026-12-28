@@ -28,7 +28,7 @@ const (
 	stateTTL = 10 * time.Minute
 	// maxStates bounds what repeated clicks can pile up.
 	maxStates = 100
-	pagePath  = "/pull-requests"
+	pagePath  = "/settings/github"
 )
 
 type pendingState struct {

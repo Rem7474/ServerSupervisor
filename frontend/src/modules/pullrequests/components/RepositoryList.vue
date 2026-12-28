@@ -1,10 +1,8 @@
 <template>
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title mb-0">
-        {{ t('pullrequests.trackedRepositories') }}
-      </h3>
-    </div>
+  <section class="border-top">
+    <h4 class="subheader px-3 pt-3 mb-1">
+      {{ t('pullrequests.trackedRepositories') }}
+    </h4>
     <div
       v-if="failure"
       class="alert alert-danger m-3 mb-0"
@@ -12,11 +10,12 @@
     >
       {{ failure }}
     </div>
-    <EmptyState
+    <p
       v-if="!overview.repositories.length"
-      :icon="IconGitPullRequest"
-      :title="t('pullrequests.noRepository')"
-    />
+      class="text-secondary small px-3 pb-2"
+    >
+      {{ t('pullrequests.noRepository') }}
+    </p>
     <div
       v-else
       class="list-group list-group-flush"
@@ -93,14 +92,13 @@
         >{{ t('pullrequests.claudeVisible') }}</span>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconGitPullRequest, IconTrash } from '@tabler/icons-vue'
-import EmptyState from '../../../components/EmptyState.vue'
+import { IconTrash } from '@tabler/icons-vue'
 import { useConfirmDialog } from '../../../composables/useConfirmDialog'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import { can } from '../../../shared/auth'

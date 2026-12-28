@@ -1,13 +1,11 @@
 <template>
-  <div
+  <section
     v-if="overview.accounts.length"
-    class="card mb-3"
+    class="border-top"
   >
-    <div class="card-header">
-      <h3 class="card-title mb-0">
-        {{ t('pullrequests.accounts') }}
-      </h3>
-    </div>
+    <h4 class="subheader px-3 pt-3 mb-1">
+      {{ t('pullrequests.accounts') }}
+    </h4>
     <div
       v-if="failure"
       class="alert alert-danger m-3 mb-0"
@@ -145,7 +143,7 @@
         </button>
       </template>
     </PullModal>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">

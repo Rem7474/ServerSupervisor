@@ -1,17 +1,12 @@
 {
   "title": "Pull requests",
-  "tabList": "Pull requests",
-  "tabRepositories": "Dépôts et comptes",
   "loadError": "Impossible de charger les pull requests",
   "connectError": "La connexion à GitHub a échoué",
   "saveError": "L'enregistrement a échoué",
   "refreshError": "L'actualisation a échoué",
-  "emptyTitle": "Aucun dépôt suivi",
-  "emptyHint": "Connectez GitHub pour voir les pull requests de vos dépôts. L'accès est en lecture seule.",
   "connect": "Connecter GitHub",
   "addByAddress": "Ajouter par adresse",
   "publicUrlMissing": "Pour connecter GitHub, renseignez d'abord l'adresse publique de cette instance.",
-  "openSettings": "Ouvrir les paramètres",
   "otherAddress": "Pour connecter GitHub, ouvrez ServerSupervisor à cette adresse :",
   "unreadRepositories": "{n} dépôt n'a pas pu être lu : la liste peut être en retard. | {n} dépôts n'ont pas pu être lus : la liste peut être en retard.",
   "seeRepositories": "Voir les dépôts",
@@ -131,5 +126,11 @@
   "publicHint": "Sans jeton, les alertes, la CI et les conflits ne sont pas lus, et la lecture est moins fréquente.",
   "accessHint": "Le dépôt est lu avec cet accès.",
   "tokenHint": "Un jeton en lecture seule suffit. Il est enregistré comme compte réutilisable.",
-  "track": "Suivre"
+  "track": "Suivre",
+  "connectionsTitle": "GitHub",
+  "connectionsHint": "Comptes et dépôts dont les pull requests sont suivies, en lecture seule.",
+  "noConnection": "Aucune connexion à GitHub",
+  "noConnectionHint": "Connectez GitHub, ou ajoutez un dépôt par son adresse.",
+  "noRepositoryHint": "Les dépôts à suivre se choisissent dans les paramètres.",
+  "openConnections": "Ouvrir les intégrations"
 }

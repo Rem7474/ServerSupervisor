@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { useMutation, useQuery } from '@tanstack/vue-query'
+import { refreshFeatures } from '../../shared/data/features'
 import { queryClient } from '../../shared/data/queryClient'
 import type { GitRepositoryAdd, GitRepositoryChoice } from '../../types/generated'
 import { pullRequestsApi } from './api'
@@ -10,6 +11,11 @@ const REFRESH_MS = 60_000
 const BUSY_MS = 3_000
 
 export const invalidatePullRequests = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ALL })
+
+/** After a change of accounts or repositories, which the menu follows too. */
+export async function invalidateConnections(): Promise<void> {
+  await Promise.all([invalidatePullRequests(), refreshFeatures()])
+}
 
 export function useOverview() {
   return useQuery({
@@ -53,7 +59,7 @@ export function useRefresh() {
 
 /** The writes on the connections and the repositories. */
 export function useConnectionWrites() {
-  const onSettled = invalidatePullRequests
+  const onSettled = invalidateConnections
   return {
     select: useMutation({
       mutationFn: ({ id, repositories }: { id: string; repositories: GitRepositoryChoice[] }) =>

@@ -6,13 +6,13 @@
     data-test="unread"
   >
     <span class="me-auto">{{ t('pullrequests.unreadRepositories', { n: unread.length }, unread.length) }}</span>
-    <button
-      type="button"
+    <router-link
+      v-if="can('pullrequests.manage')"
+      :to="CONNECTIONS"
       class="btn btn-sm"
-      @click="emit('manage')"
     >
       {{ t('pullrequests.seeRepositories') }}
-    </button>
+    </router-link>
   </div>
   <div
     v-if="!overview.repositories.length"
@@ -21,8 +21,9 @@
     <EmptyState
       :icon="IconGitPullRequest"
       :title="t('pullrequests.noRepository')"
-      :cta-label="t('pullrequests.chooseRepositories')"
-      @cta="emit('manage')"
+      :subtitle="can('pullrequests.manage') ? t('pullrequests.noRepositoryHint') : ''"
+      :cta-label="can('pullrequests.manage') ? t('pullrequests.openConnections') : ''"
+      :cta-to="CONNECTIONS"
     />
   </div>
   <template v-else>
@@ -128,8 +129,9 @@ import { errorText } from '../lib/pullrequests'
 import PullList from './PullList.vue'
 
 const props = defineProps<{ overview: GitOverview; pulls: GitPullRequest[] }>()
-const emit = defineEmits<{ open: [id: number]; manage: [] }>()
+const emit = defineEmits<{ open: [id: number] }>()
 
+const CONNECTIONS = '/settings?tab=integrations'
 const { t } = useI18n()
 const list = usePullList(toRef(props, 'pulls'))
 const refresh = useRefresh()

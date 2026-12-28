@@ -1461,6 +1461,10 @@ export interface Features {
    * VulnWatch: a client may use the security watch, or it holds data.
    */
   vulnwatch: boolean;
+  /**
+   * PullRequests: GitHub is connected, or a repository is tracked.
+   */
+  pullrequests: boolean;
 }
 
 //////////

@@ -5,28 +5,12 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '../../../i18n'
 import { signIn } from '../../../shared/auth/testing'
 import { queryClient } from '../../../shared/data/queryClient'
-import type { GitOverview, GitPullRequest, GitRepository } from '../../../types/generated'
+import { overview, pull, repository } from '../testing'
 
-const api = vi.hoisted(() => ({
-  getOverview: vi.fn(), getPulls: vi.fn(), getPull: vi.fn(), startConnection: vi.fn(), completeConnection: vi.fn(),
-  completeInstallation: vi.fn(), getAccountRepositories: vi.fn(), selectRepositories: vi.fn(),
-}))
+const api = vi.hoisted(() => ({ getOverview: vi.fn(), getPulls: vi.fn(), getPull: vi.fn(), refresh: vi.fn() }))
 vi.mock('../api', () => ({ pullRequestsApi: api }))
 
 import PullRequestsView from './PullRequestsView.vue'
-
-const repository = (o: Partial<GitRepository> = {}): GitRepository => ({
-  id: 'r1', account_id: 'a1', full_name: 'octo/app', private: false, claude_visible: true,
-  html_url: 'https://github.com/octo/app', alerts_state: 'active', alerts_settings_url: '', last_error_reason: '', ...o,
-})
-const overview = (o: Partial<GitOverview> = {}): GitOverview => ({
-  accounts: [], repositories: [repository()], refreshing: false, public_url: window.location.origin, ...o,
-})
-const pull = (o: Partial<GitPullRequest>): GitPullRequest => ({
-  id: 1, repository_id: 'r1', repository: 'octo/app', number: 1, title: 'x', author: 'octo', bot: false, draft: false,
-  ci_state: 'success', mergeable: 'mergeable', state: 'open', base_ref: 'main', head_ref: 'x', html_url: '',
-  created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', updates_read: 'not_applicable', updates: [], ...o,
-})
 
 async function mountAt(url = '/pull-requests') {
   setActivePinia(createPinia())
@@ -42,12 +26,16 @@ async function mountAt(url = '/pull-requests') {
   return { w, router }
 }
 
+const detail = (o: Record<string, unknown> = {}) => ({
+  data: { pull_request: pull(), body: 'text', body_truncated: false, alerts: [], ...o },
+})
+
 beforeEach(() => {
   setLocale('fr')
   queryClient.clear()
   vi.resetAllMocks()
   api.getOverview.mockResolvedValue({ data: overview() })
-  api.getPulls.mockResolvedValue({ data: [] })
+  api.getPulls.mockResolvedValue({ data: [pull()] })
 })
 
 describe('pull requests', () => {
@@ -59,67 +47,66 @@ describe('pull requests', () => {
     expect(w.text()).not.toContain('by hand')
   })
 
+  it('leads to the settings while no repository is tracked, and after a failed read', async () => {
+    api.getOverview.mockResolvedValue({ data: overview({ repositories: [] }) })
+    const empty = await mountAt()
+    expect(empty.w.get('a[href="/settings?tab=integrations"]').text()).toContain('Ouvrir les intégrations')
+
+    queryClient.clear()
+    api.getOverview.mockResolvedValue({ data: overview({ repositories: [repository({ last_error_reason: 'not_found' })] }) })
+    const { w } = await mountAt()
+    expect(w.get('[data-test="unread"]').text()).toContain('1 dépôt n\'a pas pu être lu')
+    expect(w.get('[data-test="unread"] a').attributes('href')).toBe('/settings?tab=integrations')
+    // What was read before stays listed.
+    expect(w.findAll('[data-test="pull"]')).toHaveLength(1)
+  })
+
+  it('tells why a refresh failed', async () => {
+    api.refresh.mockRejectedValue({ response: { status: 500 } })
+    const { w } = await mountAt()
+    await w.get('[data-test="refresh"]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('L\'actualisation a échoué')
+  })
+
   it('shows the text of a pull request as text', async () => {
-    api.getPulls.mockResolvedValue({ data: [pull({})] })
-    api.getPull.mockResolvedValue({
-      data: { pull_request: pull({}), body: '<img src=x onerror=alert(1)>', body_truncated: false, alerts: [] },
-    })
+    api.getPull.mockResolvedValue(detail({ body: '<img src=x onerror=alert(1)>' }))
     const { w } = await mountAt('/pull-requests?item=1')
     const body = w.get('[data-test="body"]')
     expect(body.text()).toBe('<img src=x onerror=alert(1)>')
     expect(body.find('img').exists()).toBe(false)
+    expect(w.text()).not.toContain('Lisez la suite')
   })
 
-  it('sends what GitHub returns once, and takes it out of the address', async () => {
-    api.completeInstallation.mockResolvedValue({ data: { account_id: 'a1' } })
-    api.getAccountRepositories.mockResolvedValue({ data: [] })
-    const { router } = await mountAt('/pull-requests?installation_id=77&setup_action=install')
-    expect(api.completeInstallation).toHaveBeenCalledExactlyOnceWith(77)
-    expect(router.currentRoute.value.query).toEqual({ tab: 'repositories' })
+  it.each([
+    ['disabled', 'désactivées'],
+    ['refused', 'ne permet pas de lire les alertes'],
+    ['unknown', 'ne sont pas lues'],
+    ['active', 'Aucune alerte ouverte'],
+  ])('says why no alert is listed when the alerts are %s', async (alerts_state, text) => {
+    api.getOverview.mockResolvedValue({ data: overview({ repositories: [repository({ alerts_state })] }) })
+    api.getPull.mockResolvedValue(detail())
+    const { w } = await mountAt('/pull-requests?item=1')
+    expect(w.get('[data-test="no-alert"]').text()).toContain(text)
   })
 
-  it('does not offer to connect from another address than the public one', async () => {
-    api.getOverview.mockResolvedValue({ data: overview({ repositories: [], public_url: 'https://elsewhere.example.com' }) })
-    const { w } = await mountAt()
-    expect(w.get('[data-test="connect"]').attributes('disabled')).toBeDefined()
-    expect(w.text()).toContain('https://elsewhere.example.com')
-  })
-
-  it('sends only the repositories whose ticks changed', async () => {
-    api.getOverview.mockResolvedValue({
-      data: overview({
-        accounts: [{ id: 'a1', name: 'octo', kind: 'token', installed: true, manage_url: '', last_error_reason: '' }],
+  it('warns when packages or the end of the text are missing', async () => {
+    api.getPull.mockResolvedValue(detail({
+      pull_request: pull({
+        updates_read: 'not_read',
+        updates: [{ package: 'vite', ecosystem: 'npm', from_version: '', to_version: '6.0.1', scope: 'development' }],
       }),
-    })
-    api.getAccountRepositories.mockResolvedValue({ data: [
-      { full_name: 'octo/app', private: false, tracked: true, claude_visible: true },
-      { full_name: 'octo/secret', private: true, tracked: false, claude_visible: false },
-    ] })
-    api.selectRepositories.mockResolvedValue({})
-    const { w } = await mountAt('/pull-requests?tab=repositories')
-    await w.get('[data-test="choose"]').trigger('click')
-    await flushPromises()
-    await w.findAll('[data-test="option"] input')[2]!.setValue(true)
-    await w.get('form.modal-dialog').trigger('submit')
-    await flushPromises()
-    expect(api.selectRepositories).toHaveBeenCalledExactlyOnceWith('a1', [
-      { full_name: 'octo/secret', tracked: true, claude_visible: false },
-    ])
+      body_truncated: true,
+    }))
+    const { w } = await mountAt('/pull-requests?item=1')
+    expect(w.text()).toContain('Tous les paquets n\'ont pas pu être lus')
+    expect(w.get('[data-test="update"]').text()).toContain('→ 6.0.1')
+    expect(w.text()).toContain('sur GitHub')
   })
 
-  it('shows why the repositories cannot be listed, not an empty list, and saves nothing', async () => {
-    api.getOverview.mockResolvedValue({
-      data: overview({
-        accounts: [{ id: 'a1', name: 'octo', kind: 'token', installed: true, manage_url: '', last_error_reason: '' }],
-      }),
-    })
-    api.getAccountRepositories.mockRejectedValue({ response: { status: 502, data: { error: 'GitHub refused' } } })
-    const { w } = await mountAt('/pull-requests?tab=repositories')
-    await w.get('[data-test="choose"]').trigger('click')
-    await vi.waitFor(() => expect(w.get('form.modal-dialog').text()).toContain('GitHub refused'), { timeout: 5000 })
-    const dialog = w.get('form.modal-dialog')
-    expect(dialog.text()).not.toContain('Aucun dépôt accessible')
-    expect(dialog.text()).not.toContain('suivi')
-    expect(dialog.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+  it('shows why a pull request cannot be opened', async () => {
+    api.getPull.mockRejectedValue({ response: { status: 404, data: { error: 'pull request inconnue' } } })
+    const { w } = await mountAt('/pull-requests?item=9')
+    await vi.waitFor(() => expect(w.get('[role="dialog"]').text()).toContain('pull request inconnue'), { timeout: 5000 })
   })
 })

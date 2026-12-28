@@ -85,7 +85,7 @@ func startState(t *testing.T, s *Service, actor Actor) string {
 	if err := json.Unmarshal([]byte(start.Manifest), &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Public || m.Hook != nil || m.RedirectURL != "https://ss.example.com/pull-requests" {
+	if m.Public || m.Hook != nil || m.RedirectURL != "https://ss.example.com/settings/github" {
 		t.Errorf("manifest %s", start.Manifest)
 	}
 	for name, level := range m.Permissions {

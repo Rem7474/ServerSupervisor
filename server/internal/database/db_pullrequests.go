@@ -86,6 +86,14 @@ func (db *DB) ListGitAccounts(ctx context.Context) ([]GitAccountFull, error) {
 	return out, rows.Err()
 }
 
+// HasGitConnections reports whether an account or a repository is registered.
+func (db *DB) HasGitConnections(ctx context.Context) (bool, error) {
+	var has bool
+	err := db.conn.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM git_accounts) OR EXISTS (SELECT 1 FROM git_repositories)`).Scan(&has)
+	return has, err
+}
+
 // GetGitAccount returns nil when there is no such connection.
 func (db *DB) GetGitAccount(ctx context.Context, id string) (*GitAccountFull, error) {
 	a, err := scanGitAccount(db.conn.QueryRowContext(ctx, `SELECT `+gitAccountColumns+` FROM git_accounts WHERE id = $1`, id))

@@ -102,7 +102,7 @@ import { errorText } from '../lib/pullrequests'
 import PullModal from './PullModal.vue'
 
 const props = defineProps<{ open: boolean; accounts: GitAccount[] }>()
-const emit = defineEmits<{ close: []; added: [] }>()
+const emit = defineEmits<{ close: [] }>()
 
 const uid = useId()
 const { t } = useI18n()
@@ -122,7 +122,6 @@ async function save(): Promise<void> {
       token: access.value === 'token' ? token.value : '',
     })
     emit('close')
-    emit('added')
   } catch (e: unknown) {
     failure.value = errorText(e, 'save')
   }

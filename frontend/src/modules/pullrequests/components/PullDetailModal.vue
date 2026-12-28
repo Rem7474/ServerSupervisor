@@ -102,6 +102,8 @@
         v-if="detail.body"
         class="pull-body border rounded p-2 small"
         data-test="body"
+        role="region"
+        :aria-label="t('pullrequests.description')"
         tabindex="0"
         v-text="detail.body"
       />
