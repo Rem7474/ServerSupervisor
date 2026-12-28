@@ -55,7 +55,7 @@ func (h *VulnWatchHandler) Items(c *gin.Context) {
 		respondError(c, apperr.Validation("status must be active or all"))
 		return
 	}
-	out, err := h.svc.List(c.Request.Context(), status == "active")
+	out, err := h.svc.ListWithPulls(c.Request.Context(), status == "active")
 	if err != nil {
 		respondError(c, err)
 		return

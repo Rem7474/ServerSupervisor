@@ -367,9 +367,9 @@ func (s *Service) row(ctx context.Context, reader gitprovider.PullRequestReader,
 			Draft:  p.Draft, CIState: p.CIState, Mergeable: p.Mergeable, BaseRef: bounded(p.BaseRef, 255),
 			HeadRef: bounded(p.HeadRef, 255), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 			UpdatesRead: models.GitUpdatesNotApplicable,
+			HeadSHA:     bounded(p.HeadSHA, 64),
 		},
-		HeadSHA: bounded(p.HeadSHA, 64),
-		Body:    bounded(p.Body, maxBody),
+		Body: bounded(p.Body, maxBody),
 	}
 	row.BodyTruncated = len(p.Body) > maxBody
 	if !IsDependabot(p.Author, p.AuthorIsBot) {

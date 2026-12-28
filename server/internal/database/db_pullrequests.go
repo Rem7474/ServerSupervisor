@@ -30,7 +30,6 @@ type GitAccountFull struct {
 // GitPullRow is a pull request to store.
 type GitPullRow struct {
 	models.GitPullRequest
-	HeadSHA       string
 	Body          string
 	BodyTruncated bool
 }
@@ -254,8 +253,8 @@ func (db *DB) SaveGitPulls(ctx context.Context, repositoryID string, private boo
 		// answer keeps the last one of the same commit.
 		if err := tx.QueryRowContext(ctx, `
 			INSERT INTO git_pull_requests AS o (repository_id, number, title, author, author_is_bot, base_ref, head_ref,
-				head_sha, draft, ci_state, mergeable, body, body_truncated, updates_read, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+				head_sha, draft, ci_state, mergeable, body, body_truncated, updates_read, created_at, updated_at, head_seen_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 			ON CONFLICT (repository_id, number) DO UPDATE SET
 				title = EXCLUDED.title, author = EXCLUDED.author, author_is_bot = EXCLUDED.author_is_bot,
 				base_ref = EXCLUDED.base_ref, head_ref = EXCLUDED.head_ref, head_sha = EXCLUDED.head_sha,
@@ -263,10 +262,11 @@ func (db *DB) SaveGitPulls(ctx context.Context, repositoryID string, private boo
 				mergeable = CASE WHEN EXCLUDED.mergeable = 'unknown' AND o.head_sha = EXCLUDED.head_sha
 					THEN o.mergeable ELSE EXCLUDED.mergeable END,
 				body = EXCLUDED.body, body_truncated = EXCLUDED.body_truncated, updates_read = EXCLUDED.updates_read,
-				created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at, state = 'open', closed_at = NULL
+				created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at, state = 'open', closed_at = NULL,
+				head_seen_at = CASE WHEN o.head_sha = EXCLUDED.head_sha THEN o.head_seen_at ELSE EXCLUDED.head_seen_at END
 			RETURNING id`,
 			repositoryID, p.Number, p.Title, p.Author, p.Bot, p.BaseRef, p.HeadRef, p.HeadSHA, p.Draft, p.CIState,
-			p.Mergeable, p.Body, p.BodyTruncated, p.UpdatesRead, p.CreatedAt, p.UpdatedAt).Scan(&id); err != nil {
+			p.Mergeable, p.Body, p.BodyTruncated, p.UpdatesRead, p.CreatedAt, p.UpdatedAt, at).Scan(&id); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM git_pr_updates WHERE pull_request_id = $1`, id); err != nil {
@@ -352,17 +352,26 @@ func (db *DB) ListGitAlerts(ctx context.Context, repositoryID string) ([]models.
 	return out, rows.Err()
 }
 
+// gitToExamine is the only definition of a pull request waiting for an
+// examination, over p (the pull request), r (its repository) and c (its check).
+const gitToExamine = `(p.state = 'open' AND p.author_is_bot AND p.updates_read <> 'not_applicable' AND r.claude_visible
+	AND (c.pull_request_id IS NULL OR c.head_sha <> p.head_sha))`
+
 // ListGitPulls returns the open pull requests of the tracked repositories,
-// newest first; with id above 0, that one only, open or not.
-func (db *DB) ListGitPulls(ctx context.Context, id int64) ([]GitPullRow, error) {
+// newest first; with id above 0, that one only, open or not. claudeOnly keeps
+// those of the repositories visible by Claude.
+func (db *DB) ListGitPulls(ctx context.Context, id int64, claudeOnly bool) ([]GitPullRow, error) {
 	rows, err := db.conn.QueryContext(ctx, `
 		SELECT p.id, p.repository_id, r.owner || '/' || r.name, p.number, p.title, p.author, p.author_is_bot,
 		       p.draft, p.ci_state, p.mergeable, p.state, p.base_ref, p.head_ref, p.head_sha,
 		       p.created_at, p.updated_at, p.updates_read,
-		       CASE WHEN $1 > 0 THEN p.body ELSE '' END, p.body_truncated
+		       CASE WHEN $1 > 0 THEN p.body ELSE '' END, p.body_truncated,
+		       r.claude_visible, `+gitToExamine+`,
+		       c.head_sha, c.result, c.reason, c.checked_at, c.checked_by
 		FROM git_pull_requests p JOIN git_repositories r ON r.id = p.repository_id
-		WHERE CASE WHEN $1 > 0 THEN p.id = $1 ELSE p.state = 'open' END
-		ORDER BY p.created_at DESC, p.id DESC`, id)
+		LEFT JOIN git_pr_checks c ON c.pull_request_id = p.id
+		WHERE CASE WHEN $1 > 0 THEN p.id = $1 ELSE p.state = 'open' END AND (r.claude_visible OR NOT $2)
+		ORDER BY p.created_at DESC, p.id DESC`, id, claudeOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -372,10 +381,17 @@ func (db *DB) ListGitPulls(ctx context.Context, id int64) ([]GitPullRow, error) 
 	for rows.Next() {
 		var p GitPullRow
 		p.Updates = []models.GitDependencyUpdate{}
+		var sha, result, reason, by sql.NullString
+		var at sql.NullTime
 		if err := rows.Scan(&p.ID, &p.RepositoryID, &p.Repository, &p.Number, &p.Title, &p.Author, &p.Bot,
 			&p.Draft, &p.CIState, &p.Mergeable, &p.State, &p.BaseRef, &p.HeadRef, &p.HeadSHA,
-			&p.CreatedAt, &p.UpdatedAt, &p.UpdatesRead, &p.Body, &p.BodyTruncated); err != nil {
+			&p.CreatedAt, &p.UpdatedAt, &p.UpdatesRead, &p.Body, &p.BodyTruncated,
+			&p.ClaudeVisible, &p.ToExamine, &sha, &result, &reason, &at, &by); err != nil {
 			return nil, err
+		}
+		if sha.Valid {
+			p.Check = &models.GitPullCheck{HeadSHA: sha.String, Result: result.String, Reason: reason.String,
+				CheckedAt: at.Time, CheckedBy: by.String, Outdated: sha.String != p.HeadSHA}
 		}
 		index[p.ID] = len(out)
 		out = append(out, p)
@@ -409,5 +425,114 @@ func (db *DB) ListGitPulls(ctx context.Context, id int64) ([]GitPullRow, error) 
 // PurgeGitPulls forgets the pull requests closed before the given time.
 func (db *DB) PurgeGitPulls(ctx context.Context, before time.Time) error {
 	_, err := db.conn.ExecContext(ctx, `DELETE FROM git_pull_requests WHERE state <> 'open' AND closed_at < $1`, before)
+	return err
+}
+
+// CountGitWaiting counts the pull requests to examine whose commit was first
+// read before the given time. It is 0 while none was ever examined: there is no
+// task to be late.
+func (db *DB) CountGitWaiting(ctx context.Context, before time.Time) (int, error) {
+	var n int
+	err := db.conn.QueryRowContext(ctx, `
+		SELECT count(*) FROM git_pull_requests p JOIN git_repositories r ON r.id = p.repository_id
+		LEFT JOIN git_pr_checks c ON c.pull_request_id = p.id
+		WHERE p.head_seen_at < $1 AND EXISTS (SELECT 1 FROM git_pr_checks) AND `+gitToExamine, before).Scan(&n)
+	return n, err
+}
+
+// ListGitClaudeAlerts returns the open alerts of the repositories visible by
+// Claude, with the name of their repository and without their address.
+func (db *DB) ListGitClaudeAlerts(ctx context.Context) (map[string][]models.GitDependencyAlert, error) {
+	rows, err := db.conn.QueryContext(ctx, `
+		SELECT r.owner || '/' || r.name, a.number, a.ecosystem, a.package, a.manifest_path, a.scope, a.severity,
+		       a.identifiers, a.summary, a.vulnerable_range, a.fixed_version, a.created_at
+		FROM git_alerts a JOIN git_repositories r ON r.id = a.repository_id
+		WHERE r.claude_visible
+		ORDER BY a.number`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]models.GitDependencyAlert{}
+	for rows.Next() {
+		var repository string
+		var a models.GitDependencyAlert
+		if err := rows.Scan(&repository, &a.Number, &a.Ecosystem, &a.Package, &a.ManifestPath, &a.Scope, &a.Severity,
+			pq.Array(&a.Identifiers), &a.Summary, &a.VulnerableRange, &a.FixedVersion, &a.CreatedAt); err != nil {
+			return nil, err
+		}
+		if a.Identifiers == nil {
+			a.Identifiers = []string{}
+		}
+		out[repository] = append(out[repository], a)
+	}
+	return out, rows.Err()
+}
+
+// GitCheckTarget is what an examination is checked against.
+type GitCheckTarget struct {
+	Repository, HeadSHA, State string
+	Number                     int
+}
+
+// GitCheckTx is one examination, with its audit entry.
+type GitCheckTx struct{ tx *sql.Tx }
+
+// InGitCheckTx runs fn in a transaction.
+func (db *DB) InGitCheckTx(ctx context.Context, fn func(*GitCheckTx) error) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(&GitCheckTx{tx: tx}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Target locks a pull request of a repository visible by Claude, so that a read
+// of GitHub cannot move its commit meanwhile. sql.ErrNoRows for any other.
+func (t *GitCheckTx) Target(ctx context.Context, id int64) (*GitCheckTarget, error) {
+	var out GitCheckTarget
+	err := t.tx.QueryRowContext(ctx, `
+		SELECT r.owner || '/' || r.name, p.number, p.head_sha, p.state
+		FROM git_pull_requests p JOIN git_repositories r ON r.id = p.repository_id
+		WHERE p.id = $1 AND r.claude_visible FOR UPDATE OF p FOR SHARE OF r`, id).
+		Scan(&out.Repository, &out.Number, &out.HeadSHA, &out.State)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Check returns the latest examination, nil before the first one.
+func (t *GitCheckTx) Check(ctx context.Context, id int64) (*models.GitPullCheck, error) {
+	var c models.GitPullCheck
+	err := t.tx.QueryRowContext(ctx,
+		`SELECT head_sha, result, reason, checked_at, checked_by FROM git_pr_checks WHERE pull_request_id = $1`, id).
+		Scan(&c.HeadSHA, &c.Result, &c.Reason, &c.CheckedAt, &c.CheckedBy)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (t *GitCheckTx) SaveCheck(ctx context.Context, id int64, c models.GitPullCheck) error {
+	_, err := t.tx.ExecContext(ctx, `
+		INSERT INTO git_pr_checks (pull_request_id, head_sha, result, reason, checked_at, checked_by)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (pull_request_id) DO UPDATE SET head_sha = EXCLUDED.head_sha, result = EXCLUDED.result,
+			reason = EXCLUDED.reason, checked_at = EXCLUDED.checked_at, checked_by = EXCLUDED.checked_by`,
+		id, c.HeadSHA, c.Result, c.Reason, c.CheckedAt, c.CheckedBy)
+	return err
+}
+
+// Audit files the entry of the change: without it, nothing is written.
+func (t *GitCheckTx) Audit(ctx context.Context, username, action, ip, details string) error {
+	_, err := insertAuditLog(ctx, t.tx, username, action, "", ip, details, "success")
 	return err
 }

@@ -211,7 +211,9 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	netPolicyH := handlers.NewNetPolicyHandler(netPolicySvc)
 	statusPageH := handlers.NewStatusPageHandler(statuspagesvc.NewService(db), spaIndexPath)
 	webLogsH := handlers.NewWebLogsHandler(weblogssvc.NewService(db, dispatcher, cfg))
-	pullsH := handlers.NewPullRequestsHandler(pullsvc.NewService(db, gitprovider.NewGitHub(), cfg))
+	pullService := pullsvc.NewService(db, gitprovider.NewGitHub(), cfg)
+	pullService.LinkWatch(vulnWatchService)
+	pullsH := handlers.NewPullRequestsHandler(pullService)
 	npmService := npmsvc.NewService(db)
 	npmH := handlers.NewNPMHandler(npmService)
 	upsService := upssvc.NewService(db, bus)
@@ -267,7 +269,7 @@ func SetupRouter(db *database.DB, cfg *config.Config, notifHub *ws.NotificationH
 	registerOAuthRoutes(r, v1, cfg, oauthSvc, authnService, oauthRateLimiter, oauthRegisterRateLimiter)
 	registerMCPRoute(r, cfg, mcpserver.Sources{
 		Inventory: inventoryH.Service(), Hosts: db, Containers: db, Alerts: db, UPS: upsService, Probes: uptimeService, Certs: sslService, Proxmox: db,
-		Watch: vulnWatchService, WatchWriter: vulnWatchService,
+		Watch: vulnWatchService, WatchWriter: vulnWatchService, Pulls: pullService, PullWriter: pullService,
 	}, oauthSvc, mcpRateLimiter)
 	if logsH != nil {
 		registerLogsRoutes(v1, logsH)

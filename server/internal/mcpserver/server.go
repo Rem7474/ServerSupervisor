@@ -1,7 +1,8 @@
-// Package mcpserver exposes the inventory, the supervision and the security
-// watch as an MCP server over Streamable HTTP. It reads; the only writes are the
-// lines and passes of the security watch, for a token that carries that right.
-// Nothing acts on a machine. Every request carries an access token issued by
+// Package mcpserver exposes the inventory, the supervision, the pull requests
+// and the security watch as an MCP server over Streamable HTTP. It reads; the
+// only writes are the lines and passes of the security watch and the
+// examinations of pull requests, for a token that carries that right. Nothing
+// acts on a machine nor on GitHub. Every request carries an access token issued by
 // internal/services/oauth and is answered with what the account behind it may
 // see at that moment; nothing is kept between two requests.
 package mcpserver
@@ -43,8 +44,8 @@ type Authenticator interface {
 	Issuer() string
 }
 
-// Sources is all the server can reach: reads, and WatchWriter for the security
-// watch.
+// Sources is all the server can reach: reads, and WatchWriter and PullWriter
+// for the security watch.
 type Sources struct {
 	Inventory  Inventory
 	Hosts      Hosts
@@ -55,8 +56,10 @@ type Sources struct {
 	Certs      Certificates
 	Proxmox    Proxmox
 	Watch      Watch
-	// WatchWriter is the only way this server writes anything.
+	Pulls      Pulls
+	// WatchWriter and PullWriter are the only ways this server writes anything.
 	WatchWriter WatchWriter
+	PullWriter  PullWriter
 }
 
 type callerKey struct{}
@@ -64,6 +67,12 @@ type callerKey struct{}
 const readOnly = ` Everything is read-only.`
 
 const watchWrites = ` The only writes are the lines and passes of the security watch: nothing acts on a machine.`
+
+const checkWrites = ` The only writes are the lines and passes of the security watch and the examinations of pull requests: nothing acts on a machine nor on GitHub.`
+
+const repositoryInstructions = `
+Pull requests: list_pull_requests with to_examine, then list_dependency_alerts; get_pull_request gives the text of one. A repository that is not listed may have pull requests: say what could not be read.
+` + untrustedRepository
 
 const instructions = `
 Tools are limited to what the user accepted, and to the machines their account sees. When no tool answers a question, say that the right may be missing: it is given by connecting again.
@@ -96,14 +105,20 @@ func NewHandler(src Sources, auth Authenticator, clientIP func(*http.Request) st
 			return nil
 		}
 		guide := "Machines supervised by ServerSupervisor, as last read."
-		if slices.Contains(p.Scopes, oauth.ScopeVulnWrite) {
+		switch {
+		case canRecordChecks(p.Scopes):
+			guide += checkWrites
+		case slices.Contains(p.Scopes, oauth.ScopeVulnWrite):
 			guide += watchWrites
-		} else {
+		default:
 			guide += readOnly
 		}
 		guide += instructions
 		if slices.Contains(p.Scopes, oauth.ScopeInventory) {
 			guide += inventoryInstructions
+		}
+		if slices.Contains(p.Scopes, oauth.ScopeRepositories) {
+			guide += repositoryInstructions
 		}
 		if slices.Contains(p.Scopes, oauth.ScopeVulnRead) {
 			guide += watchInstructions

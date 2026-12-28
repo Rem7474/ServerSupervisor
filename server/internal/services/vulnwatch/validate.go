@@ -34,6 +34,7 @@ const (
 	maxComment      = 2000
 	// maxReviewYears bounds how far a review of an accepted risk can be put off.
 	maxReviewYears = 5
+	maxPulls       = 20
 )
 
 var (
@@ -45,6 +46,12 @@ var (
 
 func invalid(format string, args ...any) error {
 	return apperr.Validation(fmt.Sprintf(format, args...))
+}
+
+// CheckText is the rule of every text an MCP client writes, for the other
+// records it keeps.
+func CheckText(field, s string, limit int, allowed string) error {
+	return checkText(field, s, limit, allowed)
 }
 
 // checkText bounds a text and refuses what could disguise it: control
@@ -147,6 +154,15 @@ func (in *ItemInput) clean() error {
 				return err
 			}
 		}
+	}
+	if in.PullRequests != nil {
+		ids := slices.Clone(*in.PullRequests)
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
+		if len(ids) > maxPulls {
+			return invalid("%d pull requests at most", maxPulls)
+		}
+		in.PullRequests = &ids
 	}
 	if in.Machines != nil {
 		return cleanMachines(*in.Machines)

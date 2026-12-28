@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"strconv"
+	"time"
+)
 
 // ========== Pull requests ==========
 
@@ -100,6 +103,58 @@ type GitPullRequest struct {
 	UpdatedAt   time.Time             `json:"updated_at"`
 	UpdatesRead string                `json:"updates_read"`
 	Updates     []GitDependencyUpdate `json:"updates"`
+	HeadSHA     string                `json:"head_sha"`
+	// ClaudeVisible tells whether its repository is visible by Claude.
+	ClaudeVisible bool `json:"claude_visible"`
+	// ToExamine: an open dependency update of a visible repository, without an
+	// examination of its current commit.
+	ToExamine bool `json:"to_examine"`
+	// Check is the latest examination, null before the first one.
+	Check *GitPullCheck `json:"check"`
+	// Priority is the highest one of the linked watch lines still open or to
+	// check, empty without one.
+	Priority string `json:"priority"`
+}
+
+// Results of an examination.
+const (
+	GitCheckFixes         = "fixes"
+	GitCheckFixesPartly   = "fixes_partly"
+	GitCheckNoneFound     = "none_found"
+	GitCheckNotVerifiable = "not_verifiable"
+)
+
+// GitCheckResults lists the results of an examination.
+var GitCheckResults = []string{GitCheckFixes, GitCheckFixesPartly, GitCheckNoneFound, GitCheckNotVerifiable}
+
+// GitPullCheck is the latest examination of a pull request by an MCP client. Its
+// reason is untrusted and shown as plain text.
+type GitPullCheck struct {
+	// HeadSHA is the commit that was examined.
+	HeadSHA   string    `json:"head_sha"`
+	Result    string    `json:"result"`
+	Reason    string    `json:"reason"`
+	CheckedAt time.Time `json:"checked_at"`
+	CheckedBy string    `json:"checked_by"`
+	// Outdated tells that the pull request changed since.
+	Outdated bool `json:"outdated"`
+}
+
+// GitLinkedVulnerability is a line of the security watch linked to a pull
+// request.
+type GitLinkedVulnerability struct {
+	ID          int64    `json:"id"`
+	Product     string   `json:"product"`
+	Identifiers []string `json:"identifiers"`
+	Priority    string   `json:"priority"`
+	Status      string   `json:"status"`
+	// Accepted tells that the owner accepted the risk, and that this applies.
+	Accepted bool `json:"accepted"`
+}
+
+// GitPullURL is the address of a pull request on GitHub.
+func GitPullURL(repository string, number int) string {
+	return "https://github.com/" + repository + "/pull/" + strconv.Itoa(number)
 }
 
 // GitDependencyAlert is an open Dependabot alert.
@@ -125,6 +180,8 @@ type GitPullRequestDetail struct {
 	Body          string               `json:"body"`
 	BodyTruncated bool                 `json:"body_truncated"`
 	Alerts        []GitDependencyAlert `json:"alerts"`
+	// Vulnerabilities are the watch lines linked to it.
+	Vulnerabilities []GitLinkedVulnerability `json:"vulnerabilities"`
 }
 
 // GitOverview is the head of the pull requests page.
@@ -135,6 +192,9 @@ type GitOverview struct {
 	// PublicURL is the configured address of this instance, empty when it cannot
 	// receive GitHub's answer.
 	PublicURL string `json:"public_url"`
+	// Waiting counts the pull requests to examine for more than two days; 0
+	// while none was ever examined.
+	Waiting int `json:"waiting"`
 }
 
 // GitRepositoryOption is a repository an account can read.

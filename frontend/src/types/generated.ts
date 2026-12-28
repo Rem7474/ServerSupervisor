@@ -2965,6 +2965,74 @@ export interface GitPullRequest {
   updated_at: string;
   updates_read: string;
   updates: GitDependencyUpdate[];
+  head_sha: string;
+  /**
+   * ClaudeVisible tells whether its repository is visible by Claude.
+   */
+  claude_visible: boolean;
+  /**
+   * ToExamine: an open dependency update of a visible repository, without an
+   * examination of its current commit.
+   */
+  to_examine: boolean;
+  /**
+   * Check is the latest examination, null before the first one.
+   */
+  check?: GitPullCheck;
+  /**
+   * Priority is the highest one of the linked watch lines still open or to
+   * check, empty without one.
+   */
+  priority: string;
+}
+/**
+ * Results of an examination.
+ */
+export const GitCheckFixes = "fixes";
+/**
+ * Results of an examination.
+ */
+export const GitCheckFixesPartly = "fixes_partly";
+/**
+ * Results of an examination.
+ */
+export const GitCheckNoneFound = "none_found";
+/**
+ * Results of an examination.
+ */
+export const GitCheckNotVerifiable = "not_verifiable";
+/**
+ * GitPullCheck is the latest examination of a pull request by an MCP client. Its
+ * reason is untrusted and shown as plain text.
+ */
+export interface GitPullCheck {
+  /**
+   * HeadSHA is the commit that was examined.
+   */
+  head_sha: string;
+  result: string;
+  reason: string;
+  checked_at: string;
+  checked_by: string;
+  /**
+   * Outdated tells that the pull request changed since.
+   */
+  outdated: boolean;
+}
+/**
+ * GitLinkedVulnerability is a line of the security watch linked to a pull
+ * request.
+ */
+export interface GitLinkedVulnerability {
+  id: number /* int64 */;
+  product: string;
+  identifiers: string[];
+  priority: string;
+  status: string;
+  /**
+   * Accepted tells that the owner accepted the risk, and that this applies.
+   */
+  accepted: boolean;
 }
 /**
  * GitDependencyAlert is an open Dependabot alert.
@@ -2992,6 +3060,10 @@ export interface GitPullRequestDetail {
   body: string;
   body_truncated: boolean;
   alerts: GitDependencyAlert[];
+  /**
+   * Vulnerabilities are the watch lines linked to it.
+   */
+  vulnerabilities: GitLinkedVulnerability[];
 }
 /**
  * GitOverview is the head of the pull requests page.
@@ -3005,6 +3077,11 @@ export interface GitOverview {
    * receive GitHub's answer.
    */
   public_url: string;
+  /**
+   * Waiting counts the pull requests to examine for more than two days; 0
+   * while none was ever examined.
+   */
+  waiting: number /* int */;
 }
 /**
  * GitRepositoryOption is a repository an account can read.
@@ -4439,6 +4516,26 @@ export interface Vulnerability {
    */
   owner_comment: string;
   owner_updated_at?: string;
+  /**
+   * PullRequests are those linked to the line. The reads of the watch leave
+   * them out: whoever answers adds the ones its reader may see.
+   */
+  pull_requests?: VulnPullRequest[];
+}
+/**
+ * VulnPullRequest is a pull request linked to a vulnerability. Its title is
+ * untrusted and shown as plain text.
+ */
+export interface VulnPullRequest {
+  id: number /* int64 */;
+  repository: string;
+  number: number /* int */;
+  title: string;
+  /**
+   * State is open, closed or merged.
+   */
+  state: string;
+  html_url: string;
 }
 /**
  * VulnDecision is a risk accepted by the owner.

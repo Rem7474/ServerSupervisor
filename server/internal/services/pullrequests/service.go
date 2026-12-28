@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -45,20 +44,32 @@ type Repository interface {
 		closed []database.GitClosedPull, at time.Time) error
 	SaveGitAlerts(ctx context.Context, repositoryID, state string, alerts []models.GitDependencyAlert) error
 	ListGitAlerts(ctx context.Context, repositoryID string) ([]models.GitDependencyAlert, error)
-	ListGitPulls(ctx context.Context, id int64) ([]database.GitPullRow, error)
+	ListGitPulls(ctx context.Context, id int64, claudeOnly bool) ([]database.GitPullRow, error)
+	CountGitWaiting(ctx context.Context, before time.Time) (int, error)
+	ListGitClaudeAlerts(ctx context.Context) (map[string][]models.GitDependencyAlert, error)
+	InGitCheckTx(ctx context.Context, fn func(*database.GitCheckTx) error) error
 	PurgeGitPulls(ctx context.Context, before time.Time) error
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
 }
 
-// Actor is who asks for a change, for the audit log.
-type Actor struct{ Username, ClientIP string }
+// Watch is what the security watch says about pull requests.
+type Watch interface {
+	// Linked returns, by pull request id, the lines linked to it.
+	Linked(ctx context.Context) (map[int64][]models.GitLinkedVulnerability, error)
+}
+
+// Actor is who asks for a change, for the audit log. Client and GrantID name
+// the MCP application and its authorization; both are empty for the web
+// interface.
+type Actor struct{ Username, ClientIP, Client, GrantID string }
 
 // Service holds the pull request use-cases and the reading of GitHub.
 type Service struct {
-	repo Repository
-	gh   *gitprovider.GitHub
-	cfg  *config.Config
-	now  func() time.Time
+	repo  Repository
+	watch Watch
+	gh    *gitprovider.GitHub
+	cfg   *config.Config
+	now   func() time.Time
 
 	mu sync.Mutex
 	// states are the pending connections of GitHub Apps, by their state.
@@ -75,6 +86,29 @@ func NewService(repo Repository, gh *gitprovider.GitHub, cfg *config.Config) *Se
 		repo: repo, gh: gh, cfg: cfg, now: time.Now,
 		states: map[string]pendingState{}, blocked: map[string]time.Time{},
 	}
+}
+
+// LinkWatch lets the pull requests show the watch lines linked to them.
+func (s *Service) LinkWatch(w Watch) { s.watch = w }
+
+func (s *Service) linked(ctx context.Context) (map[int64][]models.GitLinkedVulnerability, error) {
+	if s.watch == nil {
+		return nil, nil
+	}
+	return s.watch.Linked(ctx)
+}
+
+// priority is the highest one of the lines still open or to check, without the
+// accepted risks.
+func priority(lines []models.GitLinkedVulnerability) string {
+	out := ""
+	for _, v := range lines {
+		// "P0" sorts before "P1": a smaller value is a higher priority.
+		if !v.Accepted && (v.Status == models.VulnOpen || v.Status == models.VulnToCheck) && (out == "" || v.Priority < out) {
+			out = v.Priority
+		}
+	}
+	return out
 }
 
 func (s *Service) audit(ctx context.Context, actor Actor, action, details string, err error) {
@@ -127,6 +161,9 @@ func (s *Service) Overview(ctx context.Context) (*models.GitOverview, error) {
 		repos[i].AlertsSettingsURL = repos[i].HTMLURL + "/settings/security_analysis"
 	}
 	out := &models.GitOverview{Accounts: []models.GitAccount{}, Repositories: repos, PublicURL: s.publicURL()}
+	if out.Waiting, err = s.repo.CountGitWaiting(ctx, s.now().Add(-lateExamination)); err != nil {
+		return nil, err
+	}
 	for _, a := range accounts {
 		out.Accounts = append(out.Accounts, public(a))
 	}
@@ -136,20 +173,21 @@ func (s *Service) Overview(ctx context.Context) (*models.GitOverview, error) {
 	return out, nil
 }
 
-func pullURL(repository string, number int) string {
-	return githubWeb + "/" + repository + "/pull/" + strconv.Itoa(number)
-}
-
 // List returns the open pull requests, newest first.
 func (s *Service) List(ctx context.Context) ([]models.GitPullRequest, error) {
-	rows, err := s.repo.ListGitPulls(ctx, 0)
+	rows, err := s.repo.ListGitPulls(ctx, 0, false)
+	if err != nil {
+		return nil, err
+	}
+	linked, err := s.linked(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]models.GitPullRequest, len(rows))
 	for i, row := range rows {
 		out[i] = row.GitPullRequest
-		out[i].HTMLURL = pullURL(row.Repository, row.Number)
+		out[i].HTMLURL = models.GitPullURL(row.Repository, row.Number)
+		out[i].Priority = priority(linked[row.ID])
 	}
 	return out, nil
 }
@@ -160,7 +198,7 @@ func (s *Service) Get(ctx context.Context, id int64) (*models.GitPullRequestDeta
 	if id <= 0 {
 		return nil, notFound
 	}
-	rows, err := s.repo.ListGitPulls(ctx, id)
+	rows, err := s.repo.ListGitPulls(ctx, id, false)
 	if err != nil {
 		return nil, err
 	}
@@ -168,16 +206,22 @@ func (s *Service) Get(ctx context.Context, id int64) (*models.GitPullRequestDeta
 		return nil, notFound
 	}
 	row := rows[0]
-	row.HTMLURL = pullURL(row.Repository, row.Number)
+	row.HTMLURL = models.GitPullURL(row.Repository, row.Number)
+	linked, err := s.linked(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row.Priority = priority(linked[row.ID])
+	lines := append([]models.GitLinkedVulnerability{}, linked[row.ID]...)
 	alerts, err := s.repo.ListGitAlerts(ctx, row.RepositoryID)
 	if err != nil {
 		return nil, err
 	}
 	for i := range alerts {
-		alerts[i].HTMLURL = fmt.Sprintf("%s/%s/security/dependabot/%d", githubWeb, row.Repository, alerts[i].Number)
+		alerts[i].HTMLURL = alertURL(row.Repository, alerts[i].Number)
 	}
 	return &models.GitPullRequestDetail{
-		PullRequest: row.GitPullRequest, Body: row.Body, BodyTruncated: row.BodyTruncated, Alerts: alerts,
+		PullRequest: row.GitPullRequest, Body: row.Body, BodyTruncated: row.BodyTruncated, Alerts: alerts, Vulnerabilities: lines,
 	}, nil
 }
 

@@ -33,7 +33,7 @@ func TestGitPullRequestStorage(t *testing.T) {
 	}
 	pulls := func(id int64) []database.GitPullRow {
 		t.Helper()
-		out, err := db.ListGitPulls(ctx, id)
+		out, err := db.ListGitPulls(ctx, id, false)
 		must(err)
 		return out
 	}
@@ -58,7 +58,8 @@ func TestGitPullRequestStorage(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Second)
 	row := func(number int, sha, mergeable string) database.GitPullRow {
-		p := database.GitPullRow{HeadSHA: sha, Body: "text"}
+		p := database.GitPullRow{Body: "text"}
+		p.HeadSHA = sha
 		p.Number, p.Title, p.Mergeable, p.UpdatesRead = number, "bump", mergeable, models.GitUpdatesRead
 		p.CreatedAt, p.UpdatedAt = now, now
 		p.Updates = []models.GitDependencyUpdate{{Package: "vite", Ecosystem: "npm", ToVersion: "2"}}
