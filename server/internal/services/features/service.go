@@ -8,6 +8,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/oauth"
 )
 
 // Repository is the persistence port, satisfied by *database.DB.
@@ -19,6 +20,7 @@ type Repository interface {
 	// GetReportedFeatures sets Docker, WebLogs and Exposure, from what hostIDs
 	// (nil = every host) have sent.
 	GetReportedFeatures(ctx context.Context, hostIDs []string) (models.Features, error)
+	HasVulnWatch(ctx context.Context, scopes []string) (bool, error)
 }
 
 // Service answers which sections are in use.
@@ -32,8 +34,9 @@ func NewService(repo Repository, logsEnabled bool) *Service {
 	return &Service{repo: repo, logsEnabled: logsEnabled}
 }
 
-// Get reports the sections in use for an account seeing the hosts of scope.
-func (s *Service) Get(ctx context.Context, scope hostscope.Scope) (models.Features, error) {
+// Get reports the sections in use for an account seeing the hosts of scope. The
+// security watch only exists for an administrator.
+func (s *Service) Get(ctx context.Context, scope hostscope.Scope, admin bool) (models.Features, error) {
 	// The data itself, not the agent's settings: Docker and exposure are
 	// collected by default, including where there is nothing to collect.
 	out, err := s.repo.GetReportedFeatures(ctx, scope.IDs())
@@ -41,6 +44,11 @@ func (s *Service) Get(ctx context.Context, scope hostscope.Scope) (models.Featur
 		return models.Features{}, err
 	}
 	out.Logs = s.logsEnabled
+	if admin {
+		if out.VulnWatch, err = s.repo.HasVulnWatch(ctx, []string{oauth.ScopeVulnRead, oauth.ScopeVulnWrite}); err != nil {
+			return models.Features{}, err
+		}
+	}
 
 	proxmox, err := s.repo.ListProxmoxConnections(ctx)
 	if err != nil {

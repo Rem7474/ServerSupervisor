@@ -36,7 +36,7 @@ export function useHostTabs(o: Options) {
     const capAlerts = o.capabilitiesAlertCount?.value ?? 0
 
     const tabs: { order: number; entry: EntityTab }[] = o.moduleTabs
-      .filter((tab) => tab.listed.value || o.openTab.value === tab.key)
+      .filter((tab) => tab.listed.value || (tab.allowed.value && o.openTab.value === tab.key))
       .map(({ order, key, label }) => ({ order, entry: { key, label: t(label), lazy: true } }))
     const add = (order: number, entry: EntityTab): void => { tabs.push({ order, entry }) }
 

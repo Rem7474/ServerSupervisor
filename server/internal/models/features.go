@@ -11,4 +11,6 @@ type Features struct {
 	APT      bool `json:"apt"`
 	WebLogs  bool `json:"web_logs"`
 	Exposure bool `json:"exposure"`
+	// VulnWatch: a client may use the security watch, or it holds data.
+	VulnWatch bool `json:"vulnwatch"`
 }

@@ -34,6 +34,19 @@ vi.mock('../shared/data/features', () => ({
   useFeatures: () => ({ has: () => true }),
 }))
 
+// Two modules whose results come at different times.
+vi.mock('../app/registry', async (original) => ({
+  ...await original<typeof import('../app/registry')>(),
+  moduleSearches: ['ups', 'inventory'].map((id, i) => ({
+    id,
+    label: `${id}.title`,
+    items: async () => {
+      await new Promise((resolve) => { setTimeout(resolve, i) })
+      return [{ key: '1', label: `shared-${id}`, to: `/${id}` }]
+    },
+  })),
+}))
+
 vi.mock('../api', () => ({
   default: {
     getIPInventory,
@@ -145,6 +158,17 @@ describe('useCommandPalette — guest results', () => {
     query.value = 'db-01'
     const linkedGuest = results.value.find((r: PaletteResult) => r.key === 'guest:g2')
     expect(linkedGuest?.sublabel).toContain('→ srv-db')
+  })
+})
+
+describe('useCommandPalette — module results', () => {
+  it('keeps the results of every module, whatever the order they load in', async () => {
+    const palette = mountPalette('admin')
+    palette.open()
+    palette.query.value = 'shared-'
+    await vi.waitFor(() => {
+      expect(palette.results.value.map((r) => r.label)).toEqual(['shared-ups', 'shared-inventory'])
+    })
   })
 })
 

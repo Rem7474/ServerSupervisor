@@ -117,6 +117,8 @@ const useHostDetailMock = vi.hoisted(() => vi.fn())
 const moduleContent = vi.hoisted(() => ({ ups: [{ id: 'u1' }] as unknown[], inventory: 'current' }))
 vi.mock('../modules/ups/api', () => ({ upsApi: { listByHost: async () => ({ data: moduleContent.ups }) } }))
 vi.mock('../modules/inventory/api', () => ({ inventoryApi: { getInventoryTarget: async () => ({ data: { status: moduleContent.inventory } }) } }))
+const getTargets = vi.hoisted(() => vi.fn(async () => ({ data: [] as { id: string }[] })))
+vi.mock('../modules/vulnwatch/api', () => ({ vulnwatchApi: { getTargets, getItems: async () => ({ data: [] }) } }))
 vi.mock('../composables/useHostDetail', () => ({ useHostDetail: useHostDetailMock }))
 
 import HostDetailView from './HostDetailView.vue'
@@ -381,7 +383,7 @@ describe('HostDetailView — tabs', () => {
     moduleContent.inventory = 'never'
     const wrapper = mount(HostDetailView, { global: { stubs } })
     // Both checks have answered: the tabs are not just still unknown.
-    await vi.waitFor(() => expect(queryClient.getQueryCache().findAll().map((q) => q.state.data)).toEqual([false, false]))
+    await vi.waitFor(() => expect(queryClient.getQueryCache().findAll().map((q) => q.state.data)).toEqual([false, false, false]))
     await flushPromises()
     const labels = wrapper.findAll('.nav-tabs .nav-link').map((t) => t.text().trim())
     expect(labels).not.toContain('Onduleur')
@@ -672,5 +674,30 @@ describe('HostDetailView — timeline tab', () => {
     await wrapper.find('.logs-stub').trigger('click')
     expect(api.activeTab.value).toBe('timeline')
     expect(activeTopTab(wrapper)).toBe('Chronologie')
+  })
+})
+
+describe('HostDetailView — vulnerabilities tab', () => {
+  async function tabs(openTab = 'overview') {
+    queryClient.clear()
+    const api = baseUseHostDetail()
+    api.activeTab = ref(openTab)
+    useHostDetailMock.mockReturnValue(api)
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+    await flushPromises()
+    return wrapper.findAll('[role="tab"]').map((tab) => tab.text())
+  }
+
+  it('is listed only for a host with an active line', async () => {
+    getTargets.mockResolvedValueOnce({ data: [{ id: 'another' }] })
+    expect(await tabs()).not.toContain('Vulnérabilités')
+    getTargets.mockResolvedValueOnce({ data: [{ id: 'h1' }] })
+    expect(await tabs()).toContain('Vulnérabilités')
+  })
+
+  it('asks for nothing and stays out without the right, even asked by the address', async () => {
+    signIn('viewer')
+    expect(await tabs('vulnerabilities')).not.toContain('Vulnérabilités')
+    expect(getTargets).not.toHaveBeenCalled()
   })
 })

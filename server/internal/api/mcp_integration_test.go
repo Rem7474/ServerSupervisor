@@ -209,8 +209,56 @@ func TestMCP_EndToEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A cluster with a guest on each of the two hosts, both backed up.
+	conn, err := db.CreateProxmoxConnection(ctx, models.ProxmoxConnectionRequest{Name: "lab", APIURL: "https://pve.example.org:8006", TokenID: "root@pam!t", TokenSecret: "s", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now2 := time.Now()
+	for _, err := range []error{
+		db.UpsertProxmoxNode(ctx, conn, "pve-node", "online", 4, 0.1, 8, 4, 60, "8", "home", "192.0.2.10"),
+		db.UpsertProxmoxStorage(ctx, conn, "pve-node", "pve-store", "dir", 100, 50, 50, true, true, false),
+		db.UpsertProxmoxGuest(ctx, conn, "pve-node", "vm", 101, "guest-web", "running", 2, 0.1, 4, 2, 10, 0, 60, ""),
+		db.UpsertProxmoxGuest(ctx, conn, "pve-node", "lxc", 102, "guest-db", "running", 2, 0.1, 4, 2, 10, 5, 60, ""),
+		db.UpsertProxmoxBackupRun(ctx, conn, "pve-node", 101, "UPID:web", "OK", &now2, &now2, "OK"),
+		db.UpsertProxmoxBackupRun(ctx, conn, "pve-node", 102, "UPID:db", "failed", &now2, &now2, "no space left"),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	guests, err := db.ListProxmoxGuests(ctx, conn, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range guests {
+		if _, err := db.UpsertProxmoxGuestLink(ctx, g.ID, ids[strings.TrimPrefix(g.Name, "guest-")], "confirmed", "auto"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for tool, wants := range map[string][]string{
+		"list_proxmox_nodes":   {`"name":"pve-node"`, `"name":"pve-store"`},
+		"list_proxmox_guests":  {`"name":"guest-web"`, `"name":"guest-db"`, `"host_id":"` + ids["web"]},
+		"list_proxmox_backups": {`"guest":"guest-web"`, `"last_backup":"failed"`, `"error":"no space left"`},
+	} {
+		_, text := call(good, tool, `{}`)
+		for _, w := range wants {
+			if !strings.Contains(text, w) {
+				t.Errorf("%s lacks %s: %s", tool, w, text)
+			}
+		}
+		_, limited := call(paul, tool, `{}`)
+		if strings.Contains(limited, "guest-web") || strings.Contains(limited, "pve-store") {
+			t.Errorf("%s shows what is hidden: %s", tool, limited)
+		}
+		if tool != "list_proxmox_nodes" && !strings.Contains(limited, "guest-db") {
+			t.Errorf("%s lacks the guest of the account: %s", tool, limited)
+		}
+	}
+
 	for tool, args := range map[string]string{
 		"list_host_states": `{}`, "list_containers": `{}`, "list_alerts": `{}`, "list_ups": `{}`, "list_probes": `{}`, "list_certificates": `{}`,
+		"list_proxmox_nodes": `{}`, "list_proxmox_guests": `{}`, "list_proxmox_backups": `{}`,
 	} {
 		_, all := call(good, tool, args)
 		_, limited := call(paul, tool, args)

@@ -2,8 +2,10 @@
 
 ServerSupervisor peut répondre aux applications qui parlent le protocole
 [MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
-Elles lisent l'[inventaire des versions](Inventory.md) et la supervision (machines,
-conteneurs, alertes, onduleurs, sondes, certificats), sans rien pouvoir modifier.
+Elles lisent l'[inventaire des versions](Inventory.md), la supervision (machines,
+conteneurs, alertes, onduleurs, sondes, certificats, Proxmox) et la veille sécurité.
+La seule écriture possible est celle de la [veille sécurité](#6-veille-sécurité), avec
+un droit distinct ; aucun outil n'agit sur une machine.
 Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
 moment.
 
@@ -117,7 +119,10 @@ CrowdSec, pas seulement pour `/mcp`.
 L'application voit les machines que ce compte voit, ni plus ni moins. Un compte
 limité à quelques hôtes ne lui montre que ceux-là, et ni les nœuds Proxmox, ni les
 machines qui n'envoient que leur inventaire. Les onduleurs, les sondes et les
-certificats sont visibles de tous les comptes, comme dans l'interface.
+certificats sont visibles de tous les comptes, comme dans l'interface. Avec le droit
+Proxmox, un compte limité ne voit que les machines virtuelles et conteneurs dont le
+lien avec un de ses hôtes est confirmé, et leurs sauvegardes : ni nœud, ni stockage,
+ni tâche de sauvegarde.
 
 ## 4. Connecter une application
 
@@ -183,9 +188,9 @@ coupe l'accès concerné et envoie une notification.
 
 ## 5. Ce qu'une application peut demander
 
-Un droit ouvre ses outils et aucun autre. Pour en ajouter ou en retirer un, retirer
-le serveur de l'application, puis l'ajouter de nouveau. Un accès donné pour
-l'inventaire seul reste limité à l'inventaire.
+Un droit ouvre ses outils et aucun autre. Un accès déjà donné garde les droits
+acceptés à ce moment-là. Pour en ajouter ou en retirer un, retirer le serveur de
+l'application, puis l'ajouter de nouveau.
 
 | Droit | Outils |
 |---|---|
@@ -195,6 +200,13 @@ l'inventaire seul reste limité à l'inventaire.
 | Alertes (`alerts:read`) | `list_alerts` |
 | Onduleurs (`ups:read`) | `list_ups`, `list_ups_events` |
 | Sondes et certificats (`monitoring:read`) | `list_probes`, `list_certificates` |
+| Proxmox (`proxmox:read`) | `list_proxmox_nodes`, `list_proxmox_guests`, `list_proxmox_backups` |
+| Veille sécurité, lecture (`vulnerabilities:read`) | `get_security_watch`, `list_vulnerabilities` |
+| Veille sécurité, écriture (`vulnerabilities:write`) | `upsert_vulnerability`, `record_security_run` |
+
+Les deux droits de la veille sécurité sont réservés aux comptes administrateurs :
+ils ne sont proposés, accordés et acceptés que pour eux, à chaque appel. L'écriture
+exige la lecture.
 
 | Outil | Réponse |
 |---|---|
@@ -208,7 +220,14 @@ l'inventaire seul reste limité à l'inventaire.
 | `list_alerts` | Alertes ouvertes, ou toutes |
 | `list_ups`, `list_ups_events` | État et charge des onduleurs, historique des coupures |
 | `list_probes` | Dernier résultat des sondes ; l'adresse est donnée sans mot de passe ni paramètres |
-| `list_certificates` | Date de fin des certificats, au besoin ceux qui finissent bientôt |
+| `list_certificates` | Date de fin des certificats, au besoin ceux encore vérifiés qui finissent bientôt |
+| `list_proxmox_nodes` | Nœuds : état, processeur, mémoire, mises à jour en attente, stockages, disques |
+| `list_proxmox_guests` | Machines virtuelles et conteneurs : nœud, état, processeur, mémoire, hôte supervisé lié |
+| `list_proxmox_backups` | Dernière sauvegarde connue de chaque machine, au besoin celles sans sauvegarde récente, et tâches planifiées |
+| `get_security_watch` | Contexte et exposition, dernier passage, compteurs, produits déjà connus |
+| `list_vulnerabilities` | Vulnérabilités ouvertes et à vérifier par défaut, sans les risques acceptés ; filtres par statut (dont `accepted`), priorité, produit, machine ; avec les décisions et commentaires |
+| `upsert_vulnerability` | Crée ou met à jour une vulnérabilité |
+| `record_security_run` | Enregistre le passage du jour : verdict, nombre de P3 non détaillées, éléments non vérifiés |
 
 Exemple de consigne pour une veille hebdomadaire :
 
@@ -227,7 +246,51 @@ Exemple de consigne pour une veille hebdomadaire :
 - Un conteneur sans version lisible reste « inconnu ». Son tag n'est pas une
   version ; son digest identifie l'image exacte.
 
-## 6. Dépannage
+## 6. Veille sécurité
+
+La veille sécurité garde les vulnérabilités qu'une tâche relève sur l'infrastructure :
+identifiants, produit, machines, priorité (P0 à P3), versions, statut, action
+conseillée et sources. Elle est réservée aux administrateurs, fermée aux clés API
+personnelles.
+
+- **Aucun doublon.** `upsert_vulnerability` met à jour la ligne du même produit qui
+  porte un des identifiants donnés. Rejouer un passage répond `unchanged`. Un champ
+  absent n'est pas modifié ; les identifiants s'ajoutent, ils ne se retirent pas.
+- **Un identifiant déjà connu sous un autre produit est refusé**, avec la ligne
+  trouvée : la tâche reprend son `id`, ou confirme avec `distinct_product`.
+- **Clore exige une preuve** (`status_reason`) : version lue et date du relevé.
+- **Échéances** : 24 h pour P0, 72 h pour P1, 7 jours pour P2, aucune pour P3. Elles
+  partent de la détection, et repartent si la priorité monte ou si la ligne est
+  rouverte. Toutes les dates sont celles du serveur.
+- **Passage** : un par jour, `run_date` d'aujourd'hui ou de moins de 7 jours. Les
+  compteurs sont calculés par le serveur, sans les risques acceptés.
+- **Contexte, décisions et commentaires** : écrits dans l'interface seulement. La
+  tâche les lit et ne peut pas les modifier : un passage ne change jamais une décision
+  ni un commentaire. Aucun outil ne supprime.
+- **Risque accepté** : une ligne ouverte ou à vérifier dont le risque est accepté sort
+  de la liste active, des compteurs et des échéances. Elle y revient, avec la décision
+  affichée, si sa priorité dépasse celle de la décision ou si la date de révision,
+  facultative, est passée. `accepted` est un filtre de lecture, pas un statut que la
+  tâche peut écrire.
+- **Textes non fiables** : ils viennent de pages web lues par un modèle. Leur longueur
+  est limitée, les caractères de contrôle ou invisibles et les adresses autres que
+  `https` sont refusés, et ils sont affichés comme du texte.
+- **Journal** : chaque création, modification ou suppression est écrite dans le journal d'audit,
+  catégorie « Veille sécurité », avec le compte, l'application et son autorisation.
+  Sans cette écriture, la modification n'a pas lieu.
+
+Un accès existant ne gagne aucun droit : pour ajouter la veille sécurité, retirer le
+serveur de l'application, puis l'ajouter de nouveau.
+
+Exemple de consigne :
+
+> Appelle `get_security_watch`, puis `list_vulnerabilities`, avant de chercher.
+> Réutilise les noms de produits connus. Un `upsert_vulnerability` par faille P0 à P2,
+> avec tous ses alias. Passe en `fixed` seulement avec la version lue et la date du
+> relevé. Termine par `record_security_run`, avec le nombre de P3 et ce qui n'a pas pu
+> être vérifié.
+
+## 7. Dépannage
 
 | Symptôme | Cause probable |
 |---|---|

@@ -8,6 +8,7 @@ import (
 
 	"github.com/serversupervisor/server/internal/hostscope"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/services/oauth"
 )
 
 type fakeRepo struct {
@@ -17,6 +18,7 @@ type fakeRepo struct {
 	ups     []models.UPSConnection
 	data    map[string]models.Features
 	fail    string
+	watch   bool
 }
 
 func (f fakeRepo) err(name string) error {
@@ -54,6 +56,10 @@ func (f fakeRepo) GetReportedFeatures(_ context.Context, hostIDs []string) (mode
 	return out, f.err("data")
 }
 
+func (f fakeRepo) HasVulnWatch(_ context.Context, scopes []string) (bool, error) {
+	return f.watch && slices.Contains(scopes, oauth.ScopeVulnWrite), f.err("vulnwatch")
+}
+
 func TestGet(t *testing.T) {
 	web := models.Host{ID: "web", AgentVersion: "12.4.0", Collectors: map[string]bool{"apt": false}}
 	db := models.Host{ID: "db", AgentVersion: "12.4.0", Collectors: map[string]bool{"apt": true}}
@@ -64,6 +70,7 @@ func TestGet(t *testing.T) {
 		repo  fakeRepo
 		logs  bool
 		scope hostscope.Scope
+		admin bool
 		want  models.Features
 	}{
 		{name: "nothing configured", scope: hostscope.All()},
@@ -101,6 +108,18 @@ func TestGet(t *testing.T) {
 			scope: hostscope.All(),
 		},
 		{
+			name:  "the security watch for an administrator",
+			repo:  fakeRepo{watch: true},
+			scope: hostscope.All(),
+			admin: true,
+			want:  models.Features{VulnWatch: true},
+		},
+		{
+			name:  "no security watch for another account",
+			repo:  fakeRepo{watch: true},
+			scope: hostscope.All(),
+		},
+		{
 			name:  "an agent listing no collector may use APT",
 			repo:  fakeRepo{hosts: []models.Host{{ID: "old", AgentVersion: "9.0.0"}}},
 			scope: hostscope.All(),
@@ -109,7 +128,7 @@ func TestGet(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := NewService(tt.repo, tt.logs).Get(context.Background(), tt.scope)
+			got, err := NewService(tt.repo, tt.logs).Get(context.Background(), tt.scope, tt.admin)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,9 +141,9 @@ func TestGet(t *testing.T) {
 
 // A partial answer would hide sections that are in use: any failed read fails.
 func TestGetFailsWhenASourceCannotBeRead(t *testing.T) {
-	for _, source := range []string{"hosts", "proxmox", "npm", "ups", "data"} {
+	for _, source := range []string{"hosts", "proxmox", "npm", "ups", "data", "vulnwatch"} {
 		t.Run(source, func(t *testing.T) {
-			if _, err := NewService(fakeRepo{fail: source}, false).Get(context.Background(), hostscope.All()); err == nil {
+			if _, err := NewService(fakeRepo{fail: source}, false).Get(context.Background(), hostscope.All(), true); err == nil {
 				t.Fatal("expected an error")
 			}
 		})

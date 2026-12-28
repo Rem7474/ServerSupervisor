@@ -104,10 +104,17 @@
                 {{ t('mcp.authorizedBy', { user: g.username, host: g.redirect_host }) }}
               </div>
               <div
-                class="small text-secondary"
+                class="small text-secondary text-break"
                 data-test="grant-rights"
               >
-                {{ t('mcp.reads', { rights: rights(g) }) }}
+                {{ t('mcp.reads', { rights: rights(readScopes(g.scope)) }) }}
+              </div>
+              <div
+                v-if="writeScopes(g.scope).length"
+                class="small text-break"
+                data-test="grant-writes"
+              >
+                {{ t('mcp.writes', { rights: rights(writeScopes(g.scope)) }) }}
               </div>
             </div>
             <div class="col-6 col-md-3">
@@ -152,8 +159,9 @@ import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import { can } from '../../../shared/auth'
 import type { OAuthGrant } from '../../../types/generated'
-import { dataScopes, scopeKey } from '../lib/scopes'
+import { readScopes, writeScopes } from '../lib/scopes'
 import { useMCPAccess } from '../lib/useMCPAccess'
+import { useScopeText } from '../lib/useScopeText'
 
 const SOON_MS = 30 * 24 * 3600 * 1000
 
@@ -167,7 +175,8 @@ const { t, locale } = useI18n()
 const { access, grants, loading, loadError, message, revoke } = useMCPAccess(() => props.own)
 
 const day = (iso: string): string => new Date(iso).toLocaleDateString(locale.value, { dateStyle: 'long' })
-const rights = (g: OAuthGrant): string => dataScopes(g.scope).map((s) => t(`mcp.scopes.${scopeKey(s)}`)).join(', ')
+const scope = useScopeText()
+const rights = (scopes: string[]): string => scopes.map(scope.name).join(', ')
 const endsSoon = (g: OAuthGrant): boolean => new Date(g.expires_at).getTime() - Date.now() < SOON_MS
 
 const copied = ref(false)

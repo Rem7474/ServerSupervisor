@@ -3,10 +3,13 @@ package oauth
 import (
 	"slices"
 	"strings"
+
+	"github.com/serversupervisor/server/internal/models"
 )
 
-// Rights an access token can carry, one per domain, all read-only. The account
-// chooses among those the client asks for.
+// Rights an access token can carry, each for one domain. The account chooses
+// among those the client asks for. All read, except ScopeVulnWrite, which writes
+// the security watch and nothing else.
 const (
 	ScopeInventory  = "inventory:read"
 	ScopeHosts      = "hosts:read"
@@ -14,6 +17,9 @@ const (
 	ScopeAlerts     = "alerts:read"
 	ScopeUPS        = "ups:read"
 	ScopeMonitoring = "monitoring:read"
+	ScopeProxmox    = "proxmox:read"
+	ScopeVulnRead   = "vulnerabilities:read"
+	ScopeVulnWrite  = "vulnerabilities:write"
 
 	// scopeOffline is accepted from clients that ask for it. Refresh tokens are
 	// issued either way.
@@ -22,15 +28,28 @@ const (
 
 // Scopes lists the rights, in the order they are shown.
 func Scopes() []string {
-	return []string{ScopeInventory, ScopeHosts, ScopeContainers, ScopeAlerts, ScopeUPS, ScopeMonitoring}
+	return []string{ScopeInventory, ScopeHosts, ScopeContainers, ScopeAlerts, ScopeUPS, ScopeMonitoring, ScopeProxmox, ScopeVulnRead, ScopeVulnWrite}
+}
+
+// roleScopes drops the rights an account of this role may not give or use: the
+// security watch is for administrators.
+func roleScopes(role string, scopes []string) []string {
+	if role == models.RoleAdmin {
+		return scopes
+	}
+	return slices.DeleteFunc(slices.Clone(scopes), func(s string) bool { return s == ScopeVulnRead || s == ScopeVulnWrite })
 }
 
 // requestedScopes keeps what a request asks for and exists (RFC 6749 section
 // 3.3). A request that names nothing asks for everything; one that names only
-// unknown scopes gets an empty list, which the library refuses.
+// unknown scopes gets an empty list, which the library refuses. Writing the
+// security watch is only granted with reading it, so asking to write offers both.
 func requestedScopes(asked []string) []string {
 	if len(asked) == 0 {
 		return Scopes()
+	}
+	if slices.Contains(asked, ScopeVulnWrite) {
+		asked = append(slices.Clone(asked), ScopeVulnRead)
 	}
 	kept := keepScopes(Scopes(), asked)
 	if len(kept) > 0 && slices.Contains(asked, scopeOffline) {

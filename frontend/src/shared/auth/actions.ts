@@ -33,6 +33,8 @@ export const ACTIONS = [
   'ups.command',
   'weblogs.read',
   'weblogs.ban',
+  'vulnwatch.read',
+  'vulnwatch.manage',
   'commands.read',
   'commands.cancel',
   'audit.read',

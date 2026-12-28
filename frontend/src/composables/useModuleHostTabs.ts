@@ -1,6 +1,7 @@
 import { computed, type ComputedRef } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { moduleHostTabs } from '../app/registry'
+import { can } from '../shared/auth'
 import type { HostCapabilityItem } from '../utils/hostCapabilities'
 
 /**
@@ -9,21 +10,24 @@ import type { HostCapabilityItem } from '../utils/hostCapabilities'
  */
 export function useModuleHostTabs(hostId: string) {
   return moduleHostTabs.map((tab) => {
-    const { key, hasContent } = tab
+    const { key, hasContent, action } = tab
+    const allowed = computed(() => !action || can(action, { hostId }))
     const query = hasContent
       ? useQuery({
         queryKey: [key, 'host-tab', hostId],
         queryFn: () => hasContent(hostId),
         staleTime: 0,
+        enabled: allowed,
         refetchInterval: 60_000,
       })
       : null
     return {
       ...tab,
+      allowed,
       /** undefined while unknown. */
       active: computed(() => (query ? query.data.value : true)),
       // A failed check keeps the tab: it is where the failure can be read.
-      listed: computed(() => (query ? (query.data.value ?? query.isError.value) : true)),
+      listed: computed(() => allowed.value && (query ? (query.data.value ?? query.isError.value) : true)),
     }
   })
 }

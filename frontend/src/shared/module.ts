@@ -32,6 +32,8 @@ export interface ModuleHostTab extends Placed {
   /** Translation key. */
   label: string
   component: Lazy<{ default: Component }>
+  /** Right needed on the host: without it, the tab is neither listed nor checked. */
+  action?: Action
   /**
    * Whether the host has something to show there. Otherwise the tab is left out,
    * unless the address asks for it. Without this, the tab is always shown.
