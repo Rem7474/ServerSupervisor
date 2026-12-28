@@ -119,6 +119,7 @@
   "stopTrackingAria": "Stop tracking {name}",
   "stopTrackingMessage": "The pull requests of {name} will be removed from ServerSupervisor. Nothing changes on GitHub.",
   "chooseTitle": "Repositories of {name}",
+  "noRepositoryMatch": "No repository matches the search",
   "noReadable": "No repository accessible",
   "noReadableHint": "Add repositories to the installation on GitHub.",
   "search": "Search a repository",

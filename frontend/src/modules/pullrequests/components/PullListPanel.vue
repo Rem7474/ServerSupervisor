@@ -46,7 +46,7 @@
       </div>
       <select
         v-model="list.repository.value"
-        class="form-select w-auto filter"
+        class="form-select filter"
         :aria-label="t('pullrequests.repository')"
       >
         <option value="">
@@ -62,7 +62,7 @@
       </select>
       <select
         v-model="list.author.value"
-        class="form-select w-auto filter"
+        class="form-select filter"
         :aria-label="t('pullrequests.author')"
       >
         <option value="">
@@ -83,17 +83,19 @@
       <button
         v-if="can('pullrequests.manage')"
         type="button"
-        class="btn"
+        class="btn refresh"
         :disabled="overview.refreshing || refresh.isPending.value"
+        :aria-label="t('pullrequests.refresh')"
+        :title="t('pullrequests.refresh')"
         data-test="refresh"
         @click="refresh.mutate()"
       >
         <IconRefresh
           :size="16"
-          class="icon"
+          class="me-sm-2"
           aria-hidden="true"
         />
-        {{ t('pullrequests.refresh') }}
+        <span class="d-none d-sm-inline">{{ t('pullrequests.refresh') }}</span>
       </button>
     </div>
     <div
@@ -140,6 +142,21 @@ const lastRead = computed(() => props.overview.repositories
 
 <style scoped>
 .filter {
+  width: auto;
   max-width: 100%;
+}
+
+/* Phone: scope, read time and refresh on the first line, then one select per line. */
+@media (max-width: 575.98px) {
+  .filter {
+    order: 1;
+    width: 100%;
+  }
+
+  .refresh {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-inline: 0;
+  }
 }
 </style>

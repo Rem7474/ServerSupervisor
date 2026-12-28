@@ -26,16 +26,25 @@
         :subtitle="account?.manage_url ? t('pullrequests.noReadableHint') : ''"
       />
       <template v-else>
-        <input
-          v-model="search"
-          type="search"
-          class="form-control mb-2"
-          :placeholder="t('pullrequests.search')"
-          :aria-label="t('pullrequests.search')"
-          @keydown.enter.prevent
-        >
+        <div class="search">
+          <input
+            v-model="search"
+            type="search"
+            class="form-control"
+            :placeholder="t('pullrequests.search')"
+            :aria-label="t('pullrequests.search')"
+            @keydown.enter.prevent
+          >
+        </div>
         <p class="text-secondary small">
           {{ t('pullrequests.claudeHint') }}
+        </p>
+        <p
+          v-if="!shown.length"
+          class="text-secondary text-center py-3 mb-0"
+          data-test="no-option"
+        >
+          {{ t('pullrequests.noRepositoryMatch') }}
         </p>
         <div class="list-group list-group-flush">
           <div
@@ -61,7 +70,7 @@
             </label>
             <label
               v-if="o.tracked"
-              class="form-check form-switch mb-0 tick"
+              class="form-check form-switch mb-0 tick claude"
             >
               <input
                 type="checkbox"
@@ -120,5 +129,23 @@ const { shown, all, count, search, set, save, saving, loading, loadFailed, failu
 .tick {
   min-height: 2rem;
   padding-top: 0.25rem;
+}
+
+/* Stays reachable while the list scrolls under it. */
+.search {
+  position: sticky;
+  top: calc(-1 * var(--tblr-modal-padding));
+  z-index: 2;
+  margin: calc(-1 * var(--tblr-modal-padding)) -0.25rem 0;
+  padding: var(--tblr-modal-padding) 0.25rem 0.5rem;
+  background: var(--tblr-modal-bg);
+}
+
+/* On a phone the switch wraps: indented, it reads as part of its repository. */
+@media (max-width: 575.98px) {
+  .claude {
+    flex-basis: 100%;
+    margin-left: 1.5rem;
+  }
 }
 </style>

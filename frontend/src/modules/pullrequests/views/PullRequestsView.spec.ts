@@ -106,4 +106,20 @@ describe('pull requests', () => {
       { full_name: 'octo/secret', tracked: true, claude_visible: false },
     ])
   })
+
+  it('shows why the repositories cannot be listed, not an empty list, and saves nothing', async () => {
+    api.getOverview.mockResolvedValue({
+      data: overview({
+        accounts: [{ id: 'a1', name: 'octo', kind: 'token', installed: true, manage_url: '', last_error_reason: '' }],
+      }),
+    })
+    api.getAccountRepositories.mockRejectedValue({ response: { status: 502, data: { error: 'GitHub refused' } } })
+    const { w } = await mountAt('/pull-requests?tab=repositories')
+    await w.get('[data-test="choose"]').trigger('click')
+    await vi.waitFor(() => expect(w.get('form.modal-dialog').text()).toContain('GitHub refused'), { timeout: 5000 })
+    const dialog = w.get('form.modal-dialog')
+    expect(dialog.text()).not.toContain('Aucun dépôt accessible')
+    expect(dialog.text()).not.toContain('suivi')
+    expect(dialog.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+  })
 })

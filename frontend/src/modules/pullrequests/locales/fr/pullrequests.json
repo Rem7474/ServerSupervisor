@@ -119,6 +119,7 @@
   "stopTrackingAria": "Ne plus suivre {name}",
   "stopTrackingMessage": "Les pull requests de {name} seront retirées de ServerSupervisor. Rien ne change sur GitHub.",
   "chooseTitle": "Dépôts du compte {name}",
+  "noRepositoryMatch": "Aucun dépôt ne correspond à la recherche",
   "noReadable": "Aucun dépôt accessible",
   "noReadableHint": "Ajoutez des dépôts à l'installation sur GitHub.",
   "search": "Rechercher un dépôt",
