@@ -13,65 +13,71 @@
         ref="contentEl"
         class="modal-content vnc-content"
       >
-        <div class="modal-header gap-2 flex-wrap">
+        <div class="modal-header gap-2 flex-nowrap flex-lg-wrap">
           <h3
             :id="titleId"
-            class="modal-title d-flex align-items-center gap-2 me-auto"
+            class="modal-title vnc-title d-flex flex-column flex-lg-row align-items-start align-items-lg-center gap-1 gap-lg-2 me-auto"
           >
             <IconDeviceDesktop
               :size="16"
-              class="icon"
+              class="icon d-none d-lg-block"
             />
-            {{ t('proxmox.vncTitle', { name: guestName || guestId }) }}
+            <span class="d-none d-lg-inline">{{ t('proxmox.vncTitle', { name: guestName || guestId }) }}</span>
+            <span class="d-lg-none text-truncate mw-100">{{ guestName || guestId }}</span>
             <span :class="statusBadgeClass">{{ statusLabel }}</span>
           </h3>
-          <div class="d-flex gap-2 flex-wrap">
+          <div class="vnc-actions d-flex gap-1 gap-lg-2 flex-nowrap flex-lg-wrap">
             <button
               type="button"
               class="btn btn-sm"
               :disabled="status !== 'connected'"
               :title="t('proxmox.vncCtrlAltDelTooltip')"
+              :aria-label="t('proxmox.vncCtrlAltDelTooltip')"
               @click="handleCtrlAltDel"
             >
               <IconKeyboard
                 :size="16"
-                class="icon me-1"
+                class="icon me-lg-1"
               />
-              {{ t('proxmox.vncCtrlAltDel') }}
+              <span class="d-none d-lg-inline">{{ t('proxmox.vncCtrlAltDel') }}</span>
             </button>
             <button
               type="button"
               class="btn btn-sm"
               :aria-pressed="isFullscreen"
+              :title="isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen')"
+              :aria-label="isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen')"
               @click="toggleFullscreen"
             >
               <IconMinimize
                 v-if="isFullscreen"
                 :size="16"
-                class="icon me-1"
+                class="icon me-lg-1"
               />
               <IconMaximize
                 v-else
                 :size="16"
-                class="icon me-1"
+                class="icon me-lg-1"
               />
-              {{ isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen') }}
+              <span class="d-none d-lg-inline">{{ isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen') }}</span>
             </button>
             <button
               v-if="status === 'disconnected' || status === 'error'"
               type="button"
               class="btn btn-sm btn-primary"
+              :title="t('proxmox.vncReconnect')"
+              :aria-label="t('proxmox.vncReconnect')"
               @click="connect"
             >
               <IconRefresh
                 :size="16"
-                class="icon me-1"
+                class="icon me-lg-1"
               />
-              {{ t('proxmox.vncReconnect') }}
+              <span class="d-none d-lg-inline">{{ t('proxmox.vncReconnect') }}</span>
             </button>
             <button
               type="button"
-              class="btn-close ms-1"
+              class="btn-close ms-lg-1"
               :aria-label="t('common.close')"
               @click="handleClose"
             />
@@ -111,7 +117,7 @@
             </div>
           </div>
         </div>
-        <div class="modal-footer py-2 text-secondary small justify-content-start">
+        <div class="modal-footer d-none d-lg-flex py-2 text-secondary small justify-content-start">
           {{ t('proxmox.vncKeyboardHint') }}
         </div>
       </div>
@@ -126,6 +132,7 @@ import { IconDeviceDesktop, IconKeyboard, IconMaximize, IconMinimize, IconRefres
 import { useProxmoxVnc } from '../../composables/useProxmoxVnc'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useConsoleViewportHeight } from '../../composables/useConsoleViewportHeight'
 
 const props = withDefaults(defineProps<{
   guestId: string
@@ -142,6 +149,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const titleId = useId()
+
+useConsoleViewportHeight()
 
 const modalRef = ref<HTMLElement | null>(null)
 const contentEl = ref<HTMLElement | null>(null)
@@ -234,8 +243,11 @@ watch(() => props.show, (visible) => {
   background: var(--ss-panel-medium);
 }
 
-.vnc-dialog {
-  max-width: min(1280px, 96vw);
+/* A wider rule would also cap the full-screen dialog of a narrow screen. */
+@media (min-width: 992px) {
+  .vnc-dialog {
+    max-width: min(1280px, 96vw);
+  }
 }
 
 .vnc-content {
@@ -273,9 +285,38 @@ watch(() => props.show, (visible) => {
   max-width: 36rem;
 }
 
+.vnc-title {
+  min-width: 0;
+}
+
 @media (max-width: 991.98px) {
+  .vnc-modal {
+    height: var(--console-vh, 100%);
+  }
+
   .vnc-content {
     height: 100%;
+  }
+
+  .modal-header {
+    min-height: 0;
+    padding: 0.375rem 0.5rem;
+  }
+
+  /* The header centres its own close button absolutely. */
+  .modal-header .btn-close {
+    position: relative;
+    inset: auto;
+  }
+
+  .vnc-actions > button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin: 0;
+  }
+
+  .vnc-actions .icon {
+    margin: 0;
   }
 }
 </style>
