@@ -117,9 +117,11 @@ func reportSilentUpdateFailure(s *sender.Sender, commandID, unitName string, sta
 	if msg := strings.TrimSpace(launcherOutput); msg != "" {
 		output += msg + "\n"
 	}
-	journal, err := exec.CommandContext(ctx, "journalctl", "--unit="+unitName, "--lines=10", "--no-pager", "--output=cat").Output()
-	if msg := strings.TrimSpace(string(journal)); err == nil && msg != "" {
-		output += msg + "\n"
+	if journalctl, err := exec.LookPath("journalctl"); err == nil {
+		journal, err := exec.CommandContext(ctx, journalctl, "--unit="+unitName, "--lines=10", "--no-pager", "--output=cat").Output()
+		if msg := strings.TrimSpace(string(journal)); err == nil && msg != "" {
+			output += msg + "\n"
+		}
 	}
 
 	if err := s.ReportCommandResult(ctx, &sender.CommandResult{
