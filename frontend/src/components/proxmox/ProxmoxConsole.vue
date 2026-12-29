@@ -152,6 +152,7 @@ import CommandLogPanel from '../host/CommandLogPanel.vue'
 import { useProxmoxConsole } from '../../composables/useProxmoxConsole'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { attachTerminalTouchScroll } from '../../composables/useTerminalTouchScroll'
 
 // One side panel hosts either this guest's terminal (`terminal`, the default)
 // or a command-output log (`terminal` false, fed by `command`), so a page that
@@ -257,6 +258,7 @@ onBeforeUnmount(() => {
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let resizeObserver: ResizeObserver | null = null
+let detachTouchScroll: (() => void) | null = null
 
 // A phone/tablet soft keyboard has no Ctrl, Esc, Tab or arrow keys, which
 // makes a terminal close to useless there — no way to interrupt a running
@@ -375,6 +377,7 @@ async function mountTerminal(): Promise<void> {
   term.loadAddon(fitAddon)
   term.open(containerEl.value)
   term.attachCustomKeyEventHandler(handleKeyEvent)
+  detachTouchScroll = attachTerminalTouchScroll(term, containerEl.value)
   scheduleFit()
 
   connect()
@@ -387,6 +390,8 @@ function teardownTerminal(): void {
   closeSocket()
   resizeObserver?.disconnect()
   resizeObserver = null
+  detachTouchScroll?.()
+  detachTouchScroll = null
   term?.dispose()
   term = null
   fitAddon = null
@@ -423,6 +428,7 @@ onBeforeUnmount(() => {
   padding: 0.5rem;
   background: var(--ss-panel-solid-darker);
   border-radius: 0 0 0.5rem 0.5rem;
+  touch-action: none;
 }
 
 .console-term-container :deep(.xterm) {
