@@ -13,7 +13,7 @@
       </div>
       <h1 class="page-title">
         <LoadingSkeleton
-          v-if="loading"
+          v-if="loading && !host"
           variant="badge-list"
           :lines="1"
         />
@@ -22,7 +22,7 @@
         </template>
       </h1>
       <LoadingSkeleton
-        v-if="loading"
+        v-if="loading && !host"
         variant="badge-list"
         :lines="1"
         class="mt-1"
@@ -42,7 +42,7 @@
     </div>
 
     <!-- The usual case: a probe and a certificate, side by side. -->
-    <template v-if="loading">
+    <template v-if="loading && !host">
       <!-- Refresh bar, summary, then the two headed sections. -->
       <LoadingSkeleton
         variant="badge-list"

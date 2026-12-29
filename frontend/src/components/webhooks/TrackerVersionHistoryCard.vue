@@ -8,7 +8,7 @@
     </div>
     <div class="card-body p-0">
       <div
-        v-if="loading"
+        v-if="loading && !history.length"
         class="p-3"
       >
         <LoadingSkeleton

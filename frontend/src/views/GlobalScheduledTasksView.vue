@@ -124,7 +124,7 @@
 
     <div class="card">
       <div
-        v-if="loading"
+        v-if="loading && !tasks.length"
         class="card-body"
       >
         <LoadingSkeleton variant="table" />

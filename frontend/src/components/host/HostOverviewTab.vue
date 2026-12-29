@@ -190,7 +190,7 @@
       </router-link>
     </div>
     <div
-      v-if="incidentsLoading"
+      v-if="incidentsLoading && !incidents.length"
       class="card-body"
     >
       <LoadingSkeleton variant="list" />

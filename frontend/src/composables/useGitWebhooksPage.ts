@@ -284,7 +284,7 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
   }
 
   async function loadWebhooks(): Promise<void> {
-    loadingWebhooks.value = true
+    if (!webhooks.value.length) loadingWebhooks.value = true
     try {
       error.value = ''
       const response = await api.getGitWebhooks()
@@ -297,7 +297,7 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
   }
 
   async function loadTrackers(): Promise<void> {
-    loadingTrackers.value = true
+    if (!trackers.value.length) loadingTrackers.value = true
     try {
       error.value = ''
       const response = await api.getReleaseTrackers()

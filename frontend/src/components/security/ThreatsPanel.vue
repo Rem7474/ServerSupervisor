@@ -24,7 +24,7 @@
     />
 
     <!-- Loading skeleton -->
-    <template v-if="loading">
+    <template v-if="showInitialLoading">
       <LoadingSkeleton
         variant="kpi"
         :lines="4"
@@ -646,6 +646,7 @@ const {
   source,
   hostId,
   loading,
+  showInitialLoading,
   autoRefresh,
   lastUpdatedAt,
   BOT_REFRESH_SEC,
