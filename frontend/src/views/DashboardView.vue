@@ -495,7 +495,7 @@
           class="card-body summary-chart-body"
         >
           <LoadingSkeleton
-            v-if="summaryLoading || !chartVisible"
+            v-if="(summaryLoading && !summaryChartSeries) || !chartVisible"
             variant="chart"
           />
           <ApexChart

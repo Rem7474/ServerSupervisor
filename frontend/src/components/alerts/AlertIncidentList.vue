@@ -142,7 +142,7 @@
     </div>
 
     <div
-      v-if="loading"
+      v-if="loading && !incidents.length"
       class="card-body"
     >
       <LoadingSkeleton variant="list" />

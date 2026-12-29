@@ -62,7 +62,7 @@
     >
       <template #webhooks>
         <LoadingSkeleton
-          v-if="loadingWebhooks"
+          v-if="loadingWebhooks && !webhooks.length"
           variant="card"
           :lines="3"
         />
@@ -211,7 +211,7 @@
 
       <template #trackers>
         <LoadingSkeleton
-          v-if="loadingTrackers"
+          v-if="loadingTrackers && !trackers.length"
           variant="card"
           :lines="3"
         />

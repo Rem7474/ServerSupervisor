@@ -64,7 +64,7 @@
       <div class="notification-list-scroll">
         <!-- Loading -->
         <LoadingSkeleton
-          v-if="loading"
+          v-if="loading && !notifications.length"
           variant="list"
         />
 

@@ -139,7 +139,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-if="cmdsLoading">
+                    <tr v-if="cmdsLoading && !sortedCmds.length">
                       <td
                         colspan="8"
                         class="py-2"
@@ -352,7 +352,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-if="journalLoading">
+                <tr v-if="journalLoading && !journalLogs.length">
                   <td
                     colspan="6"
                     class="py-2"

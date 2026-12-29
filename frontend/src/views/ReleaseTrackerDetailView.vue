@@ -46,7 +46,7 @@
     </div>
 
     <LoadingSkeleton
-      v-if="loading"
+      v-if="loading && !tracker"
       variant="card"
       :lines="6"
     />

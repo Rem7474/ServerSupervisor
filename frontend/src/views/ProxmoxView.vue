@@ -351,7 +351,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-if="loading">
+            <tr v-if="loading && !sortedNodes.length && !healthFilterLabel">
               <td
                 colspan="9"
                 class="py-2"

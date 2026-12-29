@@ -18,10 +18,15 @@ const baseEvent: LoginEvent = {
 }
 
 describe('ConnectionsTable', () => {
-  it('shows a loading skeleton instead of rows while loading', () => {
-    const wrapper = mount(ConnectionsTable, { props: { loading: true, events: [baseEvent] } })
+  it('shows a loading skeleton on initial load when there are no events yet', () => {
+    const wrapper = mount(ConnectionsTable, { props: { loading: true, events: [] } })
     expect(wrapper.findComponent({ name: 'LoadingSkeleton' }).exists()).toBe(true)
-    expect(wrapper.find('tr[key]').exists()).toBe(false)
+  })
+
+  it('keeps existing rows visible during a background refresh', () => {
+    const wrapper = mount(ConnectionsTable, { props: { loading: true, events: [baseEvent] } })
+    expect(wrapper.findComponent({ name: 'LoadingSkeleton' }).exists()).toBe(false)
+    expect(wrapper.text()).toContain('203.0.113.10')
   })
 
   it('shows the empty state when there are no events', () => {

@@ -134,4 +134,38 @@ describe('GitWebhooksView', () => {
     expect(wrapper.text()).toContain('Version tracking')
     expect(wrapper.text()).toContain('Never triggered')
   })
+
+  it('keeps tracker cards mounted during the 5s running-execution background refresh', async () => {
+    vi.useFakeTimers()
+    try {
+      const runningTracker = tracker({
+        name: 'HA tracker',
+        last_execution: { status: 'running', triggered_at: '2026-01-01T00:00:00Z' },
+      })
+      getReleaseTrackers.mockResolvedValueOnce({ data: { trackers: [runningTracker] } })
+
+      let resolveRefresh!: (v: { data: { trackers: unknown[] } }) => void
+      getReleaseTrackers.mockImplementationOnce(
+        () => new Promise((resolve) => { resolveRefresh = resolve }),
+      )
+
+      const wrapper = mount(GitWebhooksView, mountOpts)
+      await flushPromises()
+      await wrapper.findAll('button.nav-link')[1].trigger('click')
+      expect(wrapper.text()).toContain('HA tracker')
+
+      // Trigger the 5s background refresh while the request stays pending.
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(getReleaseTrackers).toHaveBeenCalledTimes(2)
+      expect(wrapper.text()).toContain('HA tracker')
+      expect(wrapper.findComponent({ name: 'LoadingSkeleton' }).exists()).toBe(false)
+
+      resolveRefresh({ data: { trackers: [runningTracker] } })
+      await flushPromises()
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
