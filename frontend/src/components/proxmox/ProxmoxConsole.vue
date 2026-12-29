@@ -136,6 +136,31 @@
             class="icon"
           />
         </button>
+        <button
+          type="button"
+          class="btn btn-icon btn-sm btn-ghost-secondary"
+          :disabled="!inputEnabled"
+          :title="t('proxmox.pasteTooltip')"
+          :aria-label="t('proxmox.pasteTooltip')"
+          @click="pasteClipboard"
+        >
+          <IconClipboard
+            :size="14"
+            class="icon"
+          />
+        </button>
+        <button
+          type="button"
+          class="btn btn-icon btn-sm btn-ghost-secondary"
+          :title="t('proxmox.copyScreenTooltip')"
+          :aria-label="t('proxmox.copyScreenTooltip')"
+          @click="copyScreen"
+        >
+          <IconCopy
+            :size="14"
+            class="icon"
+          />
+        </button>
       </div>
     </div>
   </CommandLogPanel>
@@ -144,7 +169,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp } from '@tabler/icons-vue'
+import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconClipboard, IconCopy } from '@tabler/icons-vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -152,6 +177,7 @@ import CommandLogPanel from '../host/CommandLogPanel.vue'
 import { useProxmoxConsole } from '../../composables/useProxmoxConsole'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { addToast } from '../../composables/useGlobalToast'
 import { attachTerminalTouchScroll } from '../../composables/useTerminalTouchScroll'
 
 // One side panel hosts either this guest's terminal (`terminal`, the default)
@@ -308,6 +334,56 @@ function sendKey(sequence: string): void {
 function sendArrow(sequence: string): void {
   sendInput(sequence)
   ctrlArmed.value = false
+}
+
+async function pasteClipboard(): Promise<void> {
+  ctrlArmed.value = false
+  if (!navigator.clipboard?.readText) {
+    addToast(t('proxmox.clipboardUnavailable'), 'error')
+    return
+  }
+  let text: string
+  try {
+    text = await navigator.clipboard.readText()
+  } catch {
+    addToast(t('proxmox.clipboardPasteRefused'), 'error')
+    return
+  }
+  if (!text) {
+    addToast(t('proxmox.clipboardEmpty'), 'info')
+    return
+  }
+  // paste() keeps the line endings and bracketed paste the shell expects.
+  term?.paste(text)
+}
+
+// The visible lines, a line wrapped by the terminal kept as one.
+function visibleText(source: Terminal): string {
+  const buffer = source.buffer.active
+  let text = ''
+  for (let row = buffer.viewportY; row < buffer.viewportY + source.rows; row++) {
+    const line = buffer.getLine(row)
+    if (!line) continue
+    if (row > buffer.viewportY && !line.isWrapped) text += '\n'
+    text += line.translateToString(!buffer.getLine(row + 1)?.isWrapped)
+  }
+  return text.trimEnd()
+}
+
+async function copyScreen(): Promise<void> {
+  if (!term) return
+  if (!navigator.clipboard?.writeText) {
+    addToast(t('proxmox.clipboardUnavailable'), 'error')
+    return
+  }
+  const selected = term.hasSelection()
+  try {
+    await navigator.clipboard.writeText(selected ? term.getSelection() : visibleText(term))
+  } catch {
+    addToast(t('proxmox.clipboardCopyRefused'), 'error')
+    return
+  }
+  addToast(t(selected ? 'proxmox.selectionCopied' : 'proxmox.screenCopied'), 'success', 3000)
 }
 
 // xterm.js turns Ctrl+V into a literal ^V for the shell and Ctrl+C into ^C,

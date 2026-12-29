@@ -37,6 +37,12 @@ import { useProxmoxConsole } from '../../composables/useProxmoxConsole'
 
 const { status: statusRef, errorMessage: errorRef } = useProxmoxConsole()
 
+const { pasteMock, selectionMock, bufferLines } = vi.hoisted(() => ({
+  pasteMock: vi.fn(),
+  selectionMock: vi.fn(() => ''),
+  bufferLines: [] as { text: string; isWrapped: boolean }[],
+}))
+
 const { termOpenMock, termDisposeMock, termFocusMock, fitMock, keyHandlerMock, hasSelectionMock } = vi.hoisted(() => ({
   keyHandlerMock: vi.fn(),
   hasSelectionMock: vi.fn(() => false),
@@ -55,6 +61,17 @@ vi.mock('@xterm/xterm', () => ({
       loadAddon: vi.fn(),
       attachCustomKeyEventHandler: keyHandlerMock,
       hasSelection: hasSelectionMock,
+      getSelection: selectionMock,
+      paste: pasteMock,
+      buffer: {
+        active: {
+          viewportY: 1,
+          getLine: (row: number) => {
+            const line = bufferLines[row]
+            return line && { isWrapped: line.isWrapped, translateToString: () => line.text }
+          },
+        },
+      },
       cols: 80,
       rows: 24,
     }
@@ -68,6 +85,7 @@ vi.mock('@xterm/addon-fit', () => ({
 }))
 
 import ProxmoxConsole from './ProxmoxConsole.vue'
+import { useGlobalToast } from '../../composables/useGlobalToast'
 
 class FakeResizeObserver {
   observe(): void {}
@@ -323,5 +341,59 @@ describe('ProxmoxConsole', () => {
     statusRef.value = 'reconnecting' as never
     await flushPromises()
     expect(wrapper.text()).toContain('reconnecting')
+  })
+
+  describe('clipboard buttons', () => {
+    const { toasts } = useGlobalToast()
+
+    async function mountConnected() {
+      statusRef.value = 'connected'
+      const wrapper = mount(ProxmoxConsole, { props: { guestId: 'g1', guestName: 'web1', show: true } })
+      await flushPromises()
+      toasts.splice(0)
+      return wrapper
+    }
+
+    async function press(wrapper: Awaited<ReturnType<typeof mountConnected>>, label: string): Promise<void> {
+      await wrapper.find(`button[aria-label="${label}"]`).trigger('click')
+      await flushPromises()
+    }
+
+    it('pastes the clipboard through the terminal', async () => {
+      vi.stubGlobal('navigator', { clipboard: { readText: vi.fn().mockResolvedValue('uptime\n') } })
+      await press(await mountConnected(), 'Coller')
+      expect(pasteMock).toHaveBeenCalledWith('uptime\n')
+      expect(toasts).toHaveLength(0)
+    })
+
+    it.each([
+      ['refused', { readText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) }, 'Collage refusé'],
+      ['missing', undefined, 'Presse-papiers indisponible'],
+    ])('says why nothing was pasted when the clipboard is %s', async (_label, clipboard, message) => {
+      vi.stubGlobal('navigator', { clipboard })
+      await press(await mountConnected(), 'Coller')
+      expect(pasteMock).not.toHaveBeenCalled()
+      expect(toasts.map((toast) => toast.message).join()).toContain(message)
+    })
+
+    it('copies the visible lines, a wrapped line kept whole', async () => {
+      bufferLines.splice(0, Infinity,
+        { text: 'scrolled away', isWrapped: false },
+        { text: '$ journal', isWrapped: false },
+        { text: 'ctl -u ssh', isWrapped: true },
+        { text: 'ok', isWrapped: false },
+      )
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      vi.stubGlobal('navigator', { clipboard: { writeText } })
+      await press(await mountConnected(), "Copier l'écran")
+      expect(writeText).toHaveBeenCalledWith('$ journalctl -u ssh\nok')
+      expect(toasts.map((toast) => toast.message)).toEqual(['Écran copié.'])
+    })
+
+    it('does not claim a copy the browser refused', async () => {
+      vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } })
+      await press(await mountConnected(), "Copier l'écran")
+      expect(toasts.map((toast) => toast.message)).toEqual(['Copie refusée par le navigateur.'])
+    })
   })
 })
