@@ -29,7 +29,7 @@
       {{ error }}
     </div>
     <div
-      v-else-if="loading"
+      v-else-if="loading && !changes.length"
       class="card-body"
     >
       <LoadingSkeleton

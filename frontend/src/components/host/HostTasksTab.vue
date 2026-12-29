@@ -22,7 +22,7 @@
     </div>
     <div class="card">
       <div
-        v-if="tasksLoading"
+        v-if="tasksLoading && !tasks.length"
         class="card-body"
       >
         <LoadingSkeleton variant="table" />

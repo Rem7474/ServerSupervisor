@@ -1,7 +1,7 @@
 <template>
   <div data-test="scope-detail">
     <div
-      v-if="loading"
+      v-if="loading && !detail"
       class="card-body"
     >
       <LoadingSkeleton
