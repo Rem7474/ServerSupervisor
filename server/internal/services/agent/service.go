@@ -58,6 +58,7 @@ type Repository interface {
 	FailRunningCommandsOnAgentReconnect(ctx context.Context, hostID string) error
 	TouchRunningCommandsActivity(ctx context.Context, hostID string) error
 	CleanupHostStalledCommands(ctx context.Context, hostID string, timeoutMinutes int) error
+	FailOverdueCommands(ctx context.Context, hostID string) error
 	ClaimPendingRemoteCommands(ctx context.Context, hostID string) ([]models.PendingCommand, error)
 	GetProxmoxGuestLinkByHost(ctx context.Context, hostID string) (*models.ProxmoxGuestLink, error)
 	IsProxmoxGuestDataFresh(ctx context.Context, hostID string) (bool, error)
@@ -188,6 +189,9 @@ func (s *Service) ReceiveReport(ctx context.Context, hostID, safeHostID string, 
 
 	if err := s.repo.CleanupHostStalledCommands(ctx, hostID, 10); err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to cleanup stalled commands for host %s: %v", safeHostID, err))
+	}
+	if err := s.repo.FailOverdueCommands(ctx, hostID); err != nil {
+		slog.ErrorContext(ctx, fmt.Sprintf("Warning: failed to fail overdue commands for host %s: %v", safeHostID, err))
 	}
 
 	proxmoxIsMetricsSource := s.proxmoxIsMetricsSource(ctx, hostID)
