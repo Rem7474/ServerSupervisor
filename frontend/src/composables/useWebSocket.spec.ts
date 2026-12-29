@@ -254,4 +254,21 @@ describe('useWebSocket', () => {
     vi.advanceTimersByTime(60_000)
     expect(FakeWebSocket.instances).toHaveLength(1)
   })
+
+  it('includes the socket path in wsEvents reconnected payloads', () => {
+    const { api } = mountSocket()
+    const handler = vi.fn()
+    api.wsEvents.on('reconnected', handler)
+    try {
+      latest().open()
+      latest().message({ n: 1 })
+      latest().drop()
+      vi.advanceTimersByTime(2000)
+      latest().open()
+
+      expect(handler).toHaveBeenCalledWith(expect.objectContaining({ path: '/api/v1/ws/test' }))
+    } finally {
+      api.wsEvents.off('reconnected', handler)
+    }
+  })
 })

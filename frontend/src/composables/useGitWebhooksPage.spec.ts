@@ -21,6 +21,15 @@ vi.mock('../api', async () => ({
   getApiErrorMessage: (await vi.importActual<typeof import('../api/client')>('../api/client')).getApiErrorMessage,
 }))
 
+const mockNotifListeners = vi.hoisted(() => new Set<(payload: { type: string }) => void>())
+
+vi.mock('./useNotifications', () => ({
+  onNotificationsMessage: (cb: (payload: { type: string }) => void) => {
+    mockNotifListeners.add(cb)
+    return () => mockNotifListeners.delete(cb)
+  },
+}))
+
 vi.mock('./useConfirmDialog', () => ({
   useConfirmDialog: () => ({ confirm: vi.fn(async () => true) }),
 }))
@@ -145,5 +154,48 @@ describe('useGitWebhooksPage — error reporting', () => {
     api[endpoint].mockRejectedValue(serverError(`${endpoint} refusé`))
     await (page[action] as (x: unknown) => Promise<void>)(item)
     expect(page.error.value).toBe(`${endpoint} refusé`)
+  })
+})
+
+describe('useGitWebhooksPage — live WebSocket updates and anti-overlap', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    setLocale('fr')
+    mockNotifListeners.clear()
+    resetApi()
+  })
+
+  it('reloads trackers and webhooks on matching notification WebSocket events', async () => {
+    mountHost()
+    await flushPromises()
+    api.getReleaseTrackers.mockClear()
+    api.getGitWebhooks.mockClear()
+
+    for (const cb of mockNotifListeners) cb({ type: 'release_tracker_execution' })
+    await flushPromises()
+    expect(api.getReleaseTrackers).toHaveBeenCalledTimes(1)
+    expect(api.getGitWebhooks).not.toHaveBeenCalled()
+
+    for (const cb of mockNotifListeners) cb({ type: 'webhook_execution' })
+    await flushPromises()
+    expect(api.getGitWebhooks).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not overlap concurrent tracker loads while a request is in flight', async () => {
+    let resolveLoad!: (v: { data: { trackers: unknown[] } }) => void
+    const page = mountHost()
+    await flushPromises()
+    api.getReleaseTrackers.mockClear()
+
+    api.getReleaseTrackers.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveLoad = resolve }),
+    )
+
+    const p1 = page.loadTrackers()
+    const p2 = page.loadTrackers()
+    expect(api.getReleaseTrackers).toHaveBeenCalledTimes(1)
+
+    resolveLoad({ data: { trackers: [] } })
+    await Promise.all([p1, p2])
   })
 })
