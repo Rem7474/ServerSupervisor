@@ -161,7 +161,10 @@
               </h3>
             </div>
             <div class="table-responsive">
-              <table class="table table-vcenter card-table">
+              <table
+                class="table table-vcenter card-table table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('security.methodColumn') }}</th>
@@ -174,7 +177,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!topEndpoints.length">
                     <td colspan="4">
                       <EmptyState :title="t('security.noEndpointDataTitle')" />
@@ -183,19 +186,29 @@
                   <tr
                     v-for="(row, idx) in topEndpoints.slice(0, 12)"
                     :key="`${row.method}-${row.path}-${idx}`"
+                      role="row"
                   >
-                    <td><span class="badge bg-blue-lt text-blue">{{ row.method }}</span></td>
                     <td
-                      class="font-monospace small text-truncate endpoint-path"
-                      :title="row.path"
-                      style="max-width: 24rem;"
-                    >
+                      role="cell"
+                    ><span class="badge bg-blue-lt text-blue">{{ row.method }}</span></td>
+                    <td
+                      class="font-monospace small endpoint-path tc-title"
+                        :title="row.path"
+                        role="cell"
+                      >
                       {{ row.path }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      :data-label="t('security.reqAbbrColumn')"
+                      role="cell"
+                    >
                       {{ numberFormat(row.hits || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end tc-status"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="statusClass(row.status)"
@@ -302,7 +315,10 @@
               </h3>
             </div>
             <div class="table-responsive">
-              <table class="table table-vcenter card-table">
+              <table
+                class="table table-vcenter card-table table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('security.domainColumn') }}</th>
@@ -317,7 +333,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!topDomains.length">
                     <td colspan="4">
                       <EmptyState :title="t('security.noTrafficDataTitle')" />
@@ -333,16 +349,31 @@
                     @keydown.enter="item.domain && openDomain(item.domain)"
                     @keydown.space.prevent="item.domain && openDomain(item.domain)"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small tc-full"
+                      role="cell"
+                    >
                       {{ item.domain || t('security.unknownDomainLabel') }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      data-label="Hits"
+                      role="cell"
+                    >
                       {{ numberFormat(item.hits || 0) }}
                     </td>
-                    <td class="text-end text-warning">
+                    <td
+                      class="text-end text-warning"
+                      data-label="4xx"
+                      role="cell"
+                    >
                       {{ numberFormat(item.errors_4xx || 0) }}
                     </td>
-                    <td class="text-end text-danger">
+                    <td
+                      class="text-end text-danger"
+                      data-label="5xx"
+                      role="cell"
+                    >
                       {{ numberFormat(item.errors_5xx || 0) }}
                     </td>
                   </tr>
@@ -361,7 +392,10 @@
           <span class="small text-secondary">{{ t('security.autoRefreshStatusLabel', { status: autoRefresh ? 'ON' : 'OFF' }) }}</span>
         </div>
         <div class="table-responsive">
-          <table class="table table-sm table-vcenter card-table">
+          <table
+            class="table table-sm table-vcenter card-table table-cards"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('security.timeColumn') }}</th>
@@ -373,7 +407,7 @@
                 <th>{{ t('common.bytes') }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr v-if="!liveRequests.length">
                 <td colspan="7">
                   <EmptyState :title="t('security.noRecentRequestTitle')" />
@@ -382,11 +416,18 @@
               <tr
                 v-for="(r, idx) in liveRequests.slice(0, 16)"
                 :key="`${r.timestamp}-${idx}`"
+                  role="row"
               >
-                <td class="small">
+                <td
+                  class="small tc-title"
+                  role="cell"
+                >
                   {{ formatDate(r.timestamp) }}
                 </td>
-                <td class="font-monospace small">
+                <td
+                  class="font-monospace small tc-full"
+                  role="cell"
+                >
                   <button
                     type="button"
                     class="btn btn-link btn-sm p-0 font-monospace text-decoration-none"
@@ -395,7 +436,10 @@
                     {{ r.ip }}
                   </button>
                 </td>
-                <td class="small">
+                <td
+                  class="small tc-full"
+                  role="cell"
+                >
                   <router-link
                     v-if="r.host_id"
                     :to="`/hosts/${r.host_id}`"
@@ -405,21 +449,29 @@
                   </router-link>
                   <span v-else>{{ r.domain || r.host || r.host_name || '-' }}</span>
                 </td>
-                <td><span class="badge bg-blue-lt text-blue">{{ r.method }}</span></td>
                 <td
-                  class="font-monospace small text-truncate live-path"
-                  :title="r.path"
-                  style="max-width: 28rem;"
-                >
+                  role="cell"
+                ><span class="badge bg-blue-lt text-blue">{{ r.method }}</span></td>
+                <td
+                  class="font-monospace small live-path"
+                    :title="r.path"
+                    role="cell"
+                  >
                   {{ r.path }}
                 </td>
-                <td>
+                <td
+                  class="tc-status"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="statusClass(r.status)"
                   >{{ r.status }}</span>
                 </td>
-                <td class="small">
+                <td
+                  class="small tc-hide"
+                  role="cell"
+                >
                   {{ formatBytes(r.bytes || 0) }}
                 </td>
               </tr>
@@ -529,7 +581,24 @@ const {
 </script>
 
 <style scoped>
-@media (max-width: 768px) {
+@media (min-width: 768px) {
+  .endpoint-path,
+  .live-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .endpoint-path {
+    max-width: 24rem;
+  }
+
+  .live-path {
+    max-width: 28rem;
+  }
+}
+
+@media (width: 768px) {
   .endpoint-path,
   .live-path {
     max-width: 12rem !important;

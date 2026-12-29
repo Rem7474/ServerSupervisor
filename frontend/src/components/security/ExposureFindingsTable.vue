@@ -9,7 +9,10 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table">
+      <table
+        class="table table-vcenter card-table table-cards"
+        role="table"
+      >
         <thead>
           <tr>
             <th>{{ t('exposure.colSeverity') }}</th>
@@ -21,24 +24,36 @@
             <th class="w-1" />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <template
             v-for="f in findings"
             :key="f.id"
           >
-            <tr :data-test="`finding-${f.id}`">
-              <td>
+            <tr
+              :data-test="`finding-${f.id}`"
+              role="row"
+            >
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="severityBadgeClass(f.severity)"
                 >{{ t(`exposure.severity.${f.severity}`) }}</span>
               </td>
-              <td v-if="showHost">
+              <td
+                v-if="showHost"
+                role="cell"
+              >
                 <router-link :to="`/hosts/${f.host_id}`">
                   {{ f.host_name || f.host_id }}
                 </router-link>
               </td>
-              <td>
+              <td
+                class="tc-full"
+                role="cell"
+              >
                 <div class="fw-medium">
                   {{ ruleTitle(f.rule_key) }}
                 </div>
@@ -64,14 +79,21 @@
                   <span class="text-secondary">{{ f.acknowledged_by }} — {{ f.ack_reason }}</span>
                 </div>
               </td>
-              <td class="text-secondary small text-nowrap">
+              <td
+                class="text-secondary small text-nowrap"
+                role="cell"
+              >
                 {{ formatDate(f.first_seen) }}
                 <span
                   v-if="f.resolved_at"
                   class="badge bg-secondary-lt text-secondary ms-1"
                 >{{ t('exposure.resolved') }}</span>
               </td>
-              <td class="text-end text-nowrap">
+              <td
+                class="text-end text-nowrap"
+                :class="f.rule_key === 'new_listener' || (canAck && !f.resolved_at) ? 'tc-actions' : 'tc-hide'"
+                role="cell"
+              >
                 <router-link
                   v-if="f.rule_key === 'new_listener'"
                   :to="logsRoute(f)"
@@ -108,9 +130,12 @@
               v-if="ackingId === f.id"
               :data-test="`ack-form-${f.id}`"
             >
-              <td :colspan="showHost ? 5 : 4">
+              <td
+                :colspan="showHost ? 5 : 4"
+                role="cell"
+              >
                 <form
-                  class="d-flex gap-2 align-items-center"
+                  class="d-flex flex-column flex-md-row gap-2 align-items-stretch align-items-md-center ack-form"
                   @submit.prevent="submitAck(f.id)"
                 >
                   <input
@@ -202,3 +227,12 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleString()
 }
 </script>
+
+<style scoped>
+@media (max-width: 767.98px) {
+  .ack-form .btn,
+  .ack-form .form-control {
+    min-height: 44px;
+  }
+}
+</style>

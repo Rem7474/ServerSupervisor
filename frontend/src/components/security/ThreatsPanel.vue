@@ -166,7 +166,10 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
+              <table
+                class="table table-vcenter card-table table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('security.ipColumn') }}</th>
@@ -199,7 +202,7 @@
                     <th />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!topIPs.length">
                     <td colspan="7">
                       <EmptyState :title="t('security.noSuspiciousIpTitle')" />
@@ -209,25 +212,46 @@
                     v-for="ip in pagedTopIPs"
                     :key="ip.ip"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small tc-title"
+                      role="cell"
+                    >
                       {{ ip.ip }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      :data-label="t('common.hits')"
+                      role="cell"
+                    >
                       {{ formatNumber(ip.hits || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      :data-label="t('security.pathsColumn')"
+                      role="cell"
+                    >
                       {{ formatNumber(ip.unique_paths || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      :data-label="t('security.domainsColumn')"
+                      role="cell"
+                    >
                       {{ formatNumber(ip.host_count || 0) }}
                     </td>
-                    <td>
+                    <td
+                      class="tc-status"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="levelClass(ip.level)"
                       >{{ ip.level || 'LOW' }}</span>
                     </td>
-                    <td>
+                    <td
+                      :class="{ 'tc-hide': !(ip.blocked || ip.blocked_type || ip.blocked_source) }"
+                      role="cell"
+                    >
                       <template v-if="ip.blocked || ip.blocked_type || ip.blocked_source">
                         <span
                           class="badge"
@@ -244,7 +268,10 @@
                         —
                       </span>
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end tc-actions"
+                      role="cell"
+                    >
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-primary"
@@ -336,6 +363,12 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
+              <SortSelect
+                v-model:sort-key="ipSortKey"
+                v-model:direction="ipSortDir"
+                class="d-md-none px-3 py-2 border-bottom"
+                :options="ipSortOptions"
+              />
               <table class="table table-vcenter card-table">
                 <thead>
                   <tr>
@@ -386,7 +419,16 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
+              <SortSelect
+                v-model:sort-key="matrixSortKey"
+                v-model:direction="matrixSortDir"
+                class="d-md-none px-3 py-2 border-bottom"
+                :options="matrixSortOptions"
+              />
+              <table
+                class="table table-vcenter card-table table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('security.ipColumn') }}</th>
@@ -409,7 +451,7 @@
                     <th />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!ipHostMatrix.length">
                     <td colspan="4">
                       <EmptyState :title="t('security.noCoordinatedScanTitle')" />
@@ -419,16 +461,30 @@
                     v-for="m in sortedIpHostMatrix"
                     :key="m.ip"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small tc-title"
+                      role="cell"
+                    >
                       {{ m.ip }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      :data-label="t('security.domainsColumn')"
+                      role="cell"
+                    >
                       {{ formatNumber(m.host_count || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end"
+                      :data-label="t('common.hits')"
+                      role="cell"
+                    >
                       {{ formatNumber(m.hits || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end tc-actions"
+                      role="cell"
+                    >
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-primary"
@@ -460,7 +516,16 @@
               </span>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
+              <SortSelect
+                v-model:sort-key="crowdSecSortKey"
+                v-model:direction="crowdSecSortDir"
+                class="d-md-none px-3 py-2 border-bottom"
+                :options="crowdSecSortOptions"
+              />
+              <table
+                class="table table-vcenter card-table table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>
@@ -494,42 +559,64 @@
                     <th />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr
                     v-for="entry in sortedCrowdSecIPs"
                     :key="entry.ip"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small tc-title"
+                      role="cell"
+                    >
                       {{ entry.ip }}
                     </td>
-                    <td>
+                    <td
+                      class="tc-status"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="decisionBadgeClass(entry.type, entry.blocked_until)"
                       >{{ decisionLabel(entry.type) }}</span>
                     </td>
-                    <td class="small text-secondary">
+                    <td
+                      class="small text-secondary tc-full"
+                      role="cell"
+                    >
                       {{ entry.reason || '—' }}
                     </td>
-                    <td>
+                    <td
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="entry.origin === 'CAPI' ? 'bg-azure-lt text-azure' : 'bg-purple-lt text-purple'"
                       >{{ entry.origin || '—' }}</span>
                     </td>
-                    <td class="small">
+                    <td
+                      class="small"
+                      role="cell"
+                    >
                       {{ entry.country || '—' }}
                     </td>
                     <td
-                      class="small text-secondary"
+                      class="small text-secondary tc-hide"
                       :title="entry.as_name"
+                      role="cell"
                     >
                       {{ entry.as_name ? truncate(entry.as_name, 28) : '—' }}
                     </td>
-                    <td class="small">
+                    <td
+                      class="small"
+                      :data-label="t('security.expirationColumn')"
+                      role="cell"
+                    >
                       {{ formatBlockedUntil(entry.blocked_until) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-end tc-actions"
+                      role="cell"
+                    >
                       <div class="d-flex gap-1 justify-content-end">
                         <button
                           type="button"
@@ -624,6 +711,7 @@ import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
 import CountryMapRow from './CountryMapRow.vue'
 import ThreatsTodoCard from './ThreatsTodoCard.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
 import { useBot } from '../../composables/useBot'
@@ -747,6 +835,21 @@ function toggleCrowdSecSort(key: typeof crowdSecSortKey.value): void {
 const sortedCrowdSecIPs = computed(() =>
   [...crowdSecIPs.value].sort((a: AnyRecord, b: AnyRecord) => compareValues(a[crowdSecSortKey.value], b[crowdSecSortKey.value], crowdSecSortDir.value))
 )
+
+const ipSortOptions = computed(() => [
+  { key: 'hits' as const, label: t('common.hits') },
+  { key: 'unique_paths' as const, label: t('security.pathsColumn') },
+  { key: 'host_count' as const, label: t('security.domainsColumn') },
+])
+const matrixSortOptions = computed(() => [
+  { key: 'hits' as const, label: t('common.hits') },
+  { key: 'host_count' as const, label: t('security.domainsColumn') },
+])
+const crowdSecSortOptions = computed(() => [
+  { key: 'blocked_until' as const, label: t('security.expirationColumn') },
+  { key: 'ip' as const, label: t('security.ipColumn') },
+  { key: 'country' as const, label: t('security.countryColumn') },
+])
 </script>
 
 <style scoped>

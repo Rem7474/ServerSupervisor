@@ -30,7 +30,10 @@
 
     <div class="card mb-3">
       <div class="table-responsive">
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-vcenter card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th>{{ t('firewall.colSeverity') }}</th>
@@ -39,7 +42,7 @@
               <th>{{ t('firewall.colConnection') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr v-if="!findings.length">
               <td colspan="4">
                 <EmptyState :title="t('firewall.noFindings')" />
@@ -56,13 +59,19 @@
               @keydown.enter="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
               @keydown.space.prevent="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
             >
-              <td>
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="severityBadgeClass(f.severity)"
                 >{{ t(`firewall.severity.${f.severity}`) }}</span>
               </td>
-              <td>
+              <td
+                class="tc-title"
+                role="cell"
+              >
                 <div class="fw-medium">
                   {{ t(`firewall.codes.${f.code}`) }}
                 </div>
@@ -73,11 +82,15 @@
                   {{ f.detail }}
                 </div>
               </td>
-              <td>
+              <td
+                role="cell"
+              >
                 {{ f.scopeLabel }}
                 <span class="text-muted small">· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
               </td>
-              <td>{{ f.connectionName }}</td>
+              <td role="cell">
+                {{ f.connectionName }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -98,7 +111,10 @@
         {{ t('firewall.unreadableHint') }}
       </div>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table table-sm">
+        <table
+          class="table table-vcenter card-table table-sm table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th>{{ t('firewall.colScope') }}</th>
@@ -107,17 +123,31 @@
               <th>{{ t('firewall.colComment') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="s in unreadable"
               :key="`${s.connectionId}:${s.kind}:${s.ref}`"
             >
-              <td>{{ s.scopeLabel }}</td>
-              <td>{{ s.connectionName }}</td>
-              <td>
+              <td
+                class="tc-title"
+                role="cell"
+              >
+                {{ s.scopeLabel }}
+              </td>
+              <td role="cell">
+                {{ s.connectionName }}
+              </td>
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span class="badge bg-warning-lt text-warning">{{ t(`firewall.access.${s.access_status}`) }}</span>
               </td>
-              <td class="text-muted small">
+              <td
+                class="text-muted small tc-full"
+                :class="{ 'tc-hide': !s.access_error }"
+                role="cell"
+              >
                 {{ s.access_error }}
               </td>
             </tr>

@@ -211,13 +211,13 @@
         v-if="tab === 'flows'"
         class="card"
       >
-        <div class="card-header">
+        <div class="card-header flex-wrap gap-2">
           <h3 class="card-title">
             {{ t('netpolicy.flowsTitle') }}
           </h3>
           <div
             v-if="isAdmin"
-            class="card-actions d-flex gap-2"
+            class="card-actions d-flex flex-wrap gap-2"
           >
             <button
               type="button"
@@ -380,7 +380,10 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table">
+          <table
+            class="table table-vcenter card-table table-cards"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('netpolicy.source') }}</th>
@@ -392,13 +395,18 @@
                 <th class="w-1" />
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="f in flows"
                 :key="f.id"
                 :data-test="`flow-${f.id}`"
+                  role="row"
               >
-                <td>
+                <td
+                  class="tc-full"
+                  :data-label="t('netpolicy.source')"
+                  role="cell"
+                >
                   <template v-if="f.src_kind === 'ip' && ipOwner(f.src_ref)">
                     {{ f.src_ref }} ·
                     <router-link
@@ -412,7 +420,11 @@
                     {{ endpointLabel(f.src_kind, f.src_ref) }}
                   </template>
                 </td>
-                <td>
+                <td
+                  class="tc-full"
+                  :data-label="t('netpolicy.destination')"
+                  role="cell"
+                >
                   <template v-if="f.dst_kind === 'ip' && ipOwner(f.dst_ref)">
                     {{ f.dst_ref }} ·
                     <router-link
@@ -426,22 +438,37 @@
                     {{ endpointLabel(f.dst_kind, f.dst_ref) }}
                   </template>
                 </td>
-                <td class="text-nowrap">
+                <td
+                  class="text-nowrap tc-title"
+                  role="cell"
+                >
                   {{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span>
                 </td>
-                <td class="text-break">
+                <td
+                  class="text-break tc-full"
+                  role="cell"
+                >
                   {{ f.reason }}
                 </td>
-                <td>
+                <td
+                  role="cell"
+                >
                   <span class="badge bg-secondary-lt">{{ t(`netpolicy.origins.${f.origin}`) }}</span>
                 </td>
-                <td>
+                <td
+                  class="tc-status"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="f.status === 'pending' ? 'bg-yellow-lt text-yellow' : (f.enabled ? 'bg-green-lt text-green' : 'bg-secondary-lt')"
                   >{{ f.status === 'pending' ? t('netpolicy.statusPending') : (f.enabled ? t('netpolicy.statusActive') : t('netpolicy.statusDisabled')) }}</span>
                 </td>
-                <td class="text-nowrap">
+                <td
+                  class="text-nowrap"
+                  :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+                  role="cell"
+                >
                   <template v-if="isAdmin">
                     <button
                       v-if="f.status === 'pending'"
@@ -497,7 +524,10 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table">
+          <table
+            class="table table-vcenter card-table table-cards"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('netpolicy.severity') }}</th>
@@ -514,14 +544,21 @@
                 <tr
                   :class="{ 'text-secondary': f.ack }"
                   :data-test="`finding-${f.subject}`"
+                    role="row"
                 >
-                  <td>
+                  <td
+                    class="tc-status"
+                    role="cell"
+                  >
                     <span
                       class="badge"
                       :class="severityClass(f.severity)"
                     >{{ t(`netpolicy.severities.${f.severity}`) }}</span>
                   </td>
-                  <td>
+                  <td
+                    class="tc-full"
+                    role="cell"
+                  >
                     {{ describeFinding(f) }}
                     <div
                       v-if="f.ack"
@@ -530,13 +567,19 @@
                       {{ t('netpolicy.ackedBy', { by: f.ack.acked_by, reason: f.ack.reason }) }}
                     </div>
                   </td>
-                  <td>
+                  <td
+                    role="cell"
+                  >
                     {{ f.host_name }}<span
                       v-if="f.zone"
                       class="text-secondary"
                     > · {{ endpointLabel('zone', f.zone) }}</span>
                   </td>
-                  <td class="text-nowrap">
+                  <td
+                    class="text-nowrap"
+                    :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+                    role="cell"
+                  >
                     <template v-if="isAdmin">
                       <button
                         v-if="f.ack"
@@ -559,7 +602,10 @@
                   </td>
                 </tr>
                 <tr v-if="ackTarget === f">
-                  <td colspan="4">
+                  <td
+                    colspan="4"
+                    role="cell"
+                  >
                     <form
                       class="input-group input-group-sm"
                       @submit.prevent="submitAck"

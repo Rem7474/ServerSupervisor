@@ -1,6 +1,9 @@
 <template>
   <div class="table-responsive">
-    <table class="table table-vcenter table-sm">
+    <table
+      class="table table-vcenter table-sm table-cards"
+      role="table"
+    >
       <thead>
         <tr>
           <th>{{ t('firewall.colPos') }}</th>
@@ -19,7 +22,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="!rules.length">
           <td :colspan="editable ? 9 : 8">
             <EmptyState :title="t('firewall.noRules')" />
@@ -30,10 +33,17 @@
           :key="r.pos"
           :class="{ 'text-muted': !r.enable }"
           data-test="rule-row"
+            role="row"
         >
-          <td>{{ r.pos }}</td>
-          <td>{{ r.type }}</td>
-          <td>
+          <td role="cell">
+            {{ r.pos }}
+          </td>
+          <td role="cell">
+            {{ r.type }}
+          </td>
+          <td
+            role="cell"
+          >
             <span
               class="badge"
               :class="actionClass(r.action)"
@@ -43,21 +53,44 @@
               class="text-muted small ms-1"
             >{{ t('firewall.ruleDisabled') }}</span>
           </td>
-          <td class="font-monospace">
+          <td
+            class="font-monospace tc-full"
+            :class="{ 'tc-hide': !r.source }"
+            :data-label="t('firewall.colSource')"
+            role="cell"
+          >
             {{ r.source || '—' }}
           </td>
-          <td class="font-monospace">
+          <td
+            class="font-monospace tc-full"
+            :class="{ 'tc-hide': !r.dest }"
+            :data-label="t('firewall.colDest')"
+            role="cell"
+          >
             {{ r.dest || '—' }}
           </td>
-          <td>{{ r.proto || r.macro || '—' }}</td>
-          <td>{{ r.dport || '—' }}</td>
-          <td class="text-muted small">
+          <td role="cell">
+            {{ r.proto || r.macro || '—' }}
+          </td>
+          <td
+            :class="{ 'tc-hide': !r.dport }"
+            role="cell"
+            :data-label="t('firewall.colPort')"
+          >
+            {{ r.dport || '—' }}
+          </td>
+          <td
+            class="text-muted small tc-full"
+            :class="{ 'tc-hide': !r.comment }"
+            role="cell"
+          >
             {{ r.comment }}
           </td>
           <td
             v-if="editable"
-            class="text-end text-nowrap"
-          >
+            class="text-end text-nowrap tc-actions"
+                        role="cell"
+                      >
             <button
               type="button"
               class="btn btn-icon btn-sm btn-ghost-secondary"

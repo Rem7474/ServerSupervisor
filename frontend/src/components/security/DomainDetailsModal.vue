@@ -9,7 +9,7 @@
   >
     <div class="traffic-modal card shadow-lg">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <div>
+        <div class="min-w-0 text-break">
           <h3 class="card-title mb-0">
             {{ t('security.domainDetailsTitlePrefix') }} <span class="font-monospace">{{ domain }}</span>
           </h3>
@@ -19,7 +19,7 @@
         </div>
         <button
           type="button"
-          class="btn btn-sm"
+          class="btn btn-sm flex-shrink-0 ms-2"
           @click="$emit('close')"
         >
           {{ t('common.close') }}
@@ -126,10 +126,7 @@
                     @keydown.enter="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
                     @keydown.space.prevent="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
                   >
-                    <span
-                      class="font-monospace small text-truncate me-2 user-select-all"
-                      style="max-width: 75%;"
-                    >{{ p.path }}</span>
+                    <span class="font-monospace small me-2 user-select-all min-w-0 top-path">{{ p.path }}</span>
                     <span class="badge bg-azure-lt text-azure">{{ p.hits }}</span>
                   </div>
                 </div>
@@ -160,7 +157,7 @@
                     @keydown.enter="$emit('update-filter', { key: 'ip', value: filters.ip === c.ip ? '' : c.ip })"
                     @keydown.space.prevent="$emit('update-filter', { key: 'ip', value: filters.ip === c.ip ? '' : c.ip })"
                   >
-                    <span class="font-monospace small user-select-all">
+                    <span class="font-monospace small user-select-all min-w-0 text-break">
                       {{ c.ip }}
                       <span
                         v-if="c.blocked"
@@ -308,10 +305,20 @@
             </div>
 
             <div
-              class="table-responsive scroll-table"
-              style="max-height: 360px;"
+              class="table-responsive scroll-table domain-logs"
             >
-              <table class="table table-sm table-vcenter mb-0">
+              <SortSelect
+                class="d-md-none px-3 py-2 border-bottom"
+                :sort-key="sortKey"
+                :direction="sortDir"
+                :options="sortOptions"
+                @update:sort-key="$emit('toggle-sort', $event as string)"
+                @update:direction="$emit('toggle-sort', sortKey)"
+              />
+              <table
+                class="table table-sm table-vcenter mb-0 table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>
@@ -344,7 +351,7 @@
                     <th>UA</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!(details.requests || []).length">
                     <td colspan="7">
                       <EmptyState :title="t('security.noRequestsAvailableTitle')" />
@@ -353,13 +360,20 @@
                   <tr
                     v-for="(r, idx) in details.requests || []"
                     :key="`${r.timestamp}-${idx}`"
+                      role="row"
                   >
-                    <td class="small">
+                    <td
+                      class="small tc-title"
+                      role="cell"
+                    >
                       {{ formatDate(r.timestamp) }}
                     </td>
-                    <td class="font-monospace small">
-                      <span class="d-flex align-items-center gap-1">
-                        <span class="user-select-all">{{ r.ip }}</span>
+                    <td
+                      class="font-monospace small tc-full"
+                      role="cell"
+                    >
+                      <span class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
+                        <span class="user-select-all min-w-0 text-break me-auto me-md-0">{{ r.ip }}</span>
                         <button
                           type="button"
                           class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -400,15 +414,20 @@
                         </button>
                       </span>
                     </td>
-                    <td><span class="badge bg-blue-lt text-blue">{{ r.method }}</span></td>
+                    <td role="cell">
+                      <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
+                    </td>
                     <td
-                      class="font-monospace small text-truncate domain-path"
-                      :title="r.path"
-                      style="max-width: 18rem;"
-                    >
+                      class="font-monospace small domain-path tc-full"
+                        :title="r.path"
+                        role="cell"
+                      >
                       {{ r.path }}
                     </td>
-                    <td>
+                    <td
+                      class="tc-status"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="httpStatusClass(r.status)"
@@ -424,13 +443,16 @@
                         :title="t('security.suspiciousBadgeTooltip')"
                       >S</span>
                     </td>
-                    <td class="small">
+                    <td
+                      class="small"
+                      role="cell"
+                    >
                       {{ formatBytes(r.bytes || 0) }}
                     </td>
                     <td
-                      class="small text-truncate domain-ua"
+                      class="small domain-ua tc-hide"
                       :title="r.user_agent || '-'"
-                      style="max-width: 20rem;"
+                      role="cell"
                     >
                       {{ r.user_agent || '-' }}
                     </td>
@@ -463,6 +485,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconBan, IconCheck, IconCopy } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import PaginationNav from '../PaginationNav.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -507,6 +530,12 @@ const { t } = useI18n()
 
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => props.show, { onClose: () => emit('close') })
+
+const sortOptions = computed(() => [
+  { key: 'time', label: t('security.timeColumn') },
+  { key: 'status', label: t('common.status') },
+  { key: 'bytes', label: t('common.bytes') },
+])
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS', 'PATCH']
 
@@ -602,9 +631,44 @@ function blockIpLabel(row: { ip: string; host_id?: string }): string {
     padding: 0.75rem;
   }
 
+}
+
+@media (min-width: 768px) {
+  .domain-logs {
+    max-height: 360px;
+  }
+
+  .domain-path,
+  .domain-ua,
+  .top-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .domain-path {
+    max-width: 18rem;
+  }
+
+  .domain-ua {
+    max-width: 20rem;
+  }
+
+  .top-path {
+    max-width: 75%;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 992px) {
   .domain-path,
   .domain-ua {
-    max-width: 12rem !important;
+    max-width: 12rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .top-path {
+    overflow-wrap: anywhere;
   }
 }
 </style>
