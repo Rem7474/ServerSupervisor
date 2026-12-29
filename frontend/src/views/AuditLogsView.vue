@@ -203,11 +203,11 @@
                         <button
                           v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
                           type="button"
-                          class="btn btn-icon btn-sm btn-ghost-danger ms-1"
+                          class="btn btn-icon btn-sm btn-ghost-danger cancel-cmd-btn ms-1"
                           :disabled="cancellingId === cmd.id"
                           :title="t('common.cancel')"
                           :aria-label="t('account.cancelCommandAriaLabel')"
-                          @click="cancelCmd(cmd.id)"
+                          @click="cancelCmd(cmd)"
                         >
                           <span
                             v-if="cancellingId === cmd.id"
@@ -530,6 +530,12 @@ function onAuditTabChange(key: string): void {
 </script>
 
 <style scoped>
+/* Cancelling sits under the log button once the cell wraps: keep them apart. */
+@media (max-width: 991.98px) {
+  .cancel-cmd-btn {
+    margin-top: 0.75rem;
+  }
+}
 .audit-filter-select,
 .audit-filter-date {
   width: auto;

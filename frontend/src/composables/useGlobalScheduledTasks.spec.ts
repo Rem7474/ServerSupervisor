@@ -99,7 +99,9 @@ describe('useGlobalScheduledTasks', () => {
     const { api } = mountUseGlobalScheduledTasks()
     await flushPromises()
 
-    await api.runNow(taskA as never)
+    const run = api.runNow(taskA as never)
+    useConfirmDialog().onConfirm()
+    await run
     await flushPromises()
 
     expect(runScheduledTask).toHaveBeenCalledWith('task-a')
@@ -109,13 +111,26 @@ describe('useGlobalScheduledTasks', () => {
     expect(api.runningId.value).toBeNull()
   })
 
+  it('does not run a task until it is confirmed', async () => {
+    const { api } = mountUseGlobalScheduledTasks()
+    await flushPromises()
+
+    const run = api.runNow(taskA as never)
+    useConfirmDialog().onCancel()
+    await run
+
+    expect(runScheduledTask).not.toHaveBeenCalled()
+  })
+
   it('surfaces a run failure without calling pendingCommand.track', async () => {
     runScheduledTask.mockRejectedValue(new Error('dispatch failed'))
 
     const { api } = mountUseGlobalScheduledTasks()
     await flushPromises()
 
-    await api.runNow(taskA as never)
+    const run = api.runNow(taskA as never)
+    useConfirmDialog().onConfirm()
+    await run
     await flushPromises()
 
     expect(track).not.toHaveBeenCalled()

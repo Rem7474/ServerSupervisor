@@ -356,6 +356,13 @@ export function useGlobalScheduledTasks() {
   }
 
   async function runNow(task: ScheduledTaskWithHost): Promise<void> {
+    const ok = await dialog.confirm({
+      title: t('scheduledTasks.runTaskConfirmTitle'),
+      message: t('scheduledTasks.runTaskConfirmMessage', { name: task.name, host: task.host_name }),
+      okLabel: t('scheduledTasks.runTaskConfirmOk'),
+      variant: 'warning',
+    })
+    if (!ok) return
     runningId.value = task.id
     try {
       const { data } = await api.runScheduledTask(String(task.id))

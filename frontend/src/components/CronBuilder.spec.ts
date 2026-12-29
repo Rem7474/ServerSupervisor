@@ -48,4 +48,20 @@ describe('CronBuilder', () => {
     expect(wrapper.text()).toContain('Frequency')
     expect(wrapper.text()).toContain('Daily')
   })
+
+  it('keeps as text an expression the visual fields cannot say', async () => {
+    for (const expr of ['0 * * * *', '*/15 3 * * *', '0 3 * 6 *', '0 3 * * 1-5', '0 3 31 * *']) {
+      const wrapper = mount(CronBuilder, { props: { modelValue: expr } })
+      await nextTick()
+      expect(wrapper.find('input.font-monospace').exists(), expr).toBe(true)
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps an unusual minute selectable', async () => {
+    const wrapper = mount(CronBuilder, { props: { modelValue: '37 3 * * *' } })
+    await nextTick()
+    const minute = wrapper.findAll('select')[1]
+    expect((minute.element as HTMLSelectElement).value).toBe('37')
+  })
 })
