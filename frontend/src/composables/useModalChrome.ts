@@ -30,6 +30,8 @@ function handleGlobalKeydown(e: KeyboardEvent): void {
   if (!topId) return
   const entry = closeHandlers.get(topId)
   if (!entry || !entry.closeOnEsc || entry.isPersistent()) return
+  // The key is used up: a panel under the dialog that listens on its own must leave it alone.
+  e.preventDefault()
   entry.onClose?.()
 }
 

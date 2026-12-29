@@ -272,7 +272,8 @@ describe('editing from a machine', () => {
   it('closes the dialog with Escape, not the panel under it', async () => {
     const { w } = await open('/network?node=host:web')
     await w.find('[data-test="port-9000-tcp"] button').trigger('click')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    // Cancelable, like a real key press.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
     await flushPromises()
     expect(dialog()).toBeNull()
     expect(w.find('[data-test="drawer"]').exists()).toBe(true)
