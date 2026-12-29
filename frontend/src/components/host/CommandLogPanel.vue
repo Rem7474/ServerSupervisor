@@ -2,11 +2,28 @@
   <!-- Side panel -->
   <div
     v-show="show"
-    :class="wrapperClass"
+    ref="rootEl"
+    :class="[wrapperClass, { 'console-overlay': overlay }]"
+    :role="overlay ? 'dialog' : undefined"
+    :aria-modal="overlay ? 'true' : undefined"
   >
     <div class="card d-flex flex-column h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title">
+        <h3
+          v-if="overlay && command"
+          class="card-title console-overlay-title min-w-0"
+        >
+          <div class="text-truncate">
+            {{ cmdLabel(command) || displayTitle }}
+          </div>
+          <div class="text-truncate text-secondary small fw-normal">
+            {{ command.host_name || command.host_id }}
+          </div>
+        </h3>
+        <h3
+          v-else
+          class="card-title"
+        >
           <IconChevronRight
             :size="24"
             class="icon icon-tabler me-1"
@@ -71,6 +88,7 @@
           <button
             type="button"
             class="btn btn-icon btn-sm btn-ghost-secondary"
+            data-console-close
             :title="t('common.close')"
             :aria-label="t('common.close')"
             @click="$emit('close')"
@@ -123,12 +141,18 @@
             <div class="console-header px-3 pt-3 pb-2">
               <div class="d-flex align-items-start justify-content-between mb-2">
                 <div class="flex-fill min-w-0">
-                  <div class="fw-semibold text-light fs-4">
+                  <div
+                    v-if="!overlay"
+                    class="fw-semibold text-light fs-4"
+                  >
                     {{ command.host_name || command.host_id }}
                   </div>
                   <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
                     <span :class="moduleClass(command.module || '')">{{ moduleLabel(command.module || '') }}</span>
-                    <code class="console-cmd-label">
+                    <code
+                      v-if="!overlay"
+                      class="console-cmd-label"
+                    >
                       {{ cmdLabel(command) }}
                     </code>
                   </div>
@@ -170,6 +194,7 @@
               v-else
               ref="outputEl"
               class="console-output mb-0 flex-fill"
+              @scroll.passive="onOutputScroll"
             >{{ outputText }}</pre>
           </div>
         </template>
@@ -179,25 +204,31 @@
 
   <!-- Floating reopen button -->
   <button
-    v-show="!show"
+    v-show="!show && (mode === 'custom' || !!command)"
     type="button"
     class="btn btn-primary console-fab"
-    :title="displayTitle"
-    :aria-label="displayTitle"
+    :title="openLabel"
+    :aria-label="openLabel"
     @click="$emit('open')"
   >
-    <IconChevronRight
+    <IconTerminal2
       :size="24"
       class="icon console-fab-icon"
     />
-    <span class="console-fab-label">{{ displayTitle }}</span>
+    <span class="console-fab-label">{{ openLabel }}</span>
   </button>
+
+  <ConsoleOverlayChrome
+    v-if="overlay && show"
+    :root="rootEl"
+    @close="$emit('close')"
+  />
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconCheck, IconChevronRight, IconCopy, IconDownload, IconTrash, IconX } from '@tabler/icons-vue'
+import { IconCheck, IconChevronRight, IconCopy, IconDownload, IconTerminal2, IconTrash, IconX } from '@tabler/icons-vue'
 import { copyConsoleOutput, downloadConsoleOutput } from '../../utils/consoleOutput'
 import { moduleLabel, moduleClass } from '../../utils/moduleMeta'
 import { getExecutionStateLabel } from '../../utils/statusClasses'
@@ -207,6 +238,7 @@ import { resolveStructuredOutput } from '../../utils/structuredCommandOutput'
 import ProcessesTable from './ProcessesTable.vue'
 import SystemdTable from './SystemdTable.vue'
 import ResticBackupSummaryCard from './ResticBackupSummaryCard.vue'
+import ConsoleOverlayChrome from './ConsoleOverlayChrome'
 
 interface CommandRecord {
   host_name?: string
@@ -234,6 +266,8 @@ const props = withDefaults(defineProps<{
   // app shares the same card/header/FAB shell instead of each screen
   // inventing its own.
   mode?: 'log' | 'custom'
+  // Keeps the panel where it is placed on narrow screens too (inside a modal).
+  inline?: boolean
 }>(), {
   command: null,
   show: false,
@@ -242,6 +276,7 @@ const props = withDefaults(defineProps<{
   wrapperClass: '',
   clearable: false,
   mode: 'log',
+  inline: false,
 })
 
 defineEmits<{
@@ -254,6 +289,16 @@ const { t } = useI18n()
 const { getStatusBadgeClass } = useStatusBadge()
 const { formatRelativeTime } = useDateFormatter()
 
+// A terminal ('custom') brings its own full-screen layout.
+const narrowQuery = window.matchMedia('(max-width: 991.98px)')
+const narrow = ref(narrowQuery.matches)
+const onNarrowChange = (e: MediaQueryListEvent) => { narrow.value = e.matches }
+narrowQuery.addEventListener('change', onNarrowChange)
+onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
+const overlay = computed(() => narrow.value && !props.inline && props.mode === 'log')
+const rootEl = ref<HTMLElement | null>(null)
+
+const openLabel = computed(() => props.mode === 'custom' ? displayTitle.value : t('common.commandLogOpenLabel'))
 const displayTitle = computed(() => props.title || t('common.commandLogTitle'))
 const displayEmptyText = computed(() => props.emptyText || t('common.commandLogEmptyText'))
 
@@ -306,10 +351,22 @@ const outputText = computed(() => {
 // yet) or for any module/action with no known structured shape.
 const structuredOutput = computed(() => resolveStructuredOutput(props.command?.module, props.command?.action, props.command?.output))
 
-// Scroll to bottom whenever output changes
-watch(outputText, () => {
-  nextTick(() => {
-    if (outputEl.value) outputEl.value.scrollTop = outputEl.value.scrollHeight
+// The end of the output stays in view until the reader scrolls up.
+let followEnd = true
+function onOutputScroll(): void {
+  const el = outputEl.value
+  if (el) followEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+}
+
+watch(() => [props.command?.id, props.command?.module, props.command?.action, props.command?.target].join('|'), () => {
+  followEnd = true
+})
+
+// `show` and the element too: a hidden panel has no height to scroll.
+watch([outputText, outputEl, () => props.show], () => {
+  // nextTick: v-show has to have displayed the panel.
+  void nextTick(() => {
+    if (followEnd && outputEl.value) outputEl.value.scrollTop = outputEl.value.scrollHeight
   })
 })
 

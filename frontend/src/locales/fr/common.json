@@ -59,6 +59,7 @@
   "commandLogCopyTooltip": "Copier la sortie",
   "commandLogDownloadTooltip": "Télécharger (.txt)",
   "commandLogClearTooltip": "Vider la console",
+  "commandLogOpenLabel": "Sortie de commande",
   "commandLogTitle": "Logs",
   "commandLogEmptyText": "Aucun log sélectionné",
   "commandLogEmptyHint": "Cliquez sur \"Logs\" pour afficher la sortie d'une commande",

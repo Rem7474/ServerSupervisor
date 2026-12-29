@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import CommandLogPanel from './CommandLogPanel.vue'
 
@@ -178,4 +178,75 @@ describe('CommandLogPanel', () => {
     expect(customContainer.attributes('style') ?? '').not.toContain('display: none')
   })
 
+})
+
+describe('CommandLogPanel on a narrow screen', () => {
+  const command = { ...baseCommand, module: 'apt', action: 'upgrade', output: 'a\nb' }
+  const realMatchMedia = window.matchMedia
+
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    document.body.style.overflow = ''
+  })
+
+  it('covers the screen, names the command and the host, and closes on Escape', async () => {
+    const wrapper = mount(CommandLogPanel, { props: { show: true, command }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.find('.console-overlay').attributes('role')).toBe('dialog')
+    expect(wrapper.find('.console-overlay-title').text()).toContain('upgrade')
+    expect(wrapper.find('.console-overlay-title').text()).toContain('web-01')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement?.hasAttribute('data-console-close')).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(wrapper.emitted('close')).toHaveLength(1)
+
+    await wrapper.setProps({ show: false })
+    expect(document.body.style.overflow).toBe('')
+    wrapper.unmount()
+  })
+
+  it('stays in the flow when inline', async () => {
+    const wrapper = mount(CommandLogPanel, { props: { show: true, command, inline: true } })
+    await flushPromises()
+
+    expect(wrapper.find('.console-overlay').exists()).toBe(false)
+    expect(document.body.style.overflow).not.toBe('hidden')
+  })
+})
+
+describe('CommandLogPanel output and reopen button', () => {
+  it('offers to come back only when there is a command, or a terminal', () => {
+    const shown = (props: Record<string, unknown>) =>
+      (mount(CommandLogPanel, { props }).find('.console-fab').element as HTMLElement).style.display !== 'none'
+
+    expect(shown({ show: false })).toBe(false)
+    expect(shown({ show: false, command: baseCommand })).toBe(true)
+    expect(shown({ show: false, mode: 'custom' })).toBe(true)
+  })
+
+  it('follows the end of the output until the reader scrolls up', async () => {
+    const command = { ...baseCommand, module: 'apt', action: 'update', output: 'one' }
+    const wrapper = mount(CommandLogPanel, { props: { show: true, command } })
+    const pre = wrapper.find('pre.console-output')
+    const el = pre.element as HTMLElement
+    Object.defineProperty(el, 'scrollHeight', { value: 500, configurable: true })
+    Object.defineProperty(el, 'clientHeight', { value: 100, configurable: true })
+
+    await wrapper.setProps({ command: { ...command, output: 'one\ntwo' } })
+    await flushPromises()
+    expect(el.scrollTop).toBe(500)
+
+    el.scrollTop = 50
+    await pre.trigger('scroll')
+    await wrapper.setProps({ command: { ...command, output: 'one\ntwo\nthree' } })
+    await flushPromises()
+    expect(el.scrollTop).toBe(50)
+  })
 })

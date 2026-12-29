@@ -59,6 +59,7 @@
   "commandLogCopyTooltip": "Copy the output",
   "commandLogDownloadTooltip": "Download (.txt)",
   "commandLogClearTooltip": "Clear the console",
+  "commandLogOpenLabel": "Command output",
   "commandLogTitle": "Logs",
   "commandLogEmptyText": "No log selected",
   "commandLogEmptyHint": "Click \"Logs\" to show a command's output",

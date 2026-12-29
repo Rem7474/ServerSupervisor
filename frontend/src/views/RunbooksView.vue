@@ -457,6 +457,7 @@
               <CommandLogPanel
                 :command="selectedStepCommand"
                 :show="showStepLogPanel"
+                inline
                 :title="t('runbooks.stepLogsTitle')"
                 :empty-text="t('runbooks.noStepSelectedTitle')"
                 @close="closeStepLogs"
