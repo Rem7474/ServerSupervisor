@@ -353,6 +353,11 @@ export function useDashboard() {
     ])
   }
 
+  function onWsReconnected(event: { path: string }) {
+    if (event.path !== '/api/v1/ws/dashboard') return
+    void refreshDashboardOnReconnect()
+  }
+
   function bucketMinutesFor(hours: number) {
     if (hours <= 6) return 1
     if (hours <= 24) return 5
@@ -498,13 +503,13 @@ export function useDashboard() {
     void refreshCveSummary()
     cveRefreshTimer = setInterval(refreshCveSummary, 5 * 60 * 1000)
     startSummaryRefreshTimer()
-    wsEvents.on('reconnected', refreshDashboardOnReconnect)
+    wsEvents.on('reconnected', onWsReconnected)
   })
 
   onUnmounted(() => {
     if (cveRefreshTimer) clearInterval(cveRefreshTimer)
     if (summaryRefreshTimer) clearInterval(summaryRefreshTimer)
-    wsEvents.off('reconnected', refreshDashboardOnReconnect)
+    wsEvents.off('reconnected', onWsReconnected)
   })
 
   return {

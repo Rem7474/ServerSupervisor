@@ -11,7 +11,7 @@ import { i18n } from '../i18n'
 type WebSocketStatus = 'connecting' | 'connected' | 'reconnecting' | 'error' | 'disconnected'
 
 type WsEvents = {
-  reconnected: { timestamp: number }
+  reconnected: { path: string; timestamp: number }
 }
 
 interface UseWebSocketOptions {
@@ -107,7 +107,7 @@ export function useWebSocket<TPayload = unknown>(
       // the upgrade request; no in-band auth message is sent anymore.
       if (wasReconnecting) {
         dataStaleAlert.value = true
-        wsEvents.emit('reconnected', { timestamp: Date.now() })
+        wsEvents.emit('reconnected', { path, timestamp: Date.now() })
         if (staleAlertTimer) clearTimeout(staleAlertTimer)
         staleAlertTimer = setTimeout(() => {
           dataStaleAlert.value = false
