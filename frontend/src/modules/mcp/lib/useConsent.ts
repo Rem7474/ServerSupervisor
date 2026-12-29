@@ -5,7 +5,7 @@ import { useAbortSignal } from '../../../composables/useAbortSignal'
 import type { OAuthConsentRequest } from '../../../types/generated'
 import { getWebAuthnAssertion, isWebAuthnSupported } from '../../../utils/webauthn'
 import { mcpApi, type OAuthProof } from '../api'
-import { readScopes, toggleScope } from './scopes'
+import { readScopes } from './scopes'
 
 /** The question asked when an MCP client requests access. */
 export function useConsent(requestId: string, leave: (url: string) => void) {
@@ -42,10 +42,6 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
     }
   }
 
-  function toggle(scope: string, checked: boolean): void {
-    accepted.value = toggleScope(accepted.value, request.value?.scope ?? '', scope, checked)
-  }
-
   async function answer(send: () => Promise<{ data: { redirect_to: string } }>): Promise<void> {
     if (busy.value || done.value) return
     busy.value = true
@@ -73,6 +69,6 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
 
   return {
     request, loading, loadError, error, code, accepted, busy, done, canUseKey, hasFactor, canApprove,
-    load, toggle, approveWithCode, approveWithKey, deny,
+    load, approveWithCode, approveWithKey, deny,
   }
 }

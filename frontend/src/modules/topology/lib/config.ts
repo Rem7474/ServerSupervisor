@@ -54,7 +54,7 @@ export interface EntryPoint {
 export interface MapConfig {
   proxy: EntryPoint
   auth: EntryPoint
-  /** The reverse proxy is open to the Internet, and so is every domain it serves. */
+  /** The reverse proxy is open to the Internet, and so is every domain it serves but those its access list keeps local. */
   proxyPublic: boolean
   internet: { label: string; ip: string }
   services: ManualService[]
@@ -118,7 +118,7 @@ export function parseConfig(config: NetworkTopologyConfig | undefined): MapConfi
   return {
     proxy: { label: config?.root_label ?? '', ip: config?.root_ip ?? '', hostId: config?.root_host_id ?? '', portId: config?.root_port_id ?? '' },
     auth: { label: config?.authelia_label ?? '', ip: config?.authelia_ip ?? '', hostId: config?.authelia_host_id ?? '', portId: config?.authelia_port_id ?? '' },
-    proxyPublic: config?.proxy_public ?? false,
+    proxyPublic: config?.proxy_public ?? true,
     internet: { label: config?.internet_label ?? '', ip: config?.internet_ip ?? '' },
     services: services.items.map((s) => ({ ...newService(), linkToProxy: false, ...(s as Partial<ManualService>), id: String(s.id ?? '') })),
     ports,

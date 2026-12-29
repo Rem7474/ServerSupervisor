@@ -112,13 +112,3 @@ func (c *giteaClient) fetchTagHistory(owner, repo string, limit int) ([]Release,
 	}
 	return out, nil
 }
-
-// FetchDockerManifestDigest returns the SHA256 digest from Docker registries.
-func (c *giteaClient) FetchDockerManifestDigest(imageName, tag string) (string, error) {
-	return fetchDockerManifestDigest(c.api.http, imageName, tag, regCreds{token: c.api.token})
-}
-
-// FetchDockerVersionForDigest finds a versioned tag matching the given digest.
-func (c *giteaClient) FetchDockerVersionForDigest(imageName, digest string) string {
-	return fetchDockerVersionForDigest(c.api.http, imageName, digest, regCreds{token: c.api.token})
-}

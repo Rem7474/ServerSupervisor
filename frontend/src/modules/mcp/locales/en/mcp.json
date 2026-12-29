@@ -3,10 +3,9 @@
   "subtitle": "The applications connected to ServerSupervisor through the MCP protocol. None of them can act on your machines.",
   "loadError": "Could not load the accesses",
   "disabledTitle": "The MCP server is not turned on",
-  "disabledHint": "It is turned on in the server configuration, with MCP_ENABLED and OAUTH_TOKEN_KEY.",
+  "disabledHint": "It is turned on from the server.",
+  "disabledLink": "How to turn it on",
   "connectHint": "Add this address in your application (Claude, an editor, an agent…), then follow the authorization request.",
-  "copy": "Copy",
-  "copied": "Copied",
   "noGrants": "No application has access at the moment.",
   "authorizedBy": "Authorized by {user}, connected through {host}",
   "lastUse": "Last use",
@@ -57,7 +56,8 @@
     "ups": "UPS",
     "monitoring": "Checks and certificates",
     "proxmox": "Proxmox",
-    "vulnerabilities": "Security watch"
+    "vulnerabilities": "Security watch",
+    "repositories": "GitHub repositories"
   },
   "scopeHints": {
     "inventory": "Installed versions: systems, packages, containers and applications.",
@@ -67,7 +67,8 @@
     "ups": "Every UPS: state, charge and history of power cuts.",
     "monitoring": "Every availability check and the certificate dates.",
     "proxmox": "Nodes, storages, virtual machines and their backups.",
-    "vulnerabilities": "Vulnerabilities, passes and context."
+    "vulnerabilities": "Vulnerabilities, passes and context.",
+    "repositories": "Pull requests and Dependabot alerts of the repositories visible to Claude."
   },
   "questionAccess": "Allow {client} to access ServerSupervisor?",
   "cannotActButWrite": "No action possible on your machines, no password or file readable. Nothing else can be changed.",
@@ -77,6 +78,15 @@
     "vulnerabilities": "Security watch"
   },
   "writeHints": {
-    "vulnerabilities": "Add and update vulnerabilities, record the passes."
-  }
+    "vulnerabilities": "Add and update vulnerabilities, record passes and pull request examinations."
+  },
+  "editRights": "Edit rights",
+  "editRightsAria": "Edit the rights of {client} authorized by {user}",
+  "rightsTitle": "Rights of {client}",
+  "rightsRemoveOnly": "Only {user} can add a right. You can remove some.",
+  "rightsKeepOne": "Keep at least one right. To remove them all, remove the access.",
+  "rightsConfirm": "To add a right, confirm with your second factor.",
+  "saveWithKey": "Save with a security key",
+  "rightsSaved": "The rights of {client} are saved and apply now. The application may only show new tools in a new conversation.",
+  "rightsError": "Could not save the rights"
 }

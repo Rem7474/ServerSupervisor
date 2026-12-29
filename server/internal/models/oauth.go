@@ -7,9 +7,9 @@ import "time"
 // OAuthConsentRequest is what the consent page shows before an account lets a
 // client read it.
 type OAuthConsentRequest struct {
-	ID           string `json:"id"`
-	ClientName   string `json:"client_name"`
-	ClientID     string `json:"client_id"`
+	ID         string `json:"id"`
+	ClientName string `json:"client_name"`
+	ClientID   string `json:"client_id"`
 	// ClientHost is the site that publishes the client's description; empty when
 	// the client registered itself, in which case nothing backs its name.
 	ClientHost   string `json:"client_host"`
@@ -42,6 +42,11 @@ type OAuthGrant struct {
 	LastUsedIP   string     `json:"last_used_ip"`
 	// IdleExpiresAt is when the access ends if the client does not use it.
 	IdleExpiresAt time.Time `json:"idle_expires_at"`
+	// Choices are the rights the signed-in account may leave on this access:
+	// every right its role allows on its own, only the ones held on another's.
+	Choices []string `json:"choices"`
+	// HolderRole bounds the rights of the access.
+	HolderRole string `json:"-"`
 }
 
 // OAuthAccess lists the authorizations and says how to add one.
@@ -51,4 +56,6 @@ type OAuthAccess struct {
 	CanAuthorize bool         `json:"can_authorize"`
 	HasMFA       bool         `json:"has_mfa"`
 	Grants       []OAuthGrant `json:"grants"`
+	// MFA says which second factors the signed-in account can give.
+	MFA MFARequirement `json:"mfa"`
 }

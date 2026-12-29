@@ -98,12 +98,20 @@ intervention manuelle :
 |---|---|
 | Suppression de la connexion NPM | Sonde uptime et certificat SSL liés sont **désactivés**, pas supprimés — ils restent visibles ailleurs (Monitoring) mais n'émettent plus de vérifications |
 | Un host est désactivé côté NPM lui-même (hors ServerSupervisor) | Détecté au prochain sync, monitoring désactivé en cascade |
-| Un host est supprimé côté NPM (plus du tout dans la réponse API) | Idem — détecté par comparaison avec le cycle précédent, monitoring désactivé en cascade |
+| Un host est supprimé côté NPM (plus du tout dans la réponse API) | Détecté par comparaison avec les hosts déjà importés : le host est marqué inactif, son domaine n’a plus d’accès par le proxy sur la carte Topologie, et le monitoring est désactivé en cascade |
 
 Dans les trois cas, **le proxy host, la sonde et le certificat ne sont
 jamais supprimés automatiquement** — seule leur activation est coupée,
 pour éviter des lignes fantômes qui continueraient à vérifier une cible qui
 n'existe plus.
+
+Sur la carte Topologie, un domaine actif est « Ouvert sur Internet », sauf si sa
+liste d'accès NPM n'admet que des adresses locales (et qu'un mot de passe ou une
+authentification externe n'ouvre pas une autre voie avec « Satisfy Any »), ou si
+une exception est réglée sur la machine concernée. Un domaine désactivé ou
+supprimé côté NPM n'a plus d'accès par le proxy. Le compte NPM doit pouvoir lire
+les listes d'accès ; sinon le domaine reste annoncé ouvert. Les règles
+`allow`/`deny` écrites à la main dans la configuration avancée ne sont pas lues.
 
 ## 7. Sécurité
 

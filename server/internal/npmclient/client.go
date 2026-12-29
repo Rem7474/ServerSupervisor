@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -31,6 +33,8 @@ type ProxyHost struct {
 	// Nginx configuration added by hand, to the host or to one of its locations.
 	AdvancedConfig string     `json:"advanced_config"`
 	Locations      []Location `json:"locations"`
+	// The access list guarding the whole host; 0 when it has none.
+	AccessListID int `json:"access_list_id"`
 }
 
 // Location is a custom location of a proxy host.
@@ -116,10 +120,10 @@ func Authenticate(ctx context.Context, apiURL, identity, secret string) (string,
 	return tr.Token, nil
 }
 
-// GetProxyHosts lists all proxy hosts from the NPM instance identified by apiURL
-// using the given Bearer token.
-func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiURL, "/")+"/api/nginx/proxy-hosts?expand=certificate", nil)
+// getList reads one of the lists under /api/nginx, each entry left undecoded so
+// that one that cannot be read does not lose the others.
+func getList(ctx context.Context, apiURL, token, path, what string) ([]json.RawMessage, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiURL, "/")+"/api/nginx/"+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +137,23 @@ func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, erro
 
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("NPM proxy-hosts failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("NPM %s failed (%d): %s", what, resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 
 	// NPM returns a plain JSON array.
 	var raw []json.RawMessage
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return nil, fmt.Errorf("NPM proxy-hosts: decode: %w", err)
+		return nil, fmt.Errorf("NPM %s: decode: %w", what, err)
+	}
+	return raw, nil
+}
+
+// GetProxyHosts lists all proxy hosts from the NPM instance identified by apiURL
+// using the given Bearer token.
+func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, error) {
+	raw, err := getList(ctx, apiURL, token, "proxy-hosts?expand=certificate", "proxy-hosts")
+	if err != nil {
+		return nil, err
 	}
 
 	hosts := make([]ProxyHost, 0, len(raw))
@@ -153,6 +167,93 @@ func GetProxyHosts(ctx context.Context, apiURL, token string) ([]ProxyHost, erro
 		hosts = append(hosts, h)
 	}
 	return hosts, nil
+}
+
+// AccessList is what says who an NPM access list lets in.
+type AccessList struct {
+	ID int `json:"id"`
+	// One of the two is enough: the address, or a password.
+	SatisfyAny bool           `json:"satisfy_any"`
+	Clients    []AccessClient `json:"clients"`
+	// The password accounts, counted only: their names and passwords are never decoded.
+	Items []struct{} `json:"items"`
+}
+
+// AccessClient is one address rule of an access list.
+type AccessClient struct {
+	Address   string `json:"address"` // an address, a CIDR range or "all"
+	Directive string `json:"directive"`
+}
+
+// Addresses nobody reaches the proxy from through the Internet; 100.64/10 is the
+// range Tailscale numbers its machines in.
+var localRanges = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("127.0.0.0/8"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("::1/128"),
+	netip.MustParsePrefix("fc00::/7"),
+	netip.MustParsePrefix("fe80::/10"),
+}
+
+// localAddress says whether an address, or the whole of a range, is local. What
+// cannot be read is not.
+func localAddress(address string) bool {
+	prefix, err := netip.ParsePrefix(address)
+	if err != nil {
+		ip, err := netip.ParseAddr(address)
+		if err != nil {
+			return false
+		}
+		prefix = netip.PrefixFrom(ip, ip.BitLen())
+	}
+	return slices.ContainsFunc(localRanges, func(local netip.Prefix) bool {
+		return local.Bits() <= prefix.Bits() && local.Contains(prefix.Addr())
+	})
+}
+
+// LocalOnly says whether the list keeps out everybody who is not on a local
+// network. NPM reads the address rules in order, the first that matches winning,
+// and ends them with "deny all". With "satisfy any", a password or an external
+// authentication (forwardAuth) lets one in from anywhere instead.
+func (l AccessList) LocalOnly(forwardAuth bool) bool {
+	if len(l.Clients) == 0 || (l.SatisfyAny && (len(l.Items) > 0 || forwardAuth)) {
+		return false
+	}
+	for _, c := range l.Clients {
+		if c.Directive == "deny" {
+			if c.Address == "all" {
+				break
+			}
+			continue
+		}
+		if !localAddress(c.Address) {
+			return false
+		}
+	}
+	return true
+}
+
+// GetAccessLists lists the access lists of the NPM instance, with their address
+// rules. A list that cannot be read is left out.
+func GetAccessLists(ctx context.Context, apiURL, token string) ([]AccessList, error) {
+	raw, err := getList(ctx, apiURL, token, "access-lists?expand=items,clients", "access-lists")
+	if err != nil {
+		return nil, err
+	}
+
+	lists := make([]AccessList, 0, len(raw))
+	for _, r := range raw {
+		var l AccessList
+		if err := json.Unmarshal(r, &l); err != nil {
+			continue
+		}
+		lists = append(lists, l)
+	}
+	return lists, nil
 }
 
 // EnableProxyHost enables a proxy host in NPM.

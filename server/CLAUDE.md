@@ -1,6 +1,6 @@
 # CLAUDE.md — server/
 
-Scoped guidance for the Go API server. Read the root [CLAUDE.md](../CLAUDE.md) first — this file only covers conventions for **changing code in this directory**, not the architecture inventory (that's already listed there; don't duplicate it here).
+Scoped guidance for the Go API server. Read the root [CLAUDE.md](../CLAUDE.md) first — this file only covers conventions for **changing code in this directory**, not the architecture inventory (that's in [docs/architecture/server.md](../docs/architecture/server.md); don't duplicate it here).
 
 ## Adding or changing an HTTP endpoint
 

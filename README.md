@@ -18,6 +18,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 | [Inventory](https://github.com/Rem7474/ServerSupervisor/wiki/Inventory) | Inventaire des versions installées (agents, Proxmox Backup Server, états des relevés) |
 | [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP) | Serveur MCP pour Claude, un éditeur ou un agent (OAuth, reverse proxy, droits, révocation) |
 | [Git-Webhooks-and-Releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases) | Webhooks Git et suivi de releases GitHub/GitLab/Gitea/Docker |
+| [Pull-Requests](https://github.com/Rem7474/ServerSupervisor/wiki/Pull-Requests) | Pull requests et alertes Dependabot de vos dépôts GitHub, en lecture seule |
 | [Runbooks-and-Scheduled-Tasks](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks) | Runbooks multi-étapes vs tâches planifiées par hôte |
 | [Restic-Backups](https://github.com/Rem7474/ServerSupervisor/wiki/Restic-Backups) | Sauvegardes Restic (installation, resticprofile, déclenchement) |
 | [Alerting](https://github.com/Rem7474/ServerSupervisor/wiki/Alerting) | Moteur d'alertes (seuils, hystérésis, incidents, ack/escalade, corrélation, maintenance, modèles) |
@@ -95,6 +96,7 @@ généré depuis le dossier [`wiki/`](wiki/) du dépôt :
 - **Streaming commandes** : affichage en temps réel de la sortie des commandes longues via WebSocket
 - **Versions** : suivi des releases GitHub/GitLab/Gitea et des digests d'images Docker, notification ou déclenchement automatique (script ou `compose pull && up -d`) — voir [Git Webhooks & Suivi de releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases)
 - **Webhooks Git** : endpoint public HMAC-authentifié déclenché par un push/tag/release, exécute une tâche `tasks.yaml` avec le contexte du commit injecté — voir [Git Webhooks & Suivi de releases](https://github.com/Rem7474/ServerSupervisor/wiki/Git-Webhooks-and-Releases)
+- **Pull requests** : pull requests ouvertes et alertes Dependabot des dépôts GitHub suivis, paquets mis à jour, état de la CI et des conflits, en lecture seule, avec, par le serveur MCP, l'examen par Claude des mises à jour qui corrigent une faille, GitHub se connectant dans Paramètres → Intégrations — voir [Pull requests](https://github.com/Rem7474/ServerSupervisor/wiki/Pull-Requests)
 - **Runbooks** : séquences admin-only de plusieurs étapes de commandes multi-hôtes, whitelist stricte côté serveur — voir [Runbooks & Tâches planifiées](https://github.com/Rem7474/ServerSupervisor/wiki/Runbooks-and-Scheduled-Tasks)
 - **Monitoring** : sondes HTTP/TCP/ICMP synthétiques (uptime) — le check ICMP couvre les équipements non-agentables (switch, imprimante, caméra IP…) — et suivi d'expiration des certificats SSL/TLS, historique et stats par sonde sur `/monitoring`, objectif de disponibilité (SLO) par sonde avec fenêtres 7/30/90 jours et budget d'erreur restant, tableau `/monitoring/board` qui affiche toutes les sondes et tous les certificats sur plusieurs colonnes, page de statut publique optionnelle sur `/status` (services choisis par l'admin, nom public, aucun détail technique exposé) — voir [Monitoring](https://github.com/Rem7474/ServerSupervisor/wiki/Monitoring)
 - **Découverte réseau** : scan ping ICMP d'un sous-réseau IPv4 (`/24` à `/30`) sur la page « Ajouter un hôte » — liste les adresses qui répondent, marque celles déjà enregistrées, ajout en masse des nouvelles avec récupération des clés API en un clic ; depuis un agent du réseau cible : lecture de la table ARP, scan de ports TCP borné (plages privées uniquement, `/24` au plus) et sonde SNMP v2c/v3, les sondes actives exigeant `allow_network_scan: true` côté agent — voir [Host-Discovery](https://github.com/Rem7474/ServerSupervisor/wiki/Host-Discovery)
@@ -214,7 +216,7 @@ planifiée, fuseau horaire d'exécution du cron, dépannage) :
 - Versions réellement installées, datées et sourcées : système, noyau, paquets, Docker, conteneurs, nginx de Nginx Proxy Manager, applications Nextcloud, paquets des nœuds Proxmox. Une valeur illisible est « inconnue », jamais devinée
 - Vue d'ensemble des machines à jour, incomplètes, périmées ou muettes, et historique des changements de version (400 jours)
 - Un jeton par agent, haché, révocable, limité à l'envoi de son propre inventaire ; mode `inventory_only` pour une machine sans supervision (Proxmox Backup Server)
-- **Serveur MCP** (optionnel, désactivé par défaut) : sur `/mcp` pour toute application compatible (Claude, éditeur, agent) : lecture de l'inventaire, des machines, conteneurs, alertes, onduleurs, sondes, certificats, de Proxmox (nœuds, machines virtuelles, sauvegardes) et de la veille sécurité, chacun étant un droit distinct ; seule la veille sécurité peut être écrite, avec son propre droit, sans aucune action sur les machines ; protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP)
+- **Serveur MCP** (optionnel, désactivé par défaut) : sur `/mcp` pour toute application compatible (Claude, éditeur, agent) : lecture de l'inventaire, des machines, conteneurs, alertes, onduleurs, sondes, certificats, de Proxmox (nœuds, machines virtuelles, sauvegardes), des pull requests des dépôts rendus visibles et de la veille sécurité, chacun étant un droit distinct ; seuls la veille sécurité et l'examen des pull requests peuvent être écrits, avec un droit distinct, sans aucune action sur les machines ni sur GitHub ; protégé par le serveur OAuth 2.1 intégré, avec droit par compte, second facteur obligatoire, consentement et révocation — voir [MCP](https://github.com/Rem7474/ServerSupervisor/wiki/MCP)
 
 ### Interface multilingue
 - **Français et anglais**, sélecteur disponible sur la page de connexion et dans le menu utilisateur — voir [Internationalisation](https://github.com/Rem7474/ServerSupervisor/wiki/Internationalization)
@@ -1342,6 +1344,8 @@ ServerSupervisor/
 │       ├── dispatch/                # Persistance des remote_commands (file de commandes agent)
 │       ├── proxmoxclient/           # Client HTTP Proxmox VE
 │       ├── npmclient/               # Client HTTP Nginx Proxy Manager
+│       ├── registry/                # Client OCI en lecture seule (digests, configuration d'image, tags)
+│       ├── imageversion/            # Règles de version et de mise à jour des images Docker
 │       ├── gitprovider/             # Client releases GitHub/GitLab/Gitea
 │       ├── releasetracker/          # Helpers purs de comparaison de version (pas le tracker lui-même)
 │       ├── synthetic/               # Sondes uptime HTTP/TCP + vérification de certificats SSL

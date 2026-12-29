@@ -126,7 +126,7 @@
   "forgetTitle": "Oublier cet onduleur ?",
   "forgetMessage": "« {name} », ses courbes et ses événements seront supprimés définitivement.",
   "connectionsTitle": "Onduleurs (NUT)",
-  "connectionsHint": "ServerSupervisor interroge directement upsd ; les onduleurs déclarés sont détectés à chaque lecture.",
+  "connectionsHint": "Les onduleurs déclarés sur chaque serveur NUT sont détectés automatiquement.",
   "addConnection": "Ajouter une connexion",
   "noConnections": "Aucune connexion NUT",
   "noConnectionsHint": "Indiquez l'adresse de la machine où tourne upsd.",

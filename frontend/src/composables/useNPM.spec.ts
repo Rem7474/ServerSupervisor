@@ -15,6 +15,9 @@ vi.mock('../api/npm', () => ({
   npmApi: { listAllProxyHosts, setNPMEnabled, updateProxyHost },
 }))
 
+const refreshProxyDomains = vi.hoisted(() => vi.fn())
+vi.mock('../modules/topology/public', () => ({ refreshProxyDomains }))
+
 vi.mock('../api/client', () => ({
   getApiErrorMessage: (e: unknown, fallback?: string) => (e instanceof Error && e.message ? e.message : fallback),
 }))
@@ -125,6 +128,7 @@ describe('useNPM', () => {
     await api.toggleNPM(api.hosts.value[0], true)
     expect(setNPMEnabled).toHaveBeenCalledWith('h1', true)
     expect(api.actionError.value).toBe('')
+    expect(refreshProxyDomains).toHaveBeenCalledOnce()
   })
 
   it('shows a translated error and rolls back when enabling in NPM fails', async () => {
@@ -136,6 +140,7 @@ describe('useNPM', () => {
     await api.toggleNPM(target, true)
     expect(api.actionError.value).toBe("Impossible d'activer le proxy host dans NPM.")
     expect(target.npm_enabled).toBe(false)
+    expect(refreshProxyDomains).not.toHaveBeenCalled()
   })
 
   it('toggles uptime monitoring and rolls back with a translated error on failure', async () => {

@@ -5,6 +5,8 @@
 packages:
   - path: "github.com/serversupervisor/server/internal/models"
     output_path: "../frontend/src/types/generated.ts"
+    exclude_files:
+      - "image_release.go"
     type_mappings:
       time.Time: "string"
       "json.RawMessage": "unknown"

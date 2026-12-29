@@ -17,9 +17,9 @@ import MCPAccountCard from './MCPAccountCard.vue'
 const inDays = (n: number) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString()
 const grant = (over = {}) => ({
   id: 'g1', client_name: 'Claude', username: 'remy', redirect_host: 'claude.ai', scope: 'inventory:read alerts:read offline_access', last_used_at: null, last_used_ip: '',
-  idle_expires_at: inDays(45), expires_at: inDays(300), ...over,
+  idle_expires_at: inDays(45), expires_at: inDays(300), choices: ['inventory:read', 'alerts:read'], ...over,
 })
-const access = { enabled: true, connector_url: 'https://ss.example.org/mcp', can_authorize: true, has_mfa: true, grants: [] }
+const access = { enabled: true, connector_url: 'https://ss.example.org/mcp', can_authorize: true, has_mfa: true, mfa: { totp: true, webauthn: false }, grants: [] }
 
 async function render(over = {}, role = 'viewer', props = {}) {
   queryClient.clear()
@@ -42,7 +42,7 @@ describe('MCPAccessCard', () => {
     const w = await render({ grants: [grant(), grant({ id: 'g2', username: 'ana' })] })
     confirm.mockResolvedValue(true)
     api.access.mockResolvedValue({ data: { ...access, grants: [grant()] } })
-    await w.findAll('[data-test=grant]')[1].get('button').trigger('click')
+    await w.findAll('[data-test=grant]')[1].get('.btn-outline-danger').trigger('click')
     await flushPromises()
     expect(api.revoke).toHaveBeenCalledExactlyOnceWith('g2')
     expect(w.findAll('[data-test=grant]')).toHaveLength(1)
@@ -78,21 +78,20 @@ describe('MCPAccessCard', () => {
   it('gives no address while the access is turned off', async () => {
     const w = await render({ enabled: false })
     expect(w.text()).toContain("n'est pas activé")
+    expect(w.text()).not.toMatch(/[A-Z]+_[A-Z_]+/)
+    expect(w.get('a').attributes('href')).toContain('/wiki/MCP')
     expect(w.find('[data-test=connector-url]').exists()).toBe(false)
   })
 
-  it('says "copied" only when the address was copied', async () => {
-    const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValueOnce(undefined)
+  it('copies the server address with an icon button that names itself', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const w = await render()
     const button = w.get('.connector-url button')
+    expect(button.text()).toBe('')
+    expect(button.attributes('aria-label')).toBeTruthy()
     await button.trigger('click')
-    await flushPromises()
-    expect(button.text()).toBe('Copier')
-    await button.trigger('click')
-    await flushPromises()
-    expect(button.text()).toBe('Copié')
-    expect(writeText).toHaveBeenLastCalledWith('https://ss.example.org/mcp')
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('https://ss.example.org/mcp')
   })
 
   it('shows the error when the list cannot be read', async () => {
@@ -106,13 +105,13 @@ describe('MCPAccessCard', () => {
   it('never says an access is cut when it was not', async () => {
     const w = await render({ grants: [grant()] })
     confirm.mockResolvedValueOnce(false)
-    await w.get('[data-test=grant] button').trigger('click')
+    await w.get('[data-test=grant] .btn-outline-danger').trigger('click')
     await flushPromises()
     expect(api.revoke).not.toHaveBeenCalled()
 
     confirm.mockResolvedValue(true)
     api.revoke.mockRejectedValue(new Error('non'))
-    await w.get('[data-test=grant] button').trigger('click')
+    await w.get('[data-test=grant] .btn-outline-danger').trigger('click')
     await flushPromises()
     expect(w.find('[role=status]').exists()).toBe(false)
     expect(w.get('[role=alert]').text()).toBe('non')

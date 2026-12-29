@@ -3,10 +3,9 @@
   "subtitle": "Les applications connectées à ServerSupervisor par le protocole MCP. Aucune ne peut agir sur vos machines.",
   "loadError": "Impossible de charger les accès",
   "disabledTitle": "Le serveur MCP n'est pas activé",
-  "disabledHint": "Il s'active dans la configuration du serveur, avec MCP_ENABLED et OAUTH_TOKEN_KEY.",
+  "disabledHint": "L'activation se fait sur le serveur.",
+  "disabledLink": "Comment l'activer",
   "connectHint": "Ajoutez cette adresse dans votre application (Claude, un éditeur, un agent…), puis suivez la demande d'autorisation.",
-  "copy": "Copier",
-  "copied": "Copié",
   "noGrants": "Aucune application n'a accès pour le moment.",
   "authorizedBy": "Autorisé par {user}, connecté via {host}",
   "lastUse": "Dernière utilisation",
@@ -57,7 +56,8 @@
     "ups": "Onduleurs",
     "monitoring": "Sondes et certificats",
     "proxmox": "Proxmox",
-    "vulnerabilities": "Veille sécurité"
+    "vulnerabilities": "Veille sécurité",
+    "repositories": "Dépôts GitHub"
   },
   "scopeHints": {
     "inventory": "Versions installées : systèmes, paquets, conteneurs et applications.",
@@ -67,7 +67,8 @@
     "ups": "Tous les onduleurs : état, charge et historique des coupures.",
     "monitoring": "Toutes les sondes de disponibilité et les dates des certificats.",
     "proxmox": "Nœuds, stockages, machines virtuelles et leurs sauvegardes.",
-    "vulnerabilities": "Vulnérabilités, passages et contexte."
+    "vulnerabilities": "Vulnérabilités, passages et contexte.",
+    "repositories": "Pull requests et alertes Dependabot des dépôts visibles par Claude."
   },
   "questionAccess": "Autoriser {client} à accéder à ServerSupervisor ?",
   "cannotActButWrite": "Aucune action possible sur vos machines, aucun mot de passe ni fichier lisible. Rien d'autre ne peut être modifié.",
@@ -77,6 +78,15 @@
     "vulnerabilities": "Veille sécurité"
   },
   "writeHints": {
-    "vulnerabilities": "Ajouter et mettre à jour des vulnérabilités, enregistrer les passages."
-  }
+    "vulnerabilities": "Ajouter et mettre à jour des vulnérabilités, enregistrer les passages et l'examen des pull requests."
+  },
+  "editRights": "Modifier les droits",
+  "editRightsAria": "Modifier les droits de {client} autorisé par {user}",
+  "rightsTitle": "Droits de {client}",
+  "rightsRemoveOnly": "Seul le compte {user} peut ajouter un droit. Vous pouvez en retirer.",
+  "rightsKeepOne": "Gardez au moins un droit. Pour tous les retirer, coupez l'accès.",
+  "rightsConfirm": "Pour ajouter un droit, confirmez avec votre second facteur.",
+  "saveWithKey": "Enregistrer avec une clé de sécurité",
+  "rightsSaved": "Les droits de {client} sont enregistrés et s'appliquent dès maintenant. L'application peut ne montrer les nouveaux outils que dans une nouvelle conversation.",
+  "rightsError": "Impossible d'enregistrer les droits"
 }

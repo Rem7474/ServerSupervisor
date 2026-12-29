@@ -1101,6 +1101,11 @@ export interface DockerContainer {
   image_tag: string;
   image_id: string;
   image_digest: string; // manifest sha256 (RepoDigest)
+  /**
+   * ImageDigests are all the digests of the container's repository; empty
+   * with an agent that only reports ImageDigest.
+   */
+  image_digests?: string[];
   state: string; // running, stopped, paused, etc.
   status: string;
   created: string;
@@ -1161,7 +1166,36 @@ export interface DockerImageVersion {
   registry_credentials_id?: string;
   checked_at?: string;
   last_error?: string;
+  /**
+   * UnknownReason is why the published image could not be read: one of the
+   * UnknownReason* codes, empty after a successful check.
+   */
+  unknown_reason?: string;
 }
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonNotChecked = "not_checked";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonPrivateRegistry = "private_registry";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonRegistryUnreachable = "registry_unreachable";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonTagMissing = "tag_missing";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonLocalImage = "local_image";
+/**
+ * Why the published image of a reference is not known.
+ */
+export const UnknownReasonRateLimited = "rate_limited";
 /**
  * Version comparison statuses, computed server-side so the host Docker tab and
  * the global Docker page can't drift on how they classify the same row.
@@ -1177,16 +1211,32 @@ export const VersionStatusUpdateAvailable = "update_available";
  * the global Docker page can't drift on how they classify the same row.
  */
 export const VersionStatusUnknown = "unknown";
+/**
+ * VersionStatusRebuilt is the same version published again (base image
+ * fixes): shown, never counted as an update.
+ */
+export const VersionStatusRebuilt = "rebuilt";
 export interface VersionComparison {
   tracker_id: string;
   docker_image: string;
-  image_tag: string; // container tag this row describes; empty on tracker-aggregated rows
+  /**
+   * ImageTag and ImageDigest name, with HostID and DockerImage, the containers
+   * this row describes. Empty on a tracker with no container.
+   */
+  image_tag: string;
+  image_digest: string;
   running_version: string;
   latest_version: string;
-  status: string; // up_to_date | update_available | unknown
+  status: string; // up_to_date | update_available | rebuilt | unknown
   is_up_to_date: boolean;
-  update_confirmed: boolean; // true when digest comparison confirms an update (even if running version is unknown)
-  container_count: number /* int */; // number of containers using this image on the host
+  /**
+   * UpdateConfirmed is true when the digests differ and the verdict is
+   * update_available.
+   */
+  update_confirmed: boolean;
+  running_built_at?: string;
+  latest_built_at?: string;
+  container_count: number /* int */; // containers this row describes
   custom_task_id: string; // empty if monitoring-only (no auto-deployment task)
   repo_owner: string;
   repo_name: string;
@@ -1194,12 +1244,10 @@ export interface VersionComparison {
   host_id: string;
   hostname: string;
   /**
-   * LastError explains an "unknown" status coming from the ambient engine
-   * (private registry with no matching credential, registry unreachable, …).
-   * Always empty on tracker-derived rows, which surface their own error on
-   * the tracker itself.
+   * UnknownReason explains an "unknown" status: one of the UnknownReason*
+   * codes, empty when there is nothing more to say.
    */
-  last_error?: string;
+  unknown_reason?: string;
 }
 /**
  * DockerNetwork represents a Docker network and its connected containers
@@ -1461,6 +1509,10 @@ export interface Features {
    * VulnWatch: a client may use the security watch, or it holds data.
    */
   vulnwatch: boolean;
+  /**
+   * PullRequests: GitHub is connected, or a repository is tracked.
+   */
+  pullrequests: boolean;
 }
 
 //////////
@@ -2156,6 +2208,7 @@ export interface NetworkNPMEntry {
   matched_name?: string;
   matched_by?: string; // "address" | "name" | "dns" | "proxy" (the proxy's own machine)
   forward_auth?: boolean;
+  local_only?: boolean; // the access list only lets local addresses in
   proxy_type?: string; // machine the proxy itself runs on: "host" | "proxmox_guest"
   proxy_id?: string;
 }
@@ -2323,6 +2376,7 @@ export interface NPMProxyHost {
   ssl_enabled: boolean;
   npm_enabled: boolean;
   forward_auth: boolean; // its Nginx configuration asks an external service to authenticate
+  local_only: boolean; // its access list only lets local addresses in
   monitoring_enabled: boolean;
   uptime_monitoring_enabled: boolean;
   ssl_monitoring_enabled: boolean;
@@ -2423,6 +2477,11 @@ export interface OAuthGrant {
    * IdleExpiresAt is when the access ends if the client does not use it.
    */
   idle_expires_at: string;
+  /**
+   * Choices are the rights the signed-in account may leave on this access:
+   * every right its role allows on its own, only the ones held on another's.
+   */
+  choices: string[];
 }
 /**
  * OAuthAccess lists the authorizations and says how to add one.
@@ -2433,6 +2492,10 @@ export interface OAuthAccess {
   can_authorize: boolean;
   has_mfa: boolean;
   grants: OAuthGrant[];
+  /**
+   * MFA says which second factors the signed-in account can give.
+   */
+  mfa: MFARequirement;
 }
 
 //////////
@@ -2810,6 +2873,350 @@ export interface ProxmoxGuestLinkRequest {
 export interface ProxmoxGuestLinkUpdate {
   status?: string;
   metrics_source?: string;
+}
+
+//////////
+// source: pullrequest.go
+
+/**
+ * Kinds of a GitHub connection.
+ */
+export const GitAccountApp = "github_app";
+/**
+ * Kinds of a GitHub connection.
+ */
+export const GitAccountToken = "token";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonUnauthorized = "unauthorized";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonForbidden = "forbidden";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonNotFound = "not_found";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonRateLimited = "rate_limited";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonUninstalled = "uninstalled";
+/**
+ * Why GitHub could not be read, for an account or a repository.
+ */
+export const GitReasonUnreachable = "unreachable";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsActive = "active";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsDisabled = "disabled";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsRefused = "refused";
+/**
+ * State of the Dependabot alerts of a repository.
+ */
+export const GitAlertsUnknown = "unknown";
+/**
+ * How much of a dependency update could be read from its pull request.
+ */
+export const GitUpdatesNotApplicable = "not_applicable";
+/**
+ * How much of a dependency update could be read from its pull request.
+ */
+export const GitUpdatesRead = "read";
+/**
+ * How much of a dependency update could be read from its pull request.
+ */
+export const GitUpdatesNotRead = "not_read";
+/**
+ * GitAccount is a connection to GitHub. Its credentials are never sent back.
+ */
+export interface GitAccount {
+  id: string;
+  name: string;
+  kind: string;
+  /**
+   * Installed is false while a GitHub App awaits its installation.
+   */
+  installed: boolean;
+  /**
+   * ManageURL is where its repositories are chosen on GitHub; empty for a token.
+   */
+  manage_url: string;
+  last_error_reason: string;
+  last_error_at?: string;
+  last_success_at?: string;
+}
+/**
+ * GitRepository is a tracked repository.
+ */
+export interface GitRepository {
+  id: string;
+  /**
+   * AccountID is null for a public repository read without a token.
+   */
+  account_id?: string;
+  full_name: string;
+  private: boolean;
+  claude_visible: boolean;
+  html_url: string;
+  alerts_state: string;
+  /**
+   * AlertsSettingsURL is where the alerts are turned on, on GitHub.
+   */
+  alerts_settings_url: string;
+  last_read_at?: string;
+  last_error_reason: string;
+  last_error_at?: string;
+}
+/**
+ * GitDependencyUpdate is one package a pull request moves. An empty version is
+ * unknown.
+ */
+export interface GitDependencyUpdate {
+  ecosystem: string;
+  package: string;
+  from_version: string;
+  to_version: string;
+  /**
+   * Scope is production, development, indirect or unknown.
+   */
+  scope: string;
+}
+/**
+ * GitPullRequest is a pull request of a tracked repository. Its texts are
+ * untrusted and shown as plain text.
+ */
+export interface GitPullRequest {
+  id: number /* int64 */;
+  repository_id: string;
+  repository: string;
+  number: number /* int */;
+  title: string;
+  author: string;
+  bot: boolean;
+  draft: boolean;
+  /**
+   * CIState is success, failure, pending, none or unknown.
+   */
+  ci_state: string;
+  /**
+   * Mergeable is mergeable, conflicting or unknown.
+   */
+  mergeable: string;
+  state: string;
+  base_ref: string;
+  head_ref: string;
+  html_url: string;
+  created_at: string;
+  updated_at: string;
+  updates_read: string;
+  updates: GitDependencyUpdate[];
+  head_sha: string;
+  /**
+   * ClaudeVisible tells whether its repository is visible by Claude.
+   */
+  claude_visible: boolean;
+  /**
+   * ToExamine: an open dependency update of a visible repository, without an
+   * examination of its current commit.
+   */
+  to_examine: boolean;
+  /**
+   * Check is the latest examination, null before the first one.
+   */
+  check?: GitPullCheck;
+  /**
+   * Priority is the highest one of the linked watch lines still open or to
+   * check, empty without one.
+   */
+  priority: string;
+}
+/**
+ * Results of an examination.
+ */
+export const GitCheckFixes = "fixes";
+/**
+ * Results of an examination.
+ */
+export const GitCheckFixesPartly = "fixes_partly";
+/**
+ * Results of an examination.
+ */
+export const GitCheckNoneFound = "none_found";
+/**
+ * Results of an examination.
+ */
+export const GitCheckNotVerifiable = "not_verifiable";
+/**
+ * GitPullCheck is the latest examination of a pull request by an MCP client. Its
+ * reason is untrusted and shown as plain text.
+ */
+export interface GitPullCheck {
+  /**
+   * HeadSHA is the commit that was examined.
+   */
+  head_sha: string;
+  result: string;
+  reason: string;
+  checked_at: string;
+  checked_by: string;
+  /**
+   * Outdated tells that the pull request changed since.
+   */
+  outdated: boolean;
+}
+/**
+ * GitLinkedVulnerability is a line of the security watch linked to a pull
+ * request.
+ */
+export interface GitLinkedVulnerability {
+  id: number /* int64 */;
+  product: string;
+  identifiers: string[];
+  priority: string;
+  status: string;
+  /**
+   * Accepted tells that the owner accepted the risk, and that this applies.
+   */
+  accepted: boolean;
+}
+/**
+ * GitDependencyAlert is an open Dependabot alert.
+ */
+export interface GitDependencyAlert {
+  number: number /* int */;
+  ecosystem: string;
+  package: string;
+  manifest_path: string;
+  scope: string;
+  severity: string;
+  identifiers: string[];
+  summary: string;
+  vulnerable_range: string;
+  fixed_version: string;
+  html_url: string;
+  created_at: string;
+}
+/**
+ * GitPullRequestDetail is one pull request with its text and the open alerts of
+ * its repository.
+ */
+export interface GitPullRequestDetail {
+  pull_request: GitPullRequest;
+  body: string;
+  body_truncated: boolean;
+  alerts: GitDependencyAlert[];
+  /**
+   * Vulnerabilities are the watch lines linked to it.
+   */
+  vulnerabilities: GitLinkedVulnerability[];
+}
+/**
+ * GitOverview is the head of the pull requests page.
+ */
+export interface GitOverview {
+  accounts: GitAccount[];
+  repositories: GitRepository[];
+  refreshing: boolean;
+  /**
+   * PublicURL is the configured address of this instance, empty when it cannot
+   * receive GitHub's answer.
+   */
+  public_url: string;
+  /**
+   * Waiting counts the pull requests to examine for more than two days; 0
+   * while none was ever examined.
+   */
+  waiting: number /* int */;
+}
+/**
+ * GitRepositoryOption is a repository an account can read.
+ */
+export interface GitRepositoryOption {
+  full_name: string;
+  private: boolean;
+  tracked: boolean;
+  claude_visible: boolean;
+}
+/**
+ * GitRepositoryChoice is what the owner ticked for one repository. A null
+ * ClaudeVisible takes the default: visible when the repository is public.
+ */
+export interface GitRepositoryChoice {
+  full_name: string;
+  tracked: boolean;
+  claude_visible?: boolean;
+}
+/**
+ * GitRepositorySelection changes the repositories of an account. The ones it
+ * does not name are left as they are.
+ */
+export interface GitRepositorySelection {
+  repositories: GitRepositoryChoice[];
+}
+/**
+ * GitRepositoryAdd tracks a repository by its address, with an existing account,
+ * a new token saved as an account, or neither for a public one.
+ */
+export interface GitRepositoryAdd {
+  url: string;
+  account_id: string;
+  token: string;
+}
+/**
+ * GitRepositoryUpdate changes what is visible by Claude.
+ */
+export interface GitRepositoryUpdate {
+  claude_visible: boolean;
+}
+/**
+ * GitTokenUpdate replaces the token of an account.
+ */
+export interface GitTokenUpdate {
+  token: string;
+}
+/**
+ * GitManifestStart is the form the browser posts to GitHub.
+ */
+export interface GitManifestStart {
+  action_url: string;
+  manifest: string;
+}
+/**
+ * GitConversionRequest is what GitHub sends back once the app is created.
+ */
+export interface GitConversionRequest {
+  code: string;
+  state: string;
+}
+/**
+ * GitConversionResult says where to install the app that was just created.
+ */
+export interface GitConversionResult {
+  install_url: string;
+}
+/**
+ * GitInstallationRequest is what GitHub sends back once the app is installed.
+ */
+export interface GitInstallationRequest {
+  installation_id: number /* int64 */;
+}
+/**
+ * GitInstallationResult names the account that was installed.
+ */
+export interface GitInstallationResult {
+  account_id: string;
 }
 
 //////////
@@ -4166,6 +4573,26 @@ export interface Vulnerability {
    */
   owner_comment: string;
   owner_updated_at?: string;
+  /**
+   * PullRequests are those linked to the line. The reads of the watch leave
+   * them out: whoever answers adds the ones its reader may see.
+   */
+  pull_requests?: VulnPullRequest[];
+}
+/**
+ * VulnPullRequest is a pull request linked to a vulnerability. Its title is
+ * untrusted and shown as plain text.
+ */
+export interface VulnPullRequest {
+  id: number /* int64 */;
+  repository: string;
+  number: number /* int */;
+  title: string;
+  /**
+   * State is open, closed or merged.
+   */
+  state: string;
+  html_url: string;
 }
 /**
  * VulnDecision is a risk accepted by the owner.

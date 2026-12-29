@@ -57,6 +57,7 @@ type Repository interface {
 	ListInventoryTargets(ctx context.Context, hostIDs []string) ([]models.InventoryTarget, error)
 	ListInventorySections(ctx context.Context, hostIDs []string, targetID string) (map[string][]models.InventorySection, error)
 	ListInventoryComponents(ctx context.Context, f database.InventoryFilter) ([]models.InventoryComponent, error)
+	ListImageReleases(ctx context.Context, digests []string) ([]models.ImageRelease, error)
 	ListInventoryChanges(ctx context.Context, f database.InventoryChangeFilter) ([]models.InventoryChange, error)
 	GetAptRepositoryHealthAll(ctx context.Context) (map[string]*models.AptRepositoryReport, error)
 	CreateAuditLog(ctx context.Context, username, action, hostID, ipAddress, details, status string) (int64, error)
@@ -416,6 +417,9 @@ func (s *Service) Target(ctx context.Context, v Viewer, id string) (*models.Inve
 		if t.Sections == nil {
 			t.Sections = []models.InventorySection{}
 		}
+		if err := s.countUnknownContainers(ctx, v, id, t.Sections); err != nil {
+			return nil, err
+		}
 		return t, nil
 	}
 	return nil, targetNotFound()
@@ -507,6 +511,9 @@ func (s *Service) Components(ctx context.Context, v Viewer, q ComponentQuery) (*
 	}
 	items, err := s.repo.ListInventoryComponents(ctx, f)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.applyImageReleases(ctx, items); err != nil {
 		return nil, err
 	}
 	page := &models.InventoryPage{Items: items}

@@ -43,7 +43,7 @@ func seedTopology(ctx context.Context, db *database.DB) error {
 
 	return db.SaveNetworkTopologyConfig(ctx, &models.NetworkTopologyConfig{
 		RootLabel: "Nginx Proxy Manager", RootHostID: "demo-web-01", ServiceMap: "{}", NodePositions: "{}",
-		ExcludedPorts: []int{}, AutheliaLabel: "Authelia", InternetLabel: "Internet",
+		ExcludedPorts: []int{}, AutheliaLabel: "Authelia", InternetLabel: "Internet", ProxyPublic: true,
 		HostOverrides: `[{"hostId":"demo-web-01","ports":{"3000":{"name":"Site","domain":"www.example.com","path":"/","enabled":true,` +
 			`"linkToProxy":true,"linkToAuthelia":false,"exposedToInternet":true,"externalPort":443}}}]`,
 		ManualServices: `[{"id":"demo-batch","name":"Console batch","domain":"batch.example.com","path":"/","internalPort":9000,` +

@@ -76,6 +76,18 @@ describe('ComposeProjectsTab', () => {
     expect(wrapper.find('[aria-label="Déclencher le tracker"]').exists()).toBe(true)
   })
 
+  it('reports a rebuilt image apart from the updates', () => {
+    const wrapper = mount(ComposeProjectsTab, {
+      props: {
+        composeProjects: [project],
+        containers: [runningContainer],
+        versionComparisons: [{ host_id: 'h1', docker_image: 'nginx', status: 'rebuilt' }],
+      },
+    })
+    expect(wrapper.text()).toContain('1 image reconstruite')
+    expect(wrapper.text()).not.toContain('MAJ')
+  })
+
   it('hides all lifecycle action buttons when canRunDocker is false, but keeps the config button', () => {
     const wrapper = mount(ComposeProjectsTab, {
       props: { composeProjects: [project], containers: [runningContainer], canRunDocker: false },

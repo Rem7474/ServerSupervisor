@@ -65,6 +65,21 @@ type Vulnerability struct {
 	// OwnerComment is written by the owner only.
 	OwnerComment   string     `json:"owner_comment"`
 	OwnerUpdatedAt *time.Time `json:"owner_updated_at"`
+	// PullRequests are those linked to the line. The reads of the watch leave
+	// them out: whoever answers adds the ones its reader may see.
+	PullRequests []VulnPullRequest `json:"pull_requests,omitempty"`
+}
+
+// VulnPullRequest is a pull request linked to a vulnerability. Its title is
+// untrusted and shown as plain text.
+type VulnPullRequest struct {
+	ID         int64  `json:"id"`
+	Repository string `json:"repository"`
+	Number     int    `json:"number"`
+	Title      string `json:"title"`
+	// State is open, closed or merged.
+	State   string `json:"state"`
+	HTMLURL string `json:"html_url"`
 }
 
 // VulnDecision is a risk accepted by the owner.

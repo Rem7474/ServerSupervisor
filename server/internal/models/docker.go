@@ -5,23 +5,26 @@ import "time"
 // ========== Docker Containers ==========
 
 type DockerContainer struct {
-	ID          string            `json:"id" db:"id"`
-	HostID      string            `json:"host_id" db:"host_id"`
-	Hostname    string            `json:"hostname" db:"hostname"` // Host's ServerSupervisor display name (hosts.name) — not the raw agent-reported system hostname
-	ContainerID string            `json:"container_id" db:"container_id"`
-	Name        string            `json:"name" db:"name"`
-	Image       string            `json:"image" db:"image"`
-	ImageTag    string            `json:"image_tag" db:"image_tag"`
-	ImageID     string            `json:"image_id" db:"image_id"`
-	ImageDigest string            `json:"image_digest" db:"image_digest"` // manifest sha256 (RepoDigest)
-	State       string            `json:"state" db:"state"`               // running, stopped, paused, etc.
-	Status      string            `json:"status" db:"status"`
-	Created     time.Time         `json:"created" db:"created"`
-	Ports       string            `json:"ports" db:"ports"`
-	Labels      map[string]string `json:"labels" db:"-"`
-	EnvVars     map[string]string `json:"env_vars" db:"-"`
-	Volumes     []string          `json:"volumes" db:"-"`
-	Networks    []string          `json:"networks" db:"-"`
+	ID          string `json:"id" db:"id"`
+	HostID      string `json:"host_id" db:"host_id"`
+	Hostname    string `json:"hostname" db:"hostname"` // Host's ServerSupervisor display name (hosts.name) — not the raw agent-reported system hostname
+	ContainerID string `json:"container_id" db:"container_id"`
+	Name        string `json:"name" db:"name"`
+	Image       string `json:"image" db:"image"`
+	ImageTag    string `json:"image_tag" db:"image_tag"`
+	ImageID     string `json:"image_id" db:"image_id"`
+	ImageDigest string `json:"image_digest" db:"image_digest"` // manifest sha256 (RepoDigest)
+	// ImageDigests are all the digests of the container's repository; empty
+	// with an agent that only reports ImageDigest.
+	ImageDigests []string          `json:"image_digests,omitempty" db:"image_digests"`
+	State        string            `json:"state" db:"state"` // running, stopped, paused, etc.
+	Status       string            `json:"status" db:"status"`
+	Created      time.Time         `json:"created" db:"created"`
+	Ports        string            `json:"ports" db:"ports"`
+	Labels       map[string]string `json:"labels" db:"-"`
+	EnvVars      map[string]string `json:"env_vars" db:"-"`
+	Volumes      []string          `json:"volumes" db:"-"`
+	Networks     []string          `json:"networks" db:"-"`
 	// IPAddresses are the container's Docker-assigned addresses across its
 	// attached networks. Reported by the agent (which needs them locally to
 	// attribute container traffic in the network-flow collector — see
@@ -76,7 +79,20 @@ type DockerImageVersion struct {
 	RegistryCredentialsID string     `json:"registry_credentials_id,omitempty"`
 	CheckedAt             *time.Time `json:"checked_at,omitempty"`
 	LastError             string     `json:"last_error,omitempty"`
+	// UnknownReason is why the published image could not be read: one of the
+	// UnknownReason* codes, empty after a successful check.
+	UnknownReason string `json:"unknown_reason,omitempty"`
 }
+
+// Why the published image of a reference is not known.
+const (
+	UnknownReasonNotChecked          = "not_checked"
+	UnknownReasonPrivateRegistry     = "private_registry"
+	UnknownReasonRegistryUnreachable = "registry_unreachable"
+	UnknownReasonTagMissing          = "tag_missing"
+	UnknownReasonLocalImage          = "local_image"
+	UnknownReasonRateLimited         = "rate_limited"
+)
 
 // ========== Version Comparison ==========
 
@@ -86,29 +102,37 @@ const (
 	VersionStatusUpToDate        = "up_to_date"
 	VersionStatusUpdateAvailable = "update_available"
 	VersionStatusUnknown         = "unknown"
+	// VersionStatusRebuilt is the same version published again (base image
+	// fixes): shown, never counted as an update.
+	VersionStatusRebuilt = "rebuilt"
 )
 
 type VersionComparison struct {
-	TrackerID       string `json:"tracker_id"`
-	DockerImage     string `json:"docker_image"`
-	ImageTag        string `json:"image_tag"` // container tag this row describes; empty on tracker-aggregated rows
-	RunningVersion  string `json:"running_version"`
-	LatestVersion   string `json:"latest_version"`
-	Status          string `json:"status"` // up_to_date | update_available | unknown
-	IsUpToDate      bool   `json:"is_up_to_date"`
-	UpdateConfirmed bool   `json:"update_confirmed"` // true when digest comparison confirms an update (even if running version is unknown)
-	ContainerCount  int    `json:"container_count"`  // number of containers using this image on the host
-	CustomTaskID    string `json:"custom_task_id"`   // empty if monitoring-only (no auto-deployment task)
-	RepoOwner       string `json:"repo_owner"`
-	RepoName        string `json:"repo_name"`
-	ReleaseURL      string `json:"release_url"`
-	HostID          string `json:"host_id"`
-	Hostname        string `json:"hostname"`
-	// LastError explains an "unknown" status coming from the ambient engine
-	// (private registry with no matching credential, registry unreachable, …).
-	// Always empty on tracker-derived rows, which surface their own error on
-	// the tracker itself.
-	LastError string `json:"last_error,omitempty"`
+	TrackerID   string `json:"tracker_id"`
+	DockerImage string `json:"docker_image"`
+	// ImageTag and ImageDigest name, with HostID and DockerImage, the containers
+	// this row describes. Empty on a tracker with no container.
+	ImageTag       string `json:"image_tag"`
+	ImageDigest    string `json:"image_digest"`
+	RunningVersion string `json:"running_version"`
+	LatestVersion  string `json:"latest_version"`
+	Status         string `json:"status"` // up_to_date | update_available | rebuilt | unknown
+	IsUpToDate     bool   `json:"is_up_to_date"`
+	// UpdateConfirmed is true when the digests differ and the verdict is
+	// update_available.
+	UpdateConfirmed bool       `json:"update_confirmed"`
+	RunningBuiltAt  *time.Time `json:"running_built_at,omitempty"`
+	LatestBuiltAt   *time.Time `json:"latest_built_at,omitempty"`
+	ContainerCount  int        `json:"container_count"` // containers this row describes
+	CustomTaskID    string     `json:"custom_task_id"`  // empty if monitoring-only (no auto-deployment task)
+	RepoOwner       string     `json:"repo_owner"`
+	RepoName        string     `json:"repo_name"`
+	ReleaseURL      string     `json:"release_url"`
+	HostID          string     `json:"host_id"`
+	Hostname        string     `json:"hostname"`
+	// UnknownReason explains an "unknown" status: one of the UnknownReason*
+	// codes, empty when there is nothing more to say.
+	UnknownReason string `json:"unknown_reason,omitempty"`
 }
 
 // ========== Network Topology (Docker Networks) ==========

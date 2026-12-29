@@ -13,4 +13,6 @@ type Features struct {
 	Exposure bool `json:"exposure"`
 	// VulnWatch: a client may use the security watch, or it holds data.
 	VulnWatch bool `json:"vulnwatch"`
+	// PullRequests: GitHub is connected, or a repository is tracked.
+	PullRequests bool `json:"pullrequests"`
 }

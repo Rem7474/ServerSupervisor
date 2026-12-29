@@ -77,7 +77,7 @@ func (h *MaintenanceWindowHandler) CreateMaintenanceWindow(c *gin.Context) {
 // CreateGlobalMaintenanceWindow creates a window applying to every host.
 // Admin-only — a global window has the largest possible blast radius (it
 // silences every alert in the system at once), the same reasoning as
-// runbooks' admin-only gating (see root CLAUDE.md's Runbooks section).
+// runbooks' admin-only gating (see docs/architecture/runbooks.md).
 func (h *MaintenanceWindowHandler) CreateGlobalMaintenanceWindow(c *gin.Context) {
 	username := c.GetString("username")
 	if username == "" {

@@ -1,6 +1,6 @@
 <template>
   <div class="card mb-4">
-    <div class="card-header d-flex align-items-center gap-2">
+    <div class="card-header d-flex flex-wrap flex-sm-nowrap align-items-center gap-2">
       <div class="me-auto">
         <h3 class="card-title mb-0">
           {{ t('ups.connectionsTitle') }}
@@ -77,21 +77,21 @@
           <button
             type="button"
             class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('ups.edit')"
+            :aria-label="t('ups.editAria', { name: c.name })"
+            @click="openForm(c)"
+          >
+            <IconPencil :size="16" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
             :title="t('ups.pollNow')"
             :aria-label="t('ups.pollNowAria', { name: c.name })"
             :disabled="polling || !c.enabled"
             @click="poll(c)"
           >
             <IconRefresh :size="16" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
-            :title="t('ups.edit')"
-            :aria-label="t('ups.editAria', { name: c.name })"
-            @click="openForm(c)"
-          >
-            <IconPencil :size="16" />
           </button>
           <button
             type="button"

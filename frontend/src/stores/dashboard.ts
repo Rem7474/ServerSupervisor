@@ -15,6 +15,7 @@ interface VersionComparison {
   latest_version?: string
   release_url?: string
   update_confirmed?: boolean
+  status?: string
 }
 
 interface ProxmoxSummary {
@@ -47,7 +48,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const onlineCount = computed(() => hosts.value.filter((h) => h.status === 'online').length)
   const offlineCount = computed(() => hosts.value.filter((h) => h.status !== 'online').length)
   const outdatedDockerImages = computed(() =>
-    versionComparisons.value.filter((v) => !v.is_up_to_date && (v.running_version || v.update_confirmed)).length
+    versionComparisons.value.filter((v) => v.status === 'update_available').length
   )
   const outdatedVersions = computed(() => outdatedDockerImages.value + aptPending.value)
   const proxmoxStoragePct = computed(() => {

@@ -13,11 +13,13 @@ const EVERYONE = [
   `/inventory/${targets[0]!.id}`, '/ups', `/ups/${ups[0]!.id}`,
 ]
 const OPERATORS = ['/audit']
-const ADMINS = ['/hosts/new', '/security/watch', '/traffic', '/security/threats', '/users', '/settings', '/git-webhooks', '/git-webhooks/unknown', '/release-trackers/unknown', '/runbooks']
+const ADMINS = ['/hosts/new', '/security/watch', '/traffic', '/security/threats', '/users', '/settings', '/git-webhooks', '/git-webhooks/unknown', '/pull-requests', '/release-trackers/unknown', '/runbooks']
 
 /** Addresses that only lead to another page. */
 const REDIRECTS: Record<string, Record<Role, string>> = {
   '/connected-apps': { viewer: '/account?tab=api-keys', operator: '/account?tab=api-keys', admin: '/settings?tab=integrations' },
+  // Where GitHub sends an administrator back; anyone else is refused there.
+  '/settings/github': { viewer: '/settings?tab=integrations', operator: '/settings?tab=integrations', admin: '/settings?tab=integrations' },
 }
 
 /** Pages the role cannot open: nothing may link to them. */

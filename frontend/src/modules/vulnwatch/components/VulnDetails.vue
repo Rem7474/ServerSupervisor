@@ -46,6 +46,20 @@
         </div>
       </dd>
     </div>
+    <div
+      v-if="item.pull_requests?.length"
+      class="datagrid-item"
+    >
+      <dt class="datagrid-title">
+        {{ t('vulnwatch.pullRequests') }}
+      </dt>
+      <dd class="datagrid-content">
+        <VulnPulls
+          :pulls="item.pull_requests"
+          titled
+        />
+      </dd>
+    </div>
     <div class="datagrid-item">
       <dt class="datagrid-title">
         {{ t('vulnwatch.versions') }}
@@ -124,6 +138,7 @@ import type { Vulnerability } from '../../../types/generated'
 import { formatDateLong } from '../../../utils/formatters'
 import { installedVersion, machineRoute, sourceHost } from '../lib/vulnwatch'
 import VulnDue from './VulnDue.vue'
+import VulnPulls from './VulnPulls.vue'
 
 defineProps<{ item: Vulnerability; now: number }>()
 const { t } = useI18n()

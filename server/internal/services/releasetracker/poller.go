@@ -15,6 +15,7 @@ import (
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/dispatch"
 	"github.com/serversupervisor/server/internal/models"
+	"github.com/serversupervisor/server/internal/registry"
 	"github.com/serversupervisor/server/internal/services/notifychannels"
 	"github.com/serversupervisor/server/internal/services/push"
 	"github.com/serversupervisor/server/internal/ws"
@@ -163,8 +164,10 @@ func (s *Poller) checkOneDocker(ctx context.Context, t models.ReleaseTracker) {
 		return
 	}
 
-	if digest == t.LatestImageDigest {
-		if resolvedVersion != tag && t.LastReleaseTag == tag {
+	if registry.TrimDigest(digest) == registry.TrimDigest(t.LatestImageDigest) {
+		// Same image: nothing to deploy. A better tag for it (verified on the
+		// registry) replaces the recorded one, without counting as a release.
+		if resolvedVersion != tag && t.LastReleaseTag != resolvedVersion {
 			_ = s.db.UpdateReleaseTrackerLastSeen(ctx, t.ID, resolvedVersion, false)
 			_ = s.db.StoreTrackerTagDigest(ctx, t.ID, resolvedVersion, digest)
 		} else {
@@ -225,7 +228,7 @@ func (s *Poller) reconcileComposeDrift(ctx context.Context, t models.ReleaseTrac
 		return
 	}
 	slog.InfoContext(ctx, fmt.Sprintf("Compose tracker %s: drift detected on %s (deployed container no longer matches %s) → reconciling", t.Name, t.ComposeProject, digest))
-	s.dispatchComposeUpdate(ctx, t, tag, resolvedVersion, digest)
+	s.dispatchComposeUpdate(ctx, t, tag, resolvedVersion, digest, true)
 }
 
 // ===== dispatch =====
@@ -267,11 +270,21 @@ func (s *Poller) DispatchGitRelease(ctx context.Context, t models.ReleaseTracker
 	_ = s.db.MarkReleaseTrackerTriggered(ctx, t.ID)
 }
 
+// RunDockerTracker is the manual "run now": unlike an automatic dispatch, it
+// deploys even when the host already runs the published image.
+func (s *Poller) RunDockerTracker(ctx context.Context, t models.ReleaseTracker, tag, version, digest string) {
+	if t.UpdateAction == "compose" {
+		s.dispatchComposeUpdate(ctx, t, tag, version, digest, false)
+		return
+	}
+	s.dispatchDockerUpdate(ctx, t, tag, version, digest, digest)
+}
+
 // DispatchDockerTracker routes a docker tracker to the compose module or the
 // legacy tasks.yaml command depending on its update_action.
 func (s *Poller) DispatchDockerTracker(ctx context.Context, t models.ReleaseTracker, tag, resolvedVersion, oldDigest, newDigest string) {
 	if t.UpdateAction == "compose" {
-		s.dispatchComposeUpdate(ctx, t, tag, resolvedVersion, newDigest)
+		s.dispatchComposeUpdate(ctx, t, tag, resolvedVersion, newDigest, true)
 		return
 	}
 	s.dispatchDockerUpdate(ctx, t, tag, resolvedVersion, oldDigest, newDigest)
@@ -314,14 +327,14 @@ func (s *Poller) dispatchDockerUpdate(ctx context.Context, t models.ReleaseTrack
 	_ = s.db.MarkReleaseTrackerTriggered(ctx, t.ID)
 }
 
-func (s *Poller) dispatchComposeUpdate(ctx context.Context, t models.ReleaseTracker, tag, resolvedVersion, newDigest string) {
+func (s *Poller) dispatchComposeUpdate(ctx context.Context, t models.ReleaseTracker, tag, resolvedVersion, newDigest string, skipCurrent bool) {
 	if running, _ := s.db.GetRunningExecutionForReleaseTracker(ctx, t.ID); running {
 		slog.InfoContext(ctx, fmt.Sprintf("Compose tracker %s: skipping dispatch (already running)", t.Name))
 		_ = s.db.UpdateReleaseTrackerLastSeen(ctx, t.ID, resolvedVersion, false)
 		return
 	}
-	if newDigest != "" {
-		if deployed, _ := s.db.GetDeployedImageDigest(ctx, t.HostID, t.DockerImage, t.DockerTag); deployed != "" && deployed == newDigest {
+	if newDigest != "" && skipCurrent {
+		if _, current, _ := s.db.DeployedImageState(ctx, t.HostID, t.DockerImage, t.DockerTag, newDigest); current {
 			slog.InfoContext(ctx, fmt.Sprintf("Compose tracker %s: deployed digest already current, skipping update", t.Name))
 			_ = s.db.UpdateReleaseTrackerLastSeen(ctx, t.ID, resolvedVersion, false)
 			return

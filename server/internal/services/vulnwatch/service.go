@@ -47,6 +47,7 @@ var dueDelays = map[string]time.Duration{
 type Repository interface {
 	InVulnTx(ctx context.Context, fn func(*database.VulnTx) error) error
 	ListVulnItems(ctx context.Context, active bool) ([]database.VulnItem, error)
+	ListVulnPulls(ctx context.Context, claudeOnly bool) (map[int64][]models.VulnPullRequest, error)
 	ListVulnRuns(ctx context.Context, limit int) ([]database.VulnRunRow, error)
 	GetVulnContext(ctx context.Context) (*models.VulnContext, error)
 	EnsureHostInventoryTarget(ctx context.Context, hostID string) error
@@ -88,6 +89,9 @@ type ItemInput struct {
 	Action           *string
 	Sources          *[]string
 	Machines         *[]MachineInput
+	// PullRequests replaces the links among the pull requests visible by
+	// Claude; the others are kept.
+	PullRequests *[]int64
 	// DistinctProduct confirms that an identifier known under another product
 	// also affects this one.
 	DistinctProduct bool
@@ -202,6 +206,73 @@ func (s *Service) Targets(ctx context.Context) ([]models.VulnTarget, error) {
 	return out, nil
 }
 
+// PullLinks returns, by line id, the pull requests linked to it; claudeOnly
+// keeps those of the repositories visible by Claude.
+func (s *Service) PullLinks(ctx context.Context, claudeOnly bool) (map[int64][]models.VulnPullRequest, error) {
+	links, err := s.repo.ListVulnPulls(ctx, claudeOnly)
+	if err != nil {
+		return nil, err
+	}
+	for _, pulls := range links {
+		for i := range pulls {
+			pulls[i].HTMLURL = models.GitPullURL(pulls[i].Repository, pulls[i].Number)
+		}
+	}
+	return links, nil
+}
+
+// ListWithPulls is List with every linked pull request, for the owner.
+func (s *Service) ListWithPulls(ctx context.Context, active bool) ([]models.Vulnerability, error) {
+	items, err := s.List(ctx, active)
+	if err != nil {
+		return nil, err
+	}
+	links, err := s.PullLinks(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].PullRequests = links[items[i].ID]
+	}
+	return items, nil
+}
+
+// Linked returns, by pull request id, the lines linked to it, the most urgent
+// first.
+func (s *Service) Linked(ctx context.Context) (map[int64][]models.GitLinkedVulnerability, error) {
+	items, err := s.ListWithPulls(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]models.GitLinkedVulnerability{}
+	for _, v := range items {
+		for _, p := range v.PullRequests {
+			out[p.ID] = append(out[p.ID], models.GitLinkedVulnerability{
+				ID: v.ID, Product: v.Product, Identifiers: v.Identifiers, Priority: v.Priority, Status: v.Status, Accepted: v.Accepted,
+			})
+		}
+	}
+	return out, nil
+}
+
+// checkPulls refuses a link to a pull request the client cannot see; a hidden
+// one answers like an unknown one.
+func checkPulls(ctx context.Context, tx *database.VulnTx, ids *[]int64) error {
+	if ids == nil {
+		return nil
+	}
+	visible, err := tx.VisiblePulls(ctx, *ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range *ids {
+		if !slices.Contains(visible, id) {
+			return invalid("unknown pull request %d: use an id given by list_pull_requests", id)
+		}
+	}
+	return nil
+}
+
 // compareDue puts what has no due date last.
 func compareDue(a, b *time.Time) int {
 	switch {
@@ -303,12 +374,15 @@ func (s *Service) Upsert(ctx context.Context, by Actor, in ItemInput) (*UpsertRe
 		if closed(next.Status) && next.StatusReason == "" {
 			return invalid("status_reason is required to set %s: give the version read and the date of the reading", next.Status)
 		}
-
-		if prev == nil {
-			out, err = create(ctx, tx, by, &next, added, machines, now)
+		if err := checkPulls(ctx, tx, in.PullRequests); err != nil {
 			return err
 		}
-		out, err = update(ctx, tx, by, *prev, &next, added, machines, in.Machines != nil, now)
+
+		if prev == nil {
+			out, err = create(ctx, tx, by, &next, added, machines, in.PullRequests, now)
+			return err
+		}
+		out, err = update(ctx, tx, by, *prev, &next, added, machines, in.Machines != nil, in.PullRequests, now)
 		return err
 	})
 	return out, err
@@ -432,7 +506,7 @@ func newIdentifiers(next, prev *database.VulnItem, given []string, known []datab
 }
 
 func create(ctx context.Context, tx *database.VulnTx, by Actor, v *database.VulnItem, identifiers []string,
-	machines []database.VulnMachineRow, now time.Time) (*UpsertResult, error) {
+	machines []database.VulnMachineRow, pulls *[]int64, now time.Time) (*UpsertResult, error) {
 	if v.Priority == "" || v.Status == "" {
 		return nil, invalid("priority and status are required to create a vulnerability")
 	}
@@ -461,6 +535,12 @@ func create(ctx context.Context, tx *database.VulnTx, by Actor, v *database.Vuln
 	}
 	details := fmt.Sprintf("item=%d product=%q identifiers=%q priority=%q status=%q", v.ID, short(v.Product),
 		short(strings.Join(identifiers, " ")), v.Priority, v.Status)
+	if pulls != nil && len(*pulls) > 0 {
+		if err := tx.ReplacePulls(ctx, v.ID, *pulls); err != nil {
+			return nil, err
+		}
+		details += fmt.Sprintf(" pull_requests=%d", len(*pulls))
+	}
 	if v.StatusReason != "" {
 		details += fmt.Sprintf(" status_reason=%q", short(v.StatusReason))
 	}
@@ -468,7 +548,7 @@ func create(ctx context.Context, tx *database.VulnTx, by Actor, v *database.Vuln
 }
 
 func update(ctx context.Context, tx *database.VulnTx, by Actor, prev database.VulnItem, next *database.VulnItem, added []string,
-	machines []database.VulnMachineRow, replaceMachines bool, now time.Time) (*UpsertResult, error) {
+	machines []database.VulnMachineRow, replaceMachines bool, pulls *[]int64, now time.Time) (*UpsertResult, error) {
 	changed, details := []string{}, fmt.Sprintf("item=%d product=%q", prev.ID, short(prev.Product))
 	for _, f := range []struct{ name, before, after string }{
 		{"product", prev.Product, next.Product}, {"location", prev.Location, next.Location}, {"priority", prev.Priority, next.Priority},
@@ -497,6 +577,18 @@ func update(ctx context.Context, tx *database.VulnTx, by Actor, prev database.Vu
 	if machinesChanged {
 		changed = append(changed, "machines")
 		details += fmt.Sprintf(" machines=%d->%d", len(prev.Machines), len(machines))
+	}
+	pullsChanged := false
+	if pulls != nil {
+		before, err := tx.LinkedPulls(ctx, prev.ID)
+		if err != nil {
+			return nil, err
+		}
+		slices.Sort(before)
+		if pullsChanged = !slices.Equal(before, *pulls); pullsChanged {
+			changed = append(changed, "pull_requests")
+			details += fmt.Sprintf(" pull_requests=%d->%d", len(before), len(*pulls))
+		}
 	}
 
 	if len(changed) == 0 {
@@ -529,6 +621,11 @@ func update(ctx context.Context, tx *database.VulnTx, by Actor, prev database.Vu
 	}
 	if machinesChanged {
 		if err := tx.ReplaceMachines(ctx, next.ID, machines); err != nil {
+			return nil, err
+		}
+	}
+	if pullsChanged {
+		if err := tx.ReplacePulls(ctx, next.ID, *pulls); err != nil {
 			return nil, err
 		}
 	}

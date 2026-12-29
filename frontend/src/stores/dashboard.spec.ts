@@ -69,27 +69,23 @@ describe('stores/dashboard', () => {
     expect(dashboard.proxmoxStoragePct).toBe(25)
   })
 
-  it('counts an outdated Docker image only once it has actually run or been confirmed', () => {
+  it('counts as outdated only the images with an update, not the rebuilt or unknown ones', () => {
     const dashboard = useDashboardStore()
 
-    // Not up to date, but never observed running nor confirmed — e.g. a
-    // freshly-added tracker with no container yet. Must not count as outdated.
-    dashboard.setVersionComparisons([{ is_up_to_date: false }])
+    dashboard.setVersionComparisons([
+      { is_up_to_date: false, status: 'rebuilt', running_version: '1.0' },
+      { is_up_to_date: false, status: 'unknown', running_version: '1.0' },
+      { is_up_to_date: true, status: 'up_to_date', running_version: '1.0' },
+    ])
     expect(dashboard.outdatedDockerImages).toBe(0)
 
-    dashboard.setVersionComparisons([{ is_up_to_date: false, running_version: 'v1.0' }])
+    dashboard.setVersionComparisons([{ status: 'update_available' }])
     expect(dashboard.outdatedDockerImages).toBe(1)
-
-    dashboard.setVersionComparisons([{ is_up_to_date: false, update_confirmed: true }])
-    expect(dashboard.outdatedDockerImages).toBe(1)
-
-    dashboard.setVersionComparisons([{ is_up_to_date: true, running_version: 'v1.0' }])
-    expect(dashboard.outdatedDockerImages).toBe(0)
   })
 
   it('outdatedVersions sums outdated Docker images and pending APT packages', () => {
     const dashboard = useDashboardStore()
-    dashboard.setVersionComparisons([{ is_up_to_date: false, running_version: 'v1.0' }])
+    dashboard.setVersionComparisons([{ status: 'update_available' }])
     dashboard.setAptPending(3)
 
     expect(dashboard.outdatedVersions).toBe(4)

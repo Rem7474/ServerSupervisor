@@ -8,7 +8,7 @@ export type { DockerContainer, ComposeProject, DockerNetwork, VersionComparison,
  * models.VersionStatus* / ws.comparisonStatus) so the host Docker tab and the
  * global Docker page can't classify the same container differently.
  */
-export type VersionComparisonStatus = 'up_to_date' | 'update_available' | 'unknown'
+export type VersionComparisonStatus = 'up_to_date' | 'update_available' | 'rebuilt' | 'unknown'
 
 /** Paginated envelope returned by GET /api/v1/docker/containers (not a model). */
 export interface DockerContainersPage {

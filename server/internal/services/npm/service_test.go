@@ -2,6 +2,7 @@ package npm
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -68,6 +69,7 @@ func (f *fakeRepo) UpsertNPMProxyHost(_ context.Context, h models.NPMProxyHost) 
 		if existing.ConnectionID == h.ConnectionID && existing.NPMID == h.NPMID {
 			existing.NPMEnabled = h.NPMEnabled
 			existing.DomainNames = h.DomainNames
+			existing.LocalOnly = h.LocalOnly
 			f.hosts[id] = existing
 			cp := existing
 			return &cp, nil
@@ -231,6 +233,87 @@ func TestRefreshSync_DisablesMonitoringForHostRemovedFromNPM(t *testing.T) {
 	}
 	if repo.probes["probe-a"] {
 		t.Error("linked uptime probe should be disabled once its host disappears from NPM")
+	}
+}
+
+// A domain deleted from NPM must stop reading as served, monitored or not. An NPM
+// that cannot be read says nothing of its hosts.
+func TestRefreshSync_DisablesHostRemovedFromNPM(t *testing.T) {
+	cases := []struct {
+		name    string
+		readErr error
+		enabled bool
+	}{
+		{"absent from a successful read", nil, false},
+		{"unreadable NPM", errors.New("boom"), true},
+	}
+	for _, c := range cases {
+		repo := newFakeRepo()
+		repo.connections["conn1"] = models.NPMConnection{ID: "conn1", APIURL: "https://npm.local"}
+		repo.hosts["host1"] = models.NPMProxyHost{ID: "host1", ConnectionID: "conn1", NPMID: 42, NPMEnabled: true}
+
+		svc := NewService(repo)
+		svc.authFn = func(context.Context, string, string, string) (string, error) { return "tok", nil }
+		svc.listFn = func(context.Context, string, string) ([]npmclient.ProxyHost, error) { return nil, c.readErr }
+
+		if err := svc.RefreshSync(context.Background(), "conn1"); !errors.Is(err, c.readErr) {
+			t.Fatalf("%s: RefreshSync: %v", c.name, err)
+		}
+		if got := repo.hosts["host1"].NPMEnabled; got != c.enabled {
+			t.Errorf("%s: NPMEnabled = %v, want %v", c.name, got, c.enabled)
+		}
+	}
+}
+
+// What an access list says is recorded, survives a list that cannot be read, and
+// goes away with the list. No host with a list, no request for them.
+func TestRefreshSync_AccessLists(t *testing.T) {
+	repo := newFakeRepo()
+	repo.connections["conn1"] = models.NPMConnection{ID: "conn1", APIURL: "https://npm.local"}
+	svc := NewService(repo)
+	svc.authFn = func(context.Context, string, string, string) (string, error) { return "tok", nil }
+
+	listID, reads := 7, 0
+	var lists []npmclient.AccessList
+	var listsErr error
+	svc.listFn = func(context.Context, string, string) ([]npmclient.ProxyHost, error) {
+		return []npmclient.ProxyHost{{ID: 1, Enabled: true, AccessListID: listID}}, nil
+	}
+	svc.aclFn = func(context.Context, string, string) ([]npmclient.AccessList, error) {
+		reads++
+		return lists, listsErr
+	}
+	localOnly := func(step string) bool {
+		t.Helper()
+		if err := svc.RefreshSync(context.Background(), "conn1"); err != nil {
+			t.Fatalf("%s: RefreshSync: %v", step, err)
+		}
+		stored, _ := repo.GetNPMProxyHostsByConnectionNPMIDs(context.Background(), "conn1")
+		return stored[1].LocalOnly
+	}
+
+	listsErr = errors.New("forbidden")
+	if localOnly("new host, unreadable") {
+		t.Error("a new host whose list cannot be read is not said to be local")
+	}
+	listsErr, lists = nil, []npmclient.AccessList{{ID: 7, Clients: []npmclient.AccessClient{{Address: "10.0.0.0/8", Directive: "allow"}}}}
+	if !localOnly("local list") {
+		t.Error("a local list should be recorded")
+	}
+	listsErr, lists = errors.New("forbidden"), nil
+	if !localOnly("unreadable") {
+		t.Error("the last value should survive a failed read")
+	}
+	listsErr = nil
+	if !localOnly("list missing from the answer") {
+		t.Error("the last value should survive a list left out of the answer")
+	}
+	listID, reads = 0, 0
+	if localOnly("no list") {
+		t.Error("a host without a list is not local only")
+	}
+	if reads != 0 {
+		t.Errorf("no host has a list, yet they were read %d times", reads)
 	}
 }
 

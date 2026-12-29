@@ -10,6 +10,18 @@ import (
 
 // ========== Docker Containers ==========
 
+// boundDigests keeps what an agent sends within a sane size; the column is not
+// nullable.
+func boundDigests(digests []string) []string {
+	out := []string{}
+	for _, d := range digests {
+		if d != "" && len(d) <= 128 && len(out) < 8 {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 func (db *DB) UpsertDockerContainers(ctx context.Context, hostID string, containers []models.DockerContainer) error {
 	ids := make([]string, 0, len(containers))
 	for _, c := range containers {
@@ -18,14 +30,15 @@ func (db *DB) UpsertDockerContainers(ctx context.Context, hostID string, contain
 		volumesJSON, _ := json.Marshal(c.Volumes)
 		networksJSON, _ := json.Marshal(c.Networks)
 		_, err := db.conn.ExecContext(ctx, `
-			INSERT INTO docker_containers (id, host_id, container_id, name, image, image_tag, image_id, image_digest, state, status, created, ports, labels, env_vars, volumes, networks, net_rx_bytes, net_tx_bytes, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
+			INSERT INTO docker_containers (id, host_id, container_id, name, image, image_tag, image_id, image_digest, image_digests, state, status, created, ports, labels, env_vars, volumes, networks, net_rx_bytes, net_tx_bytes, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NOW())
 			ON CONFLICT (id) DO UPDATE SET
 				name         = EXCLUDED.name,
 				image        = EXCLUDED.image,
 				image_tag    = EXCLUDED.image_tag,
 				image_id     = EXCLUDED.image_id,
 				image_digest = EXCLUDED.image_digest,
+				image_digests = EXCLUDED.image_digests,
 				state        = EXCLUDED.state,
 				status       = EXCLUDED.status,
 				created      = EXCLUDED.created,
@@ -37,7 +50,7 @@ func (db *DB) UpsertDockerContainers(ctx context.Context, hostID string, contain
 				net_rx_bytes = EXCLUDED.net_rx_bytes,
 				net_tx_bytes = EXCLUDED.net_tx_bytes,
 				updated_at   = NOW()`,
-			c.ID, hostID, c.ContainerID, c.Name, c.Image, c.ImageTag, c.ImageID, c.ImageDigest, c.State, c.Status, c.Created, c.Ports,
+			c.ID, hostID, c.ContainerID, c.Name, c.Image, c.ImageTag, c.ImageID, c.ImageDigest, pq.Array(boundDigests(c.ImageDigests)), c.State, c.Status, c.Created, c.Ports,
 			string(labelsJSON), string(envVarsJSON), string(volumesJSON), string(networksJSON),
 			c.NetRxBytes, c.NetTxBytes,
 		)
@@ -60,7 +73,7 @@ func (db *DB) UpsertDockerContainers(ctx context.Context, hostID string, contain
 
 func (db *DB) GetDockerContainers(ctx context.Context, hostID string) ([]models.DockerContainer, error) {
 	rows, err := db.conn.QueryContext(ctx, 
-		`SELECT id, host_id, container_id, name, image, image_tag, image_id, image_digest, state, status, created, ports, labels,
+		`SELECT id, host_id, container_id, name, image, image_tag, image_id, image_digest, image_digests, state, status, created, ports, labels,
 		 COALESCE(env_vars::text, '{}'), COALESCE(volumes::text, '[]'), COALESCE(networks::text, '[]'),
 		 COALESCE(net_rx_bytes, 0), COALESCE(net_tx_bytes, 0), updated_at
 		 FROM docker_containers WHERE host_id = $1 ORDER BY name`, hostID,
@@ -74,7 +87,7 @@ func (db *DB) GetDockerContainers(ctx context.Context, hostID string) ([]models.
 	for rows.Next() {
 		var c models.DockerContainer
 		var labelsJSON, envVarsJSON, volumesJSON, networksJSON string
-		if err := rows.Scan(&c.ID, &c.HostID, &c.ContainerID, &c.Name, &c.Image, &c.ImageTag, &c.ImageID, &c.ImageDigest,
+		if err := rows.Scan(&c.ID, &c.HostID, &c.ContainerID, &c.Name, &c.Image, &c.ImageTag, &c.ImageID, &c.ImageDigest, pq.Array(&c.ImageDigests),
 			&c.State, &c.Status, &c.Created, &c.Ports, &labelsJSON, &envVarsJSON, &volumesJSON, &networksJSON,
 			&c.NetRxBytes, &c.NetTxBytes, &c.UpdatedAt); err != nil {
 			continue
@@ -90,7 +103,7 @@ func (db *DB) GetDockerContainers(ctx context.Context, hostID string) ([]models.
 
 func (db *DB) GetAllDockerContainers(ctx context.Context) ([]models.DockerContainer, error) {
 	rows, err := db.conn.QueryContext(ctx, 
-		`SELECT dc.id, dc.host_id, h.name, dc.container_id, dc.name, dc.image, dc.image_tag, dc.image_id, dc.image_digest,
+		`SELECT dc.id, dc.host_id, h.name, dc.container_id, dc.name, dc.image, dc.image_tag, dc.image_id, dc.image_digest, dc.image_digests,
 		 dc.state, dc.status, dc.created, dc.ports, dc.labels,
 		 COALESCE(dc.env_vars::text, '{}'), COALESCE(dc.volumes::text, '[]'), COALESCE(dc.networks::text, '[]'),
 		 COALESCE(dc.net_rx_bytes, 0), COALESCE(dc.net_tx_bytes, 0), dc.updated_at
@@ -107,7 +120,7 @@ func (db *DB) GetAllDockerContainers(ctx context.Context) ([]models.DockerContai
 	for rows.Next() {
 		var c models.DockerContainer
 		var labelsJSON, envVarsJSON, volumesJSON, networksJSON string
-		if err := rows.Scan(&c.ID, &c.HostID, &c.Hostname, &c.ContainerID, &c.Name, &c.Image, &c.ImageTag, &c.ImageID, &c.ImageDigest,
+		if err := rows.Scan(&c.ID, &c.HostID, &c.Hostname, &c.ContainerID, &c.Name, &c.Image, &c.ImageTag, &c.ImageID, &c.ImageDigest, pq.Array(&c.ImageDigests),
 			&c.State, &c.Status, &c.Created, &c.Ports, &labelsJSON, &envVarsJSON, &volumesJSON, &networksJSON,
 			&c.NetRxBytes, &c.NetTxBytes, &c.UpdatedAt); err != nil {
 			continue
@@ -170,11 +183,11 @@ func (db *DB) GetDockerContainerByID(ctx context.Context, id string) (*models.Do
 	var c models.DockerContainer
 	var labelsJSON, envVarsJSON, volumesJSON, networksJSON string
 	err := db.conn.QueryRowContext(ctx,
-		`SELECT id, host_id, container_id, name, image, image_tag, image_id, image_digest, state, status, created, ports, labels,
+		`SELECT id, host_id, container_id, name, image, image_tag, image_id, image_digest, image_digests, state, status, created, ports, labels,
 		 COALESCE(env_vars::text, '{}'), COALESCE(volumes::text, '[]'), COALESCE(networks::text, '[]'),
 		 COALESCE(net_rx_bytes, 0), COALESCE(net_tx_bytes, 0), updated_at
 		 FROM docker_containers WHERE id = $1`, id,
-	).Scan(&c.ID, &c.HostID, &c.ContainerID, &c.Name, &c.Image, &c.ImageTag, &c.ImageID, &c.ImageDigest,
+	).Scan(&c.ID, &c.HostID, &c.ContainerID, &c.Name, &c.Image, &c.ImageTag, &c.ImageID, &c.ImageDigest, pq.Array(&c.ImageDigests),
 		&c.State, &c.Status, &c.Created, &c.Ports, &labelsJSON, &envVarsJSON, &volumesJSON, &networksJSON,
 		&c.NetRxBytes, &c.NetTxBytes, &c.UpdatedAt)
 	if err != nil {

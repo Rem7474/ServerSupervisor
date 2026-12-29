@@ -143,6 +143,11 @@
                   data-test="field-internet"
                 >
                 <span class="form-check-label">{{ t('topology.flagInternet') }}</span>
+                <span
+                  v-if="origin('internet')"
+                  class="form-check-description"
+                  data-test="origin-internet"
+                >{{ origin('internet') }}</span>
               </label>
               <label
                 v-if="access !== 'direct'"
@@ -155,6 +160,11 @@
                   data-test="field-auth"
                 >
                 <span class="form-check-label">{{ t('topology.flagAuth') }}</span>
+                <span
+                  v-if="origin('auth')"
+                  class="form-check-description"
+                  data-test="origin-auth"
+                >{{ origin('auth') }}</span>
               </label>
               <div v-if="flags.internet && access !== 'auto'">
                 <label
@@ -253,6 +263,14 @@ const access = ref<Access>(initial)
 const declared = reactive({ internet: props.value.exposedToInternet, auth: props.value.linkToAuthelia })
 const detected = reactive({ internet: props.served?.internet ?? false, auth: props.served?.auth ?? false })
 const flags = computed(() => (props.served && access.value === 'auto' ? detected : declared))
+
+/** Whether what is ticked is what the proxy says, or an exception; nothing where the proxy has no say. */
+function origin(field: 'internet' | 'auth'): string {
+  const served = props.served
+  if (!served || access.value !== 'auto') return ''
+  const manual = detected[field] === served[field] ? served.manual[field] : served.hosts.some((h) => h[field] !== detected[field])
+  return t(manual ? 'topology.flagManual' : 'topology.flagAutomatic')
+}
 
 const choices = computed(() => [
   props.served

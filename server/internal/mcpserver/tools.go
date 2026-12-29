@@ -33,6 +33,7 @@ const (
 // tools answers one caller. scope is viewer in the form the supervision uses.
 type tools struct {
 	Sources
+	scopes []string
 	inv    Inventory
 	viewer inventory.Viewer
 	scope  hostscope.Scope
@@ -45,7 +46,7 @@ func newTools(src Sources, p *oauth.Principal, ip string) *tools {
 	if p.AllHosts {
 		scope = hostscope.All()
 	}
-	return &tools{Sources: src, inv: src.Inventory, viewer: inventory.Viewer{All: p.AllHosts, HostIDs: p.HostIDs}, scope: scope,
+	return &tools{Sources: src, scopes: p.Scopes, inv: src.Inventory, viewer: inventory.Viewer{All: p.AllHosts, HostIDs: p.HostIDs}, scope: scope,
 		writer: vulnwatch.Actor{Username: p.Username, IP: ip, Client: p.ClientName, GrantID: p.GrantID}}
 }
 
@@ -81,6 +82,9 @@ type changesIn struct {
 // register declares the tools of the accepted scopes. The others do not exist
 // for this caller.
 func (t *tools) register(s *mcp.Server, scopes []string) {
+	if canRecordChecks(scopes) {
+		t.registerCheckWrite(s)
+	}
 	for _, scope := range scopes {
 		switch scope {
 		case oauth.ScopeInventory:
@@ -97,10 +101,12 @@ func (t *tools) register(s *mcp.Server, scopes []string) {
 			t.registerMonitoring(s)
 		case oauth.ScopeProxmox:
 			t.registerProxmox(s)
+		case oauth.ScopeRepositories:
+			t.registerRepositories(s)
 		case oauth.ScopeVulnRead:
 			t.registerWatch(s)
 		case oauth.ScopeVulnWrite:
-			registerWatchWrites(s, t.WatchWriter, t.writer)
+			t.registerWatchWrites(s)
 		}
 	}
 }

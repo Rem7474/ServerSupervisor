@@ -26,8 +26,8 @@ const consolePingInterval = 60 * time.Second
 // browser go straight to the PTY, and PVE's raw output goes straight back —
 // see models.WSConsoleResize's doc comment for the one exception (resize).
 //
-// Admin-only, same posture as GuestAction (see the root CLAUDE.md's "Proxmox
-// integration" note): a console session is a materially bigger blast radius
+// Admin-only, same posture as GuestAction (see
+// docs/architecture/proxmox.md): a console session is a materially bigger blast radius
 // than the whitelisted start/shutdown/reboot actions. Checked after the
 // authenticateWSClaims call (not before the WS upgrade) to stay consistent
 // with every other role check in this package (e.g. CommandStream) — claims

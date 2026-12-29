@@ -53,3 +53,26 @@ func TestSaveNetworkTopologyConfigDetectsAConcurrentChange(t *testing.T) {
 		t.Fatalf("second save in a row: %v", err)
 	}
 }
+
+// The proxy is open to the Internet until somebody says it is not.
+func TestNetworkTopologyConfigProxyPublicDefault(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	ctx := context.Background()
+	stored := func() bool {
+		cfg, err := db.GetNetworkTopologyConfig(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg.ProxyPublic
+	}
+
+	if !stored() {
+		t.Error("with no map saved, the proxy should be public")
+	}
+	if err := db.SaveNetworkTopologyConfig(ctx, &models.NetworkTopologyConfig{ServiceMap: "{}", HostOverrides: "[]", ManualServices: "[]"}); err != nil {
+		t.Fatal(err)
+	}
+	if stored() {
+		t.Error("a saved false should be read back")
+	}
+}

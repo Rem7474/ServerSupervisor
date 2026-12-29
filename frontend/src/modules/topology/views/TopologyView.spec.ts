@@ -312,11 +312,30 @@ describe('editing from a machine', () => {
       await w.find('[data-test="port-8080-tcp"] button').trigger('click')
       await tick('internet')
       await submit()
-      expect(stored().access).toEqual({ 'shop.test': { internet: true } })
+      expect(stored().access).toEqual({ 'shop.test': { internet: false } })
       await w.find('[data-test="port-8080-tcp"] button').trigger('click')
       await tick('internet')
       await submit()
       expect(JSON.parse(saved().host_overrides)).toEqual([])
+    })
+    const origin = () => dialog().querySelector('[data-test="origin-internet"]')!.textContent
+    it('says whether the box follows the proxy or was set by hand', async () => {
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      expect(origin()).toBe("Automatique, d'après le proxy")
+      await tick('internet')
+      expect(origin()).toBe('Réglé à la main')
+      await submit()
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      expect(origin()).toBe('Réglé à la main')
+    })
+    it('does not call a port set by hand because one of its domains is kept local', async () => {
+      network.getIPInventory.mockResolvedValue({ data: { proxmox_guests: [], npm_hosts: [
+        proxyHost('shop.test', '10.0.0.3', 8080, onHost('web')), proxyHost('lan.test', '10.0.0.3', 8080, { ...onHost('web'), local_only: true }),
+      ] } })
+      const { w } = await open('/network?node=host:web')
+      await w.find('[data-test="port-8080-tcp"] button').trigger('click')
+      expect(origin()).toBe("Automatique, d'après le proxy")
     })
     it('leaves the access of each domain alone when only the name changes', async () => {
       twoDomains()
@@ -338,16 +357,6 @@ describe('editing from a machine', () => {
       // shop.test never asked for it: only the other needs to be told.
       expect(stored().access).toEqual({ 'admin.test': { auth: false } })
     })
-  })
-  it('offers to say what is open to the Internet until it is said', async () => {
-    const { w } = await open()
-    await w.find('[data-test="internet-hint"] button').trigger('click')
-    await flushPromises()
-    await w.find('[data-test="proxy-public"]').setValue(true)
-    await w.find('[data-test="save"]').trigger('click')
-    await flushPromises()
-    expect(saved().proxy_public).toBe(true)
-    expect(w.find('[data-test="internet-hint"]').exists()).toBe(false)
   })
   it('offers nothing to edit to an account that cannot change the map', async () => {
     const { w } = await open('/network?node=host:web', 'viewer')

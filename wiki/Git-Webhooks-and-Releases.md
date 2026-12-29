@@ -89,14 +89,35 @@ résultat liste succès/erreurs par item).
 ### 1.3 Réconciliation de dérive (mode Compose)
 
 Si `reconcile_drift` est activé, la vérification ne se limite pas à « y a-t-il
-une nouvelle image en amont ? » : quand le digest du registre est inchangé mais
-que le digest **réellement déployé** (rapporté par l'agent) diffère
-de ce que le tracker a enregistré (modification manuelle, échec
-silencieux, rollback externe…), il redispatche le même `compose_pull` +
-`up -d` pour ramener le déploiement en conformité. Désactivé par défaut ;
-sans cette option, une dérive est seulement signalée sur le tracker.
+une nouvelle image en amont ? » : quand l'image du registre est inchangée mais
+qu'aucun conteneur suivi ne l'exécute (modification manuelle, échec silencieux,
+rollback externe…), le serveur envoie de nouveau `compose_pull` + `up -d` pour
+ramener le déploiement en conformité. Désactivé par défaut ; sans cette option,
+une dérive est seulement signalée sur le tracker.
 
-### 1.4 Cadence de vérification
+Quand une nouvelle image est détectée et que l'hôte l'exécute déjà, rien n'est
+envoyé. Un déclenchement manuel déploie toujours.
+
+### 1.4 Versions et états affichés
+
+Les tableaux Docker comparent l'image exécutée à l'image publiée sous le même
+tag, y compris pour les tags mouvants comme `latest` :
+
+| État | Signification |
+|---|---|
+| À jour | Le conteneur exécute l'image publiée |
+| Mise à jour disponible | Une autre image est publiée, avec une autre version, ou sans version comparable sur un tag mouvant |
+| Image reconstruite | Une autre image est publiée sous la même version, ou sous un tag fixe sans version comparable |
+| Version inconnue | La comparaison n'est pas possible ; l'infobulle en donne la raison quand elle est connue |
+
+La version affichée vient, dans l'ordre : de la variable de version que
+l'application déclare dans son image, de son label OCI (sauf s'il vient de
+l'image de base), d'un tag de version qui désigne la même image dans le
+registre, puis du tag du conteneur s'il est complet. Quand rien ne la donne,
+la date de l'image est affichée. Une image construite sur la machine n'est pas
+cherchée en ligne.
+
+### 1.5 Cadence de vérification
 
 Deux intervalles globaux s'appliquent ; il n'y a pas de fréquence par tracker.
 

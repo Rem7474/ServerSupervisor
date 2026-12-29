@@ -67,6 +67,7 @@ type Repository interface {
 	TouchOAuthGrant(ctx context.Context, id, ip string, now time.Time) error
 	ListActiveOAuthGrants(ctx context.Context, username string, now time.Time) ([]models.OAuthGrant, error)
 	RevokeOAuthGrant(ctx context.Context, id, username, reason string, now time.Time) (string, error)
+	UpdateOAuthGrantScope(ctx context.Context, c database.OAuthScopeChange) error
 	ClaimExpiringOAuthGrants(ctx context.Context, before, now time.Time) ([]models.OAuthGrant, error)
 	CleanOAuth(ctx context.Context, now time.Time) error
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
@@ -262,28 +263,17 @@ func (s *Service) Approve(ctx context.Context, by Actor, id string, accepted []s
 		return "", err
 	}
 	details := auditDetails(r.ClientID, "redirect", redirectHost(r.RedirectURI))
-	if !user.CanAuthorizeMCP {
-		s.audit(ctx, by.Username, "oauth_authorize", details+" reason=no_right", "failed")
-		return "", apperr.Forbidden("this account may not authorize a client").I18n(apperr.CodeOAuthNotAllowed, nil)
-	}
-	if f := s.factors.SecondFactors(ctx, user); !f.TOTP && !f.WebAuthn {
-		s.audit(ctx, by.Username, "oauth_authorize", details+" reason=no_second_factor", "failed")
-		return "", apperr.Forbidden("a second factor is required").I18n(apperr.CodeOAuthMFARequired, nil)
+	if err := s.mayAuthorize(ctx, user, "oauth_authorize", details); err != nil {
+		return "", err
 	}
 	scope := grantedScopes(r.Scope, roleScopes(user.Role, accepted))
 	if scope == "" {
 		return "", apperr.Validation("at least one right must be accepted").I18n(apperr.CodeOAuthNoScope, nil)
 	}
-	if granted := strings.Fields(scope); slices.Contains(granted, ScopeVulnWrite) && !slices.Contains(granted, ScopeVulnRead) {
-		return "", apperr.Validation("writing the security watch also requires reading it").I18n(apperr.CodeOAuthWriteNeedsRead, nil)
+	if err := writeNeedsRead(strings.Fields(scope)); err != nil {
+		return "", err
 	}
-	if len(proof.WebAuthnAnswer) > 0 {
-		err = s.factors.FinishSecondFactorWebAuthn(ctx, by.Username, proof.WebAuthnSession, proof.WebAuthnAnswer, by.IP, by.UserAgent)
-	} else {
-		err = s.factors.VerifySecondFactor(ctx, by.Username, proof.Code, by.IP, by.UserAgent)
-	}
-	if err != nil {
-		s.audit(ctx, by.Username, "oauth_authorize", details+" reason=second_factor", "failed")
+	if err := s.verifyProof(ctx, by, proof, "oauth_authorize", details); err != nil {
 		return "", err
 	}
 
@@ -298,6 +288,40 @@ func (s *Service) Approve(ctx context.Context, by Actor, id string, accepted []s
 	}
 	s.audit(ctx, by.Username, "oauth_authorize", auditDetails(r.ClientID, "redirect", redirectHost(r.RedirectURI), "scope", scope), "success")
 	return s.answer(r, &op.CodeResponseType{Code: code, State: r.State})
+}
+
+// mayAuthorize holds what giving a right takes besides the second factor
+// itself: the account's right to authorize, and a second factor to give.
+func (s *Service) mayAuthorize(ctx context.Context, user *models.User, action, details string) error {
+	if !user.CanAuthorizeMCP {
+		s.audit(ctx, user.Username, action, details+" reason=no_right", "failed")
+		return apperr.Forbidden("this account may not authorize a client").I18n(apperr.CodeOAuthNotAllowed, nil)
+	}
+	if f := s.factors.SecondFactors(ctx, user); !f.TOTP && !f.WebAuthn {
+		s.audit(ctx, user.Username, action, details+" reason=no_second_factor", "failed")
+		return apperr.Forbidden("a second factor is required").I18n(apperr.CodeOAuthMFARequired, nil)
+	}
+	return nil
+}
+
+func (s *Service) verifyProof(ctx context.Context, by Actor, proof Proof, action, details string) error {
+	var err error
+	if len(proof.WebAuthnAnswer) > 0 {
+		err = s.factors.FinishSecondFactorWebAuthn(ctx, by.Username, proof.WebAuthnSession, proof.WebAuthnAnswer, by.IP, by.UserAgent)
+	} else {
+		err = s.factors.VerifySecondFactor(ctx, by.Username, proof.Code, by.IP, by.UserAgent)
+	}
+	if err != nil {
+		s.audit(ctx, by.Username, action, details+" reason=second_factor", "failed")
+	}
+	return err
+}
+
+func writeNeedsRead(scopes []string) error {
+	if slices.Contains(scopes, ScopeVulnWrite) && !slices.Contains(scopes, ScopeVulnRead) {
+		return apperr.Validation("writing the security watch also requires reading it").I18n(apperr.CodeOAuthWriteNeedsRead, nil)
+	}
+	return nil
 }
 
 // Deny refuses a request and returns where to send the browser.
@@ -345,11 +369,117 @@ func (s *Service) Access(ctx context.Context, username string, admin bool) (*mod
 	if err != nil {
 		return nil, err
 	}
+	for i := range grants {
+		grants[i].Choices = choices(user, grants[i])
+	}
 	f := s.factors.SecondFactors(ctx, user)
 	return &models.OAuthAccess{
 		Enabled: true, ConnectorURL: s.Resource(), CanAuthorize: user.CanAuthorizeMCP,
-		HasMFA: f.TOTP || f.WebAuthn, Grants: grants,
+		HasMFA: f.TOTP || f.WebAuthn, MFA: f, Grants: grants,
 	}, nil
+}
+
+// choices are the rights an account may leave on an authorization. Only its
+// holder, with the right to authorize, may be offered one it does not have.
+func choices(viewer *models.User, g models.OAuthGrant) []string {
+	offered := Scopes()
+	if g.Username != viewer.Username || !viewer.CanAuthorizeMCP {
+		offered = keepScopes(offered, strings.Fields(g.Scope))
+	}
+	return append([]string{}, roleScopes(g.HolderRole, offered)...)
+}
+
+// RightsChange asks for the rights an authorization must be left with.
+type RightsChange struct {
+	Scopes []string
+	// SeenScope is the scope of the authorization as it was shown.
+	SeenScope string
+	Proof     Proof
+}
+
+func grantNotFound() error {
+	return apperr.NotFound("authorization not found").I18n(apperr.CodeOAuthGrantNotFound, nil)
+}
+
+func rightsChanged() error {
+	return apperr.Conflict("the rights of this access changed meanwhile").I18n(apperr.CodeOAuthRightsChanged, nil)
+}
+
+// SetRights changes the rights of a live authorization, which takes effect on
+// the next call of its tokens. Its holder adds and removes; an admin only
+// removes from another account's. Adding takes what the consent takes.
+func (s *Service) SetRights(ctx context.Context, by Actor, admin bool, id string, change RightsChange) error {
+	ctx = WithIP(ctx, by.IP)
+	filter := by.Username
+	if admin {
+		filter = ""
+	}
+	grants, err := s.repo.ListActiveOAuthGrants(ctx, filter, s.now())
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(grants, func(g models.OAuthGrant) bool { return g.ID == id })
+	if i < 0 {
+		return grantNotFound()
+	}
+	g := grants[i]
+	if g.Scope != change.SeenScope {
+		return rightsChanged()
+	}
+	allowed := roleScopes(g.HolderRole, Scopes())
+	for _, scope := range change.Scopes {
+		if !slices.Contains(allowed, scope) {
+			return apperr.Validation("this right cannot be given to this account").I18n(apperr.CodeOAuthScopeNotAllowed, nil)
+		}
+	}
+	wanted := keepScopes(Scopes(), change.Scopes)
+	if len(wanted) == 0 {
+		return apperr.Validation("at least one right must stay: remove the access to remove them all").I18n(apperr.CodeOAuthKeepOneRight, nil)
+	}
+	if err := writeNeedsRead(wanted); err != nil {
+		return err
+	}
+	held := strings.Fields(g.Scope)
+	added := slices.DeleteFunc(slices.Clone(wanted), func(s string) bool { return slices.Contains(held, s) })
+	removed := slices.DeleteFunc(keepScopes(Scopes(), held), func(s string) bool { return slices.Contains(wanted, s) })
+	if len(added)+len(removed) == 0 {
+		return nil
+	}
+	details := auditDetails(g.ClientID, "application", g.ClientName, "grant", g.ID, "account", g.Username,
+		"added", strings.Join(added, " "), "removed", strings.Join(removed, " "))
+	if len(added) > 0 {
+		if g.Username != by.Username {
+			s.audit(ctx, by.Username, "oauth_grant_rights", details+" reason=not_holder", "failed")
+			return apperr.Forbidden("only the account that gave this access can add a right").I18n(apperr.CodeOAuthAddByHolder, nil)
+		}
+		user, err := s.account(ctx, by.Username)
+		if err != nil {
+			return err
+		}
+		if err := s.mayAuthorize(ctx, user, "oauth_grant_rights", details); err != nil {
+			return err
+		}
+		if err := s.verifyProof(ctx, by, change.Proof, "oauth_grant_rights", details); err != nil {
+			return err
+		}
+	}
+	// What is not a right, such as offline_access, stays as it was.
+	for _, token := range held {
+		if !slices.Contains(Scopes(), token) {
+			wanted = append(wanted, token)
+		}
+	}
+	err = s.repo.UpdateOAuthGrantScope(ctx, database.OAuthScopeChange{
+		ID: g.ID, Seen: change.SeenScope, Scope: strings.Join(wanted, " "),
+		Actor: by.Username, IP: by.IP, Details: details, Now: s.now(),
+	})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return grantNotFound()
+	case errors.Is(err, database.ErrOAuthScopeChanged):
+		return rightsChanged()
+	}
+	return err
 }
 
 // Revoke ends an authorization at once: its own for an account, any for an
@@ -362,7 +492,7 @@ func (s *Service) Revoke(ctx context.Context, by Actor, admin bool, id string) e
 	}
 	owner, err := s.repo.RevokeOAuthGrant(ctx, id, filter, database.OAuthRevokedByUser, s.now())
 	if errors.Is(err, sql.ErrNoRows) {
-		return apperr.NotFound("authorization not found").I18n(apperr.CodeOAuthGrantNotFound, nil)
+		return grantNotFound()
 	}
 	if err != nil {
 		return err

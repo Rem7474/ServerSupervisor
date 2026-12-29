@@ -89,6 +89,7 @@ describe('menu entries that follow the configuration', () => {
     ['npm', ['/npm', '/network']],
     ['apt', ['/apt']],
     ['ups', ['/ups']],
+    ['pullrequests', ['/pull-requests']],
     ['logs', ['/logs']],
     ['web_logs', ['/traffic', '/security/threats']],
     ['exposure', ['/security/exposure']],

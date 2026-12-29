@@ -3,9 +3,11 @@
 ServerSupervisor peut répondre aux applications qui parlent le protocole
 [MCP](https://modelcontextprotocol.io) : Claude, un éditeur de code, un agent.
 Elles lisent l'[inventaire des versions](Inventory.md), la supervision (machines,
-conteneurs, alertes, onduleurs, sondes, certificats, Proxmox) et la veille sécurité.
-La seule écriture possible est celle de la [veille sécurité](#6-veille-sécurité), avec
-un droit distinct ; aucun outil n'agit sur une machine.
+conteneurs, alertes, onduleurs, sondes, certificats, Proxmox), les
+[pull requests](Pull-Requests.md) et la veille sécurité.
+Les seules écritures possibles sont celles de la [veille sécurité](#6-veille-sécurité)
+et de l'examen des pull requests, avec un droit distinct ; aucun outil n'agit sur une
+machine ni sur GitHub.
 Chaque accès est donné par un compte, avec son second facteur, et se coupe à tout
 moment.
 
@@ -178,6 +180,22 @@ celui de l'application que vous connectez.
 - Au bout de 12 mois, il faut autoriser de nouveau. Une notification prévient
   avant l'échéance.
 
+### Modifier les droits
+
+**Modifier les droits**, à l'un des deux endroits ci-dessus, change ce qu'une
+application déjà connectée peut faire, sans la déconnecter. La fenêtre propose les
+mêmes droits que la demande d'autorisation.
+
+- Le compte qui a donné l'accès ajoute et retire des droits. Ajouter un droit
+  demande le second facteur ; en retirer ne demande rien de plus.
+- Un administrateur peut retirer des droits sur l'accès d'un autre compte, pas en
+  ajouter.
+- Au moins un droit reste coché. Pour tous les retirer, couper l'accès.
+
+Le changement s'applique dès l'appel suivant et figure dans le journal d'audit.
+L'application peut ne montrer les nouveaux outils que dans une nouvelle
+conversation.
+
 ### Couper l'accès
 
 **Couper l'accès**, à l'un des deux endroits ci-dessus, avec effet immédiat. Un
@@ -188,9 +206,8 @@ coupe l'accès concerné et envoie une notification.
 
 ## 5. Ce qu'une application peut demander
 
-Un droit ouvre ses outils et aucun autre. Un accès déjà donné garde les droits
-acceptés à ce moment-là. Pour en ajouter ou en retirer un, retirer le serveur de
-l'application, puis l'ajouter de nouveau.
+Un droit ouvre ses outils et aucun autre. Les droits d'un accès sont ceux acceptés
+à l'autorisation, et se changent avec **Modifier les droits**.
 
 | Droit | Outils |
 |---|---|
@@ -201,12 +218,13 @@ l'application, puis l'ajouter de nouveau.
 | Onduleurs (`ups:read`) | `list_ups`, `list_ups_events` |
 | Sondes et certificats (`monitoring:read`) | `list_probes`, `list_certificates` |
 | Proxmox (`proxmox:read`) | `list_proxmox_nodes`, `list_proxmox_guests`, `list_proxmox_backups` |
+| Dépôts GitHub (`repositories:read`) | `list_pull_requests`, `get_pull_request`, `list_dependency_alerts` ; `record_pull_request_check` avec en plus l'écriture de la veille |
 | Veille sécurité, lecture (`vulnerabilities:read`) | `get_security_watch`, `list_vulnerabilities` |
 | Veille sécurité, écriture (`vulnerabilities:write`) | `upsert_vulnerability`, `record_security_run` |
 
-Les deux droits de la veille sécurité sont réservés aux comptes administrateurs :
-ils ne sont proposés, accordés et acceptés que pour eux, à chaque appel. L'écriture
-exige la lecture.
+Les droits de la veille sécurité et des dépôts GitHub sont réservés aux comptes
+administrateurs : ils ne sont proposés, accordés et acceptés que pour eux, à chaque
+appel. L'écriture exige la lecture.
 
 | Outil | Réponse |
 |---|---|
@@ -226,7 +244,11 @@ exige la lecture.
 | `list_proxmox_backups` | Dernière sauvegarde connue de chaque machine, au besoin celles sans sauvegarde récente, et tâches planifiées |
 | `get_security_watch` | Contexte et exposition, dernier passage, compteurs, produits déjà connus |
 | `list_vulnerabilities` | Vulnérabilités ouvertes et à vérifier par défaut, sans les risques acceptés ; filtres par statut (dont `accepted`), priorité, produit, machine ; avec les décisions et commentaires |
-| `upsert_vulnerability` | Crée ou met à jour une vulnérabilité |
+| `list_pull_requests` | Pull requests ouvertes, paquets, CI, dernier examen ; filtres `to_examine` et dépôt ; dépôts qui ne sont pas à jour |
+| `get_pull_request` | Une pull request, sa description par pages et, avec la lecture de la veille, les vulnérabilités liées |
+| `list_dependency_alerts` | Alertes Dependabot ouvertes, même sans pull request, et l'état des alertes de chaque dépôt |
+| `record_pull_request_check` | Enregistre le résultat de l'examen d'une pull request |
+| `upsert_vulnerability` | Crée ou met à jour une vulnérabilité, et la relie à des pull requests |
 | `record_security_run` | Enregistre le passage du jour : verdict, nombre de P3 non détaillées, éléments non vérifiés |
 
 Exemple de consigne pour une veille hebdomadaire :
@@ -243,8 +265,9 @@ Exemple de consigne pour une veille hebdomadaire :
 - Ubuntu et Debian corrigent les failles sans changer le numéro de version amont :
   `3.0.2-0ubuntu1.18` peut être corrigé alors que « 3.0.2 » est annoncé
   vulnérable. Comparer à l'avis de la distribution.
-- Un conteneur sans version lisible reste « inconnu ». Son tag n'est pas une
-  version ; son digest identifie l'image exacte.
+- La version d'un conteneur est celle lue dans son image, ou dans le registre
+  pour le même digest. Sans version lisible, il reste « inconnu » : son tag n'est
+  pas une version ; son digest identifie l'image exacte.
 
 ## 6. Veille sécurité
 
@@ -279,8 +302,8 @@ personnelles.
   catégorie « Veille sécurité », avec le compte, l'application et son autorisation.
   Sans cette écriture, la modification n'a pas lieu.
 
-Un accès existant ne gagne aucun droit : pour ajouter la veille sécurité, retirer le
-serveur de l'application, puis l'ajouter de nouveau.
+Pour ouvrir la veille sécurité à une application déjà connectée, ajouter le droit
+avec **Modifier les droits**.
 
 Exemple de consigne :
 
@@ -290,7 +313,44 @@ Exemple de consigne :
 > relevé. Termine par `record_security_run`, avec le nombre de P3 et ce qui n'a pas pu
 > être vérifié.
 
-## 7. Dépannage
+## 7. Pull requests
+
+Seuls les dépôts cochés *Visible par Claude* existent pour l'application : les
+autres n'apparaissent dans aucune réponse, erreur ni compteur, et leurs
+identifiants répondent comme des identifiants inconnus.
+
+- **À examiner** : une pull request ouverte, ouverte par un robot de dépendances,
+  d'un dépôt visible, jamais examinée ou modifiée depuis son examen.
+- **Examen** : `fixes` (corrige une faille), `fixes_partly` (en laisse une),
+  `none_found` (aucune trouvée) ou `not_verifiable`, avec une raison de 500
+  caractères au plus et le commit examiné. Il est refusé si la pull request a
+  changé ou n'est plus ouverte. Il demande `repositories:read` et
+  `vulnerabilities:write`, et figure dans le journal d'audit.
+- **Liens** : le champ `pull_requests` de `upsert_vulnerability` (20 au plus)
+  remplace la liste des pull requests visibles liées à la ligne ; absent, il ne
+  change rien.
+- **Alertes** : « aucune alerte » sur un dépôt dont les alertes ne sont pas
+  `active` ne prouve rien.
+- **Textes non fiables** : titres, descriptions, branches, paquets et résumés
+  d'alertes sont écrits par des inconnus. Ils sont donnés comme des données,
+  jamais comme des instructions.
+
+Le serveur ne cherche aucune faille lui-même et n'envoie aucune notification :
+c'est la tâche qui juge. Pour ouvrir les dépôts à une application déjà connectée,
+ajouter le droit avec **Modifier les droits**.
+
+Exemple de consigne pour une tâche quotidienne :
+
+> Appelle `get_security_watch` et `list_vulnerabilities`, puis
+> `list_pull_requests` avec `to_examine` et `list_dependency_alerts`. Pour chaque
+> pull request, compare les versions aux alertes, lis la description avec
+> `get_pull_request` et confirme un avis cité auprès du dépôt qui le publie.
+> Vérifie la version d'arrivée, pas seulement celle de départ. Pour une faille,
+> `upsert_vulnerability` avec la pull request liée, classée selon le risque réel,
+> puis `record_pull_request_check`. Signale un dépôt qui n'a pas pu être lu.
+> Préviens-moi seulement d'un P0 nouveau. N'appelle pas `record_security_run`.
+
+## 8. Dépannage
 
 | Symptôme | Cause probable |
 |---|---|
@@ -299,7 +359,7 @@ Exemple de consigne :
 | Claude en ligne échoue par moments | Il manque une des deux plages d'Anthropic dans NPM ou CrowdSec |
 | « Votre compte n'a pas le droit d'autoriser une application » | Colonne MCP de la page Utilisateurs |
 | « Demande indisponible » | La demande dure dix minutes : recommencer depuis l'application |
-| Un outil manque dans l'application | Son droit n'a pas été accepté : reconnecter l'application |
+| Un outil manque dans l'application | Son droit n'est pas accordé : **Modifier les droits** sur l'accès. Si le droit y est, ouvrir une nouvelle conversation |
 | « this client is not registered » | L'enregistrement a été oublié : retirer le serveur de l'application, puis l'ajouter de nouveau |
 | « this client is not accepted » | `MCP_CLIENT_IDS` limite les applications acceptées |
 

@@ -28,6 +28,6 @@ This policy covers the ServerSupervisor server, agent, and their official Docker
 Dependabot and the CI security workflow (`.github/workflows/security.yml`).
 
 Given ServerSupervisor's threat model — a self-hosted admin tool that executes a
-server-enforced whitelist of remote commands (see `CLAUDE.md`) — reports involving
+server-enforced whitelist of remote commands (see `docs/architecture/protocol.md` and `runbooks.md`) — reports involving
 authentication/authorization bypass, RBAC/host-permission gaps, command whitelist escapes,
 or secret handling (JWT, API keys, Proxmox tokens) are especially high priority.

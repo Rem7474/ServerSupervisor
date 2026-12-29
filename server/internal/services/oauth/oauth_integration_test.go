@@ -472,7 +472,11 @@ func TestOAuth_ConsentGivesPartOfTheRights(t *testing.T) {
 	if err != nil || len(p.Scopes) != 1 || p.Scopes[0] != ScopeAlerts {
 		t.Errorf("rights of the token: %+v, %v", p, err)
 	}
-	b.refused(refresh(got.Refresh, "scope", ScopeInventory), 400, "invalid_scope", "refresh with a refused right")
+	// A right not held is left out of the answer; an unknown one is an error.
+	b.refused(refresh(got.Refresh, "scope", "admin"), 400, "invalid_scope", "refresh with an unknown scope")
+	if next := b.ok(refresh(got.Refresh, "scope", "alerts:read inventory:read offline_access")); next.Scope != "alerts:read offline_access" {
+		t.Errorf("refresh asking for a refused right: %q", next.Scope)
+	}
 }
 
 func TestOAuth_ConsentLimitsAttempts(t *testing.T) {

@@ -6,11 +6,6 @@ import (
 	"github.com/serversupervisor/server/internal/models"
 )
 
-// The mutable-tag resolution helper this file used to cover
-// (shouldResolveDockerTag) moved to internal/services/dockerversions as
-// ShouldResolveTag when the poller stopped calling registries itself — see
-// dockerversions.TestShouldResolveTag for its cases.
-
 func TestTrackerHasDispatchTarget(t *testing.T) {
 	cases := []struct {
 		name string
