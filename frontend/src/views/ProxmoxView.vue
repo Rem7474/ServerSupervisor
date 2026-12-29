@@ -279,8 +279,17 @@
           </button>
         </div>
       </div>
+      <SortSelect
+        v-model:sort-key="nodeSortKey"
+        v-model:direction="nodeSortDir"
+        class="d-md-none px-3 py-2 border-bottom"
+        :options="nodeSortOptions"
+      />
       <div class="table-responsive scroll-table">
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-vcenter card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th>
@@ -350,7 +359,7 @@
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr v-if="loading && !sortedNodes.length && !healthFilterLabel">
               <td
                 colspan="9"
@@ -384,16 +393,30 @@
             <tr
               v-for="node in sortedNodes"
               :key="node.id"
+              class="node-row"
+              role="row"
             >
-              <td>
-                <div class="fw-medium">
+              <td
+                class="tc-title"
+                role="cell"
+              >
+                <router-link
+                  :to="`/proxmox/nodes/${node.id}`"
+                  class="d-md-none text-reset text-decoration-none fw-medium stretched-link"
+                >
+                  {{ node.node_name }}
+                </router-link>
+                <div class="d-none d-md-block fw-medium">
                   {{ node.node_name }}
                 </div>
                 <div class="text-muted small text-break">
                   {{ node.ip_address }}
                 </div>
               </td>
-              <td>
+              <td
+                role="cell"
+                :class="{ 'tc-hide': !node.cluster_name }"
+              >
                 <span
                   v-if="node.cluster_name"
                   class="text-secondary"
@@ -403,7 +426,10 @@
                   class="text-muted"
                 >—</span>
               </td>
-              <td>
+              <td
+                role="cell"
+                :data-label="t('proxmox.vmsColumn')"
+              >
                 <router-link
                   v-if="(node.vm_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=vms`"
@@ -416,7 +442,10 @@
                   class="text-muted"
                 >0</span>
               </td>
-              <td>
+              <td
+                role="cell"
+                :data-label="t('proxmox.lxcColumn')"
+              >
                 <router-link
                   v-if="(node.lxc_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=lxc`"
@@ -429,8 +458,12 @@
                   class="text-muted"
                 >0</span>
               </td>
-              <td>
-                <div class="d-flex align-items-center gap-2">
+              <td
+                class="tc-full"
+                role="cell"
+                :data-label="t('proxmox.cpuColumn')"
+              >
+                <div class="d-flex align-items-center gap-2 flex-grow-1">
                   <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
                     <div
                       class="progress-bar"
@@ -438,11 +471,15 @@
                       :style="`width:${((node.cpu_usage ?? 0) * 100).toFixed(1)}%`"
                     />
                   </div>
-                  <span class="text-muted small">{{ ((node.cpu_usage ?? 0) * 100).toFixed(1) }}%</span>
+                  <span class="text-muted small text-nowrap">{{ ((node.cpu_usage ?? 0) * 100).toFixed(1) }}%</span>
                 </div>
               </td>
-              <td>
-                <div class="d-flex align-items-center gap-2">
+              <td
+                class="tc-full"
+                role="cell"
+                :data-label="t('proxmox.ramColumn')"
+              >
+                <div class="d-flex align-items-center gap-2 flex-grow-1">
                   <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
                     <div
                       class="progress-bar"
@@ -453,7 +490,10 @@
                   <span class="text-muted small text-nowrap">{{ formatBytes(node.mem_used) }} / {{ formatBytes(node.mem_total) }}</span>
                 </div>
               </td>
-              <td>
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span
                   v-if="node.status === 'online'"
                   class="status status-success"
@@ -469,10 +509,18 @@
                   <span data-translation-id="offline">{{ t('common.statusOffline') }}</span>
                 </span>
               </td>
-              <td class="text-muted small">
+              <td
+                class="text-muted small"
+                :class="{ 'tc-hide': node.status === 'online' }"
+                role="cell"
+                :data-label="t('proxmox.lastContactColumn')"
+              >
                 {{ formatDate(node.last_seen_at) }}
               </td>
-              <td>
+              <td
+                class="tc-hide"
+                role="cell"
+              >
                 <router-link
                   :to="`/proxmox/nodes/${node.id}`"
                   class="btn btn-sm btn-outline-primary"
@@ -492,9 +540,11 @@
 import { useI18n } from 'vue-i18n'
 import { IconRefresh } from '@tabler/icons-vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
+import { computed } from 'vue'
 import { useProxmox } from '../composables/useProxmox'
 import { getMetricColorClass } from '../utils/metricColor'
 import type { ProxmoxNode } from '../types/proxmox'
@@ -523,6 +573,14 @@ const {
   clearHealthFilter,
   load,
 } = useProxmox()
+
+const nodeSortOptions = computed(() => [
+  { key: 'node_name' as const, label: t('proxmox.nodeColumn') },
+  { key: 'status' as const, label: t('proxmox.statusColumn') },
+  { key: 'cpu_usage' as const, label: t('proxmox.cpuColumn') },
+  { key: 'mem_used' as const, label: t('proxmox.ramColumn') },
+  { key: 'last_seen_at' as const, label: t('proxmox.lastContactColumn') },
+])
 
 function toggleHealthFilter(ids: string[] | undefined, label: string): void {
   if (healthFilterLabel.value === label) {
@@ -565,6 +623,18 @@ function formatDate(iso: string | undefined): string {
 </script>
 
 <style scoped>
+/* The whole card opens the node; the other links stay above the stretched one. */
+@media (max-width: 767.98px) {
+  .node-row {
+    position: relative;
+  }
+
+  .node-row .badge {
+    position: relative;
+    z-index: 2;
+  }
+}
+
 .cursor-pointer {
   cursor: pointer;
 }

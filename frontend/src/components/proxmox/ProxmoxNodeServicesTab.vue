@@ -68,7 +68,10 @@
       v-if="filteredServices.length"
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <table
+        class="table table-vcenter table-striped card-table table-cards"
+        role="table"
+      >
         <thead>
           <tr>
             <th>
@@ -116,30 +119,47 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="svc in sortedServices"
             :key="svc.name"
+            role="row"
           >
-            <td class="font-monospace small fw-medium">
+            <td
+              class="font-monospace small fw-medium tc-title"
+              role="cell"
+            >
               {{ svc.name }}
             </td>
-            <td><span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span></td>
-            <td class="text-secondary small">
+            <td
+              class="tc-status"
+              role="cell"
+            >
+              <span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span>
+            </td>
+            <td
+              class="text-secondary small"
+              role="cell"
+            >
               {{ svc['sub-state'] || '—' }}
             </td>
-            <td class="text-secondary small">
+            <td
+              class="text-secondary small"
+              role="cell"
+            >
               {{ svc['unit-state'] || '—' }}
             </td>
             <td
-              class="text-secondary small text-truncate proxmox-service-desc"
+              role="cell"
+              class="text-secondary small proxmox-service-desc tc-full"
               :title="svc.desc"
             >
               {{ svc.desc || '—' }}
             </td>
             <td
               v-if="can('proxmox.nodes')"
-              class="text-nowrap"
+              class="text-nowrap tc-actions"
+              role="cell"
             >
               <div class="d-flex align-items-center gap-1">
                 <button
@@ -292,7 +312,12 @@ function svcStateClass(state?: string): string {
 </script>
 
 <style scoped>
-.proxmox-service-desc {
-  max-width: 240px;
+@media (min-width: 768px) {
+  .proxmox-service-desc {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 </style>

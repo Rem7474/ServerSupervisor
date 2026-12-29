@@ -105,7 +105,16 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter card-table">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          class="d-md-none px-3 py-2 border-bottom"
+          :options="sortOptions"
+        />
+        <table
+          class="table table-vcenter card-table table-cards npm-table"
+          role="table"
+        >
           <thead>
             <tr>
               <th>
@@ -164,16 +173,23 @@
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="h in sortedHosts"
               :key="h.id"
               :class="{ 'opacity-60': !h.npm_enabled, 'table-warning': needsAttention(h) }"
+              role="row"
             >
-              <td class="text-muted small">
+              <td
+                class="text-muted small"
+                role="cell"
+              >
                 {{ h.connection_name }}
               </td>
-              <td>
+              <td
+                class="tc-title"
+                role="cell"
+              >
                 <div class="d-flex align-items-center gap-1">
                   <IconAlertTriangle
                     v-if="needsAttention(h)"
@@ -195,6 +211,12 @@
                   >{{ h.domain_names[0] }}</span>
                 </div>
                 <div
+                  v-if="needsAttention(h)"
+                  class="d-md-none text-warning small fw-normal"
+                >
+                  {{ t('npm.blindSpotTooltip') }}
+                </div>
+                <div
                   v-if="h.domain_names.length > 1"
                   class="d-flex flex-wrap gap-1 mt-1"
                 >
@@ -205,13 +227,20 @@
                   >{{ d }}</span>
                 </div>
               </td>
-              <td class="text-muted small">
+              <td
+                class="text-muted small tc-full"
+                role="cell"
+                :data-label="t('npm.forwardColumn')"
+              >
                 {{ h.forward_host }}:{{ h.forward_port }}
               </td>
 
               <!-- Active in NPM — direct call to the NPM API -->
-              <td class="text-center">
-                <label class="form-check form-switch mb-0 d-inline-flex justify-content-center">
+              <td
+                class="text-center tc-full"
+                role="cell"
+              >
+                <label class="form-check form-switch mb-0 d-inline-flex justify-content-center align-items-center">
                   <input
                     class="form-check-input"
                     type="checkbox"
@@ -220,6 +249,7 @@
                     :title="t('npm.toggleNpmInputTooltip')"
                     @change="toggleNPM(h, ($event.target as HTMLInputElement).checked)"
                   >
+                  <span class="d-md-none ms-2">{{ t('npm.npmActiveColumn') }}</span>
                 </label>
               </td>
 
@@ -230,9 +260,12 @@
                    same merge on the host exposure tab). Each sub-toggle
                    still applies independently (a proxy host can monitor
                    uptime only, SSL only, both, or neither). -->
-              <td class="text-center">
-                <div class="d-flex justify-content-center gap-3">
-                  <div class="d-flex flex-column align-items-center gap-1">
+              <td
+                class="text-center tc-full"
+                role="cell"
+              >
+                <div class="d-flex flex-column flex-md-row justify-content-center gap-md-3">
+                  <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
                     <label class="form-check form-switch mb-0">
                       <input
                         class="form-check-input"
@@ -242,6 +275,7 @@
                         :title="t('npm.enableUptimeMonitoringTooltip')"
                         @change="toggle(h, 'uptime_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
                       >
+                      <span class="d-md-none ms-2">{{ t('common.uptime') }}</span>
                     </label>
                     <router-link
                       v-if="h.uptime_probe_id && h.uptime_status"
@@ -259,9 +293,9 @@
                     <span
                       v-else-if="!h.uptime_probe_id"
                       class="text-muted npm-sub-label"
-                    >—</span>
+                    ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
                   </div>
-                  <div class="d-flex flex-column align-items-center gap-1">
+                  <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
                     <label class="form-check form-switch mb-0">
                       <input
                         class="form-check-input"
@@ -271,6 +305,7 @@
                         :title="!h.ssl_enabled ? t('npm.noSslUsedTooltip') : t('npm.enableSslMonitoringTooltip')"
                         @change="toggle(h, 'ssl_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
                       >
+                      <span class="d-md-none ms-2">SSL</span>
                     </label>
                     <router-link
                       v-if="h.ssl_certificate_id && h.ssl_days_remaining !== null && h.ssl_days_remaining !== undefined"
@@ -288,7 +323,7 @@
                     <span
                       v-else-if="!h.ssl_certificate_id"
                       class="text-muted npm-sub-label"
-                    >—</span>
+                    ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
                   </div>
                 </div>
               </td>
@@ -313,6 +348,7 @@ import { useI18n } from 'vue-i18n'
 import { IconLock, IconAlertTriangle } from '@tabler/icons-vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -342,6 +378,13 @@ const {
   needsAttention,
 } = useNPM()
 
+const sortOptions = computed(() => [
+  { key: 'domain' as const, label: t('npm.domainColumn') },
+  { key: 'connection_name' as const, label: t('npm.connectionColumn') },
+  { key: 'uptime_status' as const, label: t('common.uptime') },
+  { key: 'ssl_days_remaining' as const, label: 'SSL' },
+])
+
 // Surfaces certificates about to expire in a banner instead of requiring a
 // full table scan — sorted most-urgent first. Hosts disabled in NPM are
 // skipped: their certificate is not served, so its expiry is not actionable.
@@ -359,5 +402,13 @@ const sslBadge = (days: number): string => sslDaysClass(days)
 <style scoped>
 .npm-sub-label {
   font-size: 0.7rem;
+}
+
+@media (max-width: 767.98px) {
+  .npm-table .form-switch {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 </style>

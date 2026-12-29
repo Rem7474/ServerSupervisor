@@ -1,6 +1,9 @@
 <template>
   <div class="table-responsive">
-    <table class="table table-vcenter table-striped card-table">
+    <table
+      class="table table-vcenter table-striped card-table table-cards"
+      role="table"
+    >
       <thead>
         <tr>
           <th>
@@ -69,7 +72,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="!storages.length">
           <td colspan="8">
             <EmptyState :title="t('proxmox.noStorageTitle')" />
@@ -78,16 +81,40 @@
         <tr
           v-for="s in sortedStorages"
           :key="s.id"
+          role="row"
         >
-          <td class="fw-medium">
+          <td
+            class="fw-medium tc-title"
+            role="cell"
+          >
             {{ s.storage_name }}
           </td>
-          <td><span class="badge bg-secondary-lt text-secondary">{{ s.storage_type }}</span></td>
-          <td>{{ formatBytes(s.total) }}</td>
-          <td>{{ formatBytes(s.used) }}</td>
-          <td>{{ formatBytes(s.avail) }}</td>
-          <td>
-            <div class="d-flex align-items-center gap-2">
+          <td role="cell">
+            <span class="badge bg-secondary-lt text-secondary">{{ s.storage_type }}</span>
+          </td>
+          <td
+            role="cell"
+            :data-label="t('proxmox.totalColumn')"
+          >
+            {{ formatBytes(s.total) }}
+          </td>
+          <td
+            role="cell"
+            :data-label="t('proxmox.usedColumn')"
+          >
+            {{ formatBytes(s.used) }}
+          </td>
+          <td
+            class="tc-hide"
+            role="cell"
+          >
+            {{ formatBytes(s.avail) }}
+          </td>
+          <td
+            class="tc-full"
+            role="cell"
+          >
+            <div class="d-flex align-items-center gap-2 flex-grow-1">
               <div class="progress progress-xs flex-grow-1 proxmox-progress-min-80">
                 <div
                   class="progress-bar"
@@ -95,10 +122,13 @@
                   :style="`width:${storagePct(s)}%`"
                 />
               </div>
-              <span class="text-muted small">{{ storagePct(s) }}%</span>
+              <span class="text-muted small text-nowrap">{{ storagePct(s) }}%</span>
             </div>
           </td>
-          <td>
+          <td
+            class="tc-hide"
+            role="cell"
+          >
             <span
               v-if="s.shared"
               class="badge bg-azure-lt text-azure"
@@ -108,7 +138,10 @@
               class="text-muted"
             >—</span>
           </td>
-          <td>
+          <td
+            class="tc-status"
+            role="cell"
+          >
             <span
               v-if="s.active && s.enabled"
               class="badge bg-success-lt text-success"

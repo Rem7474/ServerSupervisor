@@ -197,7 +197,10 @@
           </small>
         </div>
         <div class="table-responsive scroll-table">
-          <table class="table table-vcenter card-table">
+          <table
+            class="table table-vcenter card-table table-cards"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('monitoring.periodColumn') }}</th>
@@ -208,27 +211,41 @@
                 <th>{{ t('monitoring.errorColumn') }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="g in groupedResults"
                 :key="g.key"
+                role="row"
               >
-                <td class="text-secondary small">
-                  <div>{{ formatDateTime(g.from) }}</div>
+                <td
+                  class="text-secondary small tc-title"
+                  role="cell"
+                >
+                  <div class="d-inline d-md-block">
+                    {{ formatDateTime(g.from) }}
+                  </div>
                   <div
                     v-if="g.count > 1"
-                    class="text-muted"
+                    class="d-inline d-md-block text-muted ms-1 ms-md-0"
                   >
                     → {{ formatDateTime(g.to) }}
                   </div>
                 </td>
-                <td>
+                <td
+                  class="tc-status"
+                  role="cell"
+                >
                   <span :class="['badge', g.success ? 'bg-success-lt text-success' : 'bg-danger-lt text-danger']">
                     {{ g.success ? t('monitoring.tickOkLabel') : t('monitoring.tickKoLabel') }}
                   </span>
                 </td>
-                <td>{{ g.statusCode ?? '—' }}</td>
-                <td>
+                <td
+                  role="cell"
+                  data-label="HTTP"
+                >
+                  {{ g.statusCode ?? '—' }}
+                </td>
+                <td role="cell">
                   <template v-if="g.minLatency === g.maxLatency">
                     {{ g.minLatency }} ms
                   </template>
@@ -238,10 +255,14 @@
                     </span>
                   </template>
                 </td>
-                <td>
+                <td role="cell">
                   <span class="badge bg-secondary-lt text-secondary">×{{ g.count }}</span>
                 </td>
-                <td class="text-secondary small">
+                <td
+                  class="small tc-full"
+                  :class="[g.success ? 'text-secondary' : 'text-danger', { 'tc-hide': !g.error }]"
+                  role="cell"
+                >
                   {{ g.error || '' }}
                 </td>
               </tr>

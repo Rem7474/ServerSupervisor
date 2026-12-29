@@ -1,6 +1,9 @@
 <template>
   <div class="table-responsive">
-    <table class="table table-vcenter card-table">
+    <table
+      class="table table-vcenter card-table table-cards"
+      role="table"
+    >
       <thead>
         <tr>
           <th>
@@ -53,7 +56,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="!sortedDisks.length">
           <td colspan="6">
             <EmptyState :title="t('proxmox.noDisksTitle')" />
@@ -62,18 +65,32 @@
         <tr
           v-for="d in sortedDisks"
           :key="d.id"
+          role="row"
         >
-          <td class="fw-medium font-monospace">
+          <td
+            class="fw-medium font-monospace tc-title"
+            role="cell"
+          >
             {{ d.dev_path }}
           </td>
-          <td>
+          <td
+            class="tc-full"
+            role="cell"
+          >
             {{ d.model || '—' }}<div class="text-muted small">
               {{ d.serial }}
             </div>
           </td>
-          <td><span class="badge bg-secondary-lt text-secondary text-uppercase">{{ d.disk_type || '?' }}</span></td>
-          <td>{{ formatBytes(d.size_bytes) }}</td>
-          <td>
+          <td role="cell">
+            <span class="badge bg-secondary-lt text-secondary text-uppercase">{{ d.disk_type || '?' }}</span>
+          </td>
+          <td role="cell">
+            {{ formatBytes(d.size_bytes) }}
+          </td>
+          <td
+            class="tc-status"
+            role="cell"
+          >
             <span
               v-if="d.health === 'PASSED'"
               class="badge bg-success-lt text-success"
@@ -87,7 +104,11 @@
               class="badge bg-secondary-lt text-secondary"
             >{{ d.health }}</span>
           </td>
-          <td>
+          <td
+            role="cell"
+            :class="{ 'tc-hide': !(d.wearout >= 0) }"
+            :data-label="t('proxmox.ssdWearColumn')"
+          >
             <template v-if="d.wearout >= 0">
               <div class="d-flex align-items-center gap-2">
                 <div class="progress progress-xs flex-grow-1 proxmox-progress-min-60">
@@ -97,7 +118,7 @@
                     :style="`width:${d.wearout}%`"
                   />
                 </div>
-                <span class="text-muted small">{{ d.wearout }}%</span>
+                <span class="text-muted small text-nowrap">{{ d.wearout }}%</span>
               </div>
             </template>
             <span

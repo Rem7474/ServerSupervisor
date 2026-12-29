@@ -1,6 +1,9 @@
 <template>
   <div class="table-responsive scroll-table">
-    <table class="table table-vcenter card-table">
+    <table
+      class="table table-vcenter card-table table-cards"
+      role="table"
+    >
       <thead>
         <tr>
           <th>
@@ -54,7 +57,7 @@
           <th />
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <template v-if="!tasks.length">
           <tr>
             <td colspan="7">
@@ -67,21 +70,43 @@
           v-else
           :key="task.id"
           :class="activeUpid === task.upid ? 'table-active' : ''"
+          role="row"
         >
-          <td><span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span></td>
-          <td class="text-muted">
+          <td
+            class="tc-title"
+            role="cell"
+          >
+            <span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span>
+          </td>
+          <td
+            class="text-muted"
+            :class="{ 'tc-hide': !task.object_id }"
+            role="cell"
+          >
             {{ task.object_id || '—' }}
           </td>
-          <td class="text-muted small">
+          <td
+            class="text-muted small"
+            role="cell"
+          >
             {{ task.user_name }}
           </td>
-          <td class="text-muted small">
+          <td
+            class="text-muted small"
+            role="cell"
+          >
             {{ formatDate(task.start_time) }}
           </td>
-          <td class="text-muted small">
+          <td
+            class="text-muted small"
+            role="cell"
+          >
             {{ taskDuration(task) }}
           </td>
-          <td>
+          <td
+            class="tc-status"
+            role="cell"
+          >
             <span
               class="badge task-status-badge"
               :class="taskStatusBadgeClass(task)"
@@ -89,13 +114,23 @@
             >{{ taskStatusLabel(task) }}</span>
             <div
               v-if="taskStatusDetail(task)"
-              class="text-secondary small task-status-detail"
+              class="d-none d-md-block text-secondary small task-status-detail"
               :title="taskStatusDetail(task)"
             >
               {{ taskStatusDetail(task) }}
             </div>
           </td>
-          <td>
+          <td
+            v-if="taskStatusDetail(task)"
+            class="d-md-none tc-full text-secondary small"
+            role="cell"
+          >
+            {{ taskStatusDetail(task) }}
+          </td>
+          <td
+            class="tc-actions"
+            role="cell"
+          >
             <button
               type="button"
               class="btn btn-icon btn-sm btn-ghost-secondary"
