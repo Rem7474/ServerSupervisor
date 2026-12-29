@@ -58,6 +58,31 @@ func (h *OAuthHandler) Revoke(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// SetRights changes the rights of an authorization. A second factor comes with
+// the change when it adds one.
+func (h *OAuthHandler) SetRights(c *gin.Context) {
+	var req struct {
+		Scopes       []string        `json:"scopes"`
+		SeenScope    string          `json:"seen_scope"`
+		Code         string          `json:"code"`
+		SessionToken string          `json:"session_token"`
+		Credential   json.RawMessage `json:"credential"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, apperr.Validation("invalid request"))
+		return
+	}
+	err := h.svc.SetRights(c.Request.Context(), oauthActor(c), c.GetString("role") == models.RoleAdmin, c.Param("id"), oauthsvc.RightsChange{
+		Scopes: req.Scopes, SeenScope: req.SeenScope,
+		Proof: oauthsvc.Proof{Code: req.Code, WebAuthnSession: req.SessionToken, WebAuthnAnswer: req.Credential},
+	})
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // Request describes the pending request shown on the consent page.
 func (h *OAuthHandler) Request(c *gin.Context) {
 	out, err := h.svc.Request(c.Request.Context(), c.GetString("username"), c.Param("id"))
@@ -68,7 +93,7 @@ func (h *OAuthHandler) Request(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// BeginWebAuthn starts a security-key check for the approval.
+// BeginWebAuthn starts a security-key check for an approval or an added right.
 func (h *OAuthHandler) BeginWebAuthn(c *gin.Context) {
 	assertion, token, err := h.authn.BeginSecondFactorWebAuthn(c.Request.Context(), c.GetString("username"), c.ClientIP())
 	if err != nil {

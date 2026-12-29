@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/vue-query'
 import { queryClient } from '../../shared/data/queryClient'
-import { mcpApi } from './api'
+import { mcpApi, type OAuthProof } from './api'
 
 const ACCESS = ['mcp', 'access'] as const
 
@@ -13,5 +13,11 @@ export const useAccess = () => useQuery({
 
 export const useRevoke = () => useMutation({
   mutationFn: (id: string) => mcpApi.revoke(id),
+  onSuccess: () => queryClient.invalidateQueries({ queryKey: ACCESS }),
+})
+
+export const useSetRights = () => useMutation({
+  mutationFn: (v: { id: string; scopes: string[]; seenScope: string; proof?: OAuthProof }) =>
+    mcpApi.setRights(v.id, v.scopes, v.seenScope, v.proof),
   onSuccess: () => queryClient.invalidateQueries({ queryKey: ACCESS }),
 })

@@ -56,32 +56,11 @@
               </p>
             </div>
 
-            <fieldset
-              v-for="group in groups"
-              :key="group.title"
-              class="mb-3"
+            <ScopeChoices
+              v-model:accepted="accepted"
+              :offered="request.scope"
               :disabled="busy"
-              :data-test="group.test"
-            >
-              <legend class="form-label">
-                {{ group.title }}
-              </legend>
-              <label
-                v-for="s in group.scopes"
-                :key="s"
-                class="form-check"
-              >
-                <input
-                  type="checkbox"
-                  class="form-check-input"
-                  :value="s"
-                  :checked="accepted.includes(s)"
-                  @change="toggle(s, ($event.target as HTMLInputElement).checked)"
-                >
-                <span class="form-check-label text-break">{{ scope.name(s) }}</span>
-                <span class="form-check-description">{{ scope.hint(s) }}</span>
-              </label>
-            </fieldset>
+            />
 
             <ul class="list-unstyled consent-list mb-4">
               <li>
@@ -232,9 +211,9 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { IconKey, IconLock, IconPlugConnected, IconServer } from '@tabler/icons-vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import ScopeChoices from '../components/ScopeChoices.vue'
 import { useConsent } from '../lib/useConsent'
-import { readScopes, writeScopes } from '../lib/scopes'
-import { useScopeText } from '../lib/useScopeText'
+import { writeScopes } from '../lib/scopes'
 import { useAuthStore } from '../../../stores/auth'
 
 const uid = useId()
@@ -244,15 +223,10 @@ const route = useRoute()
 
 const {
   request, loading, loadError, error, code, accepted, busy, done, canUseKey, canApprove,
-  load, toggle, approveWithCode, approveWithKey, deny,
+  load, approveWithCode, approveWithKey, deny,
 } = useConsent(String(route.query.request ?? ''), (url) => window.location.assign(url))
 
-const scope = useScopeText()
 const asksWrite = computed(() => writeScopes(request.value?.scope ?? '').length > 0)
-const groups = computed(() => [
-  { test: 'consent-read', title: t('mcp.rights'), scopes: readScopes(request.value?.scope ?? '') },
-  { test: 'consent-write', title: t('mcp.writeRights'), scopes: writeScopes(request.value?.scope ?? '') },
-].filter((group) => group.scopes.length))
 
 const warning = computed(() => {
   const r = request.value

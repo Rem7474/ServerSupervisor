@@ -6,7 +6,7 @@ import { useAuthStore } from '../../../stores/auth'
 import type { OAuthGrant } from '../../../types/generated'
 import { useAccess, useRevoke } from '../queries'
 
-/** Accesses given to MCP clients, with their revocation. `own` keeps those of the signed-in account. */
+/** Accesses given to MCP clients, with the change of their rights and their revocation. `own` keeps those of the signed-in account. */
 export function useMCPAccess(own: () => boolean) {
   const { t } = useI18n()
   const auth = useAuthStore()
@@ -34,5 +34,20 @@ export function useMCPAccess(own: () => boolean) {
     }
   }
 
-  return { access, grants, loading: query.isPending, loadError, message, revoke }
+  /** The access whose rights are being changed. */
+  const editing = ref<OAuthGrant | null>(null)
+  function edit(grant: OAuthGrant): void {
+    message.value = null
+    editing.value = grant
+  }
+  function saved(grant: OAuthGrant): void {
+    editing.value = null
+    message.value = { ok: true, text: t('mcp.rightsSaved', { client: grant.client_name }) }
+  }
+  function gone(text: string): void {
+    editing.value = null
+    message.value = { ok: false, text }
+  }
+
+  return { access, grants, loading: query.isPending, loadError, message, revoke, editing, edit, saved, gone }
 }
