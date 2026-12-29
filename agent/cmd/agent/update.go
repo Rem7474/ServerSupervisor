@@ -7,8 +7,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -24,19 +26,39 @@ import (
 const (
 	agentUpdateBinaryPath = "/usr/local/bin/serversupervisor-agent"
 	agentReleaseRepo      = "Rem7474/ServerSupervisor"
+
+	// updateExitReported is the helper's exit status when the server already
+	// has the reason of the failure. Any other failing status means nobody
+	// told it, and the running agent does.
+	updateExitReported = 3
 )
+
+var errUpdateReported = errors.New("update failure reported to the server")
 
 type agentUpdatePayload struct {
 	Version string `json:"version"`
 }
 
-func startDetachedAgentUpdate(_ *sender.Sender, cmd sender.PendingCommand, configPath string) error {
+func startDetachedAgentUpdate(s *sender.Sender, cmd sender.PendingCommand, configPath string) error {
+	watch, err := launchAgentUpdate(s, cmd, configPath)
+	if err != nil {
+		return err
+	}
+	// Not awaited by the command worker: the helper restarts this service, and
+	// shutting down waits for the worker.
+	go watch()
+	return nil
+}
+
+// launchAgentUpdate starts the update helper in its own systemd unit. The
+// returned function waits for it and reports a failure the helper could not.
+func launchAgentUpdate(s *sender.Sender, cmd sender.PendingCommand, configPath string) (func(), error) {
 	var payload agentUpdatePayload
 	if err := json.Unmarshal([]byte(cmd.Payload), &payload); err != nil {
-		return fmt.Errorf("invalid update payload: %w", err)
+		return nil, fmt.Errorf("invalid update payload: %w", err)
 	}
 	if payload.Version == "" {
-		return fmt.Errorf("missing target version in update payload")
+		return nil, fmt.Errorf("missing target version in update payload")
 	}
 
 	executablePath, err := os.Executable()
@@ -44,14 +66,22 @@ func startDetachedAgentUpdate(_ *sender.Sender, cmd sender.PendingCommand, confi
 		executablePath = agentUpdateBinaryPath
 	}
 
+	// The transient unit does not start in the agent's working directory.
+	configPath, err = filepath.Abs(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve the config path: %w", err)
+	}
+
 	if _, err := exec.LookPath("systemd-run"); err != nil {
-		return fmt.Errorf("systemd-run not available: %w", err)
+		return nil, fmt.Errorf("systemd-run not available: %w", err)
 	}
 
 	unitName := "serversupervisor-agent-update-" + strings.ReplaceAll(cmd.ID, "_", "-")
 	args := []string{
 		"--unit=" + unitName,
 		"--collect",
+		"--wait",
+		"--quiet",
 		executablePath,
 		"--internal-update",
 		"--config", configPath,
@@ -60,12 +90,45 @@ func startDetachedAgentUpdate(_ *sender.Sender, cmd sender.PendingCommand, confi
 	}
 
 	launcher := exec.Command("systemd-run", args...)
+	var stderr bytes.Buffer
 	launcher.Stdout = io.Discard
-	launcher.Stderr = io.Discard
+	launcher.Stderr = &stderr
 	if err := launcher.Start(); err != nil {
-		return fmt.Errorf("failed to launch detached updater: %w", err)
+		return nil, fmt.Errorf("failed to launch detached updater: %w", err)
 	}
-	return nil
+
+	return func() {
+		err := launcher.Wait()
+		var exit *exec.ExitError
+		// A negative status is a signal: the agent is being restarted, by the
+		// helper itself when the update succeeds.
+		if !errors.As(err, &exit) || exit.ExitCode() < 0 || exit.ExitCode() == updateExitReported {
+			return
+		}
+		reportSilentUpdateFailure(s, cmd.ID, unitName, exit.ExitCode(), stderr.String())
+	}, nil
+}
+
+func reportSilentUpdateFailure(s *sender.Sender, commandID, unitName string, status int, launcherOutput string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	output := fmt.Sprintf("ERROR: the update helper stopped without reporting a result (exit status %d)\n", status)
+	if msg := strings.TrimSpace(launcherOutput); msg != "" {
+		output += msg + "\n"
+	}
+	journal, err := exec.CommandContext(ctx, "journalctl", "--unit="+unitName, "--lines=10", "--no-pager", "--output=cat").Output()
+	if msg := strings.TrimSpace(string(journal)); err == nil && msg != "" {
+		output += msg + "\n"
+	}
+
+	if err := s.ReportCommandResult(ctx, &sender.CommandResult{
+		CommandID: commandID,
+		Status:    "failed",
+		Output:    output,
+	}); err != nil {
+		slog.Warn("failed to report the agent update failure", "command_id", commandID, "err", err)
+	}
 }
 
 func runInternalUpdate(cfgPath, commandID, targetVersion string) error {
@@ -229,9 +292,9 @@ func finalizeUpdateFailure(s *sender.Sender, ctx context.Context, commandID stri
 		Status:    "failed",
 		Output:    err.Error() + "\n",
 	}); reportErr != nil {
-		return fmt.Errorf("%v (also failed to report result: %w)", err, reportErr)
+		return fmt.Errorf("%w (also failed to report result: %w)", err, reportErr)
 	}
-	return err
+	return fmt.Errorf("%w: %w", errUpdateReported, err)
 }
 
 func detectAgentAssetSuffix() (string, error) {

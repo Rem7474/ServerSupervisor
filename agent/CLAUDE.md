@@ -49,6 +49,8 @@ Adding a new collector prerequisite (new `restic_*`/`collect_*` key, new require
 
 Flow: detached process via `systemd-run` → sha256 checksum verify → atomic `os.Rename` with the previous binary kept as `.bak` → `--internal-healthcheck` (a real collection-cycle self-test, not just `--version`) run against the **new** binary before touching the live service → `systemctl restart` → poll `systemctl is-active` → automatic rollback to `.bak` on failure at any step after the file swap. If you change what "the update succeeded" means, update the healthcheck, not just the smoke test — a binary that starts and parses flags but can't actually collect metrics must fail *here*, before it's live, not after.
 
+The command ends with a result on every path. The helper reports its own failures and exits `updateExitReported`; the agent waits for the unit (`systemd-run --wait`, outside the command worker) and reports any other failing status, with the unit's journal. A signal status is ignored: it is the restart. The transient unit does not inherit the agent's working directory or environment, so the config path is passed absolute.
+
 ## Web logs cursor (`internal/collector/web_logs.go`)
 
 Fail-open by design: rotation, truncation, a missing/corrupt cursor file all degrade to "reprocess and possibly double-count," never to "stop collecting." Cursor writes are temp-file + `fsync` + atomic rename, not a direct `os.WriteFile`; rotation detection combines size **and** file identity (`os.SameFile`). Preserve both properties if you touch this file — a partial write or a size-only rotation check reintroduces the exact failure mode this was hardened against.
