@@ -509,4 +509,21 @@ describe('useApt — resume live command tracking on mount', () => {
     expect(openCommandStream).toHaveBeenCalledTimes(1)
     expect(api.showConsole.value).toBe(false)
   })
+
+  it('reads cve_list sent as a JSON string, whatever the case of the severities', () => {
+    const { api } = mountUseApt()
+    wsMessageHandler.current?.({
+      type: 'apt',
+      hosts: [{ id: 'h1', name: 'a' }, { id: 'h2', name: 'b' }],
+      apt_statuses: {
+        h1: { cve_list: '[]' },
+        h2: { cve_list: '[{"id":"CVE-1","severity":"critical"}]' },
+      },
+      apt_histories: {},
+    })
+
+    expect(api.aptStatuses.value.h2.cve_list).toHaveLength(1)
+    api.hostQuickFilter.value = 'critical'
+    expect(api.filteredHosts.value.map((h) => h.id)).toEqual(['h2'])
+  })
 })

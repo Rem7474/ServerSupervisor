@@ -207,6 +207,7 @@ import AptScheduleModal from '../components/apt/AptScheduleModal.vue'
 import { useApt } from '../composables/useApt'
 import { addToast } from '../composables/useGlobalToast'
 import { can } from '../shared/auth'
+import { normalizeCveSeverity } from '../utils/cveSeverity'
 
 const { t } = useI18n()
 
@@ -261,10 +262,8 @@ const fleetSummary = computed(() => {
     if (st) {
       pendingPackages += st.pending_packages || 0
       securityUpdates += st.security_updates || 0
-      if (Array.isArray(st.cve_list)) {
-        for (const cve of st.cve_list) {
-          if (cve.severity === 'CRITICAL') criticalCves += 1
-        }
+      for (const cve of st.cve_list ?? []) {
+        if (normalizeCveSeverity(cve.severity) === 'CRITICAL') criticalCves += 1
       }
     }
     if (uu[host.id]?.reboot_required) {

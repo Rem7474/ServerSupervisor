@@ -12,6 +12,7 @@ import { useCommandStream } from './useCommandStream'
 import { usePendingCommand } from './usePendingCommand'
 import type { Host } from '../types/host'
 import { can } from '../shared/auth'
+import { normalizeCveSeverity } from '../utils/cveSeverity'
 
 // API-facing shapes (the server transforms the Go AptStatus.cve_list JSON
 // string into a parsed array, so the generated model doesn't apply here).
@@ -195,7 +196,7 @@ export function useApt() {
     if (hostQuickFilter.value === 'critical') {
       list = list.filter((h: Host) => {
         const cves = aptStatuses.value[h.id]?.cve_list
-        return Array.isArray(cves) && cves.some((c: CveInfo) => c.severity === 'CRITICAL')
+        return !!cves?.some((c: CveInfo) => normalizeCveSeverity(c.severity) === 'CRITICAL')
       })
     } else if (hostQuickFilter.value === 'security') {
       list = list.filter((h: Host) => (aptStatuses.value[h.id]?.security_updates || 0) > 0)
@@ -486,10 +487,11 @@ export function useApt() {
 
   const { wsStatus, wsError, retryCount, dataStaleAlert, reconnect } = useWebSocket<WSAptSnapshot>('/api/v1/ws/apt', (payload) => {
     if (payload.type !== 'apt') return
-    // The generated WSAptSnapshot models cve_list as a JSON string, but the
-    // server sends it pre-parsed; cast at this single boundary to the real shapes.
     hosts.value = (payload.hosts || []) as Host[]
-    aptStatuses.value = (payload.apt_statuses || {}) as unknown as Record<string, AptStatusView>
+    // cve_list arrives as a JSON string: parsed here once, for every reader.
+    aptStatuses.value = Object.fromEntries(Object.entries(payload.apt_statuses || {}).map(
+      ([hostId, status]) => [hostId, { ...status, cve_list: parseJsonArray<CveInfo>(status?.cve_list) }],
+    )) as unknown as Record<string, AptStatusView>
     aptHistories.value = (payload.apt_histories || {}) as unknown as Record<string, AptCommand[]>
     uuStatuses.value = payload.uu_statuses || {}
     latestAgentVersion.value = payload.latest_agent_version || ''
