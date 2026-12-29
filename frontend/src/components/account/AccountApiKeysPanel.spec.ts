@@ -103,7 +103,7 @@ describe('AccountApiKeysPanel', () => {
     await flushPromises()
 
     expect(createApiKey).toHaveBeenCalledWith({ name: 'backup', scope: 'write', expires_in_days: 0 })
-    const secretInput = wrapper.find<HTMLInputElement>('[role="dialog"] input[readonly]')
+    const secretInput = wrapper.find<HTMLTextAreaElement>('[role="dialog"] textarea[readonly]')
     expect(secretInput.element.value).toBe('ssk_eeeeeeee_secret')
     expect(secretInput.attributes('autocomplete')).toBe('off')
     expect(secretInput.attributes('spellcheck')).toBe('false')
@@ -112,11 +112,11 @@ describe('AccountApiKeysPanel', () => {
     await wrapper.find('[role="dialog"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
 
-    const copy = wrapper.findAll('[role="dialog"] .input-group button')[0]
+    const copy = wrapper.findAll('[role="dialog"] .api-key-copy')[0]
     await copy.trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('ssk_eeeeeeee_secret')
-    expect(copy.text()).toContain('Copiée')
+    expect(copy.attributes('aria-label')).toContain('Copiée')
 
     await wrapper.find('[role="dialog"] .modal-footer button').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)

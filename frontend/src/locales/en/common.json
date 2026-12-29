@@ -162,6 +162,7 @@
   "commandPaletteUnresolvedLabel": "unresolved",
   "commandPaletteVmNodeLabel": "VM {name} (node {node})",
   "commandPaletteClearAriaLabel": "Clear search",
+  "copyFailed": "Could not copy: select the text by hand.",
   "commandPaletteHintNavigate": "navigate",
   "commandPaletteHintOpen": "open",
   "commandPaletteHintClose": "close",

@@ -8,6 +8,7 @@ import { getApiErrorMessage, isApiAbort } from '../api/client'
 import { useAbortSignal } from './useAbortSignal'
 import { useConfirmDialog } from './useConfirmDialog'
 import { createWebAuthnCredential, isWebAuthnSupported } from '../utils/webauthn'
+import { copyText } from '../utils/copyText'
 
 export function useAccountSecurity() {
   const { t } = useI18n()
@@ -183,14 +184,14 @@ export function useAccountSecurity() {
   }
 
   async function copySecret() {
-    await navigator.clipboard.writeText(setup.value.secret)
+    if (!await copyText(setup.value.secret)) return
     copiedSecret.value = true
     setTimeout(() => { copiedSecret.value = false }, 1500)
   }
 
   async function copyBackupCodes() {
     if (!setup.value.backup_codes?.length) return
-    await navigator.clipboard.writeText(setup.value.backup_codes.join('\n'))
+    if (!await copyText(setup.value.backup_codes.join('\n'))) return
     copiedBackup.value = true
     setTimeout(() => { copiedBackup.value = false }, 1500)
   }

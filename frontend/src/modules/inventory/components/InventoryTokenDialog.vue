@@ -134,6 +134,7 @@ import { useI18n } from 'vue-i18n'
 import { IconCheck, IconCopy } from '@tabler/icons-vue'
 import { useModalChrome } from '../../../composables/useModalChrome'
 import { buildInventoryConfig } from '../../../utils/agentInstall'
+import { copyText } from '../../../utils/copyText'
 
 const name = defineModel<string>('name', { required: true })
 const props = defineProps<{ open: boolean; token: string; saving: boolean; error: string }>()
@@ -148,11 +149,6 @@ const copied = ref(false)
 watch(() => props.token, () => { copied.value = false })
 
 async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(config.value)
-    copied.value = true
-  } catch {
-    copied.value = false
-  }
+  copied.value = await copyText(config.value)
 }
 </script>

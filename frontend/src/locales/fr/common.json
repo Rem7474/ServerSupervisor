@@ -162,6 +162,7 @@
   "commandPaletteUnresolvedLabel": "non résolu",
   "commandPaletteVmNodeLabel": "VM {name} (nœud {node})",
   "commandPaletteClearAriaLabel": "Effacer la recherche",
+  "copyFailed": "Copie impossible : sélectionnez le texte à la main.",
   "commandPaletteHintNavigate": "naviguer",
   "commandPaletteHintOpen": "ouvrir",
   "commandPaletteHintClose": "fermer",
