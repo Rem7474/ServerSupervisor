@@ -30,7 +30,10 @@
 
     <div class="card">
       <div class="table-responsive">
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-vcenter card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th>{{ t('host.dateColumn') }}</th>
@@ -42,7 +45,7 @@
               <th class="text-end" />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr v-if="loading && events.length === 0">
               <td
                 colspan="7"
@@ -62,11 +65,15 @@
             <tr
               v-for="ev in filteredEvents"
               :key="ev.type + ev.id"
+              role="row"
             >
-              <td class="text-secondary small">
+              <td
+                class="text-secondary small"
+                role="cell"
+              >
                 <RelativeTime :date="ev.timestamp" />
               </td>
-              <td>
+              <td role="cell">
                 <span
                   class="avatar avatar-xs rounded me-1"
                   :class="iconBg(ev)"
@@ -96,16 +103,23 @@
                   class="badge bg-secondary-lt text-secondary"
                 >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
               </td>
-              <td class="fw-medium">
+              <td
+                class="fw-medium tc-title"
+                role="cell"
+              >
                 {{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}
               </td>
               <td
-                class="text-secondary small text-truncate"
-                style="max-width: 320px"
+                class="text-secondary small timeline-detail"
+                :class="isReadableDetail(ev.detail) ? 'tc-full' : 'tc-hide'"
+                role="cell"
               >
                 {{ ev.detail || '—' }}
               </td>
-              <td>
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span
                   v-if="ev.severity"
                   class="badge me-1"
@@ -118,10 +132,18 @@
                 >{{ statusLabel(ev.status) }}</span>
                 <span v-if="!ev.severity && !ev.status">—</span>
               </td>
-              <td class="text-secondary small">
+              <td
+                class="text-secondary small"
+                :class="{ 'tc-hide': !ev.user }"
+                role="cell"
+              >
                 {{ ev.user || '—' }}
               </td>
-              <td class="text-end">
+              <td
+                class="text-end"
+                :class="ev.type === 'command' ? 'tc-actions' : 'tc-hide'"
+                role="cell"
+              >
                 <button
                   v-if="ev.type === 'command'"
                   type="button"
@@ -216,6 +238,11 @@ function iconBg(ev: HostTimelineEvent): string {
   return 'bg-secondary text-white'
 }
 
+// Raw payloads (JSON) are not worth a line on a phone.
+function isReadableDetail(detail: string | undefined): boolean {
+  return !!detail && !/^\s*[{[]/.test(detail)
+}
+
 function severityBadge(severity: string): string {
   return severity === 'crit' ? 'bg-danger-lt text-danger' : 'bg-warning-lt text-warning'
 }
@@ -252,3 +279,14 @@ function filterCommands(): void {
 
 defineExpose({ filterCommands })
 </script>
+
+<style scoped>
+@media (min-width: 768px) {
+  .timeline-detail {
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+</style>

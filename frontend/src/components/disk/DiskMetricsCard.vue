@@ -28,7 +28,13 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+        class="m-2"
+      />
+      <table class="table table-vcenter table-striped card-table table-cards">
         <thead>
           <tr>
             <th>
@@ -70,7 +76,7 @@
             v-for="metric in sortedMetrics"
             :key="metric.mount_point"
           >
-            <td>
+            <td class="tc-title text-break">
               <div class="fw-bold">
                 {{ metric.mount_point }}
               </div>
@@ -78,10 +84,13 @@
                 {{ metric.filesystem }}
               </div>
             </td>
+            <td class="tc-status d-md-none">
+              <span :class="getMetricColorClass(metric.used_percent, 'text')">{{ metric.used_percent.toFixed(1) }}%</span>
+            </td>
             <td>
               <span class="text-muted">{{ formatGB(metric.used_gb) }} / {{ formatGB(metric.size_gb) }}</span>
             </td>
-            <td>
+            <td class="tc-full">
               <div class="d-flex align-items-center gap-2">
                 <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
                   <div
@@ -90,7 +99,7 @@
                     :style="{ width: metric.used_percent + '%' }"
                   />
                 </div>
-                <span class="text-muted small">{{ metric.used_percent.toFixed(1) }}%</span>
+                <span class="text-muted small d-none d-md-inline">{{ metric.used_percent.toFixed(1) }}%</span>
               </div>
               <div
                 v-if="metric.forecast_days_until_full != null"
@@ -101,7 +110,10 @@
                 {{ t('monitoring.forecastFull', { days: Math.round(metric.forecast_days_until_full) }) }}
               </div>
             </td>
-            <td>
+            <td
+              :class="metric.inodes_percent >= INODES_WARN_PERCENT ? 'tc-full' : 'tc-hide'"
+              :data-label="t('monitoring.inodes')"
+            >
               <div
                 v-if="metric.inodes_total > 0"
                 class="d-flex align-items-center gap-2"
@@ -128,12 +140,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconClock } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useDiskMetrics, type DiskMetric } from '../../composables/useDiskMetrics'
 import { getMetricColorClass } from '../../utils/metricColor'
@@ -159,6 +172,16 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedMetrics } = useTableSor
     inodes_percent: (m) => m.inodes_percent,
   },
 )
+
+// Below this, inode usage is left out of the phone card.
+const INODES_WARN_PERCENT = 80
+
+const sortOptions = computed(() => [
+  { key: 'mount_point', label: t('monitoring.mountPoint') },
+  { key: 'used_gb', label: t('monitoring.usage') },
+  { key: 'used_percent', label: t('monitoring.spaceUsage') },
+  { key: 'inodes_percent', label: t('monitoring.inodes') },
+])
 
 onMounted(async () => {
   if (props.initialMetrics) return
@@ -187,6 +210,12 @@ function forecastClass(days: number): string {
 
 .disk-metrics-bar-col {
   width: 220px;
+}
+
+@media (width < 768px) {
+  .table-cards td.tc-full > div {
+    width: 100%;
+  }
 }
 </style>
 

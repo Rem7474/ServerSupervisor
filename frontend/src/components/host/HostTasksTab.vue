@@ -20,6 +20,13 @@
         {{ t('host.tasksNewButton') }}
       </button>
     </div>
+    <SortSelect
+      v-if="tasks.length"
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="d-md-none mb-2"
+      :options="sortOptions"
+    />
     <div class="card">
       <div
         v-if="tasksLoading && !tasks.length"
@@ -43,7 +50,10 @@
         v-else
         class="table-responsive"
       >
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-vcenter card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th>
@@ -69,14 +79,23 @@
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="task in sortedTasks"
               :key="task.id"
               :class="{ 'opacity-60': !task.enabled && !isManualOnly(task) }"
+              role="row"
             >
-              <td>{{ task.name }}</td>
-              <td>
+              <td
+                class="tc-title"
+                role="cell"
+              >
+                {{ task.name }}
+              </td>
+              <td
+                class="tc-full"
+                role="cell"
+              >
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
                 <span class="text-secondary small">{{ task.action }}</span>
                 <span
@@ -84,27 +103,41 @@
                   class="text-muted small ms-1"
                 >- {{ task.target }}</span>
               </td>
-              <td>
+              <td
+                class="tc-full"
+                role="cell"
+              >
                 <span
                   v-if="isManualOnly(task)"
                   class="badge bg-secondary-lt text-secondary"
                 >{{ t('host.tasksManualBadge') }}</span>
                 <template v-else>
-                  <code class="small">{{ task.cron_expression }}</code>
+                  <code
+                    class="small"
+                    :class="{ 'd-none d-md-inline': describeCron(task.cron_expression) }"
+                  >{{ task.cron_expression }}</code>
                   <span
                     v-if="describeCron(task.cron_expression)"
                     class="text-muted small ms-1"
-                  >- {{ describeCron(task.cron_expression) }}</span>
+                  ><span class="d-none d-md-inline">- </span>{{ describeCron(task.cron_expression) }}</span>
                 </template>
               </td>
-              <td>
+              <td
+                :class="{ 'tc-hide': !task.next_run_at || isManualOnly(task) }"
+                role="cell"
+                :data-label="t('host.tasksNextRunColumn')"
+              >
                 <span v-if="task.next_run_at && !isManualOnly(task)">{{ formatTaskDate(task.next_run_at) }}</span>
                 <span
                   v-else
                   class="text-muted"
                 >-</span>
               </td>
-              <td>
+              <td
+                class="tc-full"
+                role="cell"
+                :data-label="t('host.tasksLastResultColumn')"
+              >
                 <span
                   v-if="task.last_run_status"
                   :class="getExecutionStateClass(task.last_run_status)"
@@ -120,21 +153,32 @@
                   class="text-muted"
                 >{{ t('host.tasksNeverLabel') }}</span>
               </td>
-              <td>
-                <input
+              <td
+                :class="isManualOnly(task) ? 'tc-hide' : 'tc-status'"
+                role="cell"
+              >
+                <label
                   v-if="canRunApt && !isManualOnly(task)"
-                  type="checkbox"
-                  class="form-check-input"
-                  :checked="task.enabled"
-                  @change="toggleTask(task)"
+                  class="tc-check mb-0"
                 >
+                  <input
+                    type="checkbox"
+                    class="form-check-input"
+                    :aria-label="t('host.tasksEnabledColumn')"
+                    :checked="task.enabled"
+                    @change="toggleTask(task)"
+                  >
+                </label>
                 <span
                   v-else-if="isManualOnly(task)"
                   class="text-muted small"
                 >-</span>
                 <span v-else>{{ task.enabled ? t('host.tasksEnabledYes') : t('host.tasksEnabledNo') }}</span>
               </td>
-              <td class="text-end">
+              <td
+                class="text-end tc-actions"
+                role="cell"
+              >
                 <div class="d-flex gap-1 justify-content-end">
                   <button
                     v-if="task.last_command_id"
@@ -345,6 +389,7 @@ import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tab
 import CronBuilder from '../CronBuilder.vue'
 import DispatchStepEditor from '../DispatchStepEditor.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import apiClient from '../../api'
@@ -423,6 +468,11 @@ function toggleSort(key: TaskSortKey): void {
   sortKey.value = key
   sortDir.value = 'asc'
 }
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('host.nameColumn') },
+  { key: 'next_run_at' as const, label: t('host.tasksNextRunColumn') },
+])
 
 const sortedTasks = computed(() => {
   const dir = sortDir.value === 'asc' ? 1 : -1

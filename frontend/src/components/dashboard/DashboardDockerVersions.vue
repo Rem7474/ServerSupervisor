@@ -24,7 +24,7 @@
       </h3>
       <div
         v-if="can('webhooks.manage')"
-        class="card-options text-secondary small gap-1"
+        class="card-options text-secondary small gap-1 d-none d-sm-flex"
       >
         <span>{{ t('dashboard.trackedVia') }}</span>
         <router-link
@@ -40,7 +40,7 @@
       :id="panelId"
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter card-table">
+      <table class="table table-vcenter card-table table-cards docker-versions">
         <thead>
           <tr>
             <th>Image</th>
@@ -59,8 +59,9 @@
           <tr
             v-for="v in versions"
             :key="[v.host_id, v.docker_image, v.image_tag, v.image_digest, v.tracker_id].join('|')"
+            :class="{ 'is-outdated': v.status === 'update_available' }"
           >
-            <td class="fw-semibold">
+            <td class="fw-semibold tc-title text-break">
               <div class="d-flex flex-wrap align-items-center gap-1">
                 <span>{{ v.docker_image }}</span>
                 <code
@@ -69,10 +70,10 @@
                 >{{ v.image_tag }}</code>
               </div>
             </td>
-            <td class="text-secondary text-nowrap">
+            <td class="text-secondary text-nowrap tc-full">
               {{ v.hostname }}
             </td>
-            <td>
+            <td class="tc-hide">
               <span
                 v-if="(v.container_count ?? 0) > 0"
                 class="badge bg-azure-lt text-azure"
@@ -83,13 +84,13 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td>
+            <td :data-label="t('dashboard.runningColumn')">
               <code v-if="v.running_version">{{ v.running_version }}</code><span
                 v-else
                 class="text-secondary small"
               >{{ builtOn(v.running_built_at) || t('dashboard.unknownVersion') }}</span>
             </td>
-            <td>
+            <td :data-label="t('dashboard.latestVersionColumn')">
               <a
                 v-if="v.release_url && v.latest_version"
                 :href="v.release_url"
@@ -103,10 +104,10 @@
                 class="text-secondary small"
               >{{ builtOn(v.latest_built_at) || '—' }}</span>
             </td>
-            <td>
+            <td class="tc-status">
               <DockerVersionBadge :version="v" />
             </td>
-            <td>
+            <td class="tc-hide">
               <span
                 v-if="v.custom_task_id"
                 class="badge bg-success-lt text-success"
@@ -123,7 +124,10 @@
                 :title="t('dashboard.noTrackerTooltip')"
               >{{ t('dashboard.notTrackedBadge') }}</span>
             </td>
-            <td class="text-end">
+            <td
+              class="text-end"
+              :class="v.tracker_id ? 'tc-actions' : 'tc-hide'"
+            >
               <div class="btn-list justify-content-end">
                 <router-link
                   v-if="v.tracker_id"
@@ -136,7 +140,7 @@
                 <button
                   v-if="v.tracker_id"
                   type="button"
-                  class="btn btn-icon btn-sm btn-ghost-success"
+                  class="btn btn-sm btn-ghost-success docker-run"
                   :disabled="isRunDisabled(v)"
                   :title="runTooltip(v)"
                   :aria-label="t('dashboard.triggerTrackerAriaLabel')"
@@ -151,6 +155,7 @@
                     :size="14"
                     class="icon"
                   />
+                  <span class="d-md-none ms-1">{{ t('dashboard.triggerNow') }}</span>
                 </button>
               </div>
             </td>
@@ -297,5 +302,16 @@ async function runTracker(v: DockerVersion): Promise<void> {
 
 .docker-chevron.is-open {
   transform: rotate(180deg);
+}
+
+@media (width < 768px) {
+  .docker-versions > tbody {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  .docker-versions > tbody > tr.is-outdated {
+    order: -1;
+  }
 }
 </style>
