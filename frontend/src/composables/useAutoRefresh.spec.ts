@@ -63,4 +63,39 @@ describe('useAutoRefresh', () => {
     vi.advanceTimersByTime(120_000)
     expect(tick).not.toHaveBeenCalled()
   })
+
+  it('skips ticks while the tab is hidden', () => {
+    const tick = vi.fn()
+    const hiddenGetter = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      mountRefresh(tick)
+      vi.advanceTimersByTime(60_000)
+      expect(tick).not.toHaveBeenCalled()
+      hiddenGetter.mockReturnValue(false)
+      vi.advanceTimersByTime(30_000)
+      expect(tick).toHaveBeenCalledTimes(1)
+    } finally {
+      hiddenGetter.mockRestore()
+    }
+  })
+
+  it('does not overlap an async tick that is still in flight', async () => {
+    let resolveTick!: () => void
+    const tick = vi.fn(() => new Promise<void>((resolve) => { resolveTick = resolve }))
+    mountRefresh(tick)
+
+    vi.advanceTimersByTime(30_000)
+    expect(tick).toHaveBeenCalledTimes(1)
+
+    // Still pending on the next interval -> must not fire a second time.
+    vi.advanceTimersByTime(60_000)
+    expect(tick).toHaveBeenCalledTimes(1)
+
+    resolveTick()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    vi.advanceTimersByTime(30_000)
+    expect(tick).toHaveBeenCalledTimes(2)
+  })
 })

@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import api, { getApiErrorMessage } from '../api'
 import { useConfirmDialog } from './useConfirmDialog'
+import { onNotificationsMessage } from './useNotifications'
 import type { WebhookFormData } from './useWebhookForm'
 import { useCommandLogViewer } from './useCommandLogViewer'
 import { execBadgeColor } from '../utils/statusClasses'
@@ -183,6 +184,9 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
   const nowTick: Ref<number> = ref(Date.now())
   let cooldownTimer: number | null = null
   let runningRefreshTimer: number | null = null
+  let unsubscribeNotifications: (() => void) | null = null
+  let trackersInFlight = false
+  let webhooksInFlight = false
 
   const recentWebhookExecutions: ComputedRef<RecentExecution[]> = computed(() =>
     webhooks.value
@@ -232,6 +236,14 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
       nowTick.value = Date.now()
     }, 60000)
 
+    unsubscribeNotifications = onNotificationsMessage((payload) => {
+      if (payload.type === 'release_tracker_detected' || payload.type === 'release_tracker_execution') {
+        void loadTrackers()
+      } else if (payload.type === 'webhook_execution') {
+        void loadWebhooks()
+      }
+    })
+
     if (route.query.docker_image) {
       prefillDockerImage.value = String(route.query.docker_image)
       prefillDockerTag.value = String(route.query.docker_tag || 'latest')
@@ -251,6 +263,8 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
       window.clearInterval(cooldownTimer)
       cooldownTimer = null
     }
+    unsubscribeNotifications?.()
+    unsubscribeNotifications = null
     stopRunningRefresh()
   })
 
@@ -274,17 +288,22 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
       return
     }
     if (runningRefreshTimer !== null) return
-    runningRefreshTimer = window.setInterval(async () => {
+    // Safety fallback while an execution is running; live updates arrive via
+    // /api/v1/ws/notifications (release_tracker_execution).
+    runningRefreshTimer = window.setInterval(() => {
       if (!hasRunningTrackerExecution()) {
         stopRunningRefresh()
         return
       }
-      await loadTrackers()
-    }, 5000)
+      if (document.hidden || trackersInFlight) return
+      void loadTrackers()
+    }, 15_000)
   }
 
   async function loadWebhooks(): Promise<void> {
-    loadingWebhooks.value = true
+    if (webhooksInFlight) return
+    webhooksInFlight = true
+    if (!webhooks.value.length) loadingWebhooks.value = true
     try {
       error.value = ''
       const response = await api.getGitWebhooks()
@@ -293,11 +312,14 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
       error.value = getApiErrorMessage(err, t('webhooks.loadWebhooksError'))
     } finally {
       loadingWebhooks.value = false
+      webhooksInFlight = false
     }
   }
 
   async function loadTrackers(): Promise<void> {
-    loadingTrackers.value = true
+    if (trackersInFlight) return
+    trackersInFlight = true
+    if (!trackers.value.length) loadingTrackers.value = true
     try {
       error.value = ''
       const response = await api.getReleaseTrackers()
@@ -307,6 +329,7 @@ export function useGitWebhooksPage(): UseGitWebhooksPageApi {
       error.value = getApiErrorMessage(err, t('webhooks.loadTrackersError'))
     } finally {
       loadingTrackers.value = false
+      trackersInFlight = false
     }
   }
 

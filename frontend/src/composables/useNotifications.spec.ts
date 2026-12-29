@@ -5,12 +5,15 @@ import { setLocale } from '../i18n'
 
 const {
   resolveAlertIncident, markNotificationsRead, getNotifications, getPushVapidPublicKey, subscribePush,
+  mockWsStatus, mockWsEventsOn,
 } = vi.hoisted(() => ({
   resolveAlertIncident: vi.fn(),
   markNotificationsRead: vi.fn(),
   getNotifications: vi.fn(),
   getPushVapidPublicKey: vi.fn(),
   subscribePush: vi.fn(),
+  mockWsStatus: { value: 'connected' },
+  mockWsEventsOn: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -19,10 +22,10 @@ vi.mock('../api', () => ({
 
 vi.mock('./useWebSocket', () => ({
   useWebSocket: () => ({
-    wsStatus: ref('connected'), wsError: ref(''), retryCount: ref(0),
+    wsStatus: mockWsStatus, wsError: ref(''), retryCount: ref(0),
     dataStaleAlert: ref(false), reconnect: vi.fn(), disconnect: vi.fn(), send: vi.fn(),
   }),
-  wsEvents: { on: vi.fn(), off: vi.fn() },
+  wsEvents: { on: mockWsEventsOn, off: vi.fn() },
 }))
 
 async function mountHost() {
@@ -178,5 +181,50 @@ describe('useNotifications — browser notification permission', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('useNotifications — fallback polling and reconnect resync', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    vi.clearAllMocks()
+    mockWsStatus.value = 'connected'
+    getNotifications.mockResolvedValue({ data: { notifications: [], read_at: null } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('skips 30s fallback polling while WS is connected and polls when reconnecting', async () => {
+    await mountHost()
+    await flushPromises()
+    expect(getNotifications).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(getNotifications).toHaveBeenCalledTimes(1)
+
+    mockWsStatus.value = 'reconnecting'
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(getNotifications).toHaveBeenCalledTimes(2)
+  })
+
+  it('resyncs notifications only when the notifications WebSocket reconnects', async () => {
+    await mountHost()
+    await flushPromises()
+    getNotifications.mockClear()
+
+    const reconnectCall = mockWsEventsOn.mock.calls.find(([ev]) => ev === 'reconnected')
+    expect(reconnectCall).toBeDefined()
+    const handler = reconnectCall![1] as (e: { path: string; timestamp: number }) => void
+
+    handler({ path: '/api/v1/ws/dashboard', timestamp: Date.now() })
+    await flushPromises()
+    expect(getNotifications).not.toHaveBeenCalled()
+
+    handler({ path: '/api/v1/ws/notifications', timestamp: Date.now() })
+    await flushPromises()
+    expect(getNotifications).toHaveBeenCalledTimes(1)
   })
 })

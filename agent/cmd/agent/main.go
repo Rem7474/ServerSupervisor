@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -81,6 +82,9 @@ func main() {
 	if *internalUpdate {
 		if err := runInternalUpdate(*configPath, *updateCommandID, *updateVersion); err != nil {
 			slog.Error("internal update failed", "err", err)
+			if errors.Is(err, errUpdateReported) {
+				os.Exit(updateExitReported)
+			}
 			os.Exit(1)
 		}
 		return

@@ -13,7 +13,7 @@
       <span class="badge badge-sm bg-danger text-white">{{ t('common.adminOnly') }}</span>
     </div>
     <div class="card-body p-0">
-      <div v-if="permLoading">
+      <div v-if="permLoading && !hostPerms.length">
         <LoadingSkeleton variant="table" />
       </div>
       <EmptyState

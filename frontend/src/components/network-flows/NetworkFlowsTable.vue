@@ -75,7 +75,7 @@
         </div>
 
         <div
-          v-if="loading"
+          v-if="loading && !filteredTalkers.length"
           class="card-body"
         >
           <LoadingSkeleton

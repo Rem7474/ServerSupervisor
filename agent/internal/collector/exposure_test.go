@@ -201,6 +201,42 @@ func TestCollectSSHD_ParsesPolicyAndClearsError(t *testing.T) {
 	}
 }
 
+func TestCollectSSHD_PrefersGOverT(t *testing.T) {
+	setSSHDError("stale")
+	// Ubuntu 24.04 with ssh.socket active before any connection: /run/sshd is
+	// absent so `sshd -T` fails, while `sshd -G` (OpenSSH 9.3+) prints the
+	// effective config without checking /run/sshd.
+	writeFakeSSHD(t, `case "$1" in
+-G) printf 'passwordauthentication no\npermitrootlogin prohibit-password\nx11forwarding no\nallowtcpforwarding yes\n' ;;
+-T) echo "Missing privilege separation directory: /run/sshd" >&2; exit 255 ;;
+*) exit 2 ;;
+esac`)
+	got := collectSSHD(context.Background())
+	if got == nil || got.PasswordAuth || got.PermitRootLogin != "prohibit-password" || got.X11Forwarding || got.AllowTCPForwarding != "yes" {
+		t.Fatalf("sshd policy = %+v", got)
+	}
+	if e := sshdLastError(); e != "" {
+		t.Fatalf("error should be cleared on -G success, got %q", e)
+	}
+}
+
+func TestCollectSSHD_FallsBackToTWhenGUnsupported(t *testing.T) {
+	setSSHDError("stale")
+	// OpenSSH < 9.3 rejects -G; collectSSHD must fall back to -T.
+	writeFakeSSHD(t, `case "$1" in
+-G) echo "sshd: illegal option -- G" >&2; exit 1 ;;
+-T) printf 'passwordauthentication yes\npermitrootlogin no\nx11forwarding no\nallowtcpforwarding no\n' ;;
+*) exit 2 ;;
+esac`)
+	got := collectSSHD(context.Background())
+	if got == nil || !got.PasswordAuth || got.PermitRootLogin != "no" || got.X11Forwarding || got.AllowTCPForwarding != "no" {
+		t.Fatalf("sshd policy = %+v", got)
+	}
+	if e := sshdLastError(); e != "" {
+		t.Fatalf("error should be cleared on -T fallback success, got %q", e)
+	}
+}
+
 func TestCollectSSHD_FailureIsNotASafePolicy(t *testing.T) {
 	writeFakeSSHD(t, `echo "no hostkeys available" >&2; exit 1`)
 	if got := collectSSHD(context.Background()); got != nil {

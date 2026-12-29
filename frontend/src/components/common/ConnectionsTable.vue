@@ -14,7 +14,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-if="loading">
+        <tr v-if="loading && !events.length">
           <td
             :colspan="columnCount"
             class="py-2"

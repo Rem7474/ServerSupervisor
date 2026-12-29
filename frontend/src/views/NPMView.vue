@@ -67,7 +67,7 @@
       </div>
 
       <div
-        v-if="loading"
+        v-if="loading && !hosts.length"
         class="card-body"
       >
         <LoadingSkeleton variant="table" />

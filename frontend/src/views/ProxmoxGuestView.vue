@@ -334,7 +334,7 @@
               style="height: 14rem;"
             >
               <LoadingSkeleton
-                v-if="summaryLoading"
+                v-if="summaryLoading && !series"
                 variant="chart"
               />
               <ApexChart

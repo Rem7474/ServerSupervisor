@@ -1,7 +1,7 @@
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import apiClient from '../api'
-import { useWebSocket } from './useWebSocket'
+import { useWebSocket, wsEvents } from './useWebSocket'
 import { addToast } from './useGlobalToast'
 import { getApiErrorMessage } from '../api/client'
 import {
@@ -38,6 +38,7 @@ const browserPermission = ref<NotificationPermission | 'unsupported'>(
 let seenIdSet: Set<string | number> | null = null
 let wsReady = false
 let lifecycleReady = false
+let notificationsWsStatus: Ref<string> | null = null
 
 // Other consumers of the same shared WebSocket connection (e.g. AlertsView,
 // which needs the raw messages to refresh its own incidents/trackers state)
@@ -203,7 +204,7 @@ export function useNotifications() {
   // instead of each opening their own connection to the same route.
   if (!wsReady) {
     wsReady = true
-    useWebSocket<WSNotificationMessage>('/api/v1/ws/notifications', (payload) => {
+    const { wsStatus } = useWebSocket<WSNotificationMessage>('/api/v1/ws/notifications', (payload) => {
       if (!payload?.type) return
 
       if (payload.type === 'new_alert') {
@@ -222,6 +223,10 @@ export function useNotifications() {
 
       for (const listener of rawListeners) listener(payload)
     })
+    notificationsWsStatus = wsStatus
+    wsEvents.on('reconnected', (event) => {
+      if (event.path === '/api/v1/ws/notifications') void fetchNotifications()
+    })
   }
 
   function syncNotificationsIfVisible(): void {
@@ -237,7 +242,12 @@ export function useNotifications() {
     }
     watchPermissionChange()
     void fetchNotifications()
-    setInterval(fetchNotifications, 30_000)
+    // Fallback poll only while the notification WebSocket is not connected
+    // and the tab is visible; live events arrive over WS otherwise.
+    setInterval(() => {
+      if (document.hidden || notificationsWsStatus?.value === 'connected') return
+      void fetchNotifications()
+    }, 30_000)
     window.addEventListener('ss:app-resume', syncNotificationsIfVisible)
   })
 

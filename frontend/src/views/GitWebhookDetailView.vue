@@ -35,7 +35,7 @@
     </div>
 
     <LoadingSkeleton
-      v-if="loading"
+      v-if="loading && !webhook"
       variant="card"
       :lines="6"
     />

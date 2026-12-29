@@ -6,7 +6,7 @@
       </h3>
     </div>
     <div
-      v-if="loading"
+      v-if="loading && !metrics.length"
       class="card-body text-center py-4"
     >
       <LoadingSkeleton

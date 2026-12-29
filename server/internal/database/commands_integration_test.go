@@ -305,3 +305,134 @@ func TestRemoteCommand_CancelPendingOnlyBeforeClaim(t *testing.T) {
 		t.Fatalf("a claimed command must not be cancelled here: ok=%v err=%v", ok, err)
 	}
 }
+
+// A running command whose result was lost stays fresh through the reports of its
+// agent: only its age ends it. A command waiting behind an older one must not be
+// taken for lost.
+func TestFailOverdueCommands(t *testing.T) {
+	type seeded struct {
+		module, action, status string
+		startedAgo, endedAgo   string // PostgreSQL intervals
+		want                   string
+	}
+	for name, commands := range map[string][]seeded{
+		"agent update within its limit": {{module: "agent", action: "update", startedAgo: "10 minutes", want: "running"}},
+		"agent update past its limit":   {{module: "agent", action: "update", startedAgo: "20 minutes", want: "failed"}},
+		"command within its limit":      {{module: "apt", action: "upgrade", startedAgo: "50 minutes", want: "running"}},
+		"command past its limit":        {{module: "apt", action: "upgrade", startedAgo: "70 minutes", want: "failed"}},
+		"long restic backup":            {{module: "restic", action: "run_backup", startedAgo: "20 hours", want: "running"}},
+		"endless restic backup":         {{module: "restic", action: "run_backup", startedAgo: "26 hours", want: "failed"}},
+		"queued behind a long backup": {
+			{module: "restic", action: "run_backup", startedAgo: "20 hours", want: "running"},
+			{module: "docker", action: "restart", startedAgo: "19 hours", want: "running"},
+		},
+		"queued in the same batch": {
+			{module: "restic", action: "run_backup", startedAgo: "2 hours", want: "running"},
+			{module: "apt", action: "upgrade", startedAgo: "2 hours", want: "running"},
+		},
+		"just freed by the command ahead": {
+			{module: "restic", action: "run_backup", status: "completed", startedAgo: "20 hours", endedAgo: "5 minutes", want: "completed"},
+			{module: "docker", action: "restart", startedAgo: "19 hours", want: "running"},
+		},
+		"lost long after the command ahead ended": {
+			{module: "apt", action: "update", status: "completed", startedAgo: "3 days", endedAgo: "3 days", want: "completed"},
+			{module: "agent", action: "update", startedAgo: "2 days", want: "failed"},
+		},
+		"two lost commands": {
+			{module: "agent", action: "update", startedAgo: "2 days", want: "failed"},
+			{module: "docker", action: "restart", startedAgo: "1 day", want: "failed"},
+		},
+		"a younger command holds nothing back": {
+			{module: "agent", action: "update", startedAgo: "2 days", want: "failed"},
+			{module: "docker", action: "restart", startedAgo: "1 minute", want: "running"},
+		},
+		"pending command is left to the stalled cleanup": {{module: "apt", action: "update", status: "pending", startedAgo: "2 days", want: "pending"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := testutil.NewPostgresDB(t)
+			seedTestHost(t, db)
+			ctx := context.Background()
+
+			// One clock for all rows: commands of a batch share their start.
+			now := time.Now()
+			ids := make([]string, len(commands))
+			for i, c := range commands {
+				cmd, err := db.CreateRemoteCommand(ctx, testHostID, c.module, c.action, "", "{}", "tester", nil)
+				if err != nil {
+					t.Fatalf("create: %v", err)
+				}
+				ids[i] = cmd.ID
+				status := c.status
+				if status == "" {
+					status = "running"
+				}
+				var endedAgo any
+				if c.endedAgo != "" {
+					endedAgo = c.endedAgo
+				}
+				testutil.MustQuery(t, db,
+					`UPDATE remote_commands
+					 SET status = $1, started_at = $5::timestamptz - $2::interval,
+					     ended_at = $5::timestamptz - $3::interval, last_activity_at = NOW()
+					 WHERE id = $4`, status, c.startedAgo, endedAgo, cmd.ID, now)
+			}
+
+			if err := db.FailOverdueCommands(ctx, testHostID); err != nil {
+				t.Fatalf("fail overdue: %v", err)
+			}
+
+			for i, c := range commands {
+				got, err := db.GetRemoteCommandByID(ctx, ids[i])
+				if err != nil {
+					t.Fatalf("fetch: %v", err)
+				}
+				if got.Status != c.want {
+					t.Errorf("%s %s: status = %q, want %q", c.module, c.action, got.Status, c.want)
+				}
+			}
+		})
+	}
+}
+
+func TestFailOverdueCommands_ClosesTheAuditLogAndSparesOtherHosts(t *testing.T) {
+	db := testutil.NewPostgresDB(t)
+	seedTestHost(t, db)
+	ctx := context.Background()
+	if err := db.RegisterHost(ctx, &models.Host{ID: "host-other", Name: "other", Hostname: "other.local", Status: "online"}); err != nil {
+		t.Fatalf("register other: %v", err)
+	}
+	auditID, err := db.CreateAuditLog(ctx, "tester", "agent_update", testHostID, "127.0.0.1", "test", "pending")
+	if err != nil {
+		t.Fatalf("create audit: %v", err)
+	}
+	mine, err := db.CreateRemoteCommand(ctx, testHostID, "agent", "update", "", "{}", "tester", &auditID)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	other, err := db.CreateRemoteCommand(ctx, "host-other", "agent", "update", "", "{}", "tester", nil)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	testutil.MustQuery(t, db,
+		`UPDATE remote_commands SET status = 'running', started_at = NOW() - INTERVAL '2 days' WHERE id IN ($1, $2)`,
+		mine.ID, other.ID)
+
+	if err := db.FailOverdueCommands(ctx, testHostID); err != nil {
+		t.Fatalf("fail overdue: %v", err)
+	}
+
+	got, err := db.GetRemoteCommandByID(ctx, mine.ID)
+	if err != nil || got.Status != "failed" || got.Output == "" || got.EndedAt == nil {
+		t.Fatalf("overdue row = %+v (%v)", got, err)
+	}
+	var status, details string
+	if err := db.QueryRow(ctx, `SELECT status, details FROM audit_logs WHERE id = $1`, auditID).Scan(&status, &details); err != nil {
+		t.Fatalf("scan audit: %v", err)
+	}
+	if status != "failed" || details != got.Output {
+		t.Errorf("audit = %q %q, want failed %q", status, details, got.Output)
+	}
+	if untouched, _ := db.GetRemoteCommandByID(ctx, other.ID); untouched.Status != "running" {
+		t.Errorf("command of another host = %q, want running", untouched.Status)
+	}
+}

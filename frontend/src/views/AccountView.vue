@@ -314,7 +314,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-if="cmdsLoading">
+                    <tr v-if="cmdsLoading && !myCommands.length">
                       <td
                         colspan="7"
                         class="py-2"

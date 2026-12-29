@@ -403,4 +403,29 @@ withDefaults(defineProps<Props>(), {
     background-position: -100% 0;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-skeleton-line,
+  .loading-skeleton-row,
+  .loading-skeleton-badge,
+  .loading-skeleton-button,
+  .loading-skeleton-list-item,
+  .loading-skeleton-kpi-label,
+  .loading-skeleton-kpi-value,
+  .loading-skeleton-kpi-sub,
+  .loading-skeleton-pxmx-title,
+  .loading-skeleton-pxmx-btn,
+  .loading-skeleton-pxmx-kpi-label,
+  .loading-skeleton-pxmx-kpi-val,
+  .loading-skeleton-pxmx-kpi-sub,
+  .loading-skeleton-pxmx-dot,
+  .loading-skeleton-pxmx-name,
+  .loading-skeleton-pxmx-stats,
+  .loading-skeleton-pxmx-bar,
+  .loading-skeleton-chart-bar,
+  .loading-skeleton-donut-ring,
+  .loading-skeleton-donut-legend-item {
+    animation: none;
+  }
+}
 </style>

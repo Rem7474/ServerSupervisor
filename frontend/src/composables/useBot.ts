@@ -21,6 +21,8 @@ export function useBot() {
   const hostsStore = useHostsStore()
 
   const loading = ref(false)
+  const hasLoaded = ref(false)
+  const showInitialLoading = computed(() => loading.value && !hasLoaded.value)
   const summary = ref<AnyRecord>({ threats: {} })
   const autoRefresh = ref(false)
   const lastUpdatedAt = ref<Date | null>(null)
@@ -168,6 +170,7 @@ export function useBot() {
       console.error('Failed to load threats summary', err)
     } finally {
       loading.value = false
+      hasLoaded.value = true
       lastUpdatedAt.value = new Date()
     }
   }
@@ -323,6 +326,7 @@ export function useBot() {
     source,
     hostId,
     loading,
+    showInitialLoading,
     autoRefresh,
     lastUpdatedAt,
     BOT_REFRESH_SEC,

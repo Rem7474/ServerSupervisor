@@ -14,7 +14,7 @@
     </div>
 
     <div
-      v-if="loading || !fetched"
+      v-if="!fetched || (loading && !rules.length)"
       class="card-body"
     >
       <LoadingSkeleton variant="table" />
