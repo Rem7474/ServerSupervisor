@@ -150,7 +150,7 @@ html {
    viewport bottom-left corner; leave room under the footer so the last row
    and the footer line can scroll clear of it. */
 body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
-  padding-bottom: 4.5rem;
+  padding-bottom: calc(4.5rem + var(--app-bottom-nav-h));
 }
 
 /* ── App shell dark-mode spacing ── */
@@ -160,6 +160,39 @@ body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
 
 .page-wrapper {
   min-width: 0;
+}
+
+/* ── Fixed bars of the small-screen shell ──
+ * --app-header-h: what a sticky element must clear at the top.
+ * --app-bottom-nav-h: height taken by the bottom bar, safe area included; 0
+ * while it is not shown. Anything fixed to the bottom edge sits above it. */
+:root {
+  --app-header-h: 0px;
+  --app-bottom-nav-h: 0px;
+}
+
+@media (max-width: 991.98px) {
+  :root {
+    --app-header-h: calc(3.5rem + env(safe-area-inset-top));
+  }
+
+  .page {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+}
+
+@media (max-width: 767.98px) {
+  body:has(.app-bottom-nav) {
+    --app-bottom-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+.page-wrapper {
+  padding-bottom: var(--app-bottom-nav-h);
+}
+
+.toast-container.bottom-0 {
+  bottom: var(--app-bottom-nav-h) !important;
 }
 
 body {

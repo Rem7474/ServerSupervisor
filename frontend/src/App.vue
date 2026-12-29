@@ -9,21 +9,12 @@
     <!-- Authenticated app shell: dark vertical sidebar + page-wrapper -->
     <template v-if="auth.isAuthenticated && !isStandalone">
       <aside
+        ref="sidebarRef"
         class="navbar navbar-vertical navbar-expand-lg app-sidebar"
+        :class="{ 'is-open': navbarOpen }"
         data-bs-theme="dark"
       >
         <div class="container-fluid">
-          <button
-            class="navbar-toggler"
-            type="button"
-            :aria-label="t('common.openNavMenu')"
-            aria-controls="sidebar-menu"
-            :aria-expanded="navbarOpen"
-            @click="navbarOpen = !navbarOpen"
-          >
-            <span class="navbar-toggler-icon" />
-          </button>
-
           <router-link
             to="/"
             class="navbar-brand navbar-brand-autodark text-truncate"
@@ -39,6 +30,7 @@
             id="sidebar-menu"
             :aria-label="t('common.mainNavigation')"
             :class="['collapse navbar-collapse', { show: navbarOpen }]"
+            @click="closeMenuOnLink"
           >
             <ul class="navbar-nav pt-lg-2 pb-3">
               <!-- Promoted 1-click top-level links (Dashboard, Alerts) -->
@@ -113,11 +105,36 @@
         <!-- Slim top utility header -->
         <header class="navbar d-print-none app-topbar">
           <div class="container-xl flex-nowrap gap-2">
-            <!-- Left: command palette search trigger + offline hosts alert pill -->
+            <!-- Left: menu and mark (small screens), search, offline hosts pill -->
             <div class="d-flex align-items-center gap-2 min-w-0">
               <button
                 type="button"
-                class="topbar-search-btn d-none d-sm-inline-flex align-items-center gap-2"
+                class="btn btn-icon topbar-icon-btn app-menu-toggle d-lg-none"
+                :aria-label="t('common.openNavMenu')"
+                aria-controls="sidebar-menu"
+                :aria-expanded="navbarOpen"
+                @click="toggleMenu"
+              >
+                <component
+                  :is="navbarOpen ? IconX : IconMenu2"
+                  :size="24"
+                  class="icon"
+                />
+              </button>
+              <router-link
+                to="/"
+                class="app-mark d-inline-flex d-lg-none align-items-center gap-2 text-decoration-none"
+                aria-label="ServerSupervisor"
+              >
+                <IconServer
+                  :size="24"
+                  class="icon"
+                />
+                <span class="app-mark__name text-truncate">ServerSupervisor</span>
+              </router-link>
+              <button
+                type="button"
+                class="topbar-search-btn d-none d-lg-inline-flex align-items-center gap-2"
                 :title="t('common.searchShortcut')"
                 @click="paletteToggle"
               >
@@ -130,7 +147,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-icon topbar-icon-btn d-sm-none"
+                class="btn btn-icon topbar-icon-btn d-lg-none"
                 :aria-label="t('common.searchAriaLabel')"
                 @click="paletteToggle"
               >
@@ -140,15 +157,16 @@
                 />
               </button>
               <router-link
-                v-if="hostsDownCount > 0"
-                to="/?status=offline"
+                v-if="offlineHosts.length > 0"
+                :to="offlineTarget"
                 class="badge bg-danger-lt text-danger hosts-down-badge d-inline-flex align-items-center text-decoration-none"
+                :aria-label="`${offlineHosts.length} ${t('common.offlineBadge')}`"
               >
                 <IconAlertTriangle
                   :size="14"
                   class="icon icon-sm me-1"
                 />
-                {{ hostsDownCount }} {{ t('common.offlineBadge') }}
+                <span>{{ offlineHosts.length }}<span class="d-none d-lg-inline">{{ ` ${t('common.offlineBadge')}` }}</span></span>
               </router-link>
             </div>
 
@@ -277,6 +295,14 @@
         <AppFooter />
       </div>
 
+      <AppBottomNav
+        v-if="isPhone"
+        :items="navItems"
+        :menu-open="navbarOpen"
+        :is-active="isItemActive"
+        @toggle-menu="toggleMenu"
+      />
+
       <!-- Global Confirm Dialog -->
       <ConfirmDialog />
       <!-- Global Toast Notifications -->
@@ -292,7 +318,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from './stores/auth'
 import { can } from './shared/auth'
@@ -303,7 +329,10 @@ import ToastContainer from './components/ToastContainer.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import AppFooter from './components/AppFooter.vue'
 import LocaleSwitcher from './components/LocaleSwitcher.vue'
-import { IconAlertTriangle, IconChevronDown, IconLogout, IconServer, IconSearch, IconUser } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconChevronDown, IconLogout, IconMenu2, IconServer, IconSearch, IconUser, IconX } from '@tabler/icons-vue'
+import AppBottomNav from './components/AppBottomNav.vue'
+import { useModalChrome } from './composables/useModalChrome'
+import { useMediaQuery } from './composables/useMediaQuery'
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import { subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'
@@ -343,12 +372,31 @@ let unsubscribeHttpErrors: () => void = () => {}
 let unsubscribeNetworkOk: () => void = () => {}
 let resumeDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
-// Count offline hosts
-const hostsDownCount = computed(() => {
-  return hostsStore.hosts.filter(
-    (h) => h.status === 'offline'
-  ).length
+const offlineHosts = computed(() => hostsStore.hosts.filter((h) => h.status === 'offline'))
+// With a single one, its own page says more than a filtered list.
+const offlineTarget = computed(() =>
+  offlineHosts.value.length === 1 ? `/hosts/${offlineHosts.value[0].id}` : '/?status=offline'
+)
+
+// Under 992 px the menu is a drawer under the header, handled like a dialog.
+const isCompact = useMediaQuery('(max-width: 991.98px)')
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+const sidebarRef = ref<HTMLElement | null>(null)
+useModalChrome(sidebarRef, () => navbarOpen.value && isCompact.value, {
+  onClose: () => { navbarOpen.value = false },
+  autoFocus: 'none',
 })
+watch(isCompact, (compact) => { if (!compact) navbarOpen.value = false })
+
+function toggleMenu(): void {
+  userMenuOpen.value = false
+  navbarOpen.value = !navbarOpen.value
+}
+
+// The entry of the current page starts no navigation, which is what closes the menu otherwise.
+function closeMenuOnLink(event: MouseEvent): void {
+  if ((event.target as Element).closest('a')) navbarOpen.value = false
+}
 
 // Suggested Proxmox links badge: shares useAttentionCenter's module-level
 // state (and its own auth-gated poll/watch — see that composable) rather
@@ -391,6 +439,7 @@ function handlePageShow(event: PageTransitionEvent): void {
 // A standalone page has no menu, and the public one may only call its own endpoint.
 const { has: hasFeature } = useFeatures(() => auth.isAuthenticated && !isStandalone.value)
 const sidebarNav = computed(() => visibleSidebarNav(can, t, hasFeature))
+const navItems = computed(() => [...sidebarNav.value.primary, ...sidebarNav.value.groups.flatMap((g) => g.items)])
 
 function isPathPrefix(base: string, path: string): boolean {
   return path === base || path.startsWith(base + '/')
@@ -528,8 +577,10 @@ onUnmounted(() => {
   top: 0;
 }
 
-.app-sidebar {
-  z-index: 1030;
+@media (min-width: 992px) {
+  .app-sidebar {
+    z-index: 1030;
+  }
 }
 
 .app-sidebar .navbar-brand {
@@ -707,6 +758,103 @@ onUnmounted(() => {
 
 .user-menu {
   z-index: 1035;
+}
+
+.app-mark {
+  color: var(--ss-text-strong);
+  font-weight: 600;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* ── Small screens: one sticky header row, the menu as a drawer under it ── */
+@media (max-width: 991.98px) {
+  .navbar.app-sidebar {
+    display: none;
+    position: fixed;
+    top: var(--app-header-h);
+    right: 0;
+    bottom: var(--app-bottom-nav-h);
+    left: 0;
+    /* Under the header's own dropdowns, over the page and its banners. */
+    z-index: 1015;
+    margin: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .navbar.app-sidebar.is-open {
+    display: block;
+  }
+
+  .app-sidebar > .container-fluid {
+    display: block;
+  }
+
+  .app-sidebar .navbar-brand {
+    display: none;
+  }
+
+  .navbar-vertical.app-sidebar .navbar-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .navbar-vertical.app-sidebar .navbar-nav .nav-section-title {
+    grid-column: 1 / -1;
+    padding-block: 0.35rem 0;
+  }
+
+  .app-sidebar .nav-link-title {
+    white-space: normal;
+  }
+
+  .navbar-vertical.app-sidebar .navbar-nav .nav-link {
+    min-height: 44px;
+    margin: 0 0.25rem;
+  }
+
+  .app-topbar {
+    position: sticky;
+    top: 0;
+    min-height: var(--app-header-h);
+    padding-block: env(safe-area-inset-top) 0;
+  }
+
+  .app-network-alert,
+  .app-http-alert {
+    top: var(--app-header-h);
+  }
+
+  .app-topbar .topbar-icon-btn,
+  .app-topbar .btn.topbar-user-btn,
+  .app-topbar .hosts-down-badge,
+  .app-topbar :deep(.notification-bell-btn) {
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .app-topbar .hosts-down-badge {
+    justify-content: center;
+    padding: 0 0.5rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .app-mark__name {
+    display: none;
+  }
+
+  .app-topbar .container-xl {
+    padding-inline: 0.5rem;
+  }
+
+  .app-topbar .gap-2 {
+    gap: 0.25rem !important;
+  }
 }
 
 /* Aligned with Tabler's native .dropdown-menu and NotificationBell's dropdown */

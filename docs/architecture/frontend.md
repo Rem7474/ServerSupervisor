@@ -12,3 +12,8 @@
 - [utils/](../../frontend/src/utils/) — formatters, chart theme, dockerPorts, cron, dayjs, httpErrorBus, statusClasses, …
 
 **TypeScript adoption**: all `.vue` files use `<script setup lang="ts">` (100% migrated). Composables, stores and `utils/` are `.ts`. WebSocket payloads and most API responses are typed against the generated models (see "Generated API types" in the root [CLAUDE.md](../../CLAUDE.md)), including the dashboard / notification / IP-timeline consumers; some `api.get(` calls in the domain modules (mostly `api/proxmox.ts`, `api/hosts.ts`, `api/auth.ts`) still return untyped data — give them the generated response type when touching them rather than casting at the call site. One intentional residual remains: `useHostDetail.ts` keeps its 12 host-detail display refs as a local `AnyRecord` behind safe `asRecord`/`asRecordArray` coercers — the WS boundary feeding them is already typed (`WSHostSnapshot`), so this is a deliberate display-layer abstraction, not an unchecked wire contract. Typing it would cascade through the large `HostDetailView` + its sub-tabs for no contract-robustness gain.
+
+## Shell on small screens
+
+- Under 992 px [App.vue](../../frontend/src/App.vue) has one sticky header row; the side menu is a drawer under it, registered in `useModalChrome`. Under 768 px [AppBottomNav.vue](../../frontend/src/components/AppBottomNav.vue) is fixed to the bottom, built from the visible menu entries; it hides while the on-screen keyboard is open.
+- `<body>` is the scroll container. Sticky elements sit at `top: var(--app-header-h)`; anything fixed to the bottom edge sits above `var(--app-bottom-nav-h)` (both in `style.css`, 0 where the bar is absent).

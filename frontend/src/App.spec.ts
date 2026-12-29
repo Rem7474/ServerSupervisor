@@ -77,6 +77,7 @@ function mountApp() {
         NotificationBell: true,
         AppFooter: true,
         CommandPalette: true,
+        AppBottomNav: true,
       },
     },
   })
@@ -181,14 +182,52 @@ describe('App.vue — vertical sidebar structure & active state', () => {
     const sectionTitles = sidebar.findAll('li.nav-section-title').map((el) => el.text())
     expect(sectionTitles).toEqual(['Parc', 'Observer', 'Sécurité', 'Réseau', 'Automatisation', 'Administration'])
 
-    // Mobile burger toggles #sidebar-menu visibility
-    const toggler = sidebar.find('button.navbar-toggler')
+    // The header's burger toggles #sidebar-menu visibility
+    const toggler = wrapper.find('header button.app-menu-toggle')
     expect(toggler.attributes('aria-expanded')).toBe('false')
     expect(sidebar.find('#sidebar-menu').classes()).not.toContain('show')
     await toggler.trigger('click')
     expect(toggler.attributes('aria-expanded')).toBe('true')
     expect(sidebar.find('#sidebar-menu').classes()).toContain('show')
 
+    wrapper.unmount()
+  })
+})
+
+describe('App.vue — small screens', () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('max-width'), media: query })) as never
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    document.body.style.overflow = ''
+  })
+
+  it('leads to the page of the only offline host', async () => {
+    const { wrapper, hostsStore } = mountApp()
+    hostsStore.setHosts([{ id: 'abc', status: 'offline' } as never, { id: '2', status: 'online' } as never])
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('a.hosts-down-badge').attributes('href')).toBe('/hosts/abc')
+    wrapper.unmount()
+  })
+
+  it('has one bell, locks the page under the open menu and closes it on a link of the current page', async () => {
+    const { wrapper, router } = mountApp()
+    await router.push('/alerts')
+    await flushPromises()
+    expect(wrapper.findAllComponents({ name: 'NotificationBell' })).toHaveLength(1)
+
+    const toggler = wrapper.find('header button.app-menu-toggle')
+    await toggler.trigger('click')
+    await flushPromises()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await wrapper.find('#sidebar-menu a[href="/alerts"]').trigger('click')
+    await flushPromises()
+    expect(toggler.attributes('aria-expanded')).toBe('false')
+    expect(document.body.style.overflow).toBe('')
     wrapper.unmount()
   })
 })
