@@ -46,7 +46,7 @@ vi.mock('../composables/useNotifications', () => ({
   onNotificationsMessage: vi.fn(() => vi.fn()),
 }))
 
-const route = reactive({ query: {} as Record<string, string> })
+const route = reactive({ path: '/alerts', query: {} as Record<string, string> })
 const routerReplace = vi.fn()
 vi.mock('vue-router', () => ({
   useRoute: () => route,
@@ -142,5 +142,15 @@ describe('AlertsView', () => {
     await flushPromises()
     expect(getAlertRuleTemplates).toHaveBeenCalled()
     expect(templatesWrapper.find('[data-testid="templates-panel"]').exists()).toBe(true)
+  })
+
+  it('follows a link to another tab while the page is open', async () => {
+    const wrapper = mountAlerts()
+    await flushPromises()
+
+    route.query = { tab: 'incidents' }
+    await flushPromises()
+
+    expect(wrapper.find('button.nav-link.active').text()).toContain('Historique')
   })
 })

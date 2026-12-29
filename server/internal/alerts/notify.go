@@ -93,7 +93,7 @@ func alertMetricUnit(metric string) string {
 // incident: smtp/ntfy/legacy-webhook/browser(WS+push) fanned out across
 // whatever channels the rule is configured with. OnBrowser is left nil — the
 // caller sets it, since it needs the incident ID and the live pusher.
-func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, value float64) notifychannels.Event {
+func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, value float64, incID int64) notifychannels.Event {
 	msg := buildAlertMessage(rule, host, value)
 
 	smtpTo := rule.Actions.SMTPTo
@@ -106,7 +106,7 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 	// SMTP gets the styled HTML template when it renders cleanly; every other
 	// channel keeps the plain-text message (ntfy/webhook bodies aren't HTML).
 	smtpBody := msg
-	if html, err := notify.RenderAlertEmail(alertEmailData(cfg, rule, host, value)); err != nil {
+	if html, err := notify.RenderAlertEmail(alertEmailData(cfg, rule, host, value, incID)); err != nil {
 		slog.Warn("alerts: failed to render HTML alert email, falling back to plain text", slog.Any("err", err))
 	} else {
 		smtpBody = html
@@ -144,16 +144,21 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 			Title:  "Alerte : " + rule.DisplayName(),
 			Body:   pushBody,
 			Tag:    fmt.Sprintf("alert-%d-%s", rule.ID, host.ID),
-			URL:    "/alerts?tab=incidents",
+			URL:    activeIncidentPath(incID),
 			Status: "fired",
 		},
 	}
 }
 
+// activeIncidentPath opens the active view on the incident a notification is about.
+func activeIncidentPath(incID int64) string {
+	return fmt.Sprintf("/alerts?tab=warroom&incident=%d", incID)
+}
+
 // alertEmailData formats a fired incident into the plain-string fields
 // alert_email_template.html expects. Threshold prefers the crit value when
 // set, same precedence as AlertRule.DisplayName().
-func alertEmailData(cfg *config.Config, rule models.AlertRule, host models.Host, value float64) notify.AlertEmailData {
+func alertEmailData(cfg *config.Config, rule models.AlertRule, host models.Host, value float64, incID int64) notify.AlertEmailData {
 	threshold := rule.ThresholdWarn
 	if rule.ThresholdCrit != nil {
 		threshold = rule.ThresholdCrit
@@ -179,7 +184,7 @@ func alertEmailData(cfg *config.Config, rule models.AlertRule, host models.Host,
 		Value:           fmt.Sprintf("%.2f", value),
 		Unit:            alertMetricUnit(rule.Metric),
 		TriggeredAt:     time.Now().Local().Format("2006-01-02 15:04:05"),
-		IncidentLink:    strings.TrimRight(cfg.BaseURL, "/") + "/alerts?tab=incidents",
+		IncidentLink:    strings.TrimRight(cfg.BaseURL, "/") + activeIncidentPath(incID),
 		CooldownMessage: cooldownMsg,
 	}
 	if models.IsUPSMetric(rule.Metric) {

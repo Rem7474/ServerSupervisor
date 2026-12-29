@@ -264,7 +264,7 @@ func EvaluateAlerts(ctx context.Context, db *database.DB, cfg *config.Config, di
 								slog.WarnContext(ctx, "alerts: failed to link command to incident", slog.Int64("incident_id", incID), slog.Any("err", err))
 							}
 						}
-						ev := firedEvent(cfg, rule, host, value)
+						ev := firedEvent(cfg, rule, host, value, incID)
 						ev.OnBrowser = newAlertBroadcast(pusher, rule, host, value, incID)
 						chDispatch.Send(ctx, ev)
 					}
@@ -470,7 +470,7 @@ func maybeEscalateIncident(ctx context.Context, db *database.DB, chDispatch *not
 		slog.WarnContext(ctx, "alerts: failed to write alert_escalated audit log", slog.Int64("incident_id", inc.ID), slog.Any("err", auditErr))
 	}
 	broadcastIncidentUpdate(pusher, "fired", rule, host.ID)
-	ev := firedEvent(cfg, rule, host, value)
+	ev := firedEvent(cfg, rule, host, value, inc.ID)
 	ev.OnBrowser = newAlertBroadcast(pusher, rule, host, value, inc.ID)
 	chDispatch.Send(ctx, ev)
 }

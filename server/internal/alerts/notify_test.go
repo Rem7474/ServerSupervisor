@@ -117,17 +117,24 @@ func TestFiredEvent_ChatMessage(t *testing.T) {
 		Actions: models.AlertActions{Channels: []string{"slack", "teams", "discord"}}}
 	host := models.Host{ID: "h1", Name: "web-1"}
 
-	ev := firedEvent(&config.Config{}, rule, host, 95)
+	ev := firedEvent(&config.Config{}, rule, host, 95, 12)
 	if ev.Chat == nil {
 		t.Fatal("firedEvent must carry a chat message")
 	}
 	if ev.Chat.Title != "ServerSupervisor Alert" || !strings.Contains(ev.Chat.Text, "web-1") {
 		t.Errorf("unexpected chat message: %+v", ev.Chat)
 	}
+	// The notification opens the active view on this very incident.
+	if ev.Push.URL != "/alerts?tab=warroom&incident=12" {
+		t.Errorf("push URL = %q", ev.Push.URL)
+	}
+	if link := alertEmailData(&config.Config{BaseURL: "https://ss.example/"}, rule, host, 95, 12).IncidentLink; link != "https://ss.example/alerts?tab=warroom&incident=12" {
+		t.Errorf("e-mail link = %q", link)
+	}
 	if ev.Chat.Color != 0xd63939 {
 		t.Errorf("crit color = %#x", ev.Chat.Color)
 	}
-	if got := firedEvent(&config.Config{}, rule, host, 75).Chat.Color; got != 0xf59f00 {
+	if got := firedEvent(&config.Config{}, rule, host, 75, 12).Chat.Color; got != 0xf59f00 {
 		t.Errorf("warn color = %#x", got)
 	}
 }

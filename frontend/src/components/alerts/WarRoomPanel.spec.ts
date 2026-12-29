@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import WarRoomPanel from './WarRoomPanel.vue'
 import type { NotificationItem } from '../../types/generated'
@@ -32,6 +32,7 @@ function mountPanel(incidents: NotificationItem[]) {
     // (the incident title) is exactly what these tests assert on, so stub
     // with a slot-preserving template instead.
     global: { stubs: { 'router-link': { template: '<a><slot /></a>' } } },
+    attachTo: document.body,
   })
 }
 
@@ -85,5 +86,20 @@ describe('WarRoomPanel', () => {
   it('shows an empty state when there are no active incidents', () => {
     const wrapper = mountPanel([])
     expect(wrapper.text()).toContain('Aucun incident actif')
+  })
+
+  it('highlights and brings into view the incident named by the address', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const wrapper = mountPanel([incident({ id: 'alert:1' }), incident({ id: 'alert:2', rule_name: 'Disk' })])
+    await wrapper.setProps({ highlightedId: '2' })
+    await flushPromises()
+    expect(wrapper.findAll('.war-room-highlight').map((row) => row.text())).toEqual([expect.stringContaining('Disk')])
+    expect(scroll).toHaveBeenCalledTimes(1)
+
+    // A refresh of the list does not pull the page back.
+    await wrapper.setProps({ incidents: [incident({ id: 'alert:1' }), incident({ id: 'alert:2', rule_name: 'Disk' })] })
+    await flushPromises()
+    expect(scroll).toHaveBeenCalledTimes(1)
   })
 })

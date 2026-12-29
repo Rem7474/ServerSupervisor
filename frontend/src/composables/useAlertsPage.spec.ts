@@ -177,4 +177,25 @@ describe('useAlertsPage — host groups', () => {
     await p.loadHostGroups()
     expect(p.hostGroups.value).toEqual([])
   })
+
+  describe('toggleEnabled', () => {
+    const firing = () => ({ ...rule, active_incident_count: 2 }) as AlertRule
+
+    it('keeps a rule with active incidents when the confirmation is declined', async () => {
+      confirmAnswer = false
+      const target = firing()
+      await useAlertsPage().toggleEnabled(target)
+      expect(apiClient.updateAlertRule).not.toHaveBeenCalled()
+      expect(target.enabled).toBe(true)
+    })
+
+    it('disables it once confirmed, and says so when the server refuses', async () => {
+      confirmAnswer = true
+      vi.mocked(apiClient.updateAlertRule).mockRejectedValue({ message: 'refusé' })
+      const { useGlobalToast } = await import('./useGlobalToast')
+      await useAlertsPage().toggleEnabled(firing())
+      expect(apiClient.updateAlertRule).toHaveBeenCalledWith(1, { enabled: false })
+      expect(useGlobalToast().toasts.map((t) => t.message)).toContain('Impossible de modifier la règle : refusé')
+    })
+  })
 })

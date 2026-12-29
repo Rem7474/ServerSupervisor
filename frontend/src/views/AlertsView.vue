@@ -71,6 +71,7 @@
           :is-admin="can('alerts.incidents')"
           :resolving-id="resolvingId"
           :acknowledging-id="acknowledgingId"
+          :highlighted-id="highlightedIncident"
           @resolve="resolveIncident"
           @acknowledge="acknowledgeIncident"
         />
@@ -420,7 +421,17 @@ function onTabClick(key: string): void {
 useAutoRefresh(loadIncidents, { intervalSec: 300 })
 
 watch(alertsTab, (tab) => {
-  router.replace({ query: { ...route.query, tab } })
+  router.replace({ query: { ...route.query, tab, incident: tab === 'warroom' ? route.query.incident : undefined } })
+})
+
+// `?incident=` is the incident a notification was about.
+const highlightedIncident = computed(() => (typeof route.query.incident === 'string' ? route.query.incident : null))
+
+// A link to another tab followed while the page is open (notification bell,
+// search) changes the address only.
+watch(() => route.query.tab, (tab) => {
+  if (route.path !== '/alerts' || typeof tab !== 'string' || tab === alertsTab.value) return
+  if (alertsTabs.value.some((entry) => entry.key === tab)) onTabClick(tab)
 })
 
 onMounted(async () => {
