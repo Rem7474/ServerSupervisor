@@ -385,19 +385,13 @@ func findSSHD() string {
 	return ""
 }
 
-// collectSSHD returns nil when sshd is absent or `sshd -T` fails (the failure
-// is surfaced by CheckConfig, never as a fake "safe" policy).
-func collectSSHD(ctx context.Context) *SSHDExposure {
-	bin := findSSHD()
-	if bin == "" {
-		setSSHDError("")
-		return nil
-	}
-	parent := ctx
+// runSSHD executes `sshd <flag>` within sshdTimeout and returns stdout or the
+// trimmed stderr (falling back to err.Error()).
+func runSSHD(ctx context.Context, bin, flag string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, sshdTimeout)
 	defer cancel()
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bin, "-T")
+	cmd := exec.CommandContext(ctx, bin, flag)
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -405,7 +399,30 @@ func collectSSHD(ctx context.Context) *SSHDExposure {
 		if msg == "" {
 			msg = err.Error()
 		}
-		if strings.Contains(msg, "/run/sshd") && sshServiceStopped(parent) {
+		return "", msg, err
+	}
+	return string(out), "", nil
+}
+
+// collectSSHD returns nil when sshd is absent or its effective config cannot be
+// read (the failure is surfaced by CheckConfig, never as a fake "safe" policy).
+// Prefer `sshd -G` (OpenSSH 9.3+): it prints the same effective config as
+// `sshd -T` without requiring /run/sshd (absent on socket-activated ssh.socket
+// hosts before the first connection) or private host keys. Fall back to
+// `sshd -T` on older OpenSSH where -G does not exist.
+func collectSSHD(ctx context.Context) *SSHDExposure {
+	bin := findSSHD()
+	if bin == "" {
+		setSSHDError("")
+		return nil
+	}
+	if out, _, err := runSSHD(ctx, bin, "-G"); err == nil {
+		setSSHDError("")
+		return parseSSHDConfig(out)
+	}
+	out, msg, err := runSSHD(ctx, bin, "-T")
+	if err != nil {
+		if strings.Contains(msg, "/run/sshd") && sshServiceStopped(ctx) {
 			setSSHDStopped(msg)
 		} else {
 			setSSHDError(msg)
@@ -413,7 +430,7 @@ func collectSSHD(ctx context.Context) *SSHDExposure {
 		return nil
 	}
 	setSSHDError("")
-	return parseSSHDConfig(string(out))
+	return parseSSHDConfig(out)
 }
 
 // parseSSHDConfig parses `sshd -T` output (lowercase "keyword value" lines).
