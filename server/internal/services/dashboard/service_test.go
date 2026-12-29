@@ -22,6 +22,11 @@ type fakeRepo struct {
 	drift       map[string]bool
 	certs       []models.SSLCertificate
 	certsErr    error
+	maintenance map[string]bool
+}
+
+func (f *fakeRepo) GetHostsInMaintenance(context.Context) (map[string]bool, error) {
+	return f.maintenance, nil
 }
 
 func (f *fakeRepo) GetAllHosts(context.Context) ([]models.Host, error) { return f.hosts, f.hostsErr }
@@ -199,5 +204,39 @@ func TestIsTrackerMonitorOnly(t *testing.T) {
 				t.Errorf("isTrackerMonitorOnly() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAttention_OfflineHosts(t *testing.T) {
+	now := time.Now()
+	down := func(id string) models.Host {
+		return models.Host{ID: id, Name: "srv-" + id, Status: "offline", CreatedAt: now.Add(-time.Hour), LastSeen: now.Add(-time.Minute * 10)}
+	}
+	never := models.Host{ID: "new", Status: "offline", CreatedAt: now, LastSeen: now}
+	up := models.Host{ID: "up", Status: "online", CreatedAt: now.Add(-time.Hour), LastSeen: now}
+	expired := []models.SSLCertificate{{Enabled: true, DaysRemaining: intPtr(3)}}
+
+	one := NewService(&fakeRepo{hosts: []models.Host{up, never, down("a")}, certs: expired}).
+		Attention(context.Background(), hostscope.All())
+	want := models.AttentionItem{Key: "host-offline", Label: "srv-a hors ligne", Name: "srv-a", Count: 1, To: "/hosts/a", Severity: "danger"}
+	if len(one) != 3 || one[0] != want {
+		t.Fatalf("one offline host: %+v, want %+v first", one, want)
+	}
+
+	two := NewService(&fakeRepo{hosts: []models.Host{down("a"), down("b")}}).Attention(context.Background(), hostscope.All())
+	if len(two) != 1 || two[0].Key != "hosts-offline" || two[0].Count != 2 || two[0].To != "/?status=offline" {
+		t.Errorf("two offline hosts: %+v", two)
+	}
+
+	limited := NewService(&fakeRepo{hosts: []models.Host{down("a"), down("b")}}).Attention(context.Background(), hostscope.Of("b"))
+	if len(limited) != 1 || limited[0].To != "/hosts/b" {
+		t.Errorf("limited account must only hear of its host: %+v", limited)
+	}
+
+	for name, windows := range map[string]map[string]bool{"host window": {"a": true}, "global window": {"*": true}} {
+		got := NewService(&fakeRepo{hosts: []models.Host{down("a")}, maintenance: windows}).Attention(context.Background(), hostscope.All())
+		if len(got) != 0 {
+			t.Errorf("%s: expected no item, got %+v", name, got)
+		}
 	}
 }

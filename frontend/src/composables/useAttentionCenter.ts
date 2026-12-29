@@ -10,6 +10,8 @@ export type { AttentionItem }
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
 const ATTENTION_I18N_KEYS: Record<string, string> = {
+  'host-offline': 'dashboard.attentionHostOffline',
+  'hosts-offline': 'dashboard.attentionHostsOffline',
   ssl: 'dashboard.attentionSsl',
   'never-connected': 'dashboard.attentionNeverConnected',
   'proxmox-links': 'dashboard.attentionProxmoxLinks',
@@ -44,7 +46,7 @@ const items = computed<AttentionItem[]>(() =>
     if (!i18nKey) return item
     return {
       ...item,
-      label: i18n.global.t(i18nKey, item.count),
+      label: i18n.global.t(i18nKey, { name: item.name ?? '', count: item.count }, item.count),
     }
   })
 )

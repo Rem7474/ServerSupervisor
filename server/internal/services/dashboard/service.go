@@ -28,6 +28,7 @@ type Repository interface {
 	ListReleaseTrackers(ctx context.Context) ([]models.ReleaseTracker, error)
 	TrackerDriftDetected(ctx context.Context, t models.ReleaseTracker) (bool, error)
 	ListSSLCertificates(ctx context.Context) ([]models.SSLCertificate, error)
+	GetHostsInMaintenance(ctx context.Context) (map[string]bool, error)
 }
 
 // Service holds the dashboard-attention use-case.
@@ -76,6 +77,39 @@ func isTrackerMonitorOnly(t models.ReleaseTracker) bool {
 	return t.CustomTaskID == ""
 }
 
+// offlineHosts reports the hosts that stopped answering: one item naming the
+// host, or a count of them. Like the alert engine, it leaves out the hosts under
+// maintenance ("*" for a global window).
+func (s *Service) offlineHosts(ctx context.Context, hosts []models.Host) (models.AttentionItem, bool) {
+	maintenance, _ := s.repo.GetHostsInMaintenance(ctx)
+	var down []models.Host
+	for _, h := range hosts {
+		if h.Status == "offline" && !isNeverConnectedHost(h) && !maintenance["*"] && !maintenance[h.ID] {
+			down = append(down, h)
+		}
+	}
+	switch len(down) {
+	case 0:
+		return models.AttentionItem{}, false
+	case 1:
+		return models.AttentionItem{
+			Key:      "host-offline",
+			Label:    down[0].Name + " hors ligne",
+			Name:     down[0].Name,
+			Count:    1,
+			To:       "/hosts/" + down[0].ID,
+			Severity: "danger",
+		}, true
+	}
+	return models.AttentionItem{
+		Key:      "hosts-offline",
+		Label:    fmt.Sprintf("%d hôtes hors ligne", len(down)),
+		Count:    len(down),
+		To:       "/?status=offline",
+		Severity: "danger",
+	}, true
+}
+
 // Attention returns the aggregated "needs attention" feed, item order and
 // wording matching frontend/src/composables/useAttentionCenter.ts exactly
 // (that file's own doc comment explains why CVE / Proxmox node-health are
@@ -86,6 +120,14 @@ func isTrackerMonitorOnly(t models.ReleaseTracker) bool {
 // failing the whole feed, matching the frontend's Promise.allSettled.
 func (s *Service) Attention(ctx context.Context, scope hostscope.Scope) []models.AttentionItem {
 	items := []models.AttentionItem{}
+
+	hosts, hostsErr := s.repo.GetAllHosts(ctx)
+	visibleHosts := scope.Hosts(hosts)
+	if hostsErr == nil {
+		if item, ok := s.offlineHosts(ctx, visibleHosts); ok {
+			items = append(items, item)
+		}
+	}
 
 	certs, err := s.repo.ListSSLCertificates(ctx)
 	if err == nil {
@@ -106,10 +148,9 @@ func (s *Service) Attention(ctx context.Context, scope hostscope.Scope) []models
 		}
 	}
 
-	hosts, err := s.repo.GetAllHosts(ctx)
-	if err == nil {
+	if hostsErr == nil {
 		n := 0
-		for _, h := range scope.Hosts(hosts) {
+		for _, h := range visibleHosts {
 			if isNeverConnectedHost(h) {
 				n++
 			}

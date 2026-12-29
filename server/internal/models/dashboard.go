@@ -12,5 +12,7 @@ type AttentionItem struct {
 	Label    string `json:"label"`
 	Count    int    `json:"count"`
 	To       string `json:"to"`
-	Severity string `json:"severity"` // "info" | "warning"
+	Severity string `json:"severity"` // "info" | "warning" | "danger"
+	// Name of the one object the item is about, for the client's own wording.
+	Name string `json:"name,omitempty"`
 }

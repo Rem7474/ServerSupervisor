@@ -81,6 +81,8 @@
   "alertsKpiLabel": "Attention",
   "noAlertsShort": "No alerts",
   "attentionCount": "{count} active item | {count} active items",
+  "attentionHostOffline": "{name} is offline",
+  "attentionHostsOffline": "{count} host offline | {count} hosts offline",
   "attentionSsl": "{count} SSL certificate expiring soon | {count} SSL certificates expiring soon",
   "attentionNeverConnected": "{count} registered host with no connected agent | {count} registered hosts with no connected agent",
   "attentionProxmoxLinks": "{count} suggested Proxmox link to confirm | {count} suggested Proxmox links to confirm",

@@ -921,7 +921,11 @@ export interface AttentionItem {
   label: string;
   count: number /* int */;
   to: string;
-  severity: string; // "info" | "warning"
+  severity: string; // "info" | "warning" | "danger"
+  /**
+   * Name of the one object the item is about, for the client's own wording.
+   */
+  name?: string;
 }
 
 //////////

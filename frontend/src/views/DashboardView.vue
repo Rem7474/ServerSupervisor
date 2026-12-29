@@ -577,7 +577,7 @@ import BulkActionBar from '../components/BulkActionBar.vue'
 import { formatHostStatus, hostStatusClass } from '../utils/formatHostStatus'
 import { isNeverConnectedHost } from '../utils/hosts'
 import { useDashboard, type DashboardProxmoxLinkRecord } from '../composables/useDashboard'
-import { useAttentionCenter } from '../composables/useAttentionCenter'
+import { useAttentionCenter, type AttentionItem } from '../composables/useAttentionCenter'
 import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
 import { can } from '../shared/auth'
 
@@ -631,7 +631,9 @@ const {
   diskColor,
 } = useDashboard()
 
-const { items: attentionItems } = useAttentionCenter()
+const { items: attentionItems, refresh: refreshAttention } = useAttentionCenter()
+// The feed is polled slowly, the host list is live: read it again when a host goes or comes back.
+watch(() => hosts.value.filter((h) => h.status === 'offline').length, () => { void refreshAttention() })
 
 interface BannerItem {
   key: string
@@ -645,6 +647,10 @@ interface BannerItem {
 // into one condensed list — three stacked blocks before this, now one card.
 const bannerItems = computed<BannerItem[]>(() => {
   const list: BannerItem[] = []
+  const toBanner = (item: AttentionItem): BannerItem =>
+    ({ key: item.key, label: item.label, to: item.to, severity: item.severity as BannerItem['severity'], count: item.count })
+  // A host that stopped answering comes before everything else.
+  list.push(...attentionItems.value.filter((item) => item.severity === 'danger').map(toBanner))
 
   const critical = cveSummary.value?.critical_count || 0
   const hostsWithCritical = cveSummary.value?.hosts_with_critical || 0
@@ -679,16 +685,9 @@ const bannerItems = computed<BannerItem[]>(() => {
     })
   }
 
-  for (const item of attentionItems.value) {
-    list.push({ key: item.key, label: item.label, to: item.to, severity: item.severity as BannerItem['severity'], count: item.count })
-  }
+  list.push(...attentionItems.value.filter((item) => item.severity !== 'danger').map(toBanner))
 
-  // Defensive sort: today CVE is always pushed first (the only "danger"
-  // source) and attentionItems is info/warning-only, so insertion order
-  // happens to already be severity-ordered — but nothing enforces that
-  // invariant here. Sorting explicitly means a future "danger"-severity
-  // attention item still surfaces above a "warning" one instead of silently
-  // landing wherever it was pushed.
+  // Stable: items of one severity keep the order above.
   const severityRank: Record<BannerItem['severity'], number> = { danger: 0, warning: 1, info: 2 }
   return list.sort((a, b) => severityRank[a.severity] - severityRank[b.severity])
 })
