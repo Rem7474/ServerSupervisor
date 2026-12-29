@@ -1,4 +1,6 @@
 import type { Router } from 'vue-router'
+import { cancelPendingConfirm } from '../composables/useConfirmDialog'
+import { closeTopOverlay, hasOpenOverlay } from '../composables/useModalChrome'
 
 const RESTORE_TIMEOUT_MS = 3000
 
@@ -37,6 +39,9 @@ function waitForHeight(top: number, cancelled: () => boolean): Promise<boolean> 
 const historyPosition = (): number => Number(window.history.state?.position ?? 0)
 
 /**
+ * A back or forward move with an overlay open closes the overlay instead of leaving
+ * the page, and a pending confirmation is cancelled by any change of page.
+ *
  * New page: top. Back/forward: previous position. Tab or filter change: untouched.
  *
  * `<body>` is the scroll container of this layout, while vue-router saves and
@@ -47,9 +52,21 @@ export function installScrollMemory(router: Router): void {
   let current = historyPosition()
   let navigation = 0
 
-  router.afterEach((_to, _from, failure) => { if (failure) isHistoryMove = false })
+  router.afterEach((to, from, failure) => {
+    if (failure) isHistoryMove = false
+    else if (to.path !== from.path) cancelPendingConfirm()
+  })
 
   router.beforeEach(() => {
+    if (isHistoryMove && hasOpenOverlay() && historyPosition() !== current) {
+      // The browser has already moved. Close only once vue-router has put the entry
+      // back, or an address written by the close would land on the wrong one.
+      window.addEventListener('popstate', () => {
+        isHistoryMove = false
+        closeTopOverlay()
+      }, { once: true })
+      return false
+    }
     positions.set(current, document.body.scrollTop)
   })
 

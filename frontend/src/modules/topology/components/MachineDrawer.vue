@@ -215,6 +215,7 @@ import { computed, onMounted, onUnmounted, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPencil, IconPlus, IconX } from '@tabler/icons-vue'
 import RelativeTime from '../../../components/RelativeTime.vue'
+import { useModalChrome } from '../../../composables/useModalChrome'
 import { formatBytes } from '../../../utils/formatters'
 import { getEntityStateClass, getEntityStateLabel } from '../../../utils/statusClasses'
 import type { TopologyMachine, TrafficSample } from '../lib/topology'
@@ -241,6 +242,9 @@ const facts = computed(() => {
     props.machine.kind === 'guest' && { label: t('topology.agent'), value: t('topology.noAgent') },
   ].filter((f) => !!f)
 })
+
+// Not a modal: only a browser back goes through the shared stack.
+useModalChrome(ref(null), true, { onClose: () => emit('close'), closeOnEsc: false, lockScroll: false, trapFocus: false })
 
 // The page behind stays usable: Escape closes, and focus goes back where it was.
 const closeButton = ref<HTMLButtonElement | null>(null)

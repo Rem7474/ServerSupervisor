@@ -180,7 +180,7 @@ watch(activeIndex, (idx) => {
 // staying mounted and toggling an inner v-if like every other modal in the
 // app. Reusing useModalChrome's ESC/focus-trap here would double-fire
 // alongside those, so both are switched off.
-useModalChrome(dialogRef, () => isOpen.value, { closeOnEsc: false, trapFocus: false })
+useModalChrome(dialogRef, () => isOpen.value, { onClose: close, closeOnEsc: false, trapFocus: false })
 
 // Mounted fresh on every open (App.vue renders this v-if="isOpen"), so a
 // plain onMounted focus is reliable — unlike a permanently-mounted modal

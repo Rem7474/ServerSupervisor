@@ -37,6 +37,11 @@ const okLabel: Ref<string> = ref('')
 const cancelLabel: Ref<string> = ref('')
 let resolvePromise: ((value: boolean) => void) | null = null
 
+/** Answers a pending confirmation "no": the page that asked is being left. */
+export function cancelPendingConfirm(): void {
+  if (resolvePromise) useConfirmDialog().onCancel()
+}
+
 export function useConfirmDialog(): ConfirmDialogApi {
   function confirm(options: ConfirmOptions): Promise<boolean> {
     title.value = options.title || i18n.global.t('common.confirmationTitle')
