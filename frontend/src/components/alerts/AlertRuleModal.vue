@@ -17,7 +17,7 @@
               type="button"
               :aria-label="t('common.close')"
               class="btn-close"
-              @click="close"
+              @click="requestClose"
             />
           </div>
           <div class="modal-body">
@@ -27,21 +27,21 @@
                 :class="{ active: step === 1, done: step > 1 }"
               >
                 <span class="step-chip-index">1</span>
-                <span>{{ t('alerts.stepWhatLabel') }}</span>
+                <span class="step-chip-label">{{ t('alerts.stepWhatLabel') }}</span>
               </div>
               <div
                 class="step-chip"
                 :class="{ active: step === 2, done: step > 2 }"
               >
                 <span class="step-chip-index">2</span>
-                <span>{{ t('alerts.stepConditionsLabel') }}</span>
+                <span class="step-chip-label">{{ t('alerts.stepConditionsLabel') }}</span>
               </div>
               <div
                 class="step-chip"
                 :class="{ active: step === 3 }"
               >
                 <span class="step-chip-index">3</span>
-                <span>{{ t('alerts.notification') }}</span>
+                <span class="step-chip-label">{{ t('alerts.notification') }}</span>
               </div>
             </div>
 
@@ -131,10 +131,17 @@
             {{ error }}
           </div>
           <div class="modal-footer">
+            <div
+              v-if="blockedReason"
+              class="form-hint w-100 text-end"
+              data-test="blocked-reason"
+            >
+              {{ blockedReason }}
+            </div>
             <button
               type="button"
-              class="btn btn-secondary"
-              @click="close"
+              class="btn btn-secondary alert-rule-cancel"
+              @click="requestClose"
             >
               {{ t('alerts.cancelButton') }}
             </button>
@@ -212,6 +219,7 @@ import type {
   AlertDockerCapabilities, AlertDockerHostScope, AlertHostCapabilities,
 } from '../../types/alert'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { ALERT_METRIC_ORDER, getAlertMetricMeta, isUPSMetric } from '../../utils/alertMetrics'
 import { ALERT_RULE_PRESETS, type AlertRulePreset } from '../../utils/alertRulePresets'
 import { getApiErrorMessage } from '../../api/client'
@@ -272,7 +280,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const modalRef = ref<HTMLElement | null>(null)
-useModalChrome(modalRef, () => props.visible, { onClose: close })
+useModalChrome(modalRef, () => props.visible, { onClose: requestClose })
 
 const browserPermission = ref<NotificationPermission | 'unsupported'>(
   typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
@@ -408,6 +416,29 @@ const canProceedStep = computed(() => {
   }
   return true
 })
+
+const blockedReason = computed(() => {
+  if (canProceedStep.value) return ''
+  if (step.value === 2) return t('alerts.blockedThresholds')
+  if (!form.value.name?.trim()) return t('alerts.blockedName')
+  return form.value.metric ? t('alerts.blockedTarget') : t('alerts.blockedMetric')
+})
+
+// A new step starts at its top, whichever of the two boxes scrolls.
+watch(step, () => {
+  modalRef.value?.scrollTo?.({ top: 0 })
+  modalRef.value?.querySelector('.modal-body')?.scrollTo?.({ top: 0 })
+}, { flush: 'post' })
+
+const { guardedClose } = useUnsavedGuard(modalRef, () => ({
+  form: form.value,
+  channels: [channelSmtp.value, channelNtfy.value, channelBrowser.value, channelChat.value],
+  command: commandTriggerEnabled.value,
+}))
+
+function requestClose(): void {
+  void guardedClose(close)
+}
 
 let autoTestTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -727,9 +758,38 @@ const currentMetricUnit = computed(() => getMetricUnit(form.value.metric))
 }
 
 
-@media (max-width: 768px) {
+/* One line: numbers only, and the name of the step being filled. */
+@media (max-width: 767.98px) {
   .alert-steps {
-    grid-template-columns: 1fr;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .step-chip.active {
+    flex: 1;
+  }
+
+  .step-chip:not(.active) .step-chip-label {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .alert-presets .d-flex {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+  }
+
+  .alert-presets .btn {
+    flex: 0 0 auto;
+  }
+
+  .modal-footer .btn.alert-rule-cancel {
+    margin-right: auto;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--tblr-secondary);
   }
 }
 </style>

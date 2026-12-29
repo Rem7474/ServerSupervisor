@@ -197,7 +197,7 @@
               type="button"
               :aria-label="t('common.close')"
               class="btn-close"
-              @click="closeModal"
+              @click="requestCloseModal"
             />
           </div>
           <div class="modal-body">
@@ -299,7 +299,7 @@
               type="button"
               class="btn"
               :disabled="saving"
-              @click="closeModal"
+              @click="requestCloseModal"
             >
               {{ t('common.cancel') }}
             </button>
@@ -499,6 +499,7 @@ import {
 } from '../composables/useRunbooks'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 import { useModalChrome } from '../composables/useModalChrome'
+import { useUnsavedGuard } from '../composables/useUnsavedGuard'
 import type { Runbook, RunbookStepCreate } from '../types/generated'
 import { execBadgeColor } from '../utils/statusClasses'
 import { formatDateTimeSeconds } from '../utils/formatters'
@@ -541,7 +542,7 @@ const sortedRunbooks = computed(() => {
 
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)
-useModalChrome(editModalRef, () => showModal.value, { onClose: closeModal })
+useModalChrome(editModalRef, () => showModal.value, { onClose: requestCloseModal })
 useModalChrome(historyModalRef, () => !!historyRunbook.value, { onClose: closeHistory })
 
 const dialog = useConfirmDialog()
@@ -549,6 +550,12 @@ const dialog = useConfirmDialog()
 const form = reactive<{ name: string; description: string; steps: RunbookStepCreate[] }>({
   name: '', description: '', steps: [emptyStep()],
 })
+
+const { guardedClose } = useUnsavedGuard(editModalRef, () => form)
+
+function requestCloseModal(): void {
+  void guardedClose(closeModal)
+}
 
 watch(showModal, (open) => {
   if (!open) return

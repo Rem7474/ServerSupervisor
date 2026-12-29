@@ -6,7 +6,7 @@
       tabindex="-1"
       role="dialog"
       aria-modal="true"
-      @click.self="$emit('close')"
+      @click.self="requestClose"
     >
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -23,7 +23,7 @@
               type="button"
               :aria-label="t('common.close')"
               class="btn-close"
-              @click="$emit('close')"
+              @click="requestClose"
             />
           </div>
           <div class="modal-body">
@@ -103,7 +103,7 @@
             <button
               type="button"
               class="btn btn-secondary"
-              @click="$emit('close')"
+              @click="requestClose"
             >
               {{ t('common.cancel') }}
             </button>
@@ -135,6 +135,7 @@ import CronBuilder from '../CronBuilder.vue'
 import { MANUAL_SENTINEL } from '../../utils/cron'
 import { getApiErrorMessage } from '../../api/client'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const uid = useId()
 
@@ -150,7 +151,7 @@ const emit = defineEmits<{
 }>()
 
 const modalRef = ref<HTMLElement | null>(null)
-useModalChrome(modalRef, () => !!props.host, { onClose: () => emit('close') })
+useModalChrome(modalRef, () => !!props.host, { onClose: requestClose })
 
 const form = reactive({
   name: '',
@@ -161,6 +162,12 @@ const form = reactive({
   saving: false,
   error: '',
 })
+
+const { guardedClose } = useUnsavedGuard(modalRef, () => [form.name, form.action, form.cron_expression, form.manualOnly, form.enabled])
+
+function requestClose(): void {
+  void guardedClose(() => emit('close'))
+}
 
 const hostLabel = computed(() => {
   const host = props.host

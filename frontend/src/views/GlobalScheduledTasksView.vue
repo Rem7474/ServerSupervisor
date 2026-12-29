@@ -409,7 +409,7 @@
         tabindex="-1"
         role="dialog"
         aria-modal="true"
-        @click.self="createModalOpen = false"
+        @click.self="requestCloseCreate"
       >
         <div class="modal-dialog modal-lg modal-dialog-centered">
           <div class="modal-content">
@@ -421,7 +421,7 @@
                 type="button"
                 :aria-label="t('common.close')"
                 class="btn-close"
-                @click="createModalOpen = false"
+                @click="requestCloseCreate"
               />
             </div>
             <form @submit.prevent="saveCreate">
@@ -498,7 +498,7 @@
                   type="button"
                   class="btn link-secondary"
                   :disabled="createSaving"
-                  @click="createModalOpen = false"
+                  @click="requestCloseCreate"
                 >
                   {{ t('common.cancel') }}
                 </button>
@@ -529,7 +529,7 @@
         tabindex="-1"
         role="dialog"
         aria-modal="true"
-        @click.self="editTask = null"
+        @click.self="requestCloseEdit"
       >
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content">
@@ -541,7 +541,7 @@
                 type="button"
                 :aria-label="t('common.close')"
                 class="btn-close"
-                @click="editTask = null"
+                @click="requestCloseEdit"
               />
             </div>
             <div class="modal-body">
@@ -610,7 +610,7 @@
               <button
                 type="button"
                 class="btn btn-secondary"
-                @click="editTask = null"
+                @click="requestCloseEdit"
               >
                 {{ t('common.cancel') }}
               </button>
@@ -772,6 +772,7 @@ import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { availableScheduledTaskModules, scheduledTaskActions, scheduledTaskTargetConfig } from '../utils/scheduledTaskDispatch'
 import { useGlobalScheduledTasks } from '../composables/useGlobalScheduledTasks'
 import { useModalChrome } from '../composables/useModalChrome'
+import { useUnsavedGuard } from '../composables/useUnsavedGuard'
 
 const uid = useId()
 
@@ -846,8 +847,19 @@ const {
 const createModalRef = ref<HTMLElement | null>(null)
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)
-useModalChrome(createModalRef, () => createModalOpen.value, { onClose: () => { createModalOpen.value = false } })
-useModalChrome(editModalRef, () => !!editTask.value, { onClose: () => { editTask.value = null } })
+const createGuard = useUnsavedGuard(createModalRef, () => [createForm.value, createManualOnly.value])
+const editGuard = useUnsavedGuard(editModalRef, () => [editForm.value, editManualOnly.value])
+
+function requestCloseCreate(): void {
+  void createGuard.guardedClose(() => { createModalOpen.value = false })
+}
+
+function requestCloseEdit(): void {
+  void editGuard.guardedClose(() => { editTask.value = null })
+}
+
+useModalChrome(createModalRef, () => createModalOpen.value, { onClose: requestCloseCreate })
+useModalChrome(editModalRef, () => !!editTask.value, { onClose: requestCloseEdit })
 useModalChrome(historyModalRef, () => !!historyTask.value, { onClose: () => { historyTask.value = null } })
 
 // The scheduled-task-specific module list/actions/target config live in

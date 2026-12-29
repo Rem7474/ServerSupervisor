@@ -14,6 +14,7 @@ vi.mock('../../api', () => ({
 
 import apiClient from '../../api'
 import AlertRuleModal from './AlertRuleModal.vue'
+import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import type { AlertMetricCapability, AlertRuleCapabilities } from '../../types/alert'
 
 function metric(key: string, label: string): AlertMetricCapability {
@@ -300,5 +301,29 @@ describe('AlertRuleModal — UPS source', () => {
   it('offers the power cut preset only when a UPS is known', () => {
     expect(mountModal().text()).not.toContain('Coupure de courant')
     expect(mountModal({ capabilities: withUPS }).text()).toContain('Coupure de courant')
+  })
+})
+
+describe('AlertRuleModal (leaving a filled form)', () => {
+  beforeEach(() => setLocale('fr'))
+
+  it('says what is missing, and asks before dropping what was typed', async () => {
+    const wrapper = mountModal()
+    await nextTick()
+    expect(wrapper.find('[data-test="blocked-reason"]').text()).toContain('nom à la règle')
+
+    const name = wrapper.find('input[placeholder="Ex: CPU élevé sur serveur web"]')
+    await name.trigger('keydown')
+    await name.setValue('CPU du serveur web')
+    await wrapper.find('.btn-close').trigger('click')
+    await flushPromises()
+
+    const dialog = useConfirmDialog()
+    expect(dialog.isOpen.value).toBe(true)
+    expect(wrapper.emitted('close')).toBeFalsy()
+
+    dialog.onConfirm()
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })

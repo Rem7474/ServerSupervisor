@@ -17,3 +17,4 @@
 
 - Under 992 px [App.vue](../../frontend/src/App.vue) has one sticky header row; the side menu is a drawer under it, registered in `useModalChrome`. Under 768 px [AppBottomNav.vue](../../frontend/src/components/AppBottomNav.vue) is fixed to the bottom, built from the visible menu entries; it hides while the on-screen keyboard is open.
 - `<body>` is the scroll container. Sticky elements sit at `top: var(--app-header-h)`; anything fixed to the bottom edge sits above `var(--app-bottom-nav-h)` (both in `style.css`, 0 where the bar is absent).
+- Under 576 px `style.css` makes every `.modal` full screen with a scrolling body and a pinned header and footer; a `modal-sm` one is a sheet at the bottom. A long form dialog closes through `composables/useUnsavedGuard`, which asks first when something was changed; its ESC, cross, Cancel and backdrop all go through it.

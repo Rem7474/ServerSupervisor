@@ -17,7 +17,7 @@
             type="button"
             :aria-label="t('common.close')"
             class="btn-close"
-            @click="close"
+            @click="requestClose"
           />
         </div>
         <div class="modal-body">
@@ -541,7 +541,7 @@
           <button
             type="button"
             class="btn"
-            @click="close"
+            @click="requestClose"
           >
             {{ t('webhooks.cancelButton') }}
           </button>
@@ -563,6 +563,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { useWebhookForm, type WebhookItem, type Host, type WebhookFormData } from '../../composables/useWebhookForm'
 import WebhookTrackerFields from './WebhookTrackerFields.vue'
 import WebhookEnvVarsCard from './WebhookEnvVarsCard.vue'
@@ -597,7 +598,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const modalRef = ref<HTMLElement | null>(null)
-useModalChrome(modalRef, () => props.visible, { onClose: close })
+useModalChrome(modalRef, () => props.visible, { onClose: requestClose })
 
 const {
   form,
@@ -622,6 +623,12 @@ const {
 function close(): void {
   clearError()
   emit('close')
+}
+
+const { guardedClose } = useUnsavedGuard(modalRef, () => form.value)
+
+function requestClose(): void {
+  void guardedClose(close)
 }
 </script>
 

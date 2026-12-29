@@ -1085,3 +1085,66 @@ code {
   flex: 1;
   word-break: break-all;
 }
+
+/* ── Dialogs on a phone ──
+ * A dialog takes the whole screen: header and footer stay put, the body
+ * scrolls. A small confirmation sits at the bottom, under the thumb. The
+ * .modal prefix outranks Tabler's own rules, loaded after these in production. */
+@media (max-width: 575.98px) {
+  .modal .modal-dialog:not(.modal-sm) {
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .modal .modal-dialog:not(.modal-sm) > .modal-content {
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Some dialogs wrap body and footer in a form: it takes part in the column. */
+  .modal .modal-content > form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .modal .modal-header {
+    flex-shrink: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .modal .modal-dialog:not(.modal-sm) .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* A strip above the form (a kind picker, say) keeps its own height. */
+  .modal .modal-dialog:not(.modal-sm) .modal-content > .modal-body:has(~ form, ~ .modal-body) {
+    flex: 0 0 auto;
+  }
+
+  .modal .modal-footer {
+    flex-shrink: 0;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+
+  .modal .modal-dialog.modal-sm {
+    align-items: flex-end;
+    max-width: none;
+    min-height: 100%;
+    margin: 0;
+  }
+
+  .modal .modal-dialog.modal-sm > .modal-content {
+    width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    border-radius: var(--tblr-border-radius-lg, 8px) var(--tblr-border-radius-lg, 8px) 0 0;
+  }
+}
