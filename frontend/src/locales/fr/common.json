@@ -242,7 +242,9 @@
   "uptime": "Disponibilité",
   "task": "Tâche",
   "sourceType": "Type de source",
-  "sortSelect.label": "Trier par",
-  "sortSelect.ascending": "Ordre croissant",
-  "sortSelect.descending": "Ordre décroissant"
+  "sortSelect": {
+    "label": "Trier par",
+    "ascending": "Ordre croissant",
+    "descending": "Ordre décroissant"
+  }
 }
