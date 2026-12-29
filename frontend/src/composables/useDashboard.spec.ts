@@ -6,6 +6,7 @@ import { ref } from 'vue'
 const {
   getAptCVESummary, getMetricsSummary, getProxmoxNodeMetrics,
   getProxmoxSummary, getSettings, sendAptCommand, getDashboardInit,
+  wsEventsOn, wsEventsOff,
 } = vi.hoisted(() => ({
   getAptCVESummary: vi.fn(),
   getMetricsSummary: vi.fn(),
@@ -14,6 +15,8 @@ const {
   getSettings: vi.fn(),
   sendAptCommand: vi.fn(),
   getDashboardInit: vi.fn().mockRejectedValue(new Error('not wired')),
+  wsEventsOn: vi.fn(),
+  wsEventsOff: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
@@ -31,7 +34,7 @@ vi.mock('./useWebSocket', () => ({
     wsStatus: ref('connected'), wsError: ref(''), retryCount: ref(0),
     dataStaleAlert: ref(false), reconnect: vi.fn(),
   }),
-  wsEvents: { on: vi.fn(), off: vi.fn() },
+  wsEvents: { on: wsEventsOn, off: wsEventsOff },
 }))
 
 import { useDashboard } from './useDashboard'
@@ -301,5 +304,23 @@ describe('useDashboard — REST hydration', () => {
     expect(api.hostMetrics.value['host-1']?.cpu_usage_percent).toBe(42)
     expect(api.diskUsage.value['host-1']).toBe(55)
     expect(api.proxmoxNodes.value.length).toBe(1)
+  })
+
+  it('refreshes dashboard only when the dashboard WebSocket reconnects', async () => {
+    mountUseDashboard()
+    await flushPromises()
+    getMetricsSummary.mockClear()
+
+    const reconnectCall = wsEventsOn.mock.calls.find(([ev]) => ev === 'reconnected')
+    expect(reconnectCall).toBeDefined()
+    const handler = reconnectCall![1] as (e: { path: string; timestamp: number }) => void
+
+    handler({ path: '/api/v1/ws/notifications', timestamp: Date.now() })
+    await flushPromises()
+    expect(getMetricsSummary).not.toHaveBeenCalled()
+
+    handler({ path: '/api/v1/ws/dashboard', timestamp: Date.now() })
+    await flushPromises()
+    expect(getMetricsSummary).toHaveBeenCalledTimes(1)
   })
 })

@@ -135,7 +135,7 @@ describe('GitWebhooksView', () => {
     expect(wrapper.text()).toContain('Never triggered')
   })
 
-  it('keeps tracker cards mounted during the 5s running-execution background refresh', async () => {
+  it('keeps tracker cards mounted during the 15s running-execution background refresh', async () => {
     vi.useFakeTimers()
     try {
       const runningTracker = tracker({
@@ -154,8 +154,8 @@ describe('GitWebhooksView', () => {
       await wrapper.findAll('button.nav-link')[1].trigger('click')
       expect(wrapper.text()).toContain('HA tracker')
 
-      // Trigger the 5s background refresh while the request stays pending.
-      await vi.advanceTimersByTimeAsync(5000)
+      // Trigger the 15s fallback background refresh while the request stays pending.
+      await vi.advanceTimersByTimeAsync(15_000)
 
       expect(getReleaseTrackers).toHaveBeenCalledTimes(2)
       expect(wrapper.text()).toContain('HA tracker')
