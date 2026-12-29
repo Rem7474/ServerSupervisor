@@ -41,127 +41,41 @@
         class="flex-fill console-term-container"
       />
 
-      <!-- mousedown.prevent on the bar (not click) keeps the focus — and so
-           the soft keyboard — on xterm's hidden textarea: a button that
-           takes focus dismisses the keyboard on every tap. -->
-      <div
-        class="console-touch-bar"
-        @mousedown.prevent
+      <TerminalKeyBar
+        :disabled="!inputEnabled"
+        :ctrl-armed="ctrlArmed"
+        @press="pressKey"
       >
-        <button
-          type="button"
-          :class="ctrlArmed ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost-secondary'"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.ctrlKeyTooltip')"
-          @click="toggleCtrl"
-        >
-          Ctrl
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.interruptTooltip')"
-          @click="sendKey('\u0003')"
-        >
-          ^C
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.escapeLabel')"
-          @click="sendKey('\u001b')"
-        >
-          {{ t('proxmox.escapeLabel') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.tabTooltip')"
-          @click="sendKey('\t')"
-        >
-          Tab
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.upArrowTooltip')"
-          :aria-label="t('proxmox.upArrowTooltip')"
-          @click="sendArrow('\u001b[A')"
-        >
-          <IconArrowUp
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.downArrowTooltip')"
-          :aria-label="t('proxmox.downArrowTooltip')"
-          @click="sendArrow('\u001b[B')"
-        >
-          <IconArrowDown
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.leftArrowTooltip')"
-          :aria-label="t('proxmox.leftArrowTooltip')"
-          @click="sendArrow('\u001b[D')"
-        >
-          <IconArrowLeft
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.rightArrowTooltip')"
-          :aria-label="t('proxmox.rightArrowTooltip')"
-          @click="sendArrow('\u001b[C')"
-        >
-          <IconArrowRight
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.pasteTooltip')"
-          :aria-label="t('proxmox.pasteTooltip')"
-          @click="pasteClipboard"
-        >
-          <IconClipboard
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :title="t('proxmox.copyScreenTooltip')"
-          :aria-label="t('proxmox.copyScreenTooltip')"
-          @click="copyScreen"
-        >
-          <IconCopy
-            :size="14"
-            class="icon"
-          />
-        </button>
-      </div>
+        <template #first-row-end>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :disabled="!inputEnabled"
+            :title="t('proxmox.pasteTooltip')"
+            :aria-label="t('proxmox.pasteTooltip')"
+            @click="pasteClipboard"
+          >
+            <IconClipboard
+              :size="16"
+              class="icon"
+            />
+          </button>
+        </template>
+        <template #second-row-end>
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :title="t('proxmox.copyScreenTooltip')"
+            :aria-label="t('proxmox.copyScreenTooltip')"
+            @click="copyScreen"
+          >
+            <IconCopy
+              :size="16"
+              class="icon"
+            />
+          </button>
+        </template>
+      </TerminalKeyBar>
     </div>
   </CommandLogPanel>
 </template>
@@ -169,11 +83,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconClipboard, IconCopy } from '@tabler/icons-vue'
+import { IconClipboard, IconCopy } from '@tabler/icons-vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import CommandLogPanel from '../host/CommandLogPanel.vue'
+import TerminalKeyBar from './TerminalKeyBar.vue'
+import type { TerminalKey } from '../../types/terminalKey'
 import { useProxmoxConsole } from '../../composables/useProxmoxConsole'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
@@ -318,22 +234,28 @@ function toggleCtrl(): void {
   term?.focus()
 }
 
-// Refocus after every touch key so the soft keyboard stays up and the next
-// keystroke still lands in the terminal. Only for keys the user is meant to
-// keep typing after (Ctrl/^C/Esc/Tab) — an arrow tap is a complete, one-shot
-// action with nothing to follow it, so it must NOT call this: on a phone
-// with the keyboard not already open (e.g. browsing history via the arrows
-// right after opening the console), term.focus() pops the soft keyboard up
-// over the touch bar itself, burying the very buttons just tapped.
-function sendKey(sequence: string): void {
-  sendInput(sequence)
-  ctrlArmed.value = false
-  term?.focus()
+const keySequences: Record<Exclude<TerminalKey, 'ctrl'>, string> = {
+  escape: '\u001b',
+  tab: '\t',
+  interrupt: '\u0003',
+  left: '\u001b[D',
+  up: '\u001b[A',
+  down: '\u001b[B',
+  right: '\u001b[C',
 }
 
-function sendArrow(sequence: string): void {
-  sendInput(sequence)
+// Refocus after a touch key so the soft keyboard stays up and the next
+// keystroke still lands in the terminal. Not for an arrow: it is a complete
+// action with nothing to type after it, and on a phone whose keyboard is closed
+// term.focus() would pop it up over the bar just tapped.
+function pressKey(key: TerminalKey): void {
+  if (key === 'ctrl') {
+    toggleCtrl()
+    return
+  }
+  sendInput(keySequences[key])
   ctrlArmed.value = false
+  if (key === 'escape' || key === 'tab' || key === 'interrupt') term?.focus()
 }
 
 async function pasteClipboard(): Promise<void> {
@@ -446,7 +368,8 @@ async function mountTerminal(): Promise<void> {
   term = new Terminal({
     convertEol: true,
     fontFamily: "'Consolas', 'Monaco', 'Courier New', monospace",
-    fontSize: 13,
+    // 12px gives a narrow phone a few more columns.
+    fontSize: window.matchMedia('(max-width: 575.98px)').matches ? 12 : 13,
     cursorBlink: true,
   })
   fitAddon = new FitAddon()
@@ -509,24 +432,5 @@ onBeforeUnmount(() => {
 
 .console-term-container :deep(.xterm) {
   height: 100%;
-}
-
-.console-touch-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.375rem 0.5rem;
-  background: var(--ss-panel-solid);
-  border-top: 1px solid var(--tblr-border-color);
-}
-
-/* Only worth the vertical space where the keys are actually missing: a
-   desktop pointer means a physical keyboard with real Ctrl/Esc/Tab/arrows.
-   Width alone isn't the test — a tablet in landscape is wide and still has
-   no Ctrl key. */
-@media (min-width: 992px) and (pointer: fine) {
-  .console-touch-bar {
-    display: none;
-  }
 }
 </style>
