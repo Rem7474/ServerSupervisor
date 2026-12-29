@@ -14,6 +14,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -70,6 +71,7 @@ const (
 
 var (
 	dockerDaemonJSONPath = "/etc/docker/daemon.json"
+	sshdConfigPath       = "/etc/ssh/sshd_config"
 
 	sshdErrMu   sync.Mutex
 	lastSSHDErr string
@@ -409,7 +411,9 @@ func runSSHD(ctx context.Context, bin, flag string) (string, string, error) {
 // Prefer `sshd -G` (OpenSSH 9.3+): it prints the same effective config as
 // `sshd -T` without requiring /run/sshd (absent on socket-activated ssh.socket
 // hosts before the first connection) or private host keys. Fall back to
-// `sshd -T` on older OpenSSH where -G does not exist.
+// `sshd -T` on older OpenSSH where -G does not exist, and if that fails solely
+// because /run/sshd is missing while SSH is active (e.g. OpenSSH 8.9 under
+// ssh.socket), passively parse /etc/ssh/sshd_config and its Includes.
 func collectSSHD(ctx context.Context) *SSHDExposure {
 	bin := findSSHD()
 	if bin == "" {
@@ -422,15 +426,137 @@ func collectSSHD(ctx context.Context) *SSHDExposure {
 	}
 	out, msg, err := runSSHD(ctx, bin, "-T")
 	if err != nil {
-		if strings.Contains(msg, "/run/sshd") && sshServiceStopped(ctx) {
-			setSSHDStopped(msg)
-		} else {
-			setSSHDError(msg)
+		if strings.Contains(msg, "/run/sshd") {
+			if sshServiceStopped(ctx) {
+				setSSHDStopped(msg)
+				return nil
+			}
+			if pol, parseErr := parseSSHDConfigFile(sshdConfigPath); parseErr == nil {
+				setSSHDError("")
+				return pol
+			}
 		}
+		setSSHDError(msg)
 		return nil
 	}
 	setSSHDError("")
 	return parseSSHDConfig(out)
+}
+
+const maxSSHDIncludeDepth = 8
+
+type sshdConfigAcc struct {
+	policy              SSHDExposure
+	seenPasswordAuth    bool
+	seenPermitRootLogin bool
+	seenX11Forwarding   bool
+	seenAllowTCPFwd     bool
+}
+
+// parseSSHDConfigFile reads sshd_config (following Include directives in place)
+// using OpenSSH's first-match-wins semantics and defaults.
+func parseSSHDConfigFile(path string) (*SSHDExposure, error) {
+	acc := sshdConfigAcc{
+		policy: SSHDExposure{
+			PasswordAuth:       true,
+			PermitRootLogin:    "prohibit-password",
+			X11Forwarding:      false,
+			AllowTCPForwarding: "yes",
+		},
+	}
+	if err := acc.readFile(path, filepath.Dir(path), 0); err != nil {
+		return nil, err
+	}
+	return &acc.policy, nil
+}
+
+func (a *sshdConfigAcc) readFile(path, baseDir string, depth int) error {
+	if depth > maxSSHDIncludeDepth {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	inNonMatchingBlock := false
+	for _, line := range strings.Split(string(data), "\n") {
+		k, v, ok := splitSSHDDirective(line)
+		if !ok {
+			continue
+		}
+		if k == "match" {
+			inNonMatchingBlock = !strings.EqualFold(strings.TrimSpace(v), "all")
+			continue
+		}
+		if inNonMatchingBlock {
+			continue
+		}
+		if k == "include" {
+			for _, pat := range strings.Fields(v) {
+				pat = strings.Trim(pat, `"`)
+				if pat == "" {
+					continue
+				}
+				if !filepath.IsAbs(pat) {
+					pat = filepath.Join(baseDir, pat)
+				}
+				matches, _ := filepath.Glob(pat)
+				for _, m := range matches {
+					if err := a.readFile(m, baseDir, depth+1); err != nil {
+						return err
+					}
+				}
+			}
+			continue
+		}
+		lv := strings.ToLower(v)
+		switch k {
+		case "passwordauthentication":
+			if !a.seenPasswordAuth {
+				a.policy.PasswordAuth = lv == "yes"
+				a.seenPasswordAuth = true
+			}
+		case "permitrootlogin":
+			if !a.seenPermitRootLogin {
+				a.policy.PermitRootLogin = lv
+				a.seenPermitRootLogin = true
+			}
+		case "x11forwarding":
+			if !a.seenX11Forwarding {
+				a.policy.X11Forwarding = lv == "yes"
+				a.seenX11Forwarding = true
+			}
+		case "allowtcpforwarding":
+			if !a.seenAllowTCPFwd {
+				a.policy.AllowTCPForwarding = lv
+				a.seenAllowTCPFwd = true
+			}
+		}
+	}
+	return nil
+}
+
+// splitSSHDDirective splits a non-comment sshd_config line into its lowercased
+// keyword and trimmed value. OpenSSH accepts whitespace and/or a single '='.
+func splitSSHDDirective(line string) (key, val string, ok bool) {
+	s := strings.TrimSpace(line)
+	if s == "" || strings.HasPrefix(s, "#") {
+		return "", "", false
+	}
+	sep := strings.IndexAny(s, " \t=")
+	if sep <= 0 {
+		return "", "", false
+	}
+	key = strings.ToLower(s[:sep])
+	rest := strings.TrimSpace(s[sep:])
+	rest = strings.TrimSpace(strings.TrimPrefix(rest, "="))
+	if rest == "" {
+		return "", "", false
+	}
+	if len(rest) >= 2 && rest[0] == '"' && rest[len(rest)-1] == '"' {
+		rest = rest[1 : len(rest)-1]
+	}
+	return key, rest, true
 }
 
 // parseSSHDConfig parses `sshd -T` output (lowercase "keyword value" lines).

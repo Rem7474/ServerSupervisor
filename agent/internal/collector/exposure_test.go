@@ -275,6 +275,10 @@ func TestCheckConfig_WarnsWhenSSHDFails(t *testing.T) {
 }
 
 func TestCollectSSHD_StoppedServiceIsInformation(t *testing.T) {
+	oldCfg := sshdConfigPath
+	sshdConfigPath = filepath.Join(t.TempDir(), "nonexistent-sshd_config")
+	t.Cleanup(func() { sshdConfigPath = oldCfg })
+
 	const missing = `echo "Missing privilege separation directory: /run/sshd" >&2; exit 255`
 	for _, c := range []struct {
 		name, sshd, systemctl string
@@ -305,6 +309,73 @@ func TestCollectSSHD_StoppedServiceIsInformation(t *testing.T) {
 				t.Errorf("severities = %v, want %s", got, c.want)
 			}
 		})
+	}
+}
+
+func TestCollectSSHD_FallbackToConfigFileOnSocketActivation(t *testing.T) {
+	// Ubuntu 22.04 (OpenSSH 8.9) with ssh.socket active before any connection:
+	// -G is unsupported and -T fails on missing /run/sshd. collectSSHD must
+	// passively parse sshd_config + Include drop-ins with first-match-wins.
+	dir := t.TempDir()
+	dropInDir := filepath.Join(dir, "sshd_config.d")
+	if err := os.MkdirAll(dropInDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dropInDir, "50-cloud-init.conf"), []byte("PasswordAuthentication no\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfgFile := filepath.Join(dir, "sshd_config")
+	mainCfg := strings.Join([]string{
+		"# comment",
+		"Include sshd_config.d/*.conf",
+		"PasswordAuthentication yes", // must lose to 50-cloud-init.conf
+		`PermitRootLogin = "yes"`,
+		"X11Forwarding yes",
+		"Match User alice",
+		"  AllowTcpForwarding no", // conditional Match block ignored
+		"Match all",
+		"  AllowTcpForwarding local",
+	}, "\n")
+	if err := os.WriteFile(cfgFile, []byte(mainCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldCfg := sshdConfigPath
+	sshdConfigPath = cfgFile
+	t.Cleanup(func() {
+		sshdConfigPath = oldCfg
+		setSSHDError("")
+	})
+
+	writeFakeSSHD(t, `case "$1" in
+-G) echo "unknown option -- G" >&2; exit 1 ;;
+-T) echo "Missing privilege separation directory: /run/sshd" >&2; exit 255 ;;
+*) exit 2 ;;
+esac`)
+	writeFakeCommand(t, "systemctl", `for u in "$@"; do case $u in is-active) ;; ssh.socket) echo active ;; *) echo inactive ;; esac; done; exit 3`)
+
+	got := collectSSHD(context.Background())
+	if got == nil {
+		t.Fatalf("expected policy from sshd_config fallback, got nil (err=%q)", sshdLastError())
+	}
+	if got.PasswordAuth || got.PermitRootLogin != "yes" || !got.X11Forwarding || got.AllowTCPForwarding != "local" {
+		t.Fatalf("unexpected policy: %+v", got)
+	}
+	if e := sshdLastError(); e != "" {
+		t.Fatalf("error should be cleared on fallback success, got %q", e)
+	}
+}
+
+func TestParseSSHDConfigFile_Defaults(t *testing.T) {
+	cfgFile := filepath.Join(t.TempDir(), "sshd_config")
+	if err := os.WriteFile(cfgFile, []byte("# empty config\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := parseSSHDConfigFile(cfgFile)
+	if err != nil {
+		t.Fatalf("parseSSHDConfigFile: %v", err)
+	}
+	if !got.PasswordAuth || got.PermitRootLogin != "prohibit-password" || got.X11Forwarding || got.AllowTCPForwarding != "yes" {
+		t.Fatalf("unexpected defaults: %+v", got)
 	}
 }
 
