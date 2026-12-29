@@ -171,7 +171,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    const box = wrapper.find('.task-enabled-toggle input')
+    const box = wrapper.find('td.tc-status input[type="checkbox"]')
     const p = box.trigger('click')
     await flushPromises()
     expect(dialog.title.value).toBe('Désactiver la tâche')

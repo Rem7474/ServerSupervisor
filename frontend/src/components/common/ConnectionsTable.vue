@@ -1,6 +1,9 @@
 <template>
   <div class="table-responsive scroll-table">
-    <table class="table table-vcenter card-table">
+    <table
+      class="table table-vcenter card-table table-cards"
+      role="table"
+    >
       <thead>
         <tr>
           <th>{{ t('common.dateTime') }}</th>
@@ -13,7 +16,7 @@
           <th>{{ t('common.status') }}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="loading && !events.length">
           <td
             :colspan="columnCount"
@@ -33,26 +36,44 @@
         <tr
           v-for="ev in events"
           :key="ev.id"
+          role="row"
         >
-          <td class="text-secondary small">
+          <td
+            class="text-secondary small"
+            :class="{ 'tc-title': !showUsername }"
+            role="cell"
+          >
             {{ formatDateTime(ev.created_at) }}
           </td>
           <td
             v-if="showUsername"
-            class="fw-semibold"
+            class="fw-semibold tc-title"
+            role="cell"
           >
             {{ ev.username }}
           </td>
-          <td class="text-secondary small font-monospace">
+          <td
+            class="text-secondary small font-monospace"
+            role="cell"
+          >
             {{ ev.ip_address }}
           </td>
-          <td class="text-secondary small">
+          <td
+            class="text-secondary small"
+            role="cell"
+          >
             {{ parseUserAgent(ev.user_agent).browser }}
           </td>
-          <td class="text-secondary small">
+          <td
+            class="text-secondary small"
+            role="cell"
+          >
             {{ parseUserAgent(ev.user_agent).os }}
           </td>
-          <td>
+          <td
+            class="tc-status"
+            role="cell"
+          >
             <span
               class="badge"
               :class="ev.success ? 'bg-success-lt text-success' : 'bg-danger-lt text-danger'"

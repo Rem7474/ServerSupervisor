@@ -31,7 +31,10 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table table-sm">
+      <table
+        class="table table-vcenter card-table table-sm table-cards"
+        role="table"
+      >
         <thead>
           <tr v-if="kind === 'tracker'">
             <th>Date</th>
@@ -48,16 +51,23 @@
             <th>{{ t('webhooks.logsColumn') }}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="execution in pagedExecutions"
             :key="execution.id || execution.sourceId"
+            role="row"
           >
             <template v-if="kind === 'tracker'">
-              <td class="text-muted small text-nowrap">
+              <td
+                class="text-muted small text-nowrap"
+                role="cell"
+              >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
-              <td class="small">
+              <td
+                class="small tc-title"
+                role="cell"
+              >
                 <div>
                   <a
                     v-if="execution.release_url"
@@ -72,16 +82,21 @@
                 </div>
                 <div
                   v-if="execution.release_name && execution.release_name !== execution.tag_name"
-                  class="text-muted text-truncate"
-                  style="max-width: 180px"
+                  class="text-muted execution-release"
                 >
                   {{ execution.release_name }}
                 </div>
               </td>
-              <td class="small text-muted">
+              <td
+                class="small text-muted"
+                role="cell"
+              >
                 {{ execution.host_name || execution.host_id || '—' }}
               </td>
-              <td>
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="execStatusBadge(execution.status)"
@@ -97,13 +112,18 @@
               </td>
             </template>
             <template v-else>
-              <td class="text-muted small text-nowrap">
+              <td
+                class="text-muted small text-nowrap"
+                role="cell"
+              >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
-              <td class="small">
+              <td
+                class="small"
+                role="cell"
+              >
                 <div
-                  class="text-truncate"
-                  style="max-width: 160px"
+                  class="execution-repo"
                   :title="execution.repo_name"
                 >
                   {{ execution.repo_name || execution.sourceName || '—' }}
@@ -112,7 +132,10 @@
                   {{ execution.branch || '—' }}
                 </div>
               </td>
-              <td class="small">
+              <td
+                class="small tc-title"
+                role="cell"
+              >
                 <div
                   v-if="execution.commit_sha"
                   class="font-monospace text-muted"
@@ -120,21 +143,26 @@
                   {{ execution.commit_sha.slice(0, 7) }}
                 </div>
                 <div
-                  class="text-truncate"
-                  style="max-width: 140px"
+                  class="execution-commit"
                   :title="execution.commit_message"
                 >
                   {{ execution.commit_message || '—' }}
                 </div>
               </td>
-              <td>
+              <td
+                class="tc-status"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="execStatusBadge(execution.status)"
                 >{{ commandStatusLabel(execution.status) }}</span>
               </td>
             </template>
-            <td>
+            <td
+              :class="hasActions(execution) ? 'tc-actions' : 'tc-hide'"
+              role="cell"
+            >
               <button
                 v-if="execution.command_id && logsMode === 'inline'"
                 type="button"
@@ -144,6 +172,7 @@
                 @click="$emit('open-logs', execution.command_id)"
               >
                 <IconFileText :size="14" />
+                <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
               </button>
               <router-link
                 v-else-if="execution.command_id"
@@ -153,10 +182,11 @@
                 :aria-label="t('proxmox.viewLogsTooltip')"
               >
                 <IconFileText :size="14" />
+                <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
               </router-link>
               <span
                 v-else
-                class="text-muted"
+                class="text-muted d-none d-md-inline"
               >—</span>
               <button
                 v-if="kind !== 'tracker' && execution.raw_payload"
@@ -167,6 +197,7 @@
                 @click="$emit('open-payload', execution.raw_payload)"
               >
                 <IconBraces :size="14" />
+                <span class="d-md-none ms-1">{{ t('webhooks.payloadButton') }}</span>
               </button>
             </td>
           </tr>
@@ -261,7 +292,41 @@ defineEmits<{
   (e: 'open-payload', rawPayload: string): void
 }>()
 
+function hasActions(execution: Execution): boolean {
+  return !!execution.command_id || (props.kind !== 'tracker' && !!execution.raw_payload)
+}
+
 function execStatusBadge(status: string | undefined): string {
   return execBadgeColor(status)
 }
 </script>
+
+<style scoped>
+@media (min-width: 768px) {
+  .execution-repo,
+  .execution-commit,
+  .execution-release {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .execution-repo {
+    max-width: 160px;
+  }
+
+  .execution-commit {
+    max-width: 140px;
+  }
+
+  .execution-release {
+    max-width: 180px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  td.tc-actions .btn {
+    padding-inline: 0.75rem;
+  }
+}
+</style>

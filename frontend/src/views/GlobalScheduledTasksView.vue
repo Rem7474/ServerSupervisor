@@ -108,6 +108,24 @@
               {{ t('scheduledTasks.failedStatusOption') }}
             </option>
           </select>
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            class="d-md-none w-100"
+            :options="sortOptions"
+          />
+          <label
+            v-if="canManage && filteredTasks.length"
+            class="form-check d-md-none tasks-select-all mb-0"
+          >
+            <input
+              class="form-check-input"
+              type="checkbox"
+              :checked="allVisibleSelected"
+              @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
+            >
+            <span class="form-check-label">{{ t('scheduledTasks.selectAllVisibleAriaLabel') }}</span>
+          </label>
           <span class="text-muted small text-nowrap">
             {{ t('scheduledTasks.taskCountLabel', { filtered: filteredTasks.length, total: tasks.length }, tasks.length) }}
           </span>
@@ -143,7 +161,10 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter table-hover card-table">
+        <table
+          class="table table-vcenter table-hover card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th
@@ -199,14 +220,19 @@
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="task in filteredTasks"
               :key="task.id"
+              role="row"
               :class="{ 'table-active': selectedIds.has(task.id), 'opacity-60': !task.enabled }"
             >
-              <td v-if="canManage">
-                <label class="form-check mb-0">
+              <td
+                v-if="canManage"
+                class="tc-select"
+                role="cell"
+              >
+                <label class="form-check tc-check mb-0">
                   <input
                     class="form-check-input"
                     type="checkbox"
@@ -216,7 +242,7 @@
                   >
                 </label>
               </td>
-              <td>
+              <td role="cell">
                 <router-link
                   :to="`/hosts/${task.host_id}`"
                   class="text-decoration-none fw-medium"
@@ -224,8 +250,13 @@
                   {{ task.host_name }}
                 </router-link>
               </td>
-              <td>{{ task.name }}</td>
-              <td class="d-none d-sm-table-cell">
+              <td
+                class="tc-title"
+                role="cell"
+              >
+                {{ task.name }}
+              </td>
+              <td role="cell">
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
                 <span class="text-secondary small">{{ task.action }}</span>
                 <span
@@ -233,13 +264,19 @@
                   class="text-muted small ms-1"
                 >— {{ task.target }}</span>
               </td>
-              <td class="d-none d-md-table-cell">
+              <td
+                class="tc-full"
+                role="cell"
+              >
                 <span
                   v-if="isManualOnly(task)"
                   class="badge bg-secondary-lt text-secondary"
                 >{{ t('scheduledTasks.manualBadge') }}</span>
                 <template v-else>
-                  <code class="small">{{ task.cron_expression }}</code>
+                  <code
+                    class="small"
+                    :class="{ 'd-none d-md-inline': describeCron(task.cron_expression) }"
+                  >{{ task.cron_expression }}</code>
                   <div
                     v-if="describeCron(task.cron_expression)"
                     class="text-muted small"
@@ -254,7 +291,11 @@
                   </div>
                 </template>
               </td>
-              <td class="d-none d-md-table-cell">
+              <td
+                class="tc-full"
+                role="cell"
+                :data-label="t('scheduledTasks.lastResultColumn')"
+              >
                 <span
                   v-if="task.last_run_status"
                   :class="statusBadge(task.last_run_status)"
@@ -270,7 +311,10 @@
                   class="text-muted"
                 >{{ t('scheduledTasks.neverRunLabel') }}</span>
               </td>
-              <td>
+              <td
+                :class="isManualOnly(task) ? 'tc-hide' : 'tc-status'"
+                role="cell"
+              >
                 <span
                   v-if="isManualOnly(task)"
                   class="text-muted small"
@@ -284,7 +328,7 @@
                 </span>
                 <label
                   v-else
-                  class="task-enabled-toggle"
+                  class="task-enabled-toggle tc-check"
                 >
                   <!-- The box follows the server's answer, not the tap. -->
                   <input
@@ -296,7 +340,10 @@
                   >
                 </label>
               </td>
-              <td class="text-end">
+              <td
+                class="text-end tc-actions"
+                role="cell"
+              >
                 <div class="d-flex gap-1 justify-content-end">
                   <button
                     type="button"
@@ -679,7 +726,10 @@
               />
               <div v-else>
                 <div class="table-responsive">
-                  <table class="table table-vcenter table-hover mb-0">
+                  <table
+                    class="table table-vcenter table-hover mb-0 table-cards"
+                    role="table"
+                  >
                     <thead>
                       <tr>
                         <th>Date</th>
@@ -689,26 +739,45 @@
                         <th class="text-end" />
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       <tr
                         v-for="ex in executions"
                         :key="ex.id"
+                        role="row"
                       >
-                        <td class="text-nowrap">
+                        <td
+                          class="text-nowrap tc-title"
+                          role="cell"
+                        >
                           {{ formatDate(ex.created_at) }}
                         </td>
-                        <td>
+                        <td
+                          class="tc-status"
+                          role="cell"
+                        >
                           <span :class="statusBadge(ex.status)">{{ commandStatusLabel(ex.status) }}</span>
                         </td>
-                        <td class="text-nowrap">
+                        <td
+                          class="text-nowrap"
+                          role="cell"
+                          :data-label="t('scheduledTasks.durationColumn')"
+                        >
                           <span v-if="ex.ended_at && ex.started_at">{{ durationSec(ex.started_at, ex.ended_at) }}s</span>
                           <span
                             v-else
                             class="text-muted"
                           >—</span>
                         </td>
-                        <td>{{ ex.triggered_by || '—' }}</td>
-                        <td class="text-end">
+                        <td
+                          role="cell"
+                          :data-label="t('scheduledTasks.triggeredByColumn')"
+                        >
+                          {{ ex.triggered_by || '—' }}
+                        </td>
+                        <td
+                          class="text-end tc-actions"
+                          role="cell"
+                        >
                           <button
                             type="button"
                             class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -762,6 +831,7 @@ import { useI18n } from 'vue-i18n'
 import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tabler/icons-vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import BulkActionBar from '../components/BulkActionBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -844,6 +914,13 @@ const {
   handleBulkRun,
 } = useGlobalScheduledTasks()
 
+const sortOptions = computed(() => [
+  { key: 'host_name' as const, label: t('scheduledTasks.hostColumn') },
+  { key: 'name' as const, label: t('scheduledTasks.nameColumn') },
+  { key: 'next_run_at' as const, label: t('common.dispatchSchedulingLabel') },
+  { key: 'last_run_at' as const, label: t('scheduledTasks.lastResultColumn') },
+])
+
 const createModalRef = ref<HTMLElement | null>(null)
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)
@@ -907,6 +984,13 @@ watch(() => createForm.value.host_id, () => {
 .tasks-filter-select {
   width: auto;
   min-width: 140px;
+}
+
+.tasks-select-all {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
 }
 
 @media (max-width: 576px) {

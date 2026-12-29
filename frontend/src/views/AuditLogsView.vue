@@ -40,6 +40,13 @@
             >
               <template #right>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <SortSelect
+                    v-model:sort-key="cmdSortBy"
+                    class="d-md-none w-100"
+                    :direction="cmdSortDir as 'asc' | 'desc'"
+                    :options="sortOptions"
+                    @update:direction="cmdSortDir = $event"
+                  />
                   <select
                     v-model="cmdStatusFilter"
                     class="form-select form-select-sm audit-filter-select"
@@ -83,7 +90,10 @@
 
             <div class="card">
               <div class="table-responsive scroll-table">
-                <table class="table table-vcenter card-table">
+                <table
+                  class="table table-vcenter card-table table-cards"
+                  role="table"
+                >
                   <thead>
                     <tr>
                       <th>
@@ -138,7 +148,7 @@
                       <th />
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     <tr v-if="cmdsLoading && !sortedCmds.length">
                       <td
                         colspan="8"
@@ -159,11 +169,15 @@
                       v-for="cmd in sortedCmds"
                       :key="cmd.id"
                       :class="{ 'table-active': selectedCmd?.id === cmd.id }"
+                      role="row"
                     >
-                      <td class="text-secondary small text-nowrap">
+                      <td
+                        class="text-secondary small text-nowrap"
+                        role="cell"
+                      >
                         {{ formatDate(cmd.created_at) }}
                       </td>
-                      <td>
+                      <td role="cell">
                         <router-link
                           :to="`/hosts/${cmd.host_id}`"
                           class="text-decoration-none fw-semibold"
@@ -171,22 +185,37 @@
                           {{ cmd.host_name || cmd.host_id }}
                         </router-link>
                       </td>
-                      <td>
+                      <td role="cell">
                         <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
                       </td>
-                      <td>
+                      <td
+                        class="tc-title"
+                        role="cell"
+                      >
                         <code class="small">{{ cmdLabel(cmd) }}</code>
                       </td>
-                      <td class="text-secondary small">
+                      <td
+                        class="text-secondary small"
+                        role="cell"
+                      >
                         {{ cmd.triggered_by || '—' }}
                       </td>
-                      <td>
+                      <td
+                        class="tc-status"
+                        role="cell"
+                      >
                         <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
                       </td>
-                      <td class="text-secondary small">
+                      <td
+                        class="text-secondary small tc-hide"
+                        role="cell"
+                      >
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
-                      <td class="text-end">
+                      <td
+                        class="text-end tc-actions"
+                        role="cell"
+                      >
                         <button
                           type="button"
                           class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -340,7 +369,10 @@
             </div>
           </div>
           <div class="table-responsive scroll-table">
-            <table class="table table-vcenter card-table">
+            <table
+              class="table table-vcenter card-table table-cards"
+              role="table"
+            >
               <thead>
                 <tr>
                   <th>{{ t('account.dateColumn') }}</th>
@@ -351,7 +383,7 @@
                   <th>{{ t('common.status') }}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 <tr v-if="journalLoading && !journalLogs.length">
                   <td
                     colspan="6"
@@ -371,30 +403,52 @@
                 <tr
                   v-for="log in journalLogs"
                   :key="log.id"
+                  class="clickable-row"
+                  role="button"
+                  tabindex="0"
+                  @click="detailLog = log"
+                  @keydown.enter.self="detailLog = log"
+                  @keydown.space.self.prevent="detailLog = log"
                 >
-                  <td class="text-secondary small text-nowrap">
+                  <td
+                    class="text-secondary small text-nowrap"
+                    role="cell"
+                  >
                     {{ formatDate(log.created_at) }}
                   </td>
-                  <td>
-                    <span class="badge bg-secondary-lt text-secondary">{{ log.category }}</span>
+                  <td role="cell">
+                    <span class="badge bg-secondary-lt text-secondary">{{ categoryLabel(log.category) }}</span>
                   </td>
-                  <td>
+                  <td
+                    class="tc-title"
+                    role="cell"
+                  >
                     <code class="small">{{ log.action }}</code>
                   </td>
-                  <td class="text-secondary small">
+                  <td
+                    class="text-secondary small"
+                    role="cell"
+                  >
                     {{ log.username || '—' }}
                   </td>
-                  <td>
+                  <td
+                    role="cell"
+                    :class="{ 'tc-hide': !log.host_id }"
+                  >
                     <router-link
                       v-if="log.host_id"
                       :to="`/hosts/${log.host_id}`"
                       class="text-decoration-none"
+                      @click.stop
                     >
                       {{ log.host_name || log.host_id }}
                     </router-link>
                     <span v-else>—</span>
                   </td>
-                  <td>
+                  <td
+                    class="tc-status"
+                    role="cell"
+                  >
                     <span :class="statusClass(log.status)">{{ statusLabel(log.status) }}</span>
                   </td>
                 </tr>
@@ -427,11 +481,19 @@
         </div>
       </template>
     </EntityTabShell>
+
+    <AuditLogDetailModal
+      :log="detailLog"
+      :category-label="detailLog ? categoryLabel(detailLog.category) : ''"
+      :status-class="statusClass(detailLog?.status)"
+      :status-label="detailLog ? statusLabel(detailLog.status) : ''"
+      @close="detailLog = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconDownload, IconList, IconX } from '@tabler/icons-vue'
 import { useDateFormatter } from '../composables/useDateFormatter'
@@ -442,6 +504,9 @@ import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
+import AuditLogDetailModal from '../components/security/AuditLogDetailModal.vue'
+import { AuditCategorySecurity, type AuditLog } from '../types/generated'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import AuditSecurityPanel from '../components/security/AuditSecurityPanel.vue'
 import ConnectionsTable from '../components/common/ConnectionsTable.vue'
@@ -507,6 +572,22 @@ const {
   formatDuration,
   statusClass,
 } = useAuditLogs()
+
+const sortOptions = computed(() => [
+  { key: 'created_at', label: t('account.dateColumn') },
+  { key: 'host_name', label: t('account.hostColumnLabel') },
+  { key: 'module', label: t('account.typeColumn') },
+  { key: 'command', label: t('account.commandColumn') },
+  { key: 'triggered_by', label: t('common.user') },
+  { key: 'status', label: t('common.status') },
+])
+
+const detailLog = ref<AuditLog | null>(null)
+
+function categoryLabel(category: string): string {
+  if (category === AuditCategorySecurity) return t('account.securityCategory')
+  return journalCategoryFilterOptions.value.find((o) => o.value === category)?.label ?? category
+}
 
 const auditTabs = computed<EntityTab[]>(() => {
   const tabs: EntityTab[] = []

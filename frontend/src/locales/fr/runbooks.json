@@ -27,6 +27,7 @@
   "triggeredByColumn": "Déclenché par",
   "startedColumn": "Démarré",
   "completedColumn": "Terminé",
+  "endedLabel": "Fin",
   "hostColumn": "Hôte",
   "pendingLowerLabel": "en attente",
   "viewStepLogsTooltip": "Voir les logs de cette étape",

@@ -43,6 +43,13 @@
       {{ error }}
     </div>
 
+    <SortSelect
+      v-if="runbooks.length"
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="d-md-none mb-2"
+      :options="sortOptions"
+    />
     <div class="card">
       <div
         v-if="loading && !fetched"
@@ -68,7 +75,10 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter table-striped card-table">
+        <table
+          class="table table-vcenter table-striped card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th>
@@ -92,12 +102,16 @@
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="rb in sortedRunbooks"
               :key="rb.id"
+              role="row"
             >
-              <td>
+              <td
+                class="tc-title"
+                role="cell"
+              >
                 <div class="fw-bold">
                   {{ rb.name }}
                 </div>
@@ -108,13 +122,19 @@
                   {{ rb.description }}
                 </div>
               </td>
-              <td>
+              <td
+                class="tc-full"
+                role="cell"
+              >
                 <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
-                <div class="text-muted small mt-1">
+                <div class="text-muted small mt-md-1">
                   {{ hostNamesSummary(rb) }}
                 </div>
               </td>
-              <td>
+              <td
+                class="tc-actions"
+                role="cell"
+              >
                 <div class="btn-group">
                   <button
                     type="button"
@@ -354,7 +374,10 @@
               v-else
               class="table-responsive scroll-table"
             >
-              <table class="table table-sm table-vcenter">
+              <table
+                class="table table-sm table-vcenter table-cards"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('runbooks.stateColumn') }}</th>
@@ -363,7 +386,7 @@
                     <th>{{ t('runbooks.completedColumn') }}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <template
                     v-for="exec in executions"
                     :key="exec.id"
@@ -376,17 +399,30 @@
                       @keydown.enter="selectExecution(exec)"
                       @keydown.space.prevent="selectExecution(exec)"
                     >
-                      <td>
+                      <td
+                        class="tc-status"
+                        role="cell"
+                      >
                         <span
                           class="badge"
                           :class="execBadgeColor(exec.status)"
                         >{{ executionStatusLabel(exec.status) }}</span>
                       </td>
-                      <td>{{ exec.triggered_by }}</td>
-                      <td class="text-muted small">
+                      <td role="cell">
+                        {{ exec.triggered_by }}
+                      </td>
+                      <td
+                        class="text-muted small tc-title"
+                        role="cell"
+                      >
                         {{ formatDate(exec.started_at) }}
                       </td>
-                      <td class="text-muted small">
+                      <td
+                        class="text-muted small"
+                        :class="{ 'tc-hide': !exec.completed_at }"
+                        role="cell"
+                        :data-label="t('runbooks.endedLabel')"
+                      >
                         {{ exec.completed_at ? formatDate(exec.completed_at) : '-' }}
                       </td>
                     </tr>
@@ -395,7 +431,10 @@
                         colspan="4"
                         class="bg-dark-subtle"
                       >
-                        <table class="table table-vcenter table-sm mb-0">
+                        <table
+                          class="table table-vcenter table-sm mb-0 table-cards"
+                          role="table"
+                        >
                           <thead>
                             <tr>
                               <th>#</th>
@@ -405,15 +444,34 @@
                               <th />
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody role="rowgroup">
                             <tr
                               v-for="s in selectedExecution.steps"
                               :key="s.position"
+                              role="row"
                             >
-                              <td>{{ s.position + 1 }}</td>
-                              <td>{{ hostName(s.host_id) }}</td>
-                              <td><code>{{ s.module }}/{{ s.action }}{{ s.target ? ' → ' + s.target : '' }}</code></td>
-                              <td>
+                              <td
+                                class="tc-select"
+                                role="cell"
+                              >
+                                {{ s.position + 1 }}
+                              </td>
+                              <td
+                                class="tc-title"
+                                role="cell"
+                              >
+                                {{ hostName(s.host_id) }}
+                              </td>
+                              <td
+                                class="tc-full"
+                                role="cell"
+                              >
+                                <code>{{ s.module }}/{{ s.action }}{{ s.target ? ' → ' + s.target : '' }}</code>
+                              </td>
+                              <td
+                                class="tc-status"
+                                role="cell"
+                              >
                                 <span
                                   v-if="s.status"
                                   class="badge"
@@ -428,7 +486,10 @@
                                   class="text-muted small"
                                 >{{ t('runbooks.pendingLowerLabel') }}</span>
                               </td>
-                              <td>
+                              <td
+                                :class="s.command_id ? 'tc-actions' : 'tc-hide'"
+                                role="cell"
+                              >
                                 <button
                                   v-if="s.command_id"
                                   type="button"
@@ -491,6 +552,7 @@ import { IconFileText, IconHistory, IconPencil, IconPlayerPlay, IconPlus, IconTr
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import DispatchStepEditor from '../components/DispatchStepEditor.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { compareValues } from '../utils/sort'
@@ -539,6 +601,11 @@ const sortedRunbooks = computed(() => {
     return compareValues(a.name, b.name, dir)
   })
 })
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('runbooks.nameColumn') },
+  { key: 'steps' as const, label: t('runbooks.stepsColumn') },
+])
 
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)
