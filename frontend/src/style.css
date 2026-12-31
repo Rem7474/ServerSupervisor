@@ -141,17 +141,7 @@ body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
   --z-index-modal: 1050;
   /* DomainDetailsModal/IPTimelineModal: a Tabler .card in a flex overlay, above the page. */
   --z-index-modal-overlay: 1060;
-  /* ConfirmDialog is a global singleton opened from inside any modal or drawer. */
-  --z-index-modal-top: 1065;
   --z-index-sticky: 20;
-}
-
-.modal-confirm-backdrop {
-  z-index: var(--z-index-modal-top);
-}
-
-.modal.modal-confirm {
-  z-index: calc(var(--z-index-modal-top) + 1);
 }
 
 :root {

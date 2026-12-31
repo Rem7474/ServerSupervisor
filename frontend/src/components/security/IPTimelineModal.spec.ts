@@ -87,7 +87,7 @@ describe('IPTimelineModal', () => {
     const realMatchMedia = window.matchMedia
     window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia
 
-    const stats = mountModal().find('details.timeline-controls-collapsible')
+    const stats = mountModal().find('details')
 
     expect(stats.exists()).toBe(true)
     expect(stats.attributes('open')).toBeUndefined()

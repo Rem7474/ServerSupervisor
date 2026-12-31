@@ -1,86 +1,89 @@
 <template>
-  <div
+  <!-- Appended to the body when it opens, so that it comes after whatever opened it.
+       Its backdrop is inside: both stay above that dialog. -->
+  <Teleport
     v-if="dialog.isOpen.value"
-    ref="modalRef"
-    class="modal modal-blur fade show d-block modal-confirm"
-    tabindex="-1"
-    role="dialog"
-    aria-modal="true"
+    to="body"
   >
-    <div class="modal-dialog modal-sm modal-dialog-centered">
-      <div class="modal-content">
-        <div :class="['modal-status', dialog.destructive.value || dialog.variant.value === 'danger' ? 'bg-danger' : 'bg-warning']" />
-        <div class="modal-body text-center py-4">
-          <IconAlertTriangle
-            v-if="dialog.destructive.value || dialog.variant.value === 'danger'"
-            :size="24"
-            class="icon mb-2 text-danger icon-lg"
-          />
-          <IconAlertTriangle
-            v-else
-            :size="24"
-            class="icon mb-2 text-warning icon-lg"
-          />
-          <h3 class="text-break">
-            {{ dialog.title.value }}
-          </h3>
-          <div class="text-secondary text-break">
-            <div
-              v-for="(line, i) in dialog.message.value.split('\n')"
-              :key="i"
-              :class="{ 'mt-3': !line }"
-            >
-              {{ line }}
+    <div
+      ref="modalRef"
+      class="modal modal-blur fade show d-block"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div class="modal-backdrop fade show z-1" />
+      <div class="modal-dialog modal-sm modal-dialog-centered z-2">
+        <div class="modal-content">
+          <div :class="['modal-status', dialog.destructive.value || dialog.variant.value === 'danger' ? 'bg-danger' : 'bg-warning']" />
+          <div class="modal-body text-center py-4">
+            <IconAlertTriangle
+              v-if="dialog.destructive.value || dialog.variant.value === 'danger'"
+              :size="24"
+              class="icon mb-2 text-danger icon-lg"
+            />
+            <IconAlertTriangle
+              v-else
+              :size="24"
+              class="icon mb-2 text-warning icon-lg"
+            />
+            <h3 class="text-break">
+              {{ dialog.title.value }}
+            </h3>
+            <div class="text-secondary text-break">
+              <div
+                v-for="(line, i) in dialog.message.value.split('\n')"
+                :key="i"
+                :class="{ 'mt-3': !line }"
+              >
+                {{ line }}
+              </div>
             </div>
-          </div>
 
-          <div
-            v-if="dialog.requiredText.value"
-            class="mt-3 text-start"
-          >
-            <div class="text-secondary small mb-1 text-break">
-              {{ t('common.confirmTypePrefix') }} <strong class="text-body">{{ dialog.requiredText.value }}</strong> {{ t('common.confirmTypeSuffix') }}
+            <div
+              v-if="dialog.requiredText.value"
+              class="mt-3 text-start"
+            >
+              <div class="text-secondary small mb-1 text-break">
+                {{ t('common.confirmTypePrefix') }} <strong class="text-body">{{ dialog.requiredText.value }}</strong> {{ t('common.confirmTypeSuffix') }}
+              </div>
+              <input
+                ref="inputRef"
+                v-model="typedText"
+                type="text"
+                class="form-control"
+                :placeholder="dialog.requiredText.value"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                @keyup.enter="tryConfirm"
+              >
             </div>
-            <input
-              ref="inputRef"
-              v-model="typedText"
-              type="text"
-              class="form-control"
-              :placeholder="dialog.requiredText.value"
-              autocomplete="off"
-              autocapitalize="none"
-              autocorrect="off"
-              spellcheck="false"
-              @keyup.enter="tryConfirm"
-            >
           </div>
-        </div>
-        <div class="modal-footer">
-          <div class="w-100 d-flex gap-2">
-            <button
-              type="button"
-              class="btn link-secondary w-100 text-wrap text-break"
-              @click="handleCancel"
-            >
-              {{ dialog.cancelLabel.value }}
-            </button>
-            <button
-              type="button"
-              :disabled="!!dialog.requiredText.value && typedText !== dialog.requiredText.value"
-              :class="['btn', 'w-100', 'text-wrap', 'text-break', dialog.destructive.value || dialog.variant.value === 'danger' ? 'btn-danger' : 'btn-warning']"
-              @click="tryConfirm"
-            >
-              {{ dialog.okLabel.value }}
-            </button>
+          <div class="modal-footer">
+            <div class="w-100 d-flex gap-2">
+              <button
+                type="button"
+                class="btn link-secondary w-100 text-wrap text-break"
+                @click="handleCancel"
+              >
+                {{ dialog.cancelLabel.value }}
+              </button>
+              <button
+                type="button"
+                :disabled="!!dialog.requiredText.value && typedText !== dialog.requiredText.value"
+                :class="['btn', 'w-100', 'text-wrap', 'text-break', dialog.destructive.value || dialog.variant.value === 'danger' ? 'btn-danger' : 'btn-warning']"
+                @click="tryConfirm"
+              >
+                {{ dialog.okLabel.value }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
-  <div
-    v-if="dialog.isOpen.value"
-    class="modal-backdrop fade show modal-confirm-backdrop"
-  />
+  </Teleport>
 </template>
 
 <script setup lang="ts">
