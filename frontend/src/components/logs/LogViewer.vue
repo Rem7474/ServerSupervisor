@@ -10,7 +10,10 @@
     />
     <template v-else>
       <div class="card mb-3">
-        <div class="card-body">
+        <form
+          class="card-body"
+          @submit.prevent="submit"
+        >
           <div class="row g-2 align-items-end">
             <div
               v-if="!hostId"
@@ -51,7 +54,6 @@
                 class="form-control form-control-sm"
                 :placeholder="t('logs.searchPlaceholder')"
                 data-test="q-filter"
-                @keydown.enter="submit"
               >
             </div>
             <div class="col-6 col-md-2">
@@ -65,7 +67,6 @@
                 class="form-control form-control-sm"
                 :placeholder="t('logs.unitPlaceholder')"
                 data-test="unit-filter"
-                @keydown.enter="submit"
               >
             </div>
             <div class="col-6 col-md-2">
@@ -119,7 +120,13 @@
           >
             {{ t('logs.customWindow', { start: formatDateTimeSeconds(filters.start), end: formatDateTimeSeconds(filters.end) }) }}
           </div>
-        </div>
+          <button
+            type="submit"
+            class="btn btn-primary w-100 mt-2 d-md-none"
+          >
+            {{ t('logs.submit') }}
+          </button>
+        </form>
       </div>
 
       <div
@@ -252,7 +259,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
-import { useLogs, type LogFilters } from '../../composables/useLogs'
+import { useLogs } from '../../composables/useLogs'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 import { useHostsStore } from '../../stores/hosts'
 import { formatDate, formatDateTimeSeconds, formatTime } from '../../utils/formatters'
 import { LOG_RANGES, PRIORITY_KEYS, logPriority, priorityBadgeClass, type LogRange } from '../../utils/logs'
@@ -260,7 +268,6 @@ import { LOG_RANGES, PRIORITY_KEYS, logPriority, priorityBadgeClass, type LogRan
 const props = defineProps<{
   /** Fixes the host (host detail tab); omit for the cross-host page. */
   hostId?: string
-  initial?: Partial<LogFilters>
 }>()
 
 // On a host page, the timeline tells what happened when the logs do not.
@@ -270,9 +277,28 @@ const { t } = useI18n()
 const timelineLabel = computed(() => (props.hostId ? t('logs.viewTimeline') : ''))
 const hostsStore = useHostsStore()
 const hosts = computed(() => hostsStore.hosts)
+// The filters live in the address, where deep links (incident window, IP,
+// exposure finding) set them too.
+const inAddress = {
+  hostId: useQueryParam<string>('host_id', ''),
+  q: useQueryParam<string>('q', ''),
+  unit: useQueryParam<string>('unit', ''),
+  priority: useQueryParam<string>('level', ''),
+  range: useQueryParam<LogRange>('range', '1h', LOG_RANGES),
+  start: useQueryParam<string>('start', ''),
+  end: useQueryParam<string>('end', ''),
+}
 const { filters, entries, hits, loading, error, disabled, customWindow, load, setRange } = useLogs(
   props.hostId,
-  props.initial,
+  {
+    hostId: inAddress.hostId.value,
+    q: inAddress.q.value,
+    unit: inAddress.unit.value,
+    priority: inAddress.priority.value,
+    range: inAddress.range.value,
+    start: inAddress.start.value,
+    end: inAddress.end.value,
+  },
   t('logs.loadError'),
 )
 
@@ -300,12 +326,16 @@ function shortTime(i: number): string {
 }
 
 function submit(): void {
+  for (const key of Object.keys(inAddress) as (keyof typeof inAddress)[]) {
+    if (key === 'hostId' && props.hostId) continue
+    inAddress[key].value = filters.value[key] as LogRange
+  }
   void load()
 }
 
 function pickRange(r: LogRange): void {
   setRange(r)
-  void load()
+  submit()
 }
 
 defineExpose({ load })

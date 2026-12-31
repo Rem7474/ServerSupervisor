@@ -15,6 +15,7 @@ import { AuditCategoryAlert, AuditCategoryAuth, AuditCategoryCommand, AuditCateg
 import type { SecurityData } from '../components/security/AuditSecurityPanel.vue'
 import { i18n } from '../i18n'
 import { can } from '../shared/auth'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 // Values imported from the generated Go consts so they can't drift from
 // server/internal/models/audit.go's category keys. A function (not a static
@@ -83,9 +84,9 @@ export function useAuditLogs() {
   const cmdsLoaded = ref(false)
 
   const totalCmdsPages = computed(() => Math.max(1, Math.ceil(cmdsTotal.value / cmdsLimit)))
-  const cmdSearch = ref('')
-  const cmdStatusFilter = ref('')
-  const cmdModuleFilter = ref('')
+  const cmdSearch = useQueryParam<string>('q', '')
+  const cmdStatusFilter = useQueryParam<string>('status', '')
+  const cmdModuleFilter = useQueryParam<string>('module', '')
   const cmdSortBy = ref('created_at')
   const cmdSortDir = ref('desc')
 
@@ -331,9 +332,9 @@ export function useAuditLogs() {
   // page means "there might be more," same trade-off as a cursor without a
   // known end, cheap enough at this limit to just try the next page.
   const journalHasMore = ref(false)
-  const journalCategoryFilter = ref('')
-  const journalFrom = ref('')
-  const journalTo = ref('')
+  const journalCategoryFilter = useQueryParam<string>('category', '')
+  const journalFrom = useQueryParam<string>('from', '')
+  const journalTo = useQueryParam<string>('to', '')
 
   async function fetchJournal(): Promise<void> {
     journalLoading.value = true

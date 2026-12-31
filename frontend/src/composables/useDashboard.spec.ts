@@ -3,6 +3,11 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const {
   getAptCVESummary, getMetricsSummary, getProxmoxNodeMetrics,
   getProxmoxSummary, getSettings, sendAptCommand, getDashboardInit,

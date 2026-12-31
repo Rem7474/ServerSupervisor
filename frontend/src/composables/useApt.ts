@@ -13,6 +13,7 @@ import { usePendingCommand } from './usePendingCommand'
 import type { Host } from '../types/host'
 import { can } from '../shared/auth'
 import { normalizeCveSeverity } from '../utils/cveSeverity'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 // API-facing shapes (the server transforms the Go AptStatus.cve_list JSON
 // string into a parsed array, so the generated model doesn't apply here).
@@ -159,8 +160,8 @@ export function useApt() {
   const aptBulkLoading = ref<string | null>(null)
 
   // ── Filtres / tri des hôtes ───────────────────────────────────────────────────
-  const hostSearch = ref('')
-  const hostQuickFilter = ref('all')
+  const hostSearch = useQueryParam<string>('q', '')
+  const hostQuickFilter = useQueryParam('filter', 'all', ['all', 'critical', 'security', 'reboot', 'outdated_agent'])
   const hostSortKey = ref<'name' | 'pending' | 'security' | 'cve'>('name')
   const hostSortDir = ref<'asc' | 'desc'>('asc')
 

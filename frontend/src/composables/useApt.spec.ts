@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const { wsMessageHandler, streamOptionsByCommand, openCommandStream } = vi.hoisted(() => ({
   wsMessageHandler: { current: null as ((payload: unknown) => void) | null },
   streamOptionsByCommand: new Map<string, { onStatus?: (p: { status: string; output?: string }) => void }>(),

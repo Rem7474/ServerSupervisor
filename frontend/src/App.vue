@@ -282,6 +282,7 @@
               >
                 {{ t('common.refresh') }}
               </button>
+            </div>
           </div>
 
           <div
@@ -584,7 +585,7 @@ onMounted(() => {
   window.addEventListener('focus', notifyAppResume)
   document.addEventListener('click', handleOutsideClick, true)
   // Auto-close all menus after navigation
-  router.afterEach(() => {
+  router.afterEach((to, from) => {
     navbarOpen.value = false
     userMenuOpen.value = false
     // httpError is a one-shot "last actionable HTTP error" flag with no other
@@ -597,7 +598,8 @@ onMounted(() => {
     // with the page navigated to next.
     httpError.value = ''
     // The next page reads again; while the server is away it may not have to.
-    if (!serverUnreachable.value) staleSince.value = null
+    // A filter written to the address reads nothing anew.
+    if (!serverUnreachable.value && to.path !== from.path) staleSince.value = null
   })
   // A navigation that fails must not leave the menu open over its message.
   router.onError(() => { navbarOpen.value = false })

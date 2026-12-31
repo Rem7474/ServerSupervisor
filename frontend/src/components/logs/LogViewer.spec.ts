@@ -12,6 +12,12 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../api', () => ({ default: api }))
 
+const address = vi.hoisted(() => ({ query: {} as Record<string, string>, replace: vi.fn() }))
+vi.mock('vue-router', () => {
+  const router = { replace: address.replace }
+  return { useRoute: () => ({ path: '/logs', query: address.query }), useRouter: () => router }
+})
+
 import LogViewer from './LogViewer.vue'
 
 const i18n = createI18n({ legacy: false, locale: 'fr', messages: { fr: { logs: fr } } })
@@ -27,6 +33,7 @@ function mountViewer(props: Record<string, unknown> = {}) {
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
+  address.query = {}
   api.getHosts.mockResolvedValue({ data: [] })
   api.getHostLogs.mockResolvedValue({ data: lines })
   api.searchLogs.mockResolvedValue({ data: lines })
@@ -53,6 +60,17 @@ describe('LogViewer', () => {
     await w.get('[data-test="priority-filter"]').setValue('3')
     await flushPromises()
     expect(api.searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 3 }))
+  })
+
+  it('searches again what the address says, and writes a new search there', async () => {
+    address.query = { q: 'root', level: '3', unit: 'ssh.service' }
+    const w = mountViewer()
+    await flushPromises()
+    expect(api.searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'root', priority: 3, unit: 'ssh.service' }))
+
+    await w.get('[data-test="q-filter"]').setValue('sudo')
+    await w.get('form').trigger('submit')
+    expect(address.replace).toHaveBeenLastCalledWith(expect.objectContaining({ query: expect.objectContaining({ q: 'sudo' }) }))
   })
 
   it('unfolds a message on tap, with its full date', async () => {

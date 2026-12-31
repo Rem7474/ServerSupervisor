@@ -5,6 +5,11 @@ import { setLocale } from '../../i18n'
 import type { UptimeProbe, SSLCertificate } from '../../types/generated'
 import { signIn } from '../../shared/auth/testing'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const RouterLinkStub = { props: ['to'], template: '<a :href="to"><slot /></a>' }
 
 const probeFixture: UptimeProbe = {

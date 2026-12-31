@@ -3,6 +3,12 @@ import { nextTick, ref } from 'vue'
 import { useDockerContainerList, stateRank, PAGE_SIZE } from './useDockerContainerList'
 import type { Container } from '../types/dockerContainersTab'
 
+const address = vi.hoisted(() => ({} as Record<string, string>))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: address }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 afterEach(() => vi.useRealTimers())
 
 function c(over: Partial<Container> & { id: string }): Container {
@@ -10,6 +16,18 @@ function c(over: Partial<Container> & { id: string }): Container {
 }
 
 describe('useDockerContainerList', () => {
+  it('takes its filters back from the address', () => {
+    address.q = 'red'
+    address.host = 'h2'
+    const list = useDockerContainerList(ref([
+      c({ id: 'redis', hostname: 'h2' }), c({ id: 'redis-b', hostname: 'h1' }), c({ id: 'nginx', hostname: 'h2' }),
+    ]))
+    expect(list.searchInput.value).toBe('red')
+    expect(list.sortedContainers.value.map((x) => x.id)).toEqual(['redis'])
+    delete address.q
+    delete address.host
+  })
+
   it('ranks states by operational severity, unknown states last', () => {
     expect(stateRank('running')).toBeLessThan(stateRank('exited'))
     expect(stateRank('exited')).toBeLessThan(stateRank('dead'))

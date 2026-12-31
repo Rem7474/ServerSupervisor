@@ -3,6 +3,11 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import { accessFor, signIn } from '../../shared/auth/testing'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const { runReleaseTracker } = vi.hoisted(() => ({
   runReleaseTracker: vi.fn(),
 }))

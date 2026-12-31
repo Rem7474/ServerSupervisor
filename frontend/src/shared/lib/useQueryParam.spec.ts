@@ -30,3 +30,16 @@ it('follows the address, but not the one of the next page', async () => {
   await router.push('/b')
   expect(value.value).toBe('app')
 })
+
+it('keeps both of two values written in a row', async () => {
+  const page = { template: '<div />' }
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/a', component: page }] })
+  await router.push('/a')
+  let q!: ReturnType<typeof useQueryParam<string>>
+  let kind!: ReturnType<typeof useQueryParam<string>>
+  mount({ setup() { q = useQueryParam<string>('q', ''); kind = useQueryParam<string>('kind', 'all'); return () => null } }, { global: { plugins: [router] } })
+  q.value = 'web'
+  kind.value = 'os'
+  await flushPromises()
+  expect(router.currentRoute.value.query).toEqual({ q: 'web', kind: 'os' })
+})

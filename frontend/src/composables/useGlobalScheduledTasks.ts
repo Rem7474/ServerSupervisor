@@ -16,6 +16,7 @@ import { commandStatusLabel } from '../utils/commandStatus'
 import { compareStrings, formatDateTime } from '../utils/formatters'
 import { useAutoRefresh } from './useAutoRefresh'
 import { can } from '../shared/auth'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 const DEFAULT_CRON = '0 3 * * *'
 const TASKS_REFRESH_SEC = 30
@@ -63,10 +64,10 @@ export function useGlobalScheduledTasks() {
   const autoRefresh = ref(true)
   const lastUpdatedAt = ref<Date | null>(null)
 
-  const filterText = ref('')
-  const filterHost = ref('')
-  const filterModule = ref('')
-  const filterStatus = ref('')
+  const filterText = useQueryParam<string>('q', '')
+  const filterHost = useQueryParam<string>('host', '')
+  const filterModule = useQueryParam<string>('module', '')
+  const filterStatus = useQueryParam<string>('status', '')
   const sortKey = ref('name')
   const sortDir = ref<'asc' | 'desc'>('asc')
 

@@ -5,7 +5,10 @@ import { setLocale } from '../../i18n'
 const { runReleaseTracker } = vi.hoisted(() => ({ runReleaseTracker: vi.fn() }))
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('../../api', () => ({ default: { runReleaseTracker } }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ push, replace: vi.fn() }),
+}))
 
 import DockerContainersTab from './DockerContainersTab.vue'
 import { signIn } from '../../shared/auth/testing'

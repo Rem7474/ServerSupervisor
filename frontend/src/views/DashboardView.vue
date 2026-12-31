@@ -806,17 +806,6 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => route.query?.tag,
-  (q) => {
-    const val = typeof q === 'string' && q.trim() ? q.trim() : 'all'
-    if (tagFilter.value !== val) {
-      tagFilter.value = val
-    }
-  },
-  { immediate: true }
-)
-
 function bannerBadgeClass(severity: BannerItem['severity']): string {
   if (severity === 'danger') return 'bg-danger-lt text-danger'
   if (severity === 'warning') return 'bg-warning-lt text-warning'

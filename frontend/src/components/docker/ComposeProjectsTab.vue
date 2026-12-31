@@ -414,6 +414,7 @@ import { findVersion, indexVersions } from '../../composables/useImageVersion'
 import type { VersionComparisonStatus } from '../../types/docker'
 import type { VersionComparison } from '../../types/dockerContainersTab'
 import { can } from '../../shared/auth'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 
 interface ComposeProject {
   id: string | number
@@ -456,15 +457,15 @@ defineEmits<{
 
 const { t } = useI18n()
 
-const composeSearchInput = ref('')
-const composeSearch = ref('')
+const composeSearch = useQueryParam<string>('pq', '')
+const composeSearchInput = ref<string>(composeSearch.value)
 let composeSearchDebounce: ReturnType<typeof setTimeout> | null = null
 watch(composeSearchInput, (val) => {
   if (composeSearchDebounce) clearTimeout(composeSearchDebounce)
   composeSearchDebounce = setTimeout(() => { composeSearch.value = val }, 300)
 })
-const composeHostFilter = ref('')
-const composeStateFilter = ref('')
+const composeHostFilter = useQueryParam<string>('phost', '')
+const composeStateFilter = useQueryParam<string>('pstate', '')
 const selectedProject = ref<ComposeProject | null>(null)
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => !!selectedProject.value, { onClose: () => { selectedProject.value = null } })

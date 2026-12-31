@@ -4,6 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
 import { useConfirmDialog } from './useConfirmDialog'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const {
   getAllScheduledTasks, runScheduledTask, getHosts, createScheduledTask, updateScheduledTask,
   deleteScheduledTask, getScheduledTaskExecutions,

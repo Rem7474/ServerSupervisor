@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setLocale } from '../i18n'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const { listAllProxyHosts } = vi.hoisted(() => ({ listAllProxyHosts: vi.fn() }))
 
 vi.mock('../api/npm', () => ({

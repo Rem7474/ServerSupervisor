@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '../api/client'
 import { useConfirmDialog } from './useConfirmDialog'
 import { compareStrings } from '../utils/formatters'
 import { useAutoRefresh } from './useAutoRefresh'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 export type NPMSortKey = 'connection_name' | 'domain' | 'forward' | 'npm_enabled' | 'uptime_status' | 'ssl_days_remaining'
 
@@ -40,7 +41,7 @@ export function useNPM() {
     }
   }
 
-  const search = ref('')
+  const search = useQueryParam<string>('q', '')
 
   // Matches the domains, the forward target and the connection name.
   const filteredHosts = computed(() => {

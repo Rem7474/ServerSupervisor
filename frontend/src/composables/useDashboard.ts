@@ -23,6 +23,7 @@ import { getMetricColorClass } from '../utils/metricColor'
 import { formatUptime } from '../utils/formatters'
 import { can } from '../shared/auth'
 import { isNarrowScreen } from './useReveal'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 interface AptCommandResult {
   host_id?: string
@@ -109,9 +110,9 @@ export function useDashboard() {
   const diskUsage = ref<Record<string, number>>({})
   const loading = ref(true)
 
-  const searchQuery = ref('')
+  const searchQuery = useQueryParam<string>('q', '')
   const statusFilter = ref('all')
-  const tagFilter = ref('all')
+  const tagFilter = useQueryParam<string>('tag', 'all')
   // On a narrow screen, hosts that stopped answering are listed first until another order is chosen.
   const offlineFirst = !localStorage.getItem('dashboard.sortKey') && isNarrowScreen()
   const sortKey = ref(localStorage.getItem('dashboard.sortKey') || (offlineFirst ? 'status' : 'name'))
