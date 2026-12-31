@@ -107,3 +107,9 @@ body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
     overflow-y: auto;
   }
 }
+
+/* Tabler has no pre-wrap utility: commands and typed text keep their line breaks. */
+.text-pre-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -134,8 +134,10 @@
 
                 <div
                   v-if="showGuestPicker"
-                  class="guest-picker mt-2"
+                  class="card card-sm mt-2"
+                  data-test="guest-picker"
                 >
+                  <div class="card-body">
                   <input
                     v-model="guestSearch"
                     type="text"
@@ -167,21 +169,23 @@
                   </div>
                   <div
                     v-else
-                    class="guest-picker-list"
+                    class="list-group list-group-flush dropdown-menu-scrollable overflow-y-auto"
                   >
                     <button
                       v-for="option in filteredGuestIPOptions"
                       :key="`${option.guest.guest_id}-${option.ip}`"
                       type="button"
-                      class="guest-picker-item"
+                      class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-2"
+                      data-test="guest-picker-item"
                       @click="pickGuestIP(option)"
                     >
                       <span class="fw-medium">{{ option.guest.name }}</span>
                       <span class="text-secondary small">
                         {{ option.guest.node }} · {{ option.guest.guest_type === 'lxc' ? 'LXC' : 'VM' }}
                       </span>
-                      <span class="guest-picker-ip">{{ option.ip }}</span>
+                      <span class="ms-auto flex-shrink-0 font-monospace small text-secondary">{{ option.ip }}</span>
                     </button>
+                  </div>
                   </div>
                 </div>
               </div>
@@ -228,7 +232,6 @@
 
             <div
               v-else
-              
               role="alert"
             >
               <div class="mb-3">
@@ -242,8 +245,9 @@
 
               <!-- Agent connection status -->
               <div
-                class="agent-connection-status mb-3"
-                :class="agentConnected ? 'agent-connected' : 'agent-waiting'"
+                class="alert d-flex align-items-center gap-2 mb-3"
+                :class="agentConnected ? 'alert-success' : 'alert-info'"
+                data-test="agent-status"
               >
                 <template v-if="agentConnected">
                   <IconCircleCheck
@@ -263,10 +267,7 @@
                   </button>
                 </template>
                 <template v-else>
-                  <span
-                    class="spinner-border spinner-border-sm"
-                    style="width:.8rem;height:.8rem;border-width:2px"
-                  />
+                  <span class="spinner-border spinner-border-sm" />
                   {{ t('host.waitingFirstReportMsg') }}
                 </template>
               </div>
@@ -302,7 +303,7 @@
                       />
                     </button>
                   </div>
-                  <pre class="host-success-config host-success-install">{{ installCmd }}</pre>
+                  <pre class="text-pre-wrap mb-0">{{ installCmd }}</pre>
                 </div>
               </div>
 
@@ -330,7 +331,7 @@
                       />
                     </button>
                   </div>
-                  <pre class="host-success-config">{{ result.api_key }}</pre>
+                  <pre class="text-pre-wrap mb-0">{{ result.api_key }}</pre>
                 </div>
               </div>
 
@@ -358,7 +359,7 @@
                       />
                     </button>
                   </div>
-                  <pre class="host-success-config">{{ agentConfig }}</pre>
+                  <pre class="text-pre-wrap mb-0">{{ agentConfig }}</pre>
                 </div>
               </div>
               <button
@@ -421,92 +422,3 @@ const {
   finishAdd,
 } = useAddHost()
 </script>
-
-<style scoped>
-.guest-picker {
-  background: var(--ss-panel-strong);
-  border: 1px solid var(--ss-border-default);
-  border-radius: 10px;
-  padding: 10px;
-}
-
-.guest-picker-list {
-  max-height: 220px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.guest-picker-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  text-align: left;
-  color: var(--tblr-body-color);
-}
-
-.guest-picker-item:hover {
-  background: rgba(var(--tblr-primary-rgb, 32, 107, 196), 0.1);
-}
-
-.guest-picker-ip {
-  margin-left: auto;
-  font-family: var(--tblr-font-monospace, monospace);
-  font-size: 0.8rem;
-  color: var(--tblr-secondary);
-  flex-shrink: 0;
-}
-
-
-.host-success-config {
-  background: rgba(2, 6, 23, 0.6);
-  color: var(--ss-text-on-dark);
-  border-radius: 10px;
-  padding: 10px;
-  margin: 0;
-  font-size: 12px;
-  white-space: pre-wrap;
-  /* Break at spaces first, inside a word only when it cannot fit on a line. */
-  overflow-wrap: anywhere;
-  word-break: normal;
-}
-
-.host-success-install {
-  color: var(--ss-accent-blue-text);
-}
-
-.agent-connection-status {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.agent-waiting {
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid rgba(99, 102, 241, 0.3);
-  color: var(--ss-accent-blue-text);
-}
-
-.agent-connected {
-  background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: var(--ss-success-text);
-}
-
-@media (max-width: 991px) {
-  .host-success-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
-</style>

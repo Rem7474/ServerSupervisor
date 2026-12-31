@@ -49,7 +49,7 @@ describe('AddHostView — Proxmox guest IP picker', () => {
     await flushPromises()
 
     expect(getIPInventory).toHaveBeenCalledTimes(1)
-    const item = wrapper.find('.guest-picker-item')
+    const item = wrapper.find('[data-test="guest-picker-item"]')
     expect(item.text()).toContain('web-01')
     expect(item.text()).toContain('10.0.0.5')
 
@@ -59,7 +59,7 @@ describe('AddHostView — Proxmox guest IP picker', () => {
     const nameInput = wrapper.get<HTMLInputElement>('#host-name')
     expect(ipInput.element.value).toBe('10.0.0.5')
     expect(nameInput.element.value).toBe('web-01')
-    expect(wrapper.find('.guest-picker').exists()).toBe(false)
+    expect(wrapper.find('[data-test="guest-picker"]').exists()).toBe(false)
   })
 
   it('excludes guests already linked to an existing host', async () => {
@@ -77,7 +77,7 @@ describe('AddHostView — Proxmox guest IP picker', () => {
     await wrapper.find('.input-group button').trigger('click')
     await flushPromises()
 
-    const items = wrapper.findAll('.guest-picker-item')
+    const items = wrapper.findAll('[data-test="guest-picker-item"]')
     expect(items).toHaveLength(1)
     expect(items[0].text()).toContain('free')
   })
@@ -96,7 +96,7 @@ describe('AddHostView — Proxmox guest IP picker', () => {
 
     await wrapper.find('.input-group button').trigger('click')
     await flushPromises()
-    await wrapper.find('.guest-picker-item').trigger('click')
+    await wrapper.find('[data-test="guest-picker-item"]').trigger('click')
 
     expect(wrapper.get<HTMLInputElement>('#host-name').element.value).toBe('Custom name')
   })
