@@ -23,6 +23,7 @@
     <!-- Add / Edit form -->
     <div
       v-if="showForm && authIsAdmin"
+      ref="formEl"
       class="card-body border-bottom"
     >
       <div class="row g-3">
@@ -262,7 +263,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, useId } from 'vue'
+import { computed, onMounted, useId, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { IconPencil, IconTrash } from '@tabler/icons-vue'
@@ -271,6 +272,7 @@ import type { HostGroup, HostGroupRequest } from '../../types/generated'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
 import { useHostsStore } from '../../stores/hosts'
 import { collectHostTags, formatTagsInput, hostMatchesGroup, parseTagsInput } from '../../utils/tags'
+import { revealOnOpen } from '../../composables/useReveal'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 
@@ -339,6 +341,9 @@ const {
     deleteMessage: 'settings.deleteHostGroupMsg',
   },
 })
+
+const formEl = ref<HTMLElement | null>(null)
+revealOnOpen(() => showForm.value && (editingId.value ?? 'new'), () => formEl.value)
 
 const knownTags = computed(() => collectHostTags(hosts.value))
 const formTags = computed(() => parseTagsInput(form.value.tags))

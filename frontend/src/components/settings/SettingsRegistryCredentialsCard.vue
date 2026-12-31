@@ -26,6 +26,7 @@
     <!-- Add / Edit form -->
     <div
       v-if="showForm && authIsAdmin"
+      ref="formEl"
       class="card-body border-bottom"
     >
       <div class="row g-3">
@@ -170,12 +171,13 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPencil, IconPlugConnected, IconPlus, IconTrash } from '@tabler/icons-vue'
 import api from '../../api/index'
 import type { RegistryCredential } from '../../types/tracker'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
+import { revealOnOpen } from '../../composables/useReveal'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 
@@ -222,4 +224,7 @@ const {
     deleteMessage: 'settings.deleteCredentialMsg',
   },
 })
+
+const formEl = ref<HTMLElement | null>(null)
+revealOnOpen(() => showForm.value && (editingId.value ?? 'new'), () => formEl.value)
 </script>

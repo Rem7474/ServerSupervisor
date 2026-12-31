@@ -23,6 +23,7 @@
     <!-- Add / Edit form -->
     <div
       v-if="showForm && authIsAdmin"
+      ref="formEl"
       class="card-body border-bottom"
     >
       <div class="row g-3">
@@ -232,6 +233,7 @@ import { npmApi } from '../../api/npm'
 import type { NPMConnection } from '../../types/npm'
 import { getApiErrorMessage } from '../../api/client'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
+import { revealOnOpen } from '../../composables/useReveal'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { connectionStatus } from '../../utils/connectionStatus'
@@ -286,6 +288,9 @@ const {
     deleteMessage: 'settings.deleteNpmConnectionMsg',
   },
 })
+
+const formEl = ref<HTMLElement | null>(null)
+revealOnOpen(() => showForm.value && (editingId.value ?? 'new'), () => formEl.value)
 
 const testing = ref(false)
 

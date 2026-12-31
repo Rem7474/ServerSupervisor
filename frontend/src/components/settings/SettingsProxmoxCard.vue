@@ -23,6 +23,7 @@
     <!-- Add / Edit form -->
     <div
       v-if="showForm && authIsAdmin"
+      ref="formEl"
       class="card-body border-bottom"
     >
       <div class="row g-3">
@@ -290,6 +291,7 @@ import api from '../../api/index'
 import type { ProxmoxConnection, ProxmoxTestResult } from '../../types/proxmox'
 import { getApiErrorMessage } from '../../api/client'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
+import { revealOnOpen } from '../../composables/useReveal'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { connectionStatus } from '../../utils/connectionStatus'
@@ -356,6 +358,9 @@ const crud = useConnectionCrud<ProxmoxInstance, ProxmoxForm>({
 const {
   items: instances, loading, showForm, editingId, form, saving, formMsg, formOk, listMsg, listOk,
 } = crud
+
+const formEl = ref<HTMLElement | null>(null)
+revealOnOpen(() => showForm.value && (editingId.value ?? 'new'), () => formEl.value)
 
 const testing = ref(false)
 // Set alongside formOk only by test-result paths (formatTestResult's
