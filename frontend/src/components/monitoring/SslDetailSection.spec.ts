@@ -179,7 +179,7 @@ describe('SslDetailSection', () => {
     expect(loadedEmits?.[loadedEmits.length - 1]?.[0]).toMatchObject({ id: 'cert-1' })
     // hideRefreshBar suppresses this component's own PageRefreshBar — the
     // parent (MonitoringHostDetailView) renders a single merged one instead.
-    expect(wrapper.find('.page-refresh-bar').exists()).toBe(false)
+    expect(wrapper.find('[data-test="refresh-bar"]').exists()).toBe(false)
     expect((wrapper.vm as unknown as { lastUpdatedAt: Date | null }).lastUpdatedAt).toBeInstanceOf(Date)
   })
 

@@ -9,34 +9,40 @@
     @click.self="close"
     @keydown.tab="trapFocus"
   >
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
-      <div class="modal-content command-palette">
-        <div class="command-palette-input-wrap">
-          <IconSearch
-            :size="16"
-            class="icon text-secondary me-2"
-          />
-          <input
-            ref="inputRef"
-            v-model="query"
-            type="text"
-            class="form-control command-palette-input"
-            :placeholder="t('common.commandPaletteSearchPlaceholder')"
-            autocomplete="off"
-            spellcheck="false"
-            role="combobox"
-            aria-expanded="true"
-            aria-autocomplete="list"
-            :aria-controls="listboxId"
-            :aria-activedescendant="activeOptionId"
-            autocapitalize="none"
-            autocorrect="off"
-            enterkeyhint="search"
-          >
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+      <div class="modal-content">
+        <div class="modal-header gap-2">
+          <div class="input-icon flex-fill">
+            <span class="input-icon-addon">
+              <IconSearch
+                :size="16"
+                class="icon"
+              />
+            </span>
+            <input
+              ref="inputRef"
+              v-model="query"
+              type="text"
+              class="form-control"
+              data-test="palette-input"
+              :placeholder="t('common.commandPaletteSearchPlaceholder')"
+              autocomplete="off"
+              spellcheck="false"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              :aria-controls="listboxId"
+              :aria-activedescendant="activeOptionId"
+              autocapitalize="none"
+              autocorrect="off"
+              enterkeyhint="search"
+            >
+          </div>
           <button
             v-if="query.trim()"
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary command-palette-clear"
+            class="btn btn-icon btn-sm btn-ghost-secondary"
+            data-test="palette-clear"
             :aria-label="t('common.commandPaletteClearAriaLabel')"
             :title="t('common.commandPaletteClearAriaLabel')"
             @click="clearQuery"
@@ -46,11 +52,11 @@
               class="icon"
             />
           </button>
-          <kbd class="command-palette-esc">{{ t('common.commandPaletteEscLabel') }}</kbd>
+          <kbd data-test="palette-esc">{{ t('common.commandPaletteEscLabel') }}</kbd>
         </div>
         <div
           :id="listboxId"
-          class="command-palette-results"
+          class="modal-body p-0 list-group list-group-flush"
           role="listbox"
           :aria-label="t('common.commandPaletteAriaLabel')"
         >
@@ -62,11 +68,10 @@
             v-for="group in groupedResults"
             v-else
             :key="group.key"
-            class="command-palette-group"
             role="group"
             :aria-label="group.label"
           >
-            <div class="command-palette-group-label">
+            <div class="list-group-header">
               {{ group.label }}
             </div>
             <button
@@ -77,7 +82,7 @@
               type="button"
               role="option"
               :aria-selected="result.globalIndex === activeIndex"
-              class="command-palette-item"
+              class="list-group-item list-group-item-action d-flex align-items-center py-2"
               :class="{ active: result.globalIndex === activeIndex }"
               @mouseenter="activeIndex = result.globalIndex"
               @click="selectResult(result)"
@@ -87,42 +92,33 @@
                 :size="16"
                 class="icon me-2 text-secondary flex-shrink-0"
               />
-              <span class="command-palette-item-label">
+              <span class="flex-fill min-w-0 text-truncate">
                 <template
                   v-for="(part, i) in highlightParts(result.label, query)"
                   :key="i"
-                ><mark
-                  v-if="part.matched"
-                  class="command-palette-match"
-                >{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+                ><mark v-if="part.matched">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
               </span>
               <span
                 v-if="result.sublabel"
-                class="command-palette-item-sublabel"
+                class="ms-3 min-w-0 text-truncate text-secondary small"
               >
                 <template
                   v-for="(part, i) in highlightParts(result.sublabel, query)"
                   :key="i"
-                ><mark
-                  v-if="part.matched"
-                  class="command-palette-match"
-                >{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+                ><mark v-if="part.matched">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
               </span>
             </button>
           </div>
         </div>
-        <div class="command-palette-footer d-none d-sm-flex align-items-center justify-content-between gap-3">
+        <div
+          class="modal-footer d-none d-sm-flex justify-content-between text-secondary small"
+          data-test="palette-footer"
+        >
           <div class="d-flex align-items-center gap-3">
-            <span class="command-palette-hint">
-              <kbd>↑</kbd><kbd>↓</kbd> {{ t('common.commandPaletteHintNavigate') }}
-            </span>
-            <span class="command-palette-hint">
-              <kbd>↵</kbd> {{ t('common.commandPaletteHintOpen') }}
-            </span>
+            <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t('common.commandPaletteHintNavigate') }}</span>
+            <span><kbd>↵</kbd> {{ t('common.commandPaletteHintOpen') }}</span>
           </div>
-          <span class="command-palette-hint">
-            <kbd>{{ t('common.commandPaletteEscLabel') }}</kbd> {{ t('common.commandPaletteHintClose') }}
-          </span>
+          <span><kbd>{{ t('common.commandPaletteEscLabel') }}</kbd> {{ t('common.commandPaletteHintClose') }}</span>
         </div>
       </div>
     </div>
@@ -229,142 +225,3 @@ const groupedResults = computed(() => {
   return groups
 })
 </script>
-
-<style scoped>
-.command-palette {
-  overflow: hidden;
-}
-
-.command-palette-input-wrap {
-  display: flex;
-  align-items: center;
-  padding: 0.9rem 1.1rem;
-  border-bottom: 1px solid var(--tblr-border-color);
-}
-
-.command-palette-input {
-  /* Without flex-basis + min-width:0, a `width:100%` form-control inside this
-     flex row keeps its full intrinsic width instead of sharing space with
-     the icon/kbd siblings, pushing the Esc shortcut hint past the card's rounded corner
-     (clipped by .command-palette's overflow:hidden) instead of just before it. */
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  font-size: 1.05rem;
-  background: transparent;
-}
-
-.command-palette-input:focus {
-  box-shadow: none;
-}
-
-/* Matches the navbar trigger button's kbd styling (App.vue) — Tabler's
-   default <kbd> (dark code-block background + h5-scale font) reads as a
-   mismatched "code snippet" chip rather than a subtle shortcut hint here. */
-.command-palette-esc {
-  flex-shrink: 0;
-  margin-left: 0.5rem;
-  padding: 0.15rem 0.4rem;
-  font-size: 0.7rem;
-  line-height: 1.4;
-  color: var(--ss-text-muted-on-dark);
-  background: var(--ss-overlay-light);
-  border: 1px solid var(--tblr-border-color);
-  border-radius: 4px;
-}
-
-.command-palette-clear {
-  flex-shrink: 0;
-  margin-left: 0.25rem;
-}
-
-.command-palette-footer {
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--tblr-border-color);
-  background: var(--tblr-bg-surface-secondary);
-  font-size: 0.75rem;
-  color: var(--ss-text-muted-on-dark);
-}
-
-.command-palette-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.command-palette-hint kbd {
-  padding: 0.1rem 0.35rem;
-  font-size: 0.6875rem;
-  line-height: 1.3;
-  color: var(--ss-text-on-dark);
-  background: var(--ss-overlay-light);
-  border: 1px solid var(--tblr-border-color);
-  border-radius: 4px;
-}
-
-.command-palette-results {
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: 0.5rem;
-}
-
-.command-palette-group + .command-palette-group {
-  margin-top: 0.25rem;
-}
-
-.command-palette-group-label {
-  padding: 0.4rem 0.6rem 0.2rem;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--tblr-secondary);
-}
-
-.command-palette-item {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0.5rem 0.6rem;
-  border-radius: 6px;
-  text-align: left;
-  color: var(--tblr-body-color);
-}
-
-.command-palette-item.active {
-  background: rgba(var(--tblr-primary-rgb), 0.16);
-  color: var(--ss-text-strong);
-}
-
-.command-palette-item-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.command-palette-item-sublabel {
-  flex-shrink: 0;
-  margin-left: 0.75rem;
-  font-size: 0.8rem;
-  color: var(--tblr-secondary);
-  max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Uses the theme's own accent + a translucent bg (not a plain <mark> yellow
-   highlight) so it reads correctly on the dark surface and doesn't clash
-   with the active/hover row background above. */
-.command-palette-match {
-  background: rgba(var(--tblr-primary-rgb), 0.24);
-  color: var(--ss-text-strong);
-  border-radius: 2px;
-  padding: 0;
-}
-</style>

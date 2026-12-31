@@ -2,8 +2,7 @@
   <div
     v-if="dialog.isOpen.value"
     ref="modalRef"
-    class="modal modal-blur fade show modal-confirm"
-    style="display: block;"
+    class="modal modal-blur fade show d-block modal-confirm"
     tabindex="-1"
     role="dialog"
     aria-modal="true"
@@ -22,21 +21,24 @@
             :size="24"
             class="icon mb-2 text-warning icon-lg"
           />
-          <h3 class="modal-confirm-text">
+          <h3 class="text-break">
             {{ dialog.title.value }}
           </h3>
-          <div
-            class="text-secondary modal-confirm-text"
-            style="white-space: pre-line;"
-          >
-            {{ dialog.message.value }}
+          <div class="text-secondary text-break">
+            <div
+              v-for="(line, i) in dialog.message.value.split('\n')"
+              :key="i"
+              :class="{ 'mt-3': !line }"
+            >
+              {{ line }}
+            </div>
           </div>
 
           <div
             v-if="dialog.requiredText.value"
             class="mt-3 text-start"
           >
-            <div class="text-secondary small mb-1 modal-confirm-text">
+            <div class="text-secondary small mb-1 text-break">
               {{ t('common.confirmTypePrefix') }} <strong class="text-body">{{ dialog.requiredText.value }}</strong> {{ t('common.confirmTypeSuffix') }}
             </div>
             <input
@@ -57,7 +59,7 @@
           <div class="w-100 d-flex gap-2">
             <button
               type="button"
-              class="btn link-secondary w-100 modal-confirm-text"
+              class="btn link-secondary w-100 text-wrap text-break"
               @click="handleCancel"
             >
               {{ dialog.cancelLabel.value }}
@@ -65,7 +67,7 @@
             <button
               type="button"
               :disabled="!!dialog.requiredText.value && typedText !== dialog.requiredText.value"
-              :class="['btn', 'w-100', 'modal-confirm-text', dialog.destructive.value || dialog.variant.value === 'danger' ? 'btn-danger' : 'btn-warning']"
+              :class="['btn', 'w-100', 'text-wrap', 'text-break', dialog.destructive.value || dialog.variant.value === 'danger' ? 'btn-danger' : 'btn-warning']"
               @click="tryConfirm"
             >
               {{ dialog.okLabel.value }}
@@ -116,18 +118,3 @@ function handleCancel(): void {
   dialog.onCancel()
 }
 </script>
-
-<style scoped>
-/* A long unbroken token (FQDN, UUID, a comma-joined hostname list for a bulk
-   action) has no natural break point and can overflow the modal's fixed
-   380px (.modal-sm) width — wrap it instead, on the message, the "type to
-   confirm" text and both button labels alike. Buttons need the extra
-   white-space override: Tabler's .btn forces `white-space: nowrap`, so
-   overflow-wrap/word-break alone don't do anything on button text — it's
-   exactly what let a long okLabel overflow past the button/modal edge. */
-.modal-confirm-text {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  white-space: normal;
-}
-</style>

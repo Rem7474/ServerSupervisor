@@ -54,7 +54,7 @@ describe('UptimeDetailSection — autoRefresh when mounted without override prop
 
     await flushPromises()
     expect(getUptimeProbe).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('.page-refresh-bar').exists()).toBe(true)
+    expect(wrapper.find('[data-test="refresh-bar"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Auto (30s)')
     expect(wrapper.text()).not.toContain('Pause')
 

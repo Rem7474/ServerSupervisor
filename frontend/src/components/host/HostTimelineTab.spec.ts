@@ -151,7 +151,7 @@ describe('HostTimelineTab', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(getHostTimeline).toHaveBeenCalledTimes(2)
 
-    await wrapper.find('.page-refresh-bar button').trigger('click')
+    await wrapper.find('[data-test="refresh-bar"] button').trigger('click')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(getHostTimeline).toHaveBeenCalledTimes(2)
 
