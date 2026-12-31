@@ -127,7 +127,7 @@
             />
           </div>
         </div>
-        <div class="modal-body p-0 position-relative flex-fill bg-dark vnc-body">
+        <div class="modal-body p-0 position-relative flex-fill bg-dark min-h-0">
           <div
             ref="screenEl"
             class="position-absolute top-0 start-0 w-100 h-100"
@@ -386,10 +386,6 @@ watch(() => props.show, (visible) => {
 
 .vnc-content:fullscreen {
   height: 100%;
-}
-
-.vnc-body {
-  min-height: 0;
 }
 
 /* On a phone the screen follows what is visible, on-screen keyboard included. */

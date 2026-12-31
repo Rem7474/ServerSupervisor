@@ -51,12 +51,12 @@
 
       <div
         ref="canvas"
-        class="topology-canvas"
+        class="position-relative"
         :style="{ height: `${layout.height}px` }"
         data-test="canvas"
       >
         <svg
-          class="topology-edges"
+          class="topology-edges position-absolute inset-0 pe-none"
           :class="{ dimmed: highlighted.size }"
           width="100%"
           :height="layout.height"
@@ -106,8 +106,8 @@
           v-for="entry in entries"
           :key="entry.key"
           :type="entry.machineId ? 'button' : undefined"
-          class="topology-entry"
-          :class="`lane-${entry.key}`"
+          class="topology-entry card position-absolute flex-row align-items-center gap-2 px-2 py-2 text-start text-reset"
+          :class="[`lane-${entry.key}`, { 'card-link': entry.machineId }]"
           :style="place(layout.entries[entry.key])"
           :data-test="`entry-${entry.key}`"
           @click="entry.machineId && emit('select', entry.machineId)"
@@ -119,7 +119,7 @@
             aria-hidden="true"
           />
           <span class="overflow-hidden">
-            <span class="topology-entry-label">{{ entry.label || t(`topology.entry.${entry.key}`) }}</span>
+            <span class="text-truncate-2 fw-medium lh-sm">{{ entry.label || t(`topology.entry.${entry.key}`) }}</span>
             <span
               v-if="entry.detail"
               class="d-block text-truncate small text-secondary"
@@ -130,8 +130,8 @@
         <section
           v-for="card in cards"
           :key="card.machine.id"
-          class="topology-node"
-          :class="{ selected: selectedId === card.machine.id }"
+          class="card position-absolute overflow-hidden list-group list-group-flush rounded-3"
+          :class="{ 'border-primary': selectedId === card.machine.id }"
           :style="place(layout.cards[card.machine.id])"
           :aria-label="card.machine.name"
           :data-test="`node-${card.machine.name}`"
@@ -140,7 +140,7 @@
         >
           <button
             type="button"
-            class="topology-node-header"
+            class="topology-node-header list-group-item list-group-item-action d-flex align-items-center gap-2 px-3 py-0"
             :aria-expanded="selectedId === card.machine.id"
             @click="emit('select', card.machine.id)"
             @focus="hover = { machineId: card.machine.id }"
@@ -165,7 +165,7 @@
             v-for="row in card.rows"
             :key="row.key"
             type="button"
-            class="topology-row"
+            class="topology-row lh-sm list-group-item list-group-item-action d-flex align-items-center gap-2 px-3 py-0"
             :class="{ active: row.route && highlighted.has(row.route.id) }"
             @click="emit('select', card.machine.id)"
             @mouseenter="hover = { machineId: card.machine.id, routeId: row.route?.id }"
@@ -181,12 +181,12 @@
               v-if="row.route"
               :route="row.route"
             />
-            <span class="topology-port">:{{ row.port }}</span>
+            <span class="flex-shrink-0 font-monospace small">:{{ row.port }}</span>
           </button>
           <button
             v-if="card.others"
             type="button"
-            class="topology-footer"
+            class="topology-footer small text-secondary list-group-item list-group-item-action d-flex align-items-center gap-2 px-3 py-0"
             :aria-expanded="expanded.has(card.machine.id)"
             @click="toggle(card.machine.id)"
           >
@@ -204,13 +204,16 @@
         <h3 class="h4 mt-4 mb-2">
           {{ t(incomplete ? 'topology.unroutedYet' : 'topology.unrouted', { count: unrouted.length }, unrouted.length) }}
         </h3>
-        <div class="topology-others">
-          <button
+        <div class="row g-2">
+          <div
             v-for="machine in unrouted"
             :key="machine.id"
-            type="button"
-            class="topology-other"
-            :class="{ selected: selectedId === machine.id }"
+            class="col-12 col-sm-6 col-lg-4 col-xxl-3"
+          >
+            <button
+              type="button"
+              class="card card-link flex-row align-items-center gap-2 h-100 w-100 px-3 py-2 text-start text-reset"
+              :class="{ 'border-primary': selectedId === machine.id }"
             :data-test="`other-${machine.name}`"
             @click="emit('select', machine.id)"
           >
@@ -226,7 +229,8 @@
               v-if="publishedCount(machine)"
               class="small text-secondary text-nowrap"
             >{{ t('topology.portCount', { count: publishedCount(machine) }, publishedCount(machine)) }}</span>
-          </button>
+            </button>
+          </div>
         </div>
       </template>
     </template>
@@ -312,10 +316,12 @@ const publishedCount = (m: TopologyMachine): number => m.ports.filter((p) => p.s
 </script>
 
 <style scoped>
+/* The graph is drawn: each lane gives its colour to its edges, its entry and its legend mark. */
 .lane-internet { --lane: var(--tblr-orange); }
 .lane-proxy { --lane: var(--tblr-primary); }
 .lane-auth { --lane: var(--tblr-purple); }
 
+/* A legend mark drawn like an edge. */
 .topology-swatch {
   display: inline-block;
   width: 1.25rem;
@@ -323,17 +329,9 @@ const publishedCount = (m: TopologyMachine): number => m.ports.filter((p) => p.s
   margin-right: 0.375rem;
   vertical-align: middle;
   background: var(--lane);
-  border-radius: 2px;
 }
 
-.topology-canvas { position: relative; }
-
-.topology-edges {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
+/* SVG strokes of the edges; the highlighted ones are drawn over the dimmed rest. */
 .topology-edges path {
   fill: none;
   stroke: var(--lane);
@@ -345,104 +343,16 @@ const publishedCount = (m: TopologyMachine): number => m.ports.filter((p) => p.s
 .topology-edges.dimmed .base { opacity: 0.2; }
 .topology-edges .active path { stroke-width: 3; }
 
-.topology-entry,
-.topology-node {
-  position: absolute;
-  color: inherit;
-  background: var(--tblr-card-bg, var(--tblr-bg-surface));
-  border: 1px solid var(--tblr-border-color);
-  border-radius: var(--tblr-border-radius-lg);
-}
-
-.topology-entry {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  text-align: start;
-  border-color: var(--lane);
-}
-
+/* An entry point carries the colour of its lane. */
+.topology-entry { border-color: var(--lane); }
 .topology-entry > svg { color: var(--lane); }
 
-.topology-entry-label {
-  display: -webkit-box;
-  overflow: hidden;
-  font-weight: var(--tblr-font-weight-medium);
-  line-height: 1.25;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.topology-node {
-  overflow: hidden;
-  transition: border-color 0.15s;
-}
-
-.topology-node.selected,
-.topology-other.selected { border-color: var(--tblr-primary); }
-
-.topology-node button,
-.topology-other {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  width: 100%;
-  padding: 0 0.75rem;
-  color: inherit;
-  text-align: start;
-  background: none;
-  border: 0;
-}
-
-.topology-node button:hover,
-.topology-node button.active,
-.topology-other:hover,
-button.topology-entry:hover { background: var(--ss-overlay-light); }
-
-.topology-node button:focus-visible,
-.topology-other:focus-visible,
-button.topology-entry:focus-visible {
-  outline: 2px solid var(--tblr-primary);
-  outline-offset: -2px;
-}
-
-/* Heights known to the layout (lib/layout.ts). */
-.topology-node .topology-node-header { height: 51px; }
-
-.topology-node .topology-row {
-  height: 46px;
-  line-height: 1.3;
-  border-top: 1px solid var(--tblr-border-color-translucent);
-}
-
-.topology-node .topology-footer {
-  height: 35px;
-  font-size: var(--tblr-font-size-h5, 0.75rem);
-  color: var(--tblr-secondary);
-  border-top: 1px solid var(--tblr-border-color-translucent);
-}
-
-.topology-port {
-  flex-shrink: 0;
-  font-family: var(--tblr-font-monospace);
-  font-size: 0.75rem;
-}
-
-.topology-others {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: 0.5rem;
-}
-
-.topology-other {
-  min-height: 48px;
-  border: 1px solid var(--tblr-border-color);
-  border-radius: var(--tblr-border-radius);
-}
+/* The edges end at these heights (lib/layout.ts). */
+.topology-node-header { height: 51px; }
+.topology-row { height: 46px; }
+.topology-footer { height: 35px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .topology-edges .base,
-  .topology-node { transition: none; }
+  .topology-edges .base { transition: none; }
 }
 </style>
