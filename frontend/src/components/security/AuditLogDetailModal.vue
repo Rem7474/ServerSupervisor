@@ -63,6 +63,7 @@ import { useI18n } from 'vue-i18n'
 import { useModalChrome } from '../../composables/useModalChrome'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import type { AuditLog } from '../../types/generated'
+import { auditActionLabel } from '../../utils/auditActions'
 
 const props = defineProps<{
   log: AuditLog | null
@@ -83,7 +84,7 @@ const fields = computed(() => {
   if (!log) return []
   return [
     { label: t('account.dateColumn'), value: formatDate(log.created_at) },
-    { label: t('account.actionColumn'), value: log.action },
+    { label: t('account.actionColumn'), value: auditActionLabel(log.action) },
     { label: t('account.categoryColumn'), value: props.categoryLabel },
     { label: t('common.user'), value: log.username || '—' },
     { label: t('account.hostColumnLabel'), value: log.host_name || log.host_id || '—' },

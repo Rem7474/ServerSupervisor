@@ -70,7 +70,7 @@
   "httpOption": "HTTP/HTTPS",
   "tcpOption": "TCP",
   "icmpOption": "ICMP (ping)",
-  "icmpHint": "Nécessite CAP_NET_RAW côté conteneur serveur (activé par défaut — voir server/Dockerfile). Sans elle, le check échoue explicitement plutôt que de rapporter un faux \"hors ligne\".",
+  "icmpHint": "Si le serveur ne peut pas envoyer de ping, la vérification échoue au lieu d’afficher « hors ligne ».",
   "intervalSecLabel": "Intervalle (sec)",
   "timeoutSecLabel": "Timeout (sec)",
   "expectedHttpStatusLabel": "Statut HTTP attendu",

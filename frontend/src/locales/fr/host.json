@@ -64,7 +64,7 @@
   "discoverySubnetLabel": "Sous-réseau (CIDR)",
   "discoveryScanningLabel": "Scan en cours…",
   "discoveryScanButton": "Scanner",
-  "discoveryHint": "IPv4 uniquement, de /24 (254 adresses) à /30 (2 adresses) — ping ICMP de chaque adresse. Nécessite CAP_NET_RAW côté serveur (voir server/Dockerfile).",
+  "discoveryHint": "IPv4 uniquement, de /24 à /30. Ping de chaque adresse.",
   "discoveryPinging": "Ping de chaque adresse en cours…",
   "discoveryNoAddressesTitle": "Aucune adresse trouvée",
   "discoveryNoAddressesSubtitle": "Vérifiez le sous-réseau saisi.",

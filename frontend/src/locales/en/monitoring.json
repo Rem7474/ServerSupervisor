@@ -70,7 +70,7 @@
   "httpOption": "HTTP/HTTPS",
   "tcpOption": "TCP",
   "icmpOption": "ICMP (ping)",
-  "icmpHint": "Requires CAP_NET_RAW on the server container (enabled by default — see server/Dockerfile). Without it, the check fails explicitly instead of reporting a false \"offline\".",
+  "icmpHint": "If the server cannot send pings, the check fails instead of showing “offline”.",
   "intervalSecLabel": "Interval (sec)",
   "timeoutSecLabel": "Timeout (sec)",
   "expectedHttpStatusLabel": "Expected HTTP status",

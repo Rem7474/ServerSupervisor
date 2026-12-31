@@ -63,9 +63,9 @@ describe('ProxmoxNodeServicesTab', () => {
     expect(wrapper.text()).not.toContain('Actualiser')
   })
 
-  it('shows the translated permissions hint in the footer when there is an error', () => {
+  it('shows the error without naming the token permissions', () => {
     const wrapper = mount(ProxmoxNodeServicesTab, { props: { services: [], error: 'boom' } })
-    expect(wrapper.text()).toContain('Sys.Audit requis')
-    expect(wrapper.text()).toContain('Sys.Modify requis')
+    expect(wrapper.text()).toContain('boom')
+    expect(wrapper.text()).not.toContain('Sys.')
   })
 })

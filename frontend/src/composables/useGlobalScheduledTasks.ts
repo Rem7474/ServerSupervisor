@@ -367,7 +367,7 @@ export function useGlobalScheduledTasks() {
     runningId.value = task.id
     try {
       const { data } = await api.runScheduledTask(String(task.id))
-      addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name, id: data.command_id }), 'success')
+      addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name }), 'success')
       await loadTasks()
       await pendingCommand.track(data.command_id)
       await loadTasks()

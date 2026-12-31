@@ -242,12 +242,6 @@
         </tbody>
       </table>
     </div>
-    <div
-      v-if="error"
-      class="card-footer text-muted small"
-    >
-      {{ t('proxmox.servicesPermissionsHint') }}
-    </div>
   </div>
 </template>
 

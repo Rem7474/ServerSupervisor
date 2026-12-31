@@ -33,12 +33,12 @@ describe('CronBuilder', () => {
     expect(wrapper.text()).toContain('Jour du mois')
   })
 
-  it('shows the format hint with the TZ variable in expert mode', async () => {
+  it('says whose time the expression follows in expert mode', async () => {
     const wrapper = mount(CronBuilder, { props: { modelValue: '@daily' } })
     await nextTick()
     expect(wrapper.text()).toContain('Format : minute heure jour-du-mois mois jour-de-la-semaine')
-    expect(wrapper.text()).toContain('TZ')
-    expect(wrapper.text()).toContain('UTC par défaut')
+    expect(wrapper.text()).toContain('heure du serveur')
+    expect(wrapper.text()).not.toContain('TZ')
   })
 
   it('translates to English when the locale is switched', () => {

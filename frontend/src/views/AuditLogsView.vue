@@ -427,7 +427,7 @@
                     class="tc-title"
                     role="cell"
                   >
-                    <code class="small">{{ log.action }}</code>
+                    {{ auditActionLabel(log.action) }}
                   </td>
                   <td
                     class="text-secondary small"
@@ -502,6 +502,7 @@ import { useI18n } from 'vue-i18n'
 import { IconDownload, IconList, IconX } from '@tabler/icons-vue'
 import { useDateFormatter } from '../composables/useDateFormatter'
 import { useAuditLogs } from '../composables/useAuditLogs'
+import { auditActionLabel } from '../utils/auditActions'
 import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'

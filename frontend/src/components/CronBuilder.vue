@@ -43,7 +43,7 @@
         id="cron-format-hint"
         class="form-hint"
       >
-        {{ t('common.cronBuilderFormatHintPrefix') }}<code>TZ</code>{{ t('common.cronBuilderTzHintSuffix') }}
+        {{ t('common.cronBuilderFormatHint') }}
       </div>
     </div>
 
@@ -176,7 +176,7 @@
         <code class="ms-2 text-muted small">{{ modelValue }}</code>
       </div>
       <div class="form-hint">
-        {{ t('common.cronBuilderTzHintPrefix') }}<code>TZ</code>{{ t('common.cronBuilderTzHintSuffix') }}
+        {{ t('common.cronBuilderTzHint') }}
       </div>
     </div>
   </div>

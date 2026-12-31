@@ -98,7 +98,6 @@
   "restartAriaLabel": "Restart the service",
   "reloadTooltip": "Reload",
   "reloadAriaLabel": "Reload the service",
-  "servicesPermissionsHint": "Read: Sys.Audit required · Actions (start/stop/restart/reload): Sys.Modify required on the API token.",
   "rotationOptionLabel": "Rotation (3 services)",
   "allServicesOption": "All services",
   "syslogFilterPlaceholder": "Syslog filter (e.g.: failed, denied, apparmor)",

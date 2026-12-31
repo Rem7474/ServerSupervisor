@@ -40,6 +40,13 @@ describe('useConsent', () => {
     expect(consent.loadError.value).toContain("recommencez depuis l'application")
   })
 
+  it('says the request has expired instead of relaying a bare 404', async () => {
+    api.consentRequest.mockRejectedValue({ response: { status: 404, data: { error: 'endpoint not found' } } })
+    const { consent } = setup()
+    await consent.load()
+    expect(consent.loadError.value).toBe("Cette demande a expiré, recommencez depuis l'application.")
+  })
+
   it.each([
     ['the right', { allowed: false, mfa: { totp: true, webauthn: false } }],
     ['a second factor', { allowed: true, mfa: { totp: false, webauthn: false } }],
