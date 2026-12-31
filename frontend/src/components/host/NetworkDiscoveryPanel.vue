@@ -116,7 +116,7 @@
               <table class="table table-vcenter card-table table-sm">
                 <thead>
                   <tr>
-                    <th style="width: 32px" />
+                    <th class="w-1" />
                     <th>{{ t('host.discoveryIpColumn') }}</th>
                     <th>{{ t('host.statusColumn') }}</th>
                     <th>{{ t('host.discoveryHostnameColumn') }}</th>
@@ -222,30 +222,30 @@
             class="card card-sm"
           >
             <div class="card-body">
-            <template v-if="item.created">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <div>
-                  <span class="fw-medium">{{ item.name }}</span>
-                  <span class="text-secondary small ms-2 font-monospace">{{ item.ip_address }}</span>
+              <template v-if="item.created">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <div>
+                    <span class="fw-medium">{{ item.name }}</span>
+                    <span class="text-secondary small ms-2 font-monospace">{{ item.ip_address }}</span>
+                  </div>
                 </div>
+                <div class="d-flex align-items-center gap-2">
+                  <code class="flex-fill text-break">{{ item.api_key }}</code>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click="copyKey(item)"
+                  >
+                    {{ copiedKeys[item.ip_address] ? t('host.discoveryCopied') : t('host.discoveryCopy') }}
+                  </button>
+                </div>
+              </template>
+              <div
+                v-else
+                class="text-danger small"
+              >
+                <span class="font-monospace">{{ item.ip_address }}</span> — {{ item.error }}
               </div>
-              <div class="d-flex align-items-center gap-2">
-                <code class="flex-fill text-break">{{ item.api_key }}</code>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click="copyKey(item)"
-                >
-                  {{ copiedKeys[item.ip_address] ? t('host.discoveryCopied') : t('host.discoveryCopy') }}
-                </button>
-              </div>
-            </template>
-            <div
-              v-else
-              class="text-danger small"
-            >
-              <span class="font-monospace">{{ item.ip_address }}</span> — {{ item.error }}
-            </div>
             </div>
           </div>
         </div>

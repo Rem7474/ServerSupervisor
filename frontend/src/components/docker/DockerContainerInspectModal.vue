@@ -67,8 +67,7 @@
             </ul>
           </div>
           <div
-            class="p-3"
-            style="min-height: 200px; max-height: 400px; overflow-y: auto;"
+            class="p-3 navbar-nav-scroll"
           >
             <div v-if="tab === 'env'">
               <EmptyState
@@ -90,8 +89,7 @@
                         {{ key }}
                       </td>
                       <td
-                        class="font-monospace small text-secondary"
-                        style="word-break: break-all;"
+                        class="font-monospace small text-secondary text-break"
                       >
                         {{ val }}
                       </td>

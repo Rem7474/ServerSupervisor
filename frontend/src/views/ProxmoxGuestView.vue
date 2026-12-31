@@ -335,8 +335,7 @@
               </div>
             </div>
             <div
-              class="card-body"
-              style="height: 14rem;"
+              class="card-body chart-lg"
             >
               <LoadingSkeleton
                 v-if="summaryLoading && !series"

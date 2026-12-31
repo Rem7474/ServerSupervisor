@@ -150,8 +150,7 @@
         class="card mb-3"
       >
         <div
-          class="card-body d-flex align-items-end gap-1"
-          style="height: 72px"
+          class="card-body chart-square d-flex align-items-end gap-1"
           data-test="hits"
           role="img"
           :aria-label="t('logs.histogram', { n: total })"
@@ -159,8 +158,8 @@
           <div
             v-for="b in bars"
             :key="b.time"
-            class="bg-primary flex-fill"
-            :style="{ height: b.pct + '%', minHeight: '2px', opacity: 0.8 }"
+            class="bg-primary flex-fill opacity-75"
+            :style="{ height: b.pct + '%', minHeight: '2px' }"
             :title="`${formatDateTimeSeconds(b.time)} — ${b.count}`"
           />
         </div>

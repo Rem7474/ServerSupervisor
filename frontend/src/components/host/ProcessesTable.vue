@@ -9,9 +9,8 @@
         id="process-table-filter"
         v-model="filter"
         type="text"
-        class="form-control form-control-sm"
+        class="form-control form-control-sm w-auto"
         :placeholder="t('host.filterPlaceholder')"
-        style="width: 160px;"
         autocapitalize="none"
         autocorrect="off"
         spellcheck="false"
@@ -24,7 +23,6 @@
     >
       <table
         class="table table-vcenter card-table mb-0"
-        style="font-size: 0.82rem;"
       >
         <thead class="sticky-md-top">
           <tr>

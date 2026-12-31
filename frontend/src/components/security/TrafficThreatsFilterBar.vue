@@ -56,7 +56,6 @@
             v-model="source"
             class="form-select form-select-sm"
             :disabled="loading"
-            style="min-width: 9rem;"
           >
             <option value="">
               {{ t('security.allSourcesOption') }}
@@ -79,8 +78,7 @@
             class="input-group-text px-2"
           >
             <span
-              class="spinner-border"
-              style="width:.75rem;height:.75rem;border-width:2px"
+              class="spinner-border spinner-border-sm"
             />
           </span>
           <span
@@ -107,7 +105,6 @@
           v-model="hostId"
           class="form-select form-select-sm"
           :disabled="loading"
-          style="min-width: 12rem;"
         >
           <option value="">
             {{ t('security.allHostsOption') }}
@@ -151,7 +148,6 @@
             type="text"
             class="form-control form-control-sm"
             :placeholder="t('security.searchPlaceholderExample')"
-            style="min-width: 16rem;"
             autocapitalize="none"
             autocorrect="off"
             spellcheck="false"

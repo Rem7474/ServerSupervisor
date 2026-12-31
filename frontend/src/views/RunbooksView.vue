@@ -520,8 +520,7 @@
 
             <div
               v-if="showStepLogPanel"
-              class="mt-3"
-              style="height: 320px;"
+              class="mt-3 step-log-box"
             >
               <CommandLogPanel
                 :command="selectedStepCommand"
@@ -724,3 +723,10 @@ function stepKey(step: object): number {
   return key
 }
 </script>
+
+<style scoped>
+/* The inline log console fills its parent, which needs a fixed height; Tabler has none this tall. */
+.step-log-box {
+  height: 20rem;
+}
+</style>

@@ -25,8 +25,7 @@
         >
         <div
           id="ntfy-hint"
-          class="form-hint"
-          style="display:none;"
+          class="form-hint d-none"
         >
           {{ t('settings.ntfyHint') }}
         </div>

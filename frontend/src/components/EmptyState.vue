@@ -4,9 +4,8 @@
       <component
         :is="icon || IconInbox"
         :size="iconSize"
-        class="mb-3"
+        class="mb-3 opacity-50"
         :stroke-width="1.5"
-        style="opacity:.35"
       />
     </slot>
     <p class="h5 mt-2 mb-1">

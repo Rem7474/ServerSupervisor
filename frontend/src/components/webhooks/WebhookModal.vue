@@ -3,10 +3,10 @@
     v-if="visible"
     ref="modalRef"
     class="modal modal-blur show d-block"
-    style="background: var(--ss-panel-medium)"
     role="dialog"
     aria-modal="true"
   >
+    <div class="modal-backdrop fade show z-n1 pe-none" />
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
@@ -197,10 +197,10 @@
               <div class="form-selectgroup form-selectgroup-boxes row g-2 m-0">
                 <label class="form-selectgroup-item col-6 m-0 mt-2">
                   <input
-                      v-model="form.update_action"
-                      class="form-selectgroup-input"
-                      type="radio"
-                      value="compose"
+                    v-model="form.update_action"
+                    class="form-selectgroup-input"
+                    type="radio"
+                    value="compose"
                   >
                   <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
                     <span class="me-2">
@@ -214,10 +214,10 @@
                 </label>
                 <label class="form-selectgroup-item col-6 m-0 mt-2">
                   <input
-                      v-model="form.update_action"
-                      class="form-selectgroup-input"
-                      type="radio"
-                      value="custom"
+                    v-model="form.update_action"
+                    class="form-selectgroup-input"
+                    type="radio"
+                    value="custom"
                   >
                   <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
                     <span class="me-2">

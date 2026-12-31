@@ -289,8 +289,7 @@
               :id="`${uid}-1`"
               v-model="uuForm.config.auto_reboot_time"
               type="time"
-              class="form-control form-control-sm"
-              style="max-width:120px"
+              class="form-control form-control-sm w-auto"
             >
           </div>
           <!-- Actions -->

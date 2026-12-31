@@ -295,19 +295,16 @@
           <table class="table table-vcenter card-table table-striped table-mobile-md">
             <thead>
               <tr>
-                <th style="width: 38%;">
+                <th class="w-33">
                   {{ t('config.table.parameter') }}
                 </th>
-                <th style="width: 14%;">
+                <th>
                   {{ t('config.table.source') }}
                 </th>
-                <th style="width: 36%;">
+                <th class="w-33">
                   {{ t('config.table.value') }}
                 </th>
-                <th
-                  style="width: 12%;"
-                  class="text-end"
-                >
+                <th class="w-1 text-end">
                   {{ t('config.table.actions') }}
                 </th>
               </tr>

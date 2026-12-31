@@ -123,8 +123,7 @@
                   {{ ev.detail || '—' }}
                 </div>
                 <div
-                  class="d-none d-md-block text-truncate"
-                  style="max-width: 320px"
+                  class="d-none d-md-block text-break"
                 >
                   {{ ev.detail || '—' }}
                 </div>

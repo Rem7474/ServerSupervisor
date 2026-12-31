@@ -83,8 +83,7 @@
                 </div>
                 <div
                   v-if="execution.release_name && execution.release_name !== execution.tag_name"
-                  class="text-muted text-truncate"
-                  style="max-width: 180px"
+                  class="text-muted text-break"
                 >
                   {{ execution.release_name }}
                 </div>
@@ -125,9 +124,7 @@
                 role="cell"
               >
                 <div
-                  class="text-truncate"
-                  style="max-width: 160px"
-                  :title="execution.repo_name"
+                  class="text-break"
                 >
                   {{ execution.repo_name || execution.sourceName || '—' }}
                 </div>
@@ -136,7 +133,7 @@
                 </div>
               </td>
               <td
-                class="small flex-fill"
+                class="td-truncate small flex-fill"
                 role="cell"
               >
                 <div
@@ -147,7 +144,6 @@
                 </div>
                 <div
                   class="text-truncate"
-                  style="max-width: 140px"
                   :title="execution.commit_message"
                 >
                   {{ execution.commit_message || '—' }}

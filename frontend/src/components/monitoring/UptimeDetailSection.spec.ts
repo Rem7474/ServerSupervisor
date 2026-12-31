@@ -122,7 +122,7 @@ describe('UptimeDetailSection — heartbeat bar and latency chart', () => {
 
     // The chart placeholder (stubbed) replaces the loading skeleton once
     // chartData/chartOptions are both populated.
-    expect(wrapper.find('.chart-body').html()).not.toContain('loading-skeleton')
+    expect(wrapper.find('[data-test="latency-chart"]').html()).not.toContain('loading-skeleton')
   })
 
   it('plots the latency on a time axis whose labels follow the selected window', async () => {

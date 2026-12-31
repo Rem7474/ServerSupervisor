@@ -58,8 +58,7 @@
             {{ svc.sub_state }}
           </td>
           <td
-            class="text-secondary small text-truncate"
-            style="max-width: 250px;"
+            class="td-truncate text-secondary small text-truncate"
             :title="svc.description"
           >
             {{ svc.description || '—' }}

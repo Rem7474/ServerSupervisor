@@ -16,7 +16,7 @@
           :options="resticOptionGroups"
           :empty-label="t('host.backupProfileDefaultLabel')"
           :placeholder="t('host.backupProfileDefaultLabel')"
-          style="min-width: 160px; width: auto"
+          class="w-auto"
           :disabled="backupLoading === 'run' || liveStatus === 'running'"
           :title="resticGroups.length ? t('host.backupGroupHint') : undefined"
         />
@@ -118,7 +118,6 @@
         <div
           v-if="liveProgress?.percent_done != null"
           class="progress mb-2"
-          style="height: 8px"
         >
           <div
             class="progress-bar"
@@ -211,8 +210,7 @@
                   {{ run.triggered_by === 'scheduled_task' ? t('host.backupScheduledLabel') : (run.triggered_by || t('host.backupManualLabel')) }}
                 </td>
                 <td
-                  class="small text-truncate"
-                  style="max-width: 240px"
+                  class="td-truncate small text-truncate"
                   :title="run.error_message"
                 >
                   {{ run.error_message || '—' }}

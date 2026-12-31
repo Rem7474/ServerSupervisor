@@ -148,8 +148,7 @@
               </div>
             </td>
             <td
-              class="col-12 col-md-auto"
-              style="min-width: 10rem"
+              class="col-12 col-md-2"
               role="cell"
             >
               <template v-if="budgetWindow(probe)?.budget_remaining_percent != null">

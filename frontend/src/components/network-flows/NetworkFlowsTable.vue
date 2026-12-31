@@ -37,8 +37,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2 flows-filters">
             <select
               v-model="protocolFilter"
-              class="form-select form-select-sm"
-              style="width: auto;"
+              class="form-select form-select-sm w-auto"
             >
               <option value="">
                 {{ t('network.flowsAllProtocols') }}
@@ -68,7 +67,6 @@
               v-model="search"
               type="text"
               class="form-control form-control-sm"
-              style="width: auto;"
               :placeholder="t('network.flowsSearchPlaceholder')"
               autocapitalize="none"
               autocorrect="off"
@@ -291,8 +289,7 @@
     <div
       v-if="drilldownTalker"
       ref="drilldownModalRef"
-      class="modal modal-blur fade show"
-      style="display: block"
+      class="modal modal-blur fade show d-block"
       tabindex="-1"
       role="dialog"
       aria-modal="true"

@@ -572,7 +572,7 @@
         </div>
         <div
           ref="chartContainerRef"
-          class="card-body summary-chart-body"
+          class="card-body chart-lg"
         >
           <LoadingSkeleton
             v-if="(summaryLoading && !summaryChartSeries) || !chartVisible"
@@ -945,10 +945,3 @@ onBeforeUnmount(() => {
   chartObserver = null
 })
 </script>
-
-<style scoped>
-/* The chart takes its height from its container. */
-.summary-chart-body {
-  height: 14rem;
-}
-</style>

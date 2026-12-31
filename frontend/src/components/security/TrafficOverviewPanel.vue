@@ -119,8 +119,7 @@
               <span class="small text-secondary">{{ t('security.humanVsBotLabel') }}</span>
             </div>
             <div
-              class="card-body position-relative"
-              style="height: 260px;"
+              class="card-body chart-lg position-relative"
             >
               <TrafficRequestsChart
                 :timeseries="timeseries"
@@ -139,8 +138,7 @@
               </h3>
             </div>
             <div
-              class="card-body position-relative"
-              style="height: 260px;"
+              class="card-body chart-lg position-relative"
             >
               <TrafficStatusChart
                 :status-distribution="statusDistribution"
@@ -204,8 +202,7 @@
                         {{ row.path }}
                       </div>
                       <div
-                        class="d-none d-md-block text-truncate"
-                        style="max-width: 24rem;"
+                        class="d-none d-md-block text-break"
                       >
                         {{ row.path }}
                       </div>
@@ -305,8 +302,7 @@
                     <span>{{ numberFormat(h.hits || 0) }}</span>
                   </div>
                   <div
-                    class="progress"
-                    style="height: 6px;"
+                    class="progress progress-sm"
                   >
                     <div
                       class="progress-bar bg-blue"
@@ -478,8 +474,7 @@
                     {{ r.path }}
                   </div>
                   <div
-                    class="d-none d-md-block text-truncate"
-                    style="max-width: 28rem;"
+                    class="d-none d-md-block text-break"
                   >
                     {{ r.path }}
                   </div>

@@ -13,7 +13,6 @@
             type="text"
             class="form-control"
             :placeholder="t('host.journalServicePlaceholder')"
-            style="max-width: 320px;"
             autocapitalize="none"
             autocorrect="off"
             spellcheck="false"

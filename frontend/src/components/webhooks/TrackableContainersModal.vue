@@ -3,10 +3,10 @@
     v-if="visible"
     ref="modalRef"
     class="modal modal-blur show d-block"
-    style="background: var(--ss-panel-medium)"
     role="dialog"
     aria-modal="true"
   >
+    <div class="modal-backdrop fade show z-n1 pe-none" />
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
@@ -90,7 +90,7 @@
               <table class="table table-sm table-vcenter">
                 <thead class="sticky-top">
                   <tr>
-                    <th style="width:32px">
+                    <th class="w-1">
                       <input
                         class="form-check-input m-0"
                         type="checkbox"

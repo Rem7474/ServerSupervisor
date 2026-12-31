@@ -74,8 +74,7 @@
         >{{ t('host.metricsSourceLabel') }}</label>
         <select
           :id="`${uid}-1`"
-          class="form-select form-select-sm"
-          style="width:auto"
+          class="form-select form-select-sm w-auto"
           :value="proxmoxLink.metrics_source"
           @change="$emit('change-metrics-source', ($event.target as HTMLSelectElement).value as 'agent' | 'proxmox' | 'auto')"
         >

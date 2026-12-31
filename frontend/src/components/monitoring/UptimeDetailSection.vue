@@ -126,25 +126,15 @@
           </div>
         </div>
         <div class="card-body">
-          <!--
-            .tracking for the flex/gap layout, but items stay plain
-            flex-fill + bg-* rather than .tracking-block: in Tabler's
-            compiled CSS .tracking-block's own `background` rule is
-            defined after the bg-* utilities, so it would win over
-            bg-success/bg-danger at equal specificity and paint every
-            block gray.
-          -->
           <div
             v-if="heartbeatBar.length"
             class="tracking"
-            style="height: 40px;"
           >
             <div
               v-for="b in heartbeatBar"
               :key="b.bucket_start"
-              class="flex-fill rounded-1 cursor-pointer"
+              class="tracking-block min-w-0 cursor-pointer"
               :class="bucketColorClass(b)"
-              style="height: 100%; min-width: 3px;"
               :title="bucketTitle(b)"
               @click="pickedBucket = b"
             />
@@ -195,8 +185,8 @@
           </div>
         </div>
         <div
-          class="card-body chart-body position-relative"
-          style="height: 220px;"
+          class="card-body chart-lg position-relative"
+          data-test="latency-chart"
         >
           <ApexChart
             v-if="chartData"

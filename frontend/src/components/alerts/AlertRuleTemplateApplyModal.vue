@@ -46,8 +46,7 @@
                   >
                 </div>
                 <div
-                  class="border rounded p-2"
-                  style="max-height: 260px; overflow-y: auto;"
+                  class="border rounded p-2 dropdown-menu-scrollable overflow-y-auto"
                 >
                   <label
                     v-for="h in filteredHosts"

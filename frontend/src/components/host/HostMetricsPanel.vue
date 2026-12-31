@@ -121,7 +121,7 @@
             CPU
           </h3>
         </div>
-        <div class="card-body host-chart-body">
+        <div class="card-body chart-lg">
           <ApexChart
             v-if="cpuSeries && cpuChartOptions"
             ref="cpuChartRef"
@@ -150,7 +150,7 @@
             {{ t('host.metricsMemoryTitle') }}
           </h3>
         </div>
-        <div class="card-body host-chart-body">
+        <div class="card-body chart-lg">
           <ApexChart
             v-if="memSeries && memChartOptions"
             ref="memChartRef"
@@ -414,9 +414,3 @@ watch(toRef(props, 'metricsSource'), () => loadHistory(chartHours.value))
 
 onMounted(() => loadHistory(24))
 </script>
-
-<style scoped>
-.host-chart-body {
-  height: 13rem;
-}
-</style>

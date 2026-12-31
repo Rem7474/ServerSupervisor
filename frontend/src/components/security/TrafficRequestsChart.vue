@@ -1,12 +1,12 @@
 <template>
-    <LoadingSkeleton
-      v-if="!chartReady || loading"
-      variant="chart"
-      class="position-absolute inset-0"
-    />
+  <LoadingSkeleton
+    v-if="!chartReady || loading"
+    variant="chart"
+    class="position-absolute inset-0"
+  />
   <div
     class="h-100"
-    :style="{ opacity: (chartReady && !loading) ? 1 : 0, transition: 'opacity 0.3s' }"
+    :class="chartReady && !loading ? 'opacity-100' : 'opacity-0'"
   >
     <ApexChart
       v-if="chartOptions"

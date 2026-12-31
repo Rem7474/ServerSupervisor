@@ -195,15 +195,13 @@
                   </span>
                   <div
                     v-if="row.probe && probeHistory[row.probe.id]?.length"
-                    class="d-flex align-items-end gap-1"
-                    style="height: 20px; min-width: 110px;"
+                    class="tracking"
                   >
                     <div
                       v-for="tick in probeHistory[row.probe.id]"
                       :key="tick.id"
-                      class="flex-fill rounded-1"
+                      class="tracking-block"
                       :class="tick.success ? 'bg-success' : 'bg-danger'"
-                      style="height: 100%; min-width: 2px;"
                       :title="`${formatDateTime(tick.checked_at)} — ${tick.success ? t('monitoring.tickOkLabel') : t('monitoring.tickKoLabel')}`"
                     />
                   </div>

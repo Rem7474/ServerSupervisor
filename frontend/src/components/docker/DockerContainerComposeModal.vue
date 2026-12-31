@@ -62,8 +62,7 @@
               {{ t('docker.labelsLabel') }}
             </div>
             <div
-              class="border rounded p-2 bg-dark small font-monospace"
-              style="max-height: 200px; overflow-y: auto;"
+              class="border rounded p-2 bg-dark small font-monospace dropdown-menu-scrollable overflow-y-auto"
             >
               <div
                 v-for="(value, key) in container.labels"

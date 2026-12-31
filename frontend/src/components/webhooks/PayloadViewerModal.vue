@@ -46,8 +46,7 @@
             {{ t('webhooks.payloadTruncatedWarning') }}
           </div>
           <pre
-            class="bg-dark text-light rounded p-3 small mb-0"
-            style="max-height: 60vh; overflow: auto;"
+            class="bg-dark text-light rounded p-3 small mb-0 navbar-nav-scroll"
           >{{ formattedPayload }}</pre>
         </div>
         <div class="modal-footer">
