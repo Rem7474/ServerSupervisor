@@ -43,7 +43,7 @@
                   <SortSelect
                     v-model:sort-key="cmdSortBy"
                     class="d-md-none w-100"
-                    :direction="cmdSortDir as 'asc' | 'desc'"
+                    :direction="cmdDirection"
                     :options="sortOptions"
                     @update:direction="cmdSortDir = $event"
                   />
@@ -572,6 +572,8 @@ const {
   formatDuration,
   statusClass,
 } = useAuditLogs()
+
+const cmdDirection = computed(() => (cmdSortDir.value === 'asc' ? 'asc' : 'desc'))
 
 const sortOptions = computed(() => [
   { key: 'created_at', label: t('account.dateColumn') },

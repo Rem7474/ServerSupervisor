@@ -312,7 +312,7 @@
                 :sort-key="sortKey"
                 :direction="sortDir"
                 :options="sortOptions"
-                @update:sort-key="$emit('toggle-sort', $event as string)"
+                @update:sort-key="$emit('toggle-sort', $event as DomainDetailsSortKey)"
                 @update:direction="$emit('toggle-sort', sortKey)"
               />
               <table
@@ -360,7 +360,7 @@
                   <tr
                     v-for="(r, idx) in details.requests || []"
                     :key="`${r.timestamp}-${idx}`"
-                      role="row"
+                    role="row"
                   >
                     <td
                       class="small tc-title"
@@ -419,9 +419,9 @@
                     </td>
                     <td
                       class="font-monospace small domain-path tc-full"
-                        :title="r.path"
-                        role="cell"
-                      >
+                      :title="r.path"
+                      role="cell"
+                    >
                       {{ r.path }}
                     </td>
                     <td

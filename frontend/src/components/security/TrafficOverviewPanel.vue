@@ -186,16 +186,18 @@
                   <tr
                     v-for="(row, idx) in topEndpoints.slice(0, 12)"
                     :key="`${row.method}-${row.path}-${idx}`"
-                      role="row"
+                    role="row"
                   >
                     <td
                       role="cell"
-                    ><span class="badge bg-blue-lt text-blue">{{ row.method }}</span></td>
+                    >
+                      <span class="badge bg-blue-lt text-blue">{{ row.method }}</span>
+                    </td>
                     <td
                       class="font-monospace small endpoint-path tc-title"
-                        :title="row.path"
-                        role="cell"
-                      >
+                      :title="row.path"
+                      role="cell"
+                    >
                       {{ row.path }}
                     </td>
                     <td
@@ -416,7 +418,7 @@
               <tr
                 v-for="(r, idx) in liveRequests.slice(0, 16)"
                 :key="`${r.timestamp}-${idx}`"
-                  role="row"
+                role="row"
               >
                 <td
                   class="small tc-title"
@@ -451,12 +453,14 @@
                 </td>
                 <td
                   role="cell"
-                ><span class="badge bg-blue-lt text-blue">{{ r.method }}</span></td>
+                >
+                  <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
+                </td>
                 <td
                   class="font-monospace small live-path"
-                    :title="r.path"
-                    role="cell"
-                  >
+                  :title="r.path"
+                  role="cell"
+                >
                   {{ r.path }}
                 </td>
                 <td

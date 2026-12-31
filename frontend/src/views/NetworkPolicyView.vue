@@ -400,7 +400,7 @@
                 v-for="f in flows"
                 :key="f.id"
                 :data-test="`flow-${f.id}`"
-                  role="row"
+                role="row"
               >
                 <td
                   class="tc-full"
@@ -544,7 +544,7 @@
                 <tr
                   :class="{ 'text-secondary': f.ack }"
                   :data-test="`finding-${f.subject}`"
-                    role="row"
+                  role="row"
                 >
                   <td
                     class="tc-status"

@@ -33,7 +33,7 @@
           :key="r.pos"
           :class="{ 'text-muted': !r.enable }"
           data-test="rule-row"
-            role="row"
+          role="row"
         >
           <td role="cell">
             {{ r.pos }}
@@ -89,8 +89,8 @@
           <td
             v-if="editable"
             class="text-end text-nowrap tc-actions"
-                        role="cell"
-                      >
+            role="cell"
+          >
             <button
               type="button"
               class="btn btn-icon btn-sm btn-ghost-secondary"
