@@ -13,7 +13,10 @@ export default defineComponent({
       autoFocus: 'none',
     })
     // After useModalChrome has recorded which element to give the focus back to.
-    onMounted(() => nextTick(() => props.root?.querySelector<HTMLElement>('[data-console-close]')?.focus()))
+    onMounted(async () => {
+      await nextTick()
+      props.root?.querySelector<HTMLElement>('[data-console-close]')?.focus()
+    })
     return () => null
   },
 })
