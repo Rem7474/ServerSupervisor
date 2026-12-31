@@ -216,4 +216,22 @@ describe('SslDetailSection', () => {
     expect(adminWrapper.text()).toContain('plumea.remcorp.fr')
     expect(adminWrapper.text()).toContain('Valide')
   })
+
+  it('surfaces an error when Check now fails', async () => {
+    getSSLCertificate.mockResolvedValue({
+      data: { id: 'cert-1', subject: '', issuer: '', dns_names: [], days_remaining: null },
+    })
+    getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
+    checkSSLCertificateNow.mockRejectedValue({ response: { data: { error: 'timeout TLS' } } })
+
+    const wrapper = mount(SslDetailSection, { props: { certId: 'cert-1' } })
+    await flushPromises()
+
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('Vérifier maintenant'))
+    await btn!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.alert-danger').exists()).toBe(true)
+    expect(wrapper.text()).toContain('timeout TLS')
+  })
 })

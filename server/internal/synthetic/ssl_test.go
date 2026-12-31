@@ -335,18 +335,32 @@ func TestCheckCertificate_ExpiredWrongHostnameReportsBoth(t *testing.T) {
 }
 
 type fakeSSLDB struct {
-	certs   []models.SSLCertificate
-	updated []string
+	certs     []models.SSLCertificate
+	listErr   error
+	updateErr error
+	eventErr  error
+	updated   []string
+	events    []models.SSLCertificateEvent
 }
 
 func (f *fakeSSLDB) ListEnabledSSLCertificates(context.Context) ([]models.SSLCertificate, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
 	return f.certs, nil
 }
 func (f *fakeSSLDB) UpdateSSLCertificateCheckResult(_ context.Context, c models.SSLCertificate) error {
+	if f.updateErr != nil {
+		return f.updateErr
+	}
 	f.updated = append(f.updated, c.ID)
 	return nil
 }
-func (f *fakeSSLDB) InsertSSLCertificateEventIfNew(context.Context, models.SSLCertificateEvent) error {
+func (f *fakeSSLDB) InsertSSLCertificateEventIfNew(_ context.Context, ev models.SSLCertificateEvent) error {
+	if f.eventErr != nil {
+		return f.eventErr
+	}
+	f.events = append(f.events, ev)
 	return nil
 }
 
@@ -368,5 +382,36 @@ func TestCheckDueCertificates(t *testing.T) {
 
 	if len(db.updated) != 2 || db.updated[0] != "unchecked" || db.updated[1] != "stale" {
 		t.Fatalf("updated certs = %v, want [unchecked stale]", db.updated)
+	}
+	if len(db.events) != 2 {
+		t.Fatalf("recorded %d events, want 2", len(db.events))
+	}
+}
+
+func TestCheckAllCertificatesAndErrorPaths(t *testing.T) {
+	port := listenTLS(t, selfSignedCert(t, time.Now().Add(24*time.Hour)))
+
+	// List error is logged and ignored without panicking.
+	errDB := &fakeSSLDB{listErr: errors.New("db down")}
+	checkAllCertificates(context.Background(), errDB)
+	checkDueCertificates(context.Background(), errDB, time.Now())
+
+	// Update/event errors do not abort the batch.
+	db := &fakeSSLDB{
+		certs:     []models.SSLCertificate{{ID: "c1", Host: "127.0.0.1", Port: port, Enabled: true}},
+		updateErr: errors.New("update failed"),
+		eventErr:  errors.New("event failed"),
+	}
+	checkAllCertificates(context.Background(), db)
+
+	// Cancelled context exits early without checking remaining certs.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cancelledDB := &fakeSSLDB{
+		certs: []models.SSLCertificate{{ID: "c2", Host: "127.0.0.1", Port: port, Enabled: true}},
+	}
+	checkAllCertificates(ctx, cancelledDB)
+	if len(cancelledDB.updated) != 0 {
+		t.Fatalf("expected 0 updates on cancelled ctx, got %v", cancelledDB.updated)
 	}
 }
