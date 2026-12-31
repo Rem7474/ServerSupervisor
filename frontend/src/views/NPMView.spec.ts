@@ -122,4 +122,14 @@ describe('NPMView', () => {
     await flushPromises()
     expect(w.find('input[type="text"]').exists()).toBe(false)
   })
+
+  it('links the uptime badge to the uptime probe rather than the SSL certificate', async () => {
+    listAllProxyHosts.mockResolvedValue({
+      data: { proxy_hosts: [host({ uptime_probe_id: 'p1', uptime_status: 'up', ssl_certificate_id: undefined })] },
+    })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+    expect(w.find('a[href="/monitoring/probes/p1"]').exists()).toBe(true)
+    expect(w.find('a[href*="/monitoring/ssl/"]').exists()).toBe(false)
+  })
 })

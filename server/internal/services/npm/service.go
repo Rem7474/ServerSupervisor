@@ -17,6 +17,7 @@ import (
 	"github.com/serversupervisor/server/internal/database"
 	"github.com/serversupervisor/server/internal/models"
 	"github.com/serversupervisor/server/internal/npmclient"
+	"github.com/serversupervisor/server/internal/synthetic"
 )
 
 // Repository is the data-access port the service depends on. *database.DB
@@ -43,7 +44,13 @@ type Repository interface {
 	RefreshNPMProxyHostSeen(ctx context.Context, connectionID string, npmID int, npmEnabled bool, lastSeenAt time.Time) error
 
 	CreateUptimeProbe(ctx context.Context, p models.UptimeProbe) (*models.UptimeProbe, error)
+	GetUptimeProbe(ctx context.Context, id string) (*models.UptimeProbe, error)
+	UpdateUptimeProbe(ctx context.Context, p models.UptimeProbe) error
 	CreateSSLCertificate(ctx context.Context, c models.SSLCertificate) (*models.SSLCertificate, error)
+	GetSSLCertificate(ctx context.Context, id string) (*models.SSLCertificate, error)
+	UpdateSSLCertificate(ctx context.Context, c models.SSLCertificate) error
+	UpdateSSLCertificateCheckResult(ctx context.Context, c models.SSLCertificate) error
+	InsertSSLCertificateEventIfNew(ctx context.Context, ev models.SSLCertificateEvent) error
 	SetUptimeProbeEnabled(ctx context.Context, id string, enabled bool) error
 	SetSSLCertificateEnabled(ctx context.Context, id string, enabled bool) error
 }
@@ -58,21 +65,26 @@ type ListFn func(ctx context.Context, apiURL, token string) ([]npmclient.ProxyHo
 // AccessListsFn fetches the access lists of an NPM instance.
 type AccessListsFn func(ctx context.Context, apiURL, token string) ([]npmclient.AccessList, error)
 
+// CertCheckFn runs a TLS handshake check for an SSL certificate.
+type CertCheckFn func(ctx context.Context, c models.SSLCertificate) models.SSLCertificate
+
 // Service holds the NPM use-cases.
 type Service struct {
-	repo   Repository
-	authFn AuthFn
-	listFn ListFn
-	aclFn  AccessListsFn
+	repo        Repository
+	authFn      AuthFn
+	listFn      ListFn
+	aclFn       AccessListsFn
+	checkCertFn CertCheckFn
 }
 
 // NewService wires the service with the production NPM client.
 func NewService(repo Repository) *Service {
 	return &Service{
-		repo:   repo,
-		authFn: npmclient.Authenticate,
-		listFn: npmclient.GetProxyHosts,
-		aclFn:  npmclient.GetAccessLists,
+		repo:        repo,
+		authFn:      npmclient.Authenticate,
+		listFn:      npmclient.GetProxyHosts,
+		aclFn:       npmclient.GetAccessLists,
+		checkCertFn: synthetic.CheckCertificate,
 	}
 }
 
@@ -378,7 +390,13 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 			_, _ = s.UpdateProxyHostMonitoring(ctx, stored.ID, models.NPMProxyHostUpdateRequest{
 				MonitoringEnabled: &falseVal,
 			})
+		} else if !stored.SSLEnabled && stored.SSLMonitoringEnabled {
+			// Auto-disable SSL monitoring when SSL is removed in NPM.
+			_, _ = s.UpdateProxyHostMonitoring(ctx, stored.ID, models.NPMProxyHostUpdateRequest{
+				SSLMonitoringEnabled: &falseVal,
+			})
 		}
+		s.syncLinkedMonitoring(ctx, stored)
 	}
 
 	// A host that has been deleted from NPM outright (not just toggled off)
@@ -404,6 +422,75 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 	}
 
 	return s.repo.UpdateNPMConnectionSuccess(ctx, connectionID)
+}
+
+// syncLinkedMonitoring keeps a proxy host's linked SSL certificate and uptime
+// probe aligned with its current primary domain and SSL scheme after an NPM
+// sync. Without this, renaming a proxy host in NPM leaves the linked
+// ssl_certificates / uptime_probes rows pointing at the old domain.
+func (s *Service) syncLinkedMonitoring(ctx context.Context, host *models.NPMProxyHost) {
+	domain := primaryDomain(host.DomainNames)
+	if domain == "" {
+		return
+	}
+
+	if host.SSLCertificateID != nil {
+		if cert, err := s.repo.GetSSLCertificate(ctx, *host.SSLCertificateID); err == nil {
+			hostChanged := cert.Host != domain
+			if hostChanged || cert.Name != domain {
+				oldHost := cert.Host
+				cert.Name = domain
+				cert.Host = domain
+				if cert.ServerName != "" && cert.ServerName == oldHost {
+					cert.ServerName = domain
+				}
+				if err := s.repo.UpdateSSLCertificate(ctx, *cert); err == nil && hostChanged {
+					// Clear cached check metadata from the previous domain so stale
+					// certificate details are never shown under the new domain.
+					cleared := *cert
+					cleared.LastCheckedAt = nil
+					cleared.ValidFrom = nil
+					cleared.ValidTo = nil
+					cleared.Issuer = ""
+					cleared.Subject = ""
+					cleared.SerialNumber = ""
+					cleared.DNSNames = []string{}
+					cleared.LastError = ""
+					_ = s.repo.UpdateSSLCertificateCheckResult(ctx, cleared)
+
+					if cert.Enabled && host.SSLEnabled && s.checkCertFn != nil {
+						checked := s.checkCertFn(ctx, cleared)
+						_ = s.repo.UpdateSSLCertificateCheckResult(ctx, checked)
+						if checked.SerialNumber != "" {
+							_ = s.repo.InsertSSLCertificateEventIfNew(ctx, models.SSLCertificateEvent{
+								CertificateID: checked.ID,
+								SerialNumber:  checked.SerialNumber,
+								ValidFrom:     checked.ValidFrom,
+								ValidTo:       checked.ValidTo,
+								Issuer:        checked.Issuer,
+								Subject:       checked.Subject,
+							})
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if host.UptimeProbeID != nil {
+		if probe, err := s.repo.GetUptimeProbe(ctx, *host.UptimeProbeID); err == nil {
+			scheme := "http"
+			if host.SSLEnabled {
+				scheme = "https"
+			}
+			target := scheme + "://" + domain
+			if probe.Name != domain || probe.Target != target {
+				probe.Name = domain
+				probe.Target = target
+				_ = s.repo.UpdateUptimeProbe(ctx, *probe)
+			}
+		}
+	}
 }
 
 // localOnlyHosts says, by NPM id, which hosts their access list keeps to the

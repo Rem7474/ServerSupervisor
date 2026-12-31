@@ -86,6 +86,27 @@ describe('SslDetailSection', () => {
     expect(wrapper.text()).toContain('connection refused')
   })
 
+  it('shows Invalid status when a non-expired certificate has a verification error (e.g. hostname mismatch)', async () => {
+    getSSLCertificate.mockResolvedValue({
+      data: {
+        id: 'cert-1',
+        subject: 'CN=bike.remcorp.fr',
+        issuer: 'CN=E7',
+        dns_names: ['bike.remcorp.fr'],
+        days_remaining: 60,
+        last_error: 'x509: certificate is valid for bike.remcorp.fr, not plumea.remcorp.fr',
+      },
+    })
+    getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
+
+    const wrapper = mount(SslDetailSection, { props: { certId: 'cert-1' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Invalide')
+    expect(wrapper.text()).not.toContain('Valide\n')
+    expect(wrapper.text()).toContain('x509: certificate is valid for bike.remcorp.fr, not plumea.remcorp.fr')
+  })
+
   it('renders the renewal history table once events have loaded', async () => {
     getSSLCertificate.mockResolvedValue({
       data: { id: 'cert-1', subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },

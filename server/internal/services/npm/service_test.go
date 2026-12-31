@@ -18,7 +18,10 @@ type fakeRepo struct {
 	connections map[string]models.NPMConnection
 	hosts       map[string]models.NPMProxyHost
 	probes      map[string]bool // id -> enabled
+	probeRows   map[string]models.UptimeProbe
 	certs       map[string]bool // id -> enabled
+	certRows    map[string]models.SSLCertificate
+	certEvents  []models.SSLCertificateEvent
 	deletedConn string
 }
 
@@ -27,7 +30,9 @@ func newFakeRepo() *fakeRepo {
 		connections: map[string]models.NPMConnection{},
 		hosts:       map[string]models.NPMProxyHost{},
 		probes:      map[string]bool{},
+		probeRows:   map[string]models.UptimeProbe{},
 		certs:       map[string]bool{},
+		certRows:    map[string]models.SSLCertificate{},
 	}
 }
 
@@ -68,6 +73,7 @@ func (f *fakeRepo) UpsertNPMProxyHost(_ context.Context, h models.NPMProxyHost) 
 	for id, existing := range f.hosts {
 		if existing.ConnectionID == h.ConnectionID && existing.NPMID == h.NPMID {
 			existing.NPMEnabled = h.NPMEnabled
+			existing.SSLEnabled = h.SSLEnabled
 			existing.DomainNames = h.DomainNames
 			existing.LocalOnly = h.LocalOnly
 			f.hosts[id] = existing
@@ -133,21 +139,78 @@ func (f *fakeRepo) RefreshNPMProxyHostSeen(context.Context, string, int, bool, t
 func (f *fakeRepo) CreateUptimeProbe(_ context.Context, p models.UptimeProbe) (*models.UptimeProbe, error) {
 	p.ID = "probe-" + p.Name
 	f.probes[p.ID] = true
+	f.probeRows[p.ID] = p
 	cp := p
 	return &cp, nil
+}
+func (f *fakeRepo) GetUptimeProbe(_ context.Context, id string) (*models.UptimeProbe, error) {
+	p, ok := f.probeRows[id]
+	if !ok {
+		return nil, errors.New("probe not found")
+	}
+	return &p, nil
+}
+func (f *fakeRepo) UpdateUptimeProbe(_ context.Context, p models.UptimeProbe) error {
+	f.probeRows[p.ID] = p
+	f.probes[p.ID] = p.Enabled
+	return nil
 }
 func (f *fakeRepo) CreateSSLCertificate(_ context.Context, c models.SSLCertificate) (*models.SSLCertificate, error) {
 	c.ID = "cert-" + c.Name
 	f.certs[c.ID] = true
+	f.certRows[c.ID] = c
 	cp := c
 	return &cp, nil
 }
+func (f *fakeRepo) GetSSLCertificate(_ context.Context, id string) (*models.SSLCertificate, error) {
+	c, ok := f.certRows[id]
+	if !ok {
+		return nil, errors.New("cert not found")
+	}
+	return &c, nil
+}
+func (f *fakeRepo) UpdateSSLCertificate(_ context.Context, c models.SSLCertificate) error {
+	existing := f.certRows[c.ID]
+	existing.Name = c.Name
+	existing.Host = c.Host
+	existing.Port = c.Port
+	existing.ServerName = c.ServerName
+	existing.Enabled = c.Enabled
+	f.certRows[c.ID] = existing
+	f.certs[c.ID] = c.Enabled
+	return nil
+}
+func (f *fakeRepo) UpdateSSLCertificateCheckResult(_ context.Context, c models.SSLCertificate) error {
+	existing := f.certRows[c.ID]
+	existing.LastCheckedAt = c.LastCheckedAt
+	existing.ValidFrom = c.ValidFrom
+	existing.ValidTo = c.ValidTo
+	existing.Issuer = c.Issuer
+	existing.Subject = c.Subject
+	existing.SerialNumber = c.SerialNumber
+	existing.DNSNames = c.DNSNames
+	existing.LastError = c.LastError
+	f.certRows[c.ID] = existing
+	return nil
+}
+func (f *fakeRepo) InsertSSLCertificateEventIfNew(_ context.Context, ev models.SSLCertificateEvent) error {
+	f.certEvents = append(f.certEvents, ev)
+	return nil
+}
 func (f *fakeRepo) SetUptimeProbeEnabled(_ context.Context, id string, enabled bool) error {
 	f.probes[id] = enabled
+	if p, ok := f.probeRows[id]; ok {
+		p.Enabled = enabled
+		f.probeRows[id] = p
+	}
 	return nil
 }
 func (f *fakeRepo) SetSSLCertificateEnabled(_ context.Context, id string, enabled bool) error {
 	f.certs[id] = enabled
+	if c, ok := f.certRows[id]; ok {
+		c.Enabled = enabled
+		f.certRows[id] = c
+	}
 	return nil
 }
 
@@ -318,3 +381,139 @@ func TestRefreshSync_AccessLists(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// TestRefreshSync_SyncsRenamedDomainToLinkedMonitoring verifies that when a
+// proxy host's domain changes in NPM (e.g. bike.remcorp.fr -> plumea.remcorp.fr),
+// the linked SSL certificate and uptime probe are updated to the new domain,
+// stale certificate details are cleared, and a fresh check runs when enabled.
+func TestRefreshSync_SyncsRenamedDomainToLinkedMonitoring(t *testing.T) {
+	repo := newFakeRepo()
+	repo.connections["conn1"] = models.NPMConnection{ID: "conn1", APIURL: "https://npm.local"}
+	expiredAt := time.Now().Add(-150 * 24 * time.Hour)
+	repo.hosts["host1"] = models.NPMProxyHost{
+		ID: "host1", ConnectionID: "conn1", NPMID: 7,
+		DomainNames:             []string{"bike.remcorp.fr"},
+		SSLEnabled:              true,
+		NPMEnabled:              true,
+		MonitoringEnabled:       true,
+		UptimeMonitoringEnabled: true,
+		SSLMonitoringEnabled:    true,
+		UptimeProbeID:           strPtr("probe-1"),
+		SSLCertificateID:        strPtr("cert-1"),
+	}
+	repo.probeRows["probe-1"] = models.UptimeProbe{
+		ID: "probe-1", Name: "bike.remcorp.fr", Target: "https://bike.remcorp.fr", Enabled: true,
+	}
+	repo.probes["probe-1"] = true
+	repo.certRows["cert-1"] = models.SSLCertificate{
+		ID:           "cert-1",
+		Name:         "bike.remcorp.fr",
+		Host:         "bike.remcorp.fr",
+		Port:         443,
+		Enabled:      true,
+		Subject:      "CN=bike.remcorp.fr",
+		SerialNumber: "old-serial",
+		DNSNames:     []string{"bike.remcorp.fr"},
+		ValidTo:      &expiredAt,
+	}
+	repo.certs["cert-1"] = true
+
+	svc := NewService(repo)
+	svc.authFn = func(context.Context, string, string, string) (string, error) { return "tok", nil }
+	svc.listFn = func(context.Context, string, string) ([]npmclient.ProxyHost, error) {
+		return []npmclient.ProxyHost{{
+			ID:          7,
+			DomainNames: []string{"plumea.remcorp.fr"},
+			SSLForced:   true,
+			Enabled:     true,
+		}}, nil
+	}
+	freshExpiry := time.Now().Add(60 * 24 * time.Hour)
+	var checkedHost string
+	svc.checkCertFn = func(_ context.Context, c models.SSLCertificate) models.SSLCertificate {
+		checkedHost = c.Host
+		c.Subject = "CN=plumea.remcorp.fr"
+		c.SerialNumber = "new-serial"
+		c.DNSNames = []string{"plumea.remcorp.fr"}
+		c.ValidTo = &freshExpiry
+		return c
+	}
+
+	if err := svc.RefreshSync(context.Background(), "conn1"); err != nil {
+		t.Fatalf("RefreshSync: %v", err)
+	}
+
+	cert := repo.certRows["cert-1"]
+	if cert.Host != "plumea.remcorp.fr" || cert.Name != "plumea.remcorp.fr" {
+		t.Errorf("cert host/name = %q/%q, want plumea.remcorp.fr", cert.Host, cert.Name)
+	}
+	if checkedHost != "plumea.remcorp.fr" {
+		t.Errorf("checkCertFn called with host %q, want plumea.remcorp.fr", checkedHost)
+	}
+	if cert.Subject != "CN=plumea.remcorp.fr" || cert.SerialNumber != "new-serial" {
+		t.Errorf("cert details not refreshed: subject=%q serial=%q", cert.Subject, cert.SerialNumber)
+	}
+	if len(repo.certEvents) != 1 || repo.certEvents[0].SerialNumber != "new-serial" {
+		t.Errorf("expected renewal event for new-serial, got %+v", repo.certEvents)
+	}
+
+	probe := repo.probeRows["probe-1"]
+	if probe.Name != "plumea.remcorp.fr" || probe.Target != "https://plumea.remcorp.fr" {
+		t.Errorf("probe name/target = %q/%q, want plumea.remcorp.fr / https://plumea.remcorp.fr", probe.Name, probe.Target)
+	}
+}
+
+// TestRefreshSync_DisablesSSLMonitoringWhenSSLRemovedInNPM verifies that
+// removing SSL from an NPM proxy host disables its SSL monitoring and updates
+// the uptime probe scheme back to http://.
+func TestRefreshSync_DisablesSSLMonitoringWhenSSLRemovedInNPM(t *testing.T) {
+	repo := newFakeRepo()
+	repo.connections["conn1"] = models.NPMConnection{ID: "conn1", APIURL: "https://npm.local"}
+	repo.hosts["host1"] = models.NPMProxyHost{
+		ID: "host1", ConnectionID: "conn1", NPMID: 8,
+		DomainNames:             []string{"plumea.remcorp.fr"},
+		SSLEnabled:              true,
+		NPMEnabled:              true,
+		MonitoringEnabled:       true,
+		UptimeMonitoringEnabled: true,
+		SSLMonitoringEnabled:    true,
+		UptimeProbeID:           strPtr("probe-1"),
+		SSLCertificateID:        strPtr("cert-1"),
+	}
+	repo.probeRows["probe-1"] = models.UptimeProbe{
+		ID: "probe-1", Name: "plumea.remcorp.fr", Target: "https://plumea.remcorp.fr", Enabled: true,
+	}
+	repo.probes["probe-1"] = true
+	repo.certRows["cert-1"] = models.SSLCertificate{
+		ID: "cert-1", Name: "plumea.remcorp.fr", Host: "plumea.remcorp.fr", Port: 443, Enabled: true,
+	}
+	repo.certs["cert-1"] = true
+
+	svc := NewService(repo)
+	svc.authFn = func(context.Context, string, string, string) (string, error) { return "tok", nil }
+	svc.listFn = func(context.Context, string, string) ([]npmclient.ProxyHost, error) {
+		return []npmclient.ProxyHost{{
+			ID:          8,
+			DomainNames: []string{"plumea.remcorp.fr"},
+			SSLForced:   false,
+			Enabled:     true,
+		}}, nil
+	}
+
+	if err := svc.RefreshSync(context.Background(), "conn1"); err != nil {
+		t.Fatalf("RefreshSync: %v", err)
+	}
+
+	if repo.hosts["host1"].SSLMonitoringEnabled {
+		t.Error("SSLMonitoringEnabled should be disabled when SSL is removed in NPM")
+	}
+	if repo.certs["cert-1"] {
+		t.Error("linked SSL cert should be disabled when SSL is removed in NPM")
+	}
+	if !repo.hosts["host1"].UptimeMonitoringEnabled || !repo.probes["probe-1"] {
+		t.Error("uptime monitoring should remain enabled")
+	}
+	if got := repo.probeRows["probe-1"].Target; got != "http://plumea.remcorp.fr" {
+		t.Errorf("probe target = %q, want http://plumea.remcorp.fr", got)
+	}
+}

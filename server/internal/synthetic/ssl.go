@@ -148,24 +148,35 @@ func checkCertificate(ctx context.Context, c models.SSLCertificate) models.SSLCe
 		intermediates.AddCert(cert)
 	}
 	_, verifyErr := leaf.Verify(x509.VerifyOptions{DNSName: serverName, Intermediates: intermediates})
-	c.LastError = strings.Join(certificateIssues(notAfter, verifyErr), "; ")
+	var hostnameErr error
+	if serverName != "" {
+		hostnameErr = leaf.VerifyHostname(serverName)
+	}
+	c.LastError = strings.Join(certificateIssues(notAfter, verifyErr, hostnameErr), "; ")
 	return c
 }
 
-// certificateIssues turns a certificate's expiry and an independent
-// chain/hostname verification error (nil if it passed) into the list of
-// problems to report in last_error. verifyErr's own "certificate has
-// expired" case is suppressed since the notAfter check already reports that
-// more clearly ("expired on <date>" vs x509's raw error text) — anything
-// else from verifyErr (wrong hostname, untrusted CA, ...) is kept.
-func certificateIssues(notAfter time.Time, verifyErr error) []string {
+// certificateIssues turns a certificate's expiry, an independent chain
+// verification error, and an independent hostname check error into the list of
+// problems to report in last_error. verifyErr's own "certificate has expired"
+// case is suppressed since the notAfter check already reports that more clearly
+// ("expired on <date>" vs x509's raw error text). Checking VerifyHostname
+// independently ensures a wrong domain is still reported when leaf.Verify
+// short-circuits on expiry before checking DNSName.
+func certificateIssues(notAfter time.Time, verifyErr, hostnameErr error) []string {
 	var issues []string
 	if remaining := time.Until(notAfter); remaining < 0 {
 		issues = append(issues, fmt.Sprintf("certificate expired on %s", notAfter.Format(time.RFC3339)))
 	}
+	if hostnameErr != nil {
+		issues = append(issues, hostnameErr.Error())
+	}
 	if verifyErr != nil {
 		var invalidErr x509.CertificateInvalidError
-		if !errors.As(verifyErr, &invalidErr) || invalidErr.Reason != x509.Expired {
+		var hostErr x509.HostnameError
+		isExpired := errors.As(verifyErr, &invalidErr) && invalidErr.Reason == x509.Expired
+		isDuplicateHost := hostnameErr != nil && errors.As(verifyErr, &hostErr)
+		if !isExpired && !isDuplicateHost {
 			issues = append(issues, verifyErr.Error())
 		}
 	}

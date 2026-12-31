@@ -245,7 +245,7 @@
                     </label>
                     <router-link
                       v-if="h.uptime_probe_id && h.uptime_status"
-                      :to="`/monitoring/ssl/${h.ssl_certificate_id}`"
+                      :to="`/monitoring/probes/${h.uptime_probe_id}`"
                       class="badge small text-decoration-none"
                       :class="uptimeBadge(h.uptime_status)"
                       :title="t('npm.viewUptimeProbeTooltip')"
