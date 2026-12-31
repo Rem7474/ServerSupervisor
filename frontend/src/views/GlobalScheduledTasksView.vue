@@ -836,7 +836,7 @@
       :show="showConsole"
       :title="t('scheduledTasks.executionLogsTitle')"
       :empty-text="t('scheduledTasks.noActiveConsoleTitle')"
-      wrapper-class="side-panel"
+      wrapper-class="mt-3 vh-100"
       @open="showConsole = true"
       @close="closeExecutionConsole"
     />

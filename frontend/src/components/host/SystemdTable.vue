@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="services.length"
-    class="table-responsive scroll-table"
+    :class="['table-responsive', { 'scroll-table': !inPanel }]"
   >
     <table class="table table-vcenter table-striped card-table">
       <thead class="sticky-md-top">
@@ -178,6 +178,8 @@ const props = withDefaults(defineProps<{
   // output (CommandLogPanel.vue) rather than the live host-detail panel,
   // where start/stop/restart wouldn't make sense against a historical log.
   readonly?: boolean
+  // Inside the console panel, which is already the scroll box.
+  inPanel?: boolean
   actionPending?: Record<string, string | null>
 }>(), {
   readonly: false,

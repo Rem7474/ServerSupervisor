@@ -30,7 +30,7 @@ describe('CommandLogPanel', () => {
     })
     expect(wrapper.find('table').exists()).toBe(true)
     expect(wrapper.text()).toContain('systemd')
-    expect(wrapper.find('pre.console-output').exists()).toBe(false)
+    expect(wrapper.find('pre[data-test="console-output"]').exists()).toBe(false)
   })
 
   it('renders the systemd table (read-only, no action buttons) for a completed module=systemd/action=list command', () => {
@@ -50,7 +50,7 @@ describe('CommandLogPanel', () => {
     expect(wrapper.find('table').exists()).toBe(true)
     expect(wrapper.text()).toContain('nginx.service')
     expect(wrapper.text()).not.toContain('Actions')
-    expect(wrapper.find('pre.console-output').exists()).toBe(false)
+    expect(wrapper.find('pre[data-test="console-output"]').exists()).toBe(false)
   })
 
   it('renders a summary card for a completed module=restic/action=run_backup command', () => {
@@ -69,7 +69,7 @@ describe('CommandLogPanel', () => {
     const badges = wrapper.findAll('.badge')
     expect(badges[badges.length - 1].text()).toBe('OK')
     expect(wrapper.find('table').exists()).toBe(false)
-    expect(wrapper.find('pre.console-output').exists()).toBe(false)
+    expect(wrapper.find('pre[data-test="console-output"]').exists()).toBe(false)
   })
 
   it('falls back to raw output for a non-processes module', () => {
@@ -80,7 +80,7 @@ describe('CommandLogPanel', () => {
       },
     })
     expect(wrapper.find('table').exists()).toBe(false)
-    expect(wrapper.find('pre.console-output').text()).toContain('Reading package lists')
+    expect(wrapper.find('pre[data-test="console-output"]').text()).toContain('Reading package lists')
   })
 
   it('falls back to raw output while a processes command is still streaming (not valid JSON yet)', () => {
@@ -91,7 +91,7 @@ describe('CommandLogPanel', () => {
       },
     })
     expect(wrapper.find('table').exists()).toBe(false)
-    expect(wrapper.find('pre.console-output').exists()).toBe(true)
+    expect(wrapper.find('pre[data-test="console-output"]').exists()).toBe(true)
   })
 
   // mode="custom" is what ProxmoxConsole.vue reuses to render a live xterm.js
@@ -105,7 +105,7 @@ describe('CommandLogPanel', () => {
         slots: { default: '<div class="my-terminal">terminal here</div>' },
       })
       expect(wrapper.find('.my-terminal').exists()).toBe(true)
-      expect(wrapper.find('pre.console-output').exists()).toBe(false)
+      expect(wrapper.find('pre[data-test="console-output"]').exists()).toBe(false)
       expect(wrapper.text()).not.toContain('Aucun log sélectionné')
       expect(wrapper.find('button[title="Copier la sortie"]').exists()).toBe(false)
       expect(wrapper.find('button[title="Télécharger (.txt)"]').exists()).toBe(false)
@@ -156,7 +156,7 @@ describe('CommandLogPanel', () => {
     expect(closeSvg.attributes('width')).toBe('16')
     expect(closeSvg.attributes('height')).toBe('16')
 
-    const headerInfo = wrapper.find('.console-header .flex-fill')
+    const headerInfo = wrapper.find('[data-test="console-header"] .flex-fill')
     expect(headerInfo.classes()).toContain('min-w-0')
     expect(headerInfo.attributes('style')).toBeUndefined()
   })
@@ -166,7 +166,7 @@ describe('CommandLogPanel', () => {
       props: { show: true, mode: 'custom' },
       slots: { default: '<div class="hosted-terminal" />' },
     })
-    const customContainer = wrapper.find('.console-custom')
+    const customContainer = wrapper.find('[data-test="console-custom"]')
     // Must not use Bootstrap's .d-flex (`display: flex !important`), which overrides v-show's inline `display: none`.
     expect(customContainer.classes()).not.toContain('d-flex')
 
@@ -234,7 +234,7 @@ describe('CommandLogPanel output and reopen button', () => {
   it('follows the end of the output until the reader scrolls up', async () => {
     const command = { ...baseCommand, module: 'apt', action: 'update', output: 'one' }
     const wrapper = mount(CommandLogPanel, { props: { show: true, command } })
-    const pre = wrapper.find('pre.console-output')
+    const pre = wrapper.find('pre[data-test="console-output"]')
     const el = pre.element as HTMLElement
     Object.defineProperty(el, 'scrollHeight', { value: 500, configurable: true })
     Object.defineProperty(el, 'clientHeight', { value: 100, configurable: true })

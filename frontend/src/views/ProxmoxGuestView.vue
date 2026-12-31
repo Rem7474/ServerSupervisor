@@ -166,8 +166,8 @@
         </div>
       </div>
 
-      <div class="side-layout">
-        <div class="side-main">
+      <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+        <div class="flex-lg-fill min-w-0">
           <div class="row row-cards mb-4">
             <div class="col-6 col-lg-3">
               <div class="card card-sm h-100">
@@ -357,7 +357,7 @@
               </div>
             </div>
           </div>
-        </div> <!-- /side-main -->
+        </div> <!-- /main column -->
         <ProxmoxConsoleLazy
           v-if="hasOpenedConsole"
           :guest-id="guest.id"
@@ -366,7 +366,7 @@
           @close="showConsole = false"
           @open="showConsole = true"
         />
-      </div> <!-- /side-layout -->
+      </div> <!-- /main and console -->
       <ProxmoxVncConsoleLazy
         v-if="hasOpenedVncConsole"
         :guest-id="guest.id"

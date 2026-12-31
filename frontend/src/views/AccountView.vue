@@ -280,9 +280,9 @@
 
       <!-- ── Onglet Historique ── -->
       <template #history>
-        <div class="side-layout">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
           <!-- Table principale -->
-          <div class="side-main">
+          <div class="flex-lg-fill min-w-0">
             <div class="card">
               <div class="card-header d-flex align-items-center justify-content-between">
                 <h3 class="card-title mb-0">
@@ -381,7 +381,7 @@
           <CommandLogPanel
             :command="selectedCmd"
             :show="showConsole"
-            wrapper-class="side-panel"
+            wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
             :title="t('account.consoleTitle')"
             :empty-text="t('account.noActiveConsoleText')"
             @close="closeLogViewer"

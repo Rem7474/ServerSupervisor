@@ -63,8 +63,8 @@
       @create-link="createManualLink"
     />
 
-    <div class="side-layout">
-      <div class="side-main">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+      <div class="flex-lg-fill min-w-0">
         <HostEditForm
           v-if="isEditing"
           :host-id="hostId"
@@ -530,7 +530,7 @@
         :show="showConsole"
         :title="t('host.consoleLive')"
         :empty-text="t('host.noActiveConsole')"
-        wrapper-class="side-panel"
+        wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
         :clearable="true"
         @open="showConsole = true"
         @close="closeConsoleAndStream"
@@ -925,17 +925,6 @@ const hostTabs = useHostTabs({
   :deep(.host-detail-tabs .nav-link) {
     padding-left: 0.5rem;
     padding-right: 0.5rem;
-  }
-}
-
-:deep(.side-panel) {
-  transition: width 0.3s ease-in-out;
-  overflow: hidden;
-}
-
-@media (max-width: 991px) {
-  :deep(.side-panel) {
-    width: 100%;
   }
 }
 </style>

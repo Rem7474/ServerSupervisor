@@ -153,8 +153,8 @@
       </div>
     </div>
 
-    <div class="side-layout">
-      <div class="side-main">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+      <div class="flex-lg-fill min-w-0">
         <div class="row row-cards">
           <template v-if="wsStatus === 'connecting' && hosts.length === 0">
             <div
@@ -211,7 +211,7 @@
         :show="showConsole"
         :title="t('apt.consoleLive')"
         :empty-text="t('apt.noActiveConsole')"
-        wrapper-class="side-panel"
+        wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
         @open="showConsole = true"
         @close="closeLiveConsole"
       />

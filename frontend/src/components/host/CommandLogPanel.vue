@@ -3,13 +3,13 @@
   <div
     v-show="show"
     ref="rootEl"
-    :class="overlay ? 'offcanvas offcanvas-bottom show h-100' : wrapperClass"
+    :class="panelClass"
     :role="overlay ? 'dialog' : undefined"
     :aria-modal="overlay ? 'true' : undefined"
   >
     <div
       class="card d-flex flex-column h-100"
-      :class="{ 'border-0 rounded-0': overlay }"
+      :class="{ 'border-0 rounded-0': overlay || terminalOverlay }"
     >
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3
@@ -104,22 +104,25 @@
         </div>
       </div>
 
-      <div class="card-body d-flex flex-column flex-fill p-0 console-body">
+      <div class="card-body d-flex flex-column flex-fill p-0 overflow-hidden">
         <!-- v-show, not v-if: a hosted terminal (xterm) must survive a switch to
              the log view and back, or its DOM node and scrollback are lost.
              Avoid Bootstrap's .d-flex here: its `display: flex !important`
              overrides Vue's inline `display: none` from v-show. -->
         <div
           v-show="mode === 'custom'"
-          class="console-custom"
+          class="flex-fill overflow-hidden"
+          data-test="console-custom"
         >
-          <slot />
+          <div class="d-flex flex-column h-100">
+            <slot />
+          </div>
         </div>
         <template v-if="mode === 'log'">
           <!-- Empty state -->
           <div
             v-if="!command"
-            class="d-flex align-items-center justify-content-center flex-fill text-secondary console-empty"
+            class="d-flex align-items-center justify-content-center flex-fill text-secondary"
           >
             <div class="text-center p-4">
               <IconChevronRight
@@ -139,23 +142,23 @@
           <!-- Active viewer -->
           <div
             v-else
-            class="d-flex flex-column flex-fill console-viewer"
+            class="d-flex flex-column flex-fill overflow-hidden"
           >
-            <div class="console-header px-3 pt-3 pb-2">
+            <div
+              class="bg-surface-secondary border-bottom px-3 pt-3 pb-2"
+              data-test="console-header"
+            >
               <div class="d-flex align-items-start justify-content-between mb-2">
                 <div class="flex-fill min-w-0">
                   <div
                     v-if="!overlay"
-                    class="fw-semibold text-light fs-4"
+                    class="fw-semibold"
                   >
                     {{ command.host_name || command.host_id }}
                   </div>
                   <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
                     <span :class="moduleClass(command.module || '')">{{ moduleLabel(command.module || '') }}</span>
-                    <code
-                      v-if="!overlay"
-                      class="console-cmd-label"
-                    >
+                    <code v-if="!overlay">
                       {{ cmdLabel(command) }}
                     </code>
                   </div>
@@ -174,29 +177,34 @@
             </div>
             <div
               v-if="structuredOutput?.kind === 'processes'"
-              class="console-processes flex-fill p-3"
+              class="flex-fill overflow-auto p-3"
             >
-              <ProcessesTable :processes="structuredOutput.data" />
+              <ProcessesTable
+                :processes="structuredOutput.data"
+                in-panel
+              />
             </div>
             <div
               v-else-if="structuredOutput?.kind === 'systemd'"
-              class="console-processes flex-fill p-3"
+              class="flex-fill overflow-auto p-3"
             >
               <SystemdTable
                 :services="structuredOutput.data"
                 readonly
+                in-panel
               />
             </div>
             <div
               v-else-if="structuredOutput?.kind === 'restic_backup_summary'"
-              class="console-processes flex-fill p-3"
+              class="flex-fill overflow-auto p-3"
             >
               <ResticBackupSummaryCard :summary="structuredOutput.data" />
             </div>
             <pre
               v-else
               ref="outputEl"
-              class="console-output mb-0 flex-fill"
+              class="mb-0 flex-fill overflow-auto rounded-0"
+              data-test="console-output"
               @scroll.passive="onOutputScroll"
             >{{ outputText }}</pre>
           </div>
@@ -209,16 +217,16 @@
   <button
     v-show="!show && (mode === 'custom' || !!command)"
     type="button"
-    class="btn btn-primary console-fab mb-6 mb-md-0"
+    class="btn btn-primary rounded-pill position-fixed bottom-0 start-0 m-3 mb-7 mb-md-3 z-3 console-fab"
     :title="openLabel"
     :aria-label="openLabel"
     @click="$emit('open')"
   >
     <IconTerminal2
       :size="24"
-      class="icon console-fab-icon"
+      class="icon m-0"
     />
-    <span class="console-fab-label">{{ openLabel }}</span>
+    <span class="d-none d-md-inline ms-1">{{ openLabel }}</span>
   </button>
 
   <ConsoleOverlayChrome
@@ -299,6 +307,11 @@ const onNarrowChange = (e: MediaQueryListEvent) => { narrow.value = e.matches }
 narrowQuery.addEventListener('change', onNarrowChange)
 onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 const overlay = computed(() => narrow.value && !props.inline && props.mode === 'log')
+const terminalOverlay = computed(() => narrow.value && !props.inline && props.mode === 'custom')
+const panelClass = computed(() => {
+  if (overlay.value) return 'offcanvas offcanvas-bottom show h-100'
+  return terminalOverlay.value ? 'offcanvas offcanvas-top show console-terminal' : props.wrapperClass
+})
 const rootEl = ref<HTMLElement | null>(null)
 
 // Full screen, the buttons keep their normal size for the thumb.
@@ -389,104 +402,9 @@ function download(): void {
 </script>
 
 <style scoped>
-.console-body {
-  min-height: 0;
-}
-
-.console-custom {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.console-viewer {
-  min-height: 0;
-}
-
-.console-empty {
-  background: var(--ss-panel-solid);
-  border-radius: 0 0 0.5rem 0.5rem;
-}
-
-.console-header {
-  background: var(--ss-panel-solid);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.console-cmd-label {
-  background: rgba(0, 0, 0, 0.3);
-  padding: 0.15rem 0.4rem;
-  border-radius: 0.25rem;
-  color: var(--ss-text-muted-on-dark);
-}
-
-.console-processes {
-  background: var(--ss-panel-solid-darker);
-  overflow: auto;
-  border-radius: 0 0 0.5rem 0.5rem;
-  min-height: 0;
-}
-
-/* ProcessesTable/SystemdTable's own .scroll-table (style.css) caps itself at
-   70vh with its own overflow-y — fine as a standalone page table, but nested
-   here inside .console-processes (which is already the scroll container for
-   this panel) it produced a second, inner scrollbar. Let .console-processes
-   be the single scrolling ancestor in this context; the table's sticky
-   header still works, just pinned against the outer scroll instead. */
-.console-processes :deep(.scroll-table) {
-  max-height: none;
-  overflow-y: visible;
-}
-
-.console-output {
-  background: var(--ss-panel-solid-darker);
-  color: var(--ss-text-on-dark);
-  padding: 1rem;
-  margin: 0;
-  overflow: auto;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 0.813rem;
-  line-height: 1.5;
-  border-radius: 0 0 0.5rem 0.5rem;
-  white-space: pre;
-  word-break: normal;
-  /* flex-fill handles the height — no max-height cap needed */
-  min-height: 0;
-}
-
-.console-fab {
-  position: fixed;
-  bottom: 1rem;
-  left: 1.5rem;
-  right: auto;
-  z-index: 100;
-  box-shadow: var(--ss-shadow-floating);
-}
-
-.console-fab-icon + .console-fab-label {
-  margin-inline-start: 0.25rem;
-}
-
-/* On a phone the labelled pill covers a full table row; collapse it to a
-   round icon-only button (the label stays as title/aria-label). */
-@media (max-width: 767.98px) {
-  .console-fab {
-    width: 3rem;
-    height: 3rem;
-    padding: 0;
-    border-radius: 50%;
-    justify-content: center;
-    left: 1rem;
-    right: auto;
-  }
-
-  .console-fab-label {
-    display: none;
-  }
-
-  .console-fab-icon {
-    margin: 0;
-  }
+/* The terminal covers what is visible above the soft keyboard: --console-vh is measured by
+   ProxmoxConsole from the visual viewport, which no Tabler height can follow. */
+.console-terminal {
+  --tblr-offcanvas-height: var(--console-vh, 100dvh);
 }
 </style>

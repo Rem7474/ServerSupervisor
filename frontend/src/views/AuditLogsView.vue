@@ -30,8 +30,8 @@
     >
       <!-- ── Commandes tab ────────────────────────────────────────────────────── -->
       <template #commands>
-        <div class="side-layout">
-          <div class="side-main">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+          <div class="flex-lg-fill min-w-0">
             <DataToolbar
               searchable
               :search="cmdSearch"
@@ -279,7 +279,7 @@
           <CommandLogPanel
             :command="selectedCmd"
             :show="showLogViewer"
-            wrapper-class="side-panel"
+            wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
             :title="t('common.commandLogTitle')"
             :empty-text="t('common.commandLogEmptyText')"
             @close="closeLogViewer"

@@ -20,7 +20,7 @@
     </div>
     <div
       v-if="filteredProcesses.length"
-      class="table-responsive scroll-table"
+      :class="['table-responsive', { 'scroll-table': !inPanel }]"
     >
       <table
         class="table table-vcenter card-table mb-0"
@@ -139,6 +139,8 @@ const { t } = useI18n()
 
 const props = defineProps<{
   processes: HostProcess[]
+  // Inside the console panel, which is already the scroll box.
+  inPanel?: boolean
 }>()
 
 const filter = ref('')

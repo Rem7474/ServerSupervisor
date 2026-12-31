@@ -364,8 +364,8 @@
       </div>
 
       <!-- Tabs + side console -->
-      <div class="side-layout order-1 order-lg-0">
-        <div class="side-main">
+      <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3 order-1 order-lg-0">
+        <div class="flex-lg-fill min-w-0">
           <div class="card">
             <EntityTabShell
               :model-value="tab"
@@ -473,17 +473,17 @@
               </template>
             </EntityTabShell>
           </div>
-        </div> <!-- /side-main -->
+        </div> <!-- /main column -->
         <CommandLogPanel
           :command="liveTask"
           :show="showConsole"
           :title="t('proxmox.taskLogsTitle')"
           :empty-text="t('proxmox.taskLogsEmptyText')"
-          wrapper-class="side-panel"
+          wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
           @open="showConsole = true"
           @close="closeConsole"
         />
-      </div> <!-- /side-layout -->
+      </div> <!-- /main and console -->
     </div> <!-- /v-else-if node -->
 
     <!-- Migration modal -->

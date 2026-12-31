@@ -6,7 +6,7 @@
     :empty-text="emptyText"
     :clearable="clearable"
     :title="terminal ? t('proxmox.consoleTitle', { name: guestName || guestId }) : logTitle"
-    wrapper-class="side-panel side-panel-terminal"
+    wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
     @close="handleClose"
     @open="$emit('open')"
     @clear="$emit('clear')"
@@ -29,7 +29,7 @@
       </button>
     </template>
 
-    <div class="d-flex flex-column flex-fill console-term-body">
+    <div class="d-flex flex-column flex-fill overflow-hidden h-100">
       <div
         v-if="status === 'error' && errorMessage"
         class="alert alert-danger m-3 mb-0"
@@ -38,7 +38,7 @@
       </div>
       <div
         ref="containerEl"
-        class="flex-fill console-term-container"
+        class="flex-fill overflow-hidden p-2 console-term-container"
       />
 
       <TerminalKeyBar
@@ -153,9 +153,8 @@ const statusLabel = computed(() => {
   }
 })
 
-// Below 991px (style.css's .side-panel-terminal breakpoint) the panel
-// becomes a `position: fixed` full-viewport overlay instead of the desktop
-// sticky sidebar — without a real body scroll lock, iOS Safari can still
+// Below 992px (CommandLogPanel's terminal overlay) the panel covers the screen
+// instead of being the desktop sticky sidebar — without a real body scroll lock, iOS Safari can still
 // rubber-band/reveal the page behind it. Desktop's sidebar sits in the
 // normal page flow, so it must NOT lock scroll. ESC/Tab are real terminal
 // keys here (not modal-dismiss/focus-trap gestures), so only the lock is
@@ -173,7 +172,7 @@ useModalChrome(ref(null), () => props.show && isMobileViewport.value, {
   lockScroll: true,
 })
 
-// Feeds the --console-vh of style.css's .side-panel-terminal rules.
+// Feeds the --console-vh of CommandLogPanel's terminal overlay.
 useConsoleViewportHeight()
 
 let term: Terminal | null = null
@@ -396,16 +395,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.console-term-body {
-  min-height: 0;
-  height: 100%;
-}
-
+/* Terminal screen: a drag scrolls its history and not the page, and xterm sizes its rows
+   from a full-height element. No Tabler utility for either. */
 .console-term-container {
-  min-height: 0;
-  padding: 0.5rem;
-  background: var(--ss-panel-solid-darker);
-  border-radius: 0 0 0.5rem 0.5rem;
   touch-action: none;
 }
 
