@@ -27,9 +27,9 @@
         :key="group.id"
         class="cve-group-row"
       >
-        <div class="cve-group-package">
-          <!-- The badge beside it says the id already, and a phone stacks the two. -->
-          <div class="fw-semibold d-none d-md-block">
+        <!-- A phone stacks this above the badge and the chips, which say the same. -->
+        <div class="cve-group-package d-none d-md-flex">
+          <div class="fw-semibold">
             {{ group.id }}
           </div>
           <div class="text-secondary small">

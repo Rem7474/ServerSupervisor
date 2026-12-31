@@ -168,9 +168,9 @@
           class="card-footer d-flex flex-wrap justify-content-between gap-2 py-2 small text-secondary"
           data-test="hits-scale"
         >
-          <span>{{ formatDateTimeSeconds(bars[0].time) }}</span>
+          <span>{{ formatDateTime(bars[0].time) }}</span>
           <span>{{ t('logs.histogram', { n: total }) }}</span>
-          <span>{{ formatDateTimeSeconds(bars[bars.length - 1].time) }}</span>
+          <span>{{ formatDateTime(bars[bars.length - 1].time) }}</span>
         </div>
       </div>
 
@@ -278,7 +278,7 @@ import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { useLogs } from '../../composables/useLogs'
 import { useQueryParam } from '../../shared/lib/useQueryParam'
 import { useHostsStore } from '../../stores/hosts'
-import { formatDate, formatDateTimeSeconds, formatTime } from '../../utils/formatters'
+import { formatDate, formatDateTime, formatDateTimeSeconds, formatTime } from '../../utils/formatters'
 import { LOG_RANGES, PRIORITY_KEYS, logPriority, priorityBadgeClass, type LogRange } from '../../utils/logs'
 
 const props = defineProps<{
