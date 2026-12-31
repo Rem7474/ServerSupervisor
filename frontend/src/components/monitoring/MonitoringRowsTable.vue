@@ -1,7 +1,19 @@
 <template>
   <div class="card">
+    <div class="table-cards-bar">
+      <SortSelect
+        :sort-key="(sort.col as SortCol)"
+        :direction="sort.dir"
+        :options="sortOptions"
+        @update:sort-key="emit('toggleSort', $event!)"
+        @update:direction="emit('toggleSort', sort.col as SortCol)"
+      />
+    </div>
     <div class="table-responsive scroll-table">
-      <table class="table table-vcenter card-table">
+      <table
+        class="table table-vcenter card-table table-cards"
+        role="table"
+      >
         <thead>
           <tr>
             <th>
@@ -48,13 +60,17 @@
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="row in rows"
             :key="row.id"
             :class="{ 'opacity-60': row.probe && !row.probe.enabled }"
+            role="row"
           >
-            <td>
+            <td
+              class="tc-title"
+              role="cell"
+            >
               <router-link
                 :to="monitoringRowLink(row)"
                 class="fw-semibold text-decoration-none"
@@ -78,7 +94,10 @@
                 class="badge bg-azure-lt text-azure mt-1"
               >NPM</span>
             </td>
-            <td>
+            <td
+              class="tc-status"
+              role="cell"
+            >
               <template v-if="row.probe">
                 <span :class="['badge', probeBadge(row.probe)]">
                   {{ probeStatusLabel(row.probe) }}
@@ -88,12 +107,21 @@
                   class="badge bg-secondary-lt text-secondary ms-1"
                 >{{ t('monitoring.probeDisabledBadge') }}</span>
               </template>
-              <span
-                v-else
-                class="text-secondary small"
-              >—</span>
+              <template v-else>
+                <span class="text-secondary small d-none d-md-inline">—</span>
+                <!-- A card has no SSL column next to the name: the certificate is its state. -->
+                <span
+                  v-if="row.cert"
+                  :class="['badge', 'd-md-none', daysBadge(row.cert.days_remaining)]"
+                  data-test="cert-state"
+                >{{ daysLabel(row.cert.days_remaining) }}</span>
+              </template>
             </td>
-            <td>
+            <td
+              class="tc-full monitoring-history"
+              :class="{ 'tc-hide': !row.probe || !probeHistory[row.probe.id]?.length }"
+              role="cell"
+            >
               <div
                 v-if="row.probe && probeHistory[row.probe.id]?.length"
                 class="tracking"
@@ -113,7 +141,11 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td>
+            <td
+              :class="{ 'tc-hide': !row.probe || !probeStats[row.probe.id] }"
+              :data-label="t('monitoring.uptime24hColumn')"
+              role="cell"
+            >
               <template v-if="row.probe && probeStats[row.probe.id]">
                 <span :class="['badge', uptimeBadgeClass(probeStats[row.probe.id].uptime_percent)]">
                   {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%
@@ -124,7 +156,11 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td>
+            <td
+              :class="{ 'tc-hide': !row.cert || !row.probe }"
+              data-label="SSL"
+              role="cell"
+            >
               <span
                 v-if="row.cert"
                 :class="['badge', daysBadge(row.cert.days_remaining)]"
@@ -136,7 +172,11 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td class="text-secondary small">
+            <td
+              class="text-secondary small"
+              :data-label="t('monitoring.lastCheckedColumn')"
+              role="cell"
+            >
               <RelativeTime
                 v-if="row.probe?.last_checked_at || row.cert?.last_checked_at"
                 :date="(row.probe?.last_checked_at || row.cert?.last_checked_at) as string"
@@ -146,7 +186,11 @@
                 class="text-secondary"
               >{{ t('monitoring.neverLabel') }}</span>
             </td>
-            <td class="text-end">
+            <td
+              class="text-end"
+              :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+              role="cell"
+            >
               <div class="btn-list flex-nowrap justify-content-end">
                 <button
                   v-if="isAdmin"
@@ -168,7 +212,8 @@
                     :aria-label="t('monitoring.editProbeTooltip')"
                     @click="emit('editProbe', row.probe)"
                   >
-                    <IconActivity :size="14" />
+                    <IconPencil :size="14" />
+                    <span class="d-md-none ms-1">{{ t('monitoring.probeShort') }}</span>
                   </button>
                   <button
                     type="button"
@@ -191,7 +236,8 @@
                     :aria-label="t('monitoring.editCertTooltip')"
                     @click="emit('editCert', row.cert)"
                   >
-                    <IconLock :size="14" />
+                    <IconPencil :size="14" />
+                    <span class="d-md-none ms-1">{{ t('monitoring.certShort') }}</span>
                   </button>
                   <button
                     type="button"
@@ -227,10 +273,12 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { IconActivity, IconLock, IconTrash } from '@tabler/icons-vue'
+import { computed } from 'vue'
+import { IconPencil, IconTrash } from '@tabler/icons-vue'
 import RelativeTime from '../RelativeTime.vue'
 import PaginationNav from '../PaginationNav.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { formatDateTime } from '../../utils/formatters'
 import { monitoringRowLink, type MonitoringRow } from '../../utils/monitoringRows'
 import type { SSLCertificate } from '../../types/ssl'
@@ -268,4 +316,20 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('monitoring.nameTargetColumn') },
+  { key: 'status' as const, label: t('monitoring.statusColumn') },
+  { key: 'uptime' as const, label: t('monitoring.uptime24hColumn') },
+  { key: 'ssl_days' as const, label: t('monitoring.sslColumn') },
+  { key: 'last_checked' as const, label: t('monitoring.lastCheckedColumn') },
+])
 </script>
+
+<style scoped>
+@media (max-width: 767.98px) {
+  .monitoring-history > .tracking {
+    flex: 1;
+  }
+}
+</style>

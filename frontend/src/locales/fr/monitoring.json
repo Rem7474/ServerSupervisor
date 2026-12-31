@@ -57,6 +57,8 @@
   "neverLabel": "Jamais",
   "verifyButton": "Vérifier",
   "editProbeTooltip": "Modifier la sonde",
+  "probeShort": "Sonde",
+  "certShort": "Certificat",
   "deleteProbeTooltip": "Supprimer la sonde",
   "editCertTooltip": "Modifier le certificat",
   "deleteCertTooltip": "Supprimer le certificat",

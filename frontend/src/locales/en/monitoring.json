@@ -57,6 +57,8 @@
   "neverLabel": "Never",
   "verifyButton": "Verify",
   "editProbeTooltip": "Edit the probe",
+  "probeShort": "Probe",
+  "certShort": "Certificate",
   "deleteProbeTooltip": "Delete the probe",
   "editCertTooltip": "Edit the certificate",
   "deleteCertTooltip": "Delete the certificate",

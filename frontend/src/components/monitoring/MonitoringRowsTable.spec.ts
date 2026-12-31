@@ -85,11 +85,27 @@ describe('MonitoringRowsTable', () => {
 
     const certOnly = mountTable([certRow()])
     const cells = certOnly.findAll('tbody tr td')
-    expect(cells[1].text()).toBe('—') // status
+    expect(cells[1].find('.d-none').text()).toBe('—') // no probe status on desktop
     expect(cells[2].text()).toBe('—') // availability
     expect(cells[3].text()).toBe('—') // uptime
     const probeOnly = mountTable([probeRow()])
     expect(probeOnly.findAll('tbody tr td')[4].text()).toBe('—') // ssl
+  })
+
+  it('gives an expired certificate its state next to the name on a phone', () => {
+    const expired: MonitoringRow = { id: 'r4', name: 'Old', cert: mkCert({ days_remaining: -3 }) }
+    const w = mountTable([expired], { daysLabel: () => 'Expiré (3j)', daysBadge: () => 'bg-red' })
+    const state = w.get('td.tc-status [data-test="cert-state"]')
+    expect(state.text()).toBe('Expiré (3j)')
+    expect(state.classes()).toContain('bg-red')
+    expect(mountTable([mergedRow()]).find('[data-test="cert-state"]').exists()).toBe(false)
+  })
+
+  it('sorts from the selector a phone shows instead of the headers', async () => {
+    const w = mountTable([probeRow()])
+    await w.get('.sort-select select').setValue('ssl_days')
+    await w.get('.sort-select button').trigger('click')
+    expect(w.emitted('toggleSort')?.map(e => e[0])).toEqual(['ssl_days', 'name'])
   })
 
   it('renders one tick per history entry, colored by success', () => {
