@@ -222,6 +222,8 @@
   "forbiddenTitle": "Accès refusé",
   "forbiddenSubtitle": "Votre compte ne permet pas d’ouvrir cette page. Un administrateur peut vous donner ce droit.",
   "forbiddenBack": "Retour au tableau de bord",
+  "notFoundTitle": "Page introuvable",
+  "notFoundSubtitle": "Cette adresse ne mène à aucune page. Le lien est peut-être ancien.",
   "httpBadGateway": "Un service externe est injoignable ou a refusé la connexion (identifiants/permissions à vérifier).",
   "httpServerError": "Le serveur a rencontré une erreur. Réessayez dans quelques instants.",
   "httpNetworkError": "Erreur réseau : impossible de joindre le serveur",

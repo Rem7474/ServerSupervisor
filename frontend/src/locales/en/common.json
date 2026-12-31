@@ -222,6 +222,8 @@
   "forbiddenTitle": "Access denied",
   "forbiddenSubtitle": "Your account cannot open this page. An administrator can grant you this right.",
   "forbiddenBack": "Back to the dashboard",
+  "notFoundTitle": "Page not found",
+  "notFoundSubtitle": "This address leads nowhere. The link may be out of date.",
   "httpBadGateway": "An external service is unreachable or refused the connection (check credentials/permissions).",
   "httpServerError": "The server ran into an error. Try again in a moment.",
   "httpNetworkError": "Network error: could not reach the server",

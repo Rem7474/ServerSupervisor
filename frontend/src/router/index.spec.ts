@@ -64,11 +64,11 @@ describe('router navigation guards', () => {
     expect(router.currentRoute.value.name).toBe('Settings')
   })
 
-  it('has no redirect for retired paths: they fall through to the dashboard', async () => {
+  it('has no redirect for retired paths: they are unknown addresses', async () => {
     signIn('admin')
     for (const old of ['/admin/configuration', '/exposure', '/threats', '/network/policy', '/uptime', '/ssl', '/commands', '/notifications']) {
       await router.push(old)
-      expect(router.currentRoute.value.path).toBe('/')
+      expect(router.currentRoute.value.name).toBe('NotFound')
     }
   })
 
@@ -88,5 +88,21 @@ describe('router navigation guards', () => {
 
   it('keeps the sign-in page out of the app shell, which appears before the next page has loaded', () => {
     expect(router.resolve('/login').meta.standalone).toBe(true)
+  })
+
+  it('says that an unknown address leads nowhere instead of showing the dashboard', async () => {
+    signIn('admin')
+    await router.push('/old/notification/link')
+    expect(router.currentRoute.value.name).toBe('NotFound')
+    expect(router.currentRoute.value.path).toBe('/old/notification/link')
+  })
+
+  it('names the tab after the page, and leaves it alone when only the query moves', async () => {
+    signIn('admin')
+    await router.push('/audit')
+    expect(document.title).toBe('Audit · ServerSupervisor')
+    document.title = 'chosen by the page'
+    await router.replace('/audit?q=x')
+    expect(document.title).toBe('chosen by the page')
   })
 })
