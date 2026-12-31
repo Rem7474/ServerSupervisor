@@ -26,8 +26,11 @@
             <h3 class="card-title">
               {{ t('posture.exposure') }}
             </h3>
-            <div class="card-options">
-              <router-link to="/security/exposure">
+            <div class="card-actions">
+              <router-link
+                to="/security/exposure"
+                class="btn btn-link"
+              >
                 {{ t('posture.details') }}
               </router-link>
             </div>
@@ -74,8 +77,11 @@
             <h3 class="card-title">
               {{ t('posture.firewall') }}
             </h3>
-            <div class="card-options">
-              <router-link to="/security/firewall">
+            <div class="card-actions">
+              <router-link
+                to="/security/firewall"
+                class="btn btn-link"
+              >
                 {{ t('posture.details') }}
               </router-link>
             </div>
@@ -131,8 +137,11 @@
             <h3 class="card-title">
               {{ t('posture.policy') }}
             </h3>
-            <div class="card-options">
-              <router-link to="/security/policy">
+            <div class="card-actions">
+              <router-link
+                to="/security/policy"
+                class="btn btn-link"
+              >
                 {{ t('posture.details') }}
               </router-link>
             </div>
@@ -181,8 +190,11 @@
             <h3 class="card-title">
               {{ t('posture.threats') }}
             </h3>
-            <div class="card-options">
-              <router-link to="/security/threats">
+            <div class="card-actions">
+              <router-link
+                to="/security/threats"
+                class="btn btn-link"
+              >
                 {{ t('posture.details') }}
               </router-link>
             </div>
@@ -210,13 +222,17 @@
                 <li
                   v-for="ip in threats.top"
                   :key="ip.ip"
-                  class="d-flex align-items-center gap-2 mb-1"
                 >
-                  <span class="font-monospace">{{ ip.ip }}</span>
-                  <span
-                    class="badge"
-                    :class="severityBadgeClass(ip.level === 'CRITICAL' ? 'critical' : 'high')"
-                  >{{ ip.level }}</span>
+                  <router-link
+                    :to="{ path: '/security/threats', query: { ip: ip.ip } }"
+                    class="d-flex align-items-center gap-2 py-2 text-decoration-none"
+                  >
+                    <span class="font-monospace text-break">{{ ip.ip }}</span>
+                    <span
+                      class="badge"
+                      :class="severityBadgeClass(ip.level === 'CRITICAL' ? 'critical' : 'high')"
+                    >{{ ip.level }}</span>
+                  </router-link>
                 </li>
               </ul>
             </template>

@@ -704,7 +704,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent } from 'vue'
+import { computed, ref, watch, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLockOpen } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -718,6 +718,7 @@ import SortSelect from '../../shared/ui/SortSelect.vue'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
 import { useBot } from '../../composables/useBot'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 import { usePagination } from '../../composables/usePagination'
 import { compareValues } from '../../utils/sort'
 import { formatNumber } from '../../utils/formatters'
@@ -773,6 +774,11 @@ const {
   handleBanFromModal,
   unblockCrowdSecEntry,
 } = useBot()
+
+// /security/threats?ip=… opens that address, as linked from the security overview.
+const linkedIP = useQueryParam<string>('ip', '')
+watch(linkedIP, (ip) => { if (ip) void openTimeline(ip) }, { immediate: true })
+watch(showTimeline, (open) => { if (!open && linkedIP.value) linkedIP.value = '' })
 
 // Client-side sort/pagination over each table's already-loaded data — every
 // list here (topIPs, mostTargetedHosts, ipHostMatrix, crowdSecIPs) is server-

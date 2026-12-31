@@ -160,7 +160,7 @@
   "expirationColumn": "Expiration",
   "unblockThisIpAriaLabel": "Débloquer cette IP",
   "firstEntriesDisplayedLabel": "Affichage des {shown} premières entrées sur {total} IPs bloquées",
-  "timelineButton": "Timeline",
+  "timelineButton": "Examiner",
   "trafficRequestsPerBucketTitle": "Trafic - requêtes par tranche",
   "humanVsBotLabel": "Humain vs Bot",
   "httpDistributionTitle": "Distribution HTTP",

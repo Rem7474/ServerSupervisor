@@ -80,12 +80,25 @@ describe('ThreatsPanel', () => {
     expect(wrapper.text()).toContain('IP × Domaines (scan coordonné)')
   })
 
-  it('shows a translated Timeline button per suspicious IP row', async () => {
+  it('shows a translated button to review each suspicious IP', async () => {
     const wrapper = mount(ThreatsPanel, mountOpts)
     await flushPromises()
 
-    const timelineButtons = wrapper.findAll('button').filter((b) => b.text() === 'Timeline')
+    const timelineButtons = wrapper.findAll('button').filter((b) => b.text() === 'Examiner')
     expect(timelineButtons.length).toBeGreaterThan(0)
+  })
+
+  it('opens the address given in the link, then forgets it once closed', async () => {
+    await router.push('/?ip=203.0.113.9')
+    const wrapper = mount(ThreatsPanel, mountOpts)
+    await flushPromises()
+    expect(apiClient.getIPTimeline).toHaveBeenCalledWith('203.0.113.9', undefined, expect.anything(), 500, undefined)
+
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    wrapper.findComponent({ name: 'IPTimelineModal' }).vm.$emit('close')
+    await flushPromises()
+    expect(router.currentRoute.value.query.ip).toBeUndefined()
   })
 
   it('shows the translated empty states when there is no data', async () => {
