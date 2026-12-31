@@ -32,194 +32,222 @@
       />
     </div>
 
-    <div
-      v-else
-      class="table-responsive scroll-table"
-    >
-      <table class="table table-vcenter card-table">
-        <thead>
-          <tr>
-            <th>{{ t('alerts.stateColumn') }}</th>
-            <th>
-              <SortableHeader
-                :label="t('alerts.nameColumn')"
-                :active="sortKey === 'name'"
-                :direction="sortDir"
-                @toggle="toggleSort('name')"
-              />
-            </th>
-            <th>{{ t('alerts.sourceHostColumn') }}</th>
-            <th>
-              <SortableHeader
-                :label="t('alerts.metricColumn')"
-                :active="sortKey === 'metric'"
-                :direction="sortDir"
-                @toggle="toggleSort('metric')"
-              />
-            </th>
-            <th>{{ t('alerts.conditionColumn') }}</th>
-            <th>
-              <SortableHeader
-                :label="t('alerts.durationColumn')"
-                :active="sortKey === 'duration_seconds'"
-                :direction="sortDir"
-                @toggle="toggleSort('duration_seconds')"
-              />
-            </th>
-            <th>{{ t('alerts.channelsColumn') }}</th>
-            <th class="w-1">
-              {{ t('alerts.actionsColumn') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="rule in sortedRules"
-            :key="rule.id"
-            :class="{ 'opacity-60': !rule.enabled }"
-          >
-            <td>
-              <label
-                class="form-check form-switch m-0"
-                :title="isAdmin ? '' : t('alerts.adminOnlyTitle')"
+    <template v-else>
+      <div class="table-cards-bar">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="sortOptions"
+        />
+      </div>
+      <div class="table-responsive scroll-table">
+        <table
+          class="table table-vcenter card-table table-cards"
+          role="table"
+        >
+          <thead>
+            <tr>
+              <th>{{ t('alerts.stateColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('alerts.nameColumn')"
+                  :active="sortKey === 'name'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('name')"
+                />
+              </th>
+              <th>{{ t('alerts.sourceHostColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('alerts.metricColumn')"
+                  :active="sortKey === 'metric'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('metric')"
+                />
+              </th>
+              <th>{{ t('alerts.conditionColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('alerts.durationColumn')"
+                  :active="sortKey === 'duration_seconds'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('duration_seconds')"
+                />
+              </th>
+              <th>{{ t('alerts.channelsColumn') }}</th>
+              <th class="w-1">
+                {{ t('alerts.actionsColumn') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr
+              v-for="rule in sortedRules"
+              :key="rule.id"
+              :class="{ 'opacity-60': !rule.enabled }"
+              role="row"
+            >
+              <td
+                class="tc-status"
+                role="cell"
               >
-                <input
-                  class="form-check-input"
-                  type="checkbox"
-                  :checked="rule.enabled"
-                  :disabled="!isAdmin"
-                  @change="$emit('toggle', rule)"
+                <label
+                  class="form-check form-switch m-0 rule-switch"
+                  :title="isAdmin ? '' : t('alerts.adminOnlyTitle')"
                 >
-              </label>
-            </td>
-            <td>
-              <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold">{{ rule.name || t('alerts.unnamedRule') }}</span>
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    :checked="rule.enabled"
+                    :disabled="!isAdmin"
+                    :aria-label="rule.name || t('alerts.unnamedRule')"
+                    @change="$emit('toggle', rule)"
+                  >
+                </label>
+              </td>
+              <td
+                class="tc-title"
+                role="cell"
+              >
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <span class="fw-bold">{{ rule.name || t('alerts.unnamedRule') }}</span>
+                  <span
+                    v-if="(rule.active_incident_count ?? 0) > 0"
+                    class="badge bg-danger-lt text-danger"
+                    :title="t('alerts.activeIncidentsBadge', { count: rule.active_incident_count ?? 0 }, rule.active_incident_count ?? 0)"
+                  >{{ t('alerts.activeIncidentsBadge', { count: rule.active_incident_count ?? 0 }, rule.active_incident_count ?? 0) }}</span>
+                </div>
+                <div
+                  v-if="rule.last_fired"
+                  class="text-muted small d-none d-md-block"
+                >
+                  {{ t('alerts.lastFiredLabel', { date: formatDate(rule.last_fired) }) }}
+                </div>
+              </td>
+              <td role="cell">
                 <span
-                  v-if="(rule.active_incident_count ?? 0) > 0"
-                  class="badge bg-danger-lt text-danger"
-                  :title="t('alerts.activeIncidentsBadge', { count: rule.active_incident_count ?? 0 }, rule.active_incident_count ?? 0)"
-                >{{ t('alerts.activeIncidentsBadge', { count: rule.active_incident_count ?? 0 }, rule.active_incident_count ?? 0) }}</span>
-              </div>
-              <div
-                v-if="rule.last_fired"
-                class="text-muted small"
-              >
-                {{ t('alerts.lastFiredLabel', { date: formatDate(rule.last_fired) }) }}
-              </div>
-            </td>
-            <td>
-              <span
-                v-if="ruleSourceType(rule) === 'agent'"
-                class="badge bg-secondary-lt text-secondary"
-                :title="agentTargetHint(rule)"
-              >{{ t('alerts.agentSourceLabel', { host: agentTargetLabel(rule) }) }}</span>
-              <span
-                v-else-if="ruleSourceType(rule) === 'docker'"
-                class="badge bg-teal-lt text-teal"
-              >{{ dockerScopeLabel(rule) }}</span>
-              <span
-                v-else-if="ruleSourceType(rule) === 'synthetic'"
-                class="badge bg-purple-lt text-purple"
-              >{{ t('alerts.syntheticLabel') }}</span>
-              <span
-                v-else-if="ruleSourceType(rule) === 'ups'"
-                class="badge bg-orange-lt text-orange"
-              >{{ upsScopeLabel(rule) }}</span>
-              <span
-                v-else
-                class="badge bg-cyan-lt text-cyan"
-              >{{ proxmoxScopeLabel(rule) }}</span>
-            </td>
-            <td>
-              <span
-                class="badge"
-                :class="getMetricBadgeClass(rule.metric)"
-              >{{ getMetricLabel(rule.metric) }}</span>
-            </td>
-            <td>
-              <div
-                v-if="rule.metric === 'heartbeat_timeout'"
-                class="condition-cell"
-              >
-                <code>{{ rule.operator }} {{ rule.threshold_crit }}s</code>
-              </div>
-              <span
-                v-else-if="ruleSourceType(rule) === 'ups'"
-                class="badge"
-                :class="rule.threshold_crit === 1 ? 'bg-danger-lt text-danger' : 'bg-warning-lt text-warning'"
-              >{{ rule.threshold_crit === 1 ? t('alerts.warRoomCriticalColumn') : t('alerts.warRoomWarningColumn') }}</span>
-              <div
-                v-else
-                class="condition-cell"
-              >
-                <div><code>{{ rule.operator }} {{ rule.threshold_warn }}{{ getMetricUnit(rule.metric) }} (warn)</code></div>
-                <div><code>{{ rule.operator }} {{ rule.threshold_crit }}{{ getMetricUnit(rule.metric) }} (crit)</code></div>
-                <div class="text-muted small mt-1">
-                  {{ t('alerts.clearWarnLabel') }}
-                  <code v-if="rule.threshold_clear_warn != null">{{ formatClearThreshold(rule, rule.threshold_clear_warn) }}</code>
-                  <span v-else>{{ autoHysteresisHint(rule, 'warn') }}</span>
-                </div>
-                <div class="text-muted small">
-                  {{ t('alerts.clearCritLabel') }}
-                  <code v-if="rule.threshold_clear_crit != null">{{ formatClearThreshold(rule, rule.threshold_clear_crit) }}</code>
-                  <span v-else>{{ autoHysteresisHint(rule, 'crit') }}</span>
-                </div>
-              </div>
-            </td>
-            <td>{{ formatDurationSecs(rule.duration_seconds) }}</td>
-            <td>
-              <span
-                v-for="channel in rule.actions?.channels"
-                :key="channel"
-                class="badge me-1"
-                :class="notificationChannelBadgeClass(channel)"
-              >
-                {{ channelLabel(channel) }}
-              </span>
-              <span
-                v-if="rule.actions?.command_trigger"
-                class="badge bg-orange-lt text-orange me-1"
-                :title="`${rule.actions.command_trigger.module}/${rule.actions.command_trigger.action}${rule.actions.command_trigger.target ? ' -> ' + rule.actions.command_trigger.target : ''}`"
-              >
-                cmd
-              </span>
-            </td>
-            <td>
-              <div
-                v-if="isAdmin"
-                class="btn-group"
-              >
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('alerts.editTooltip')"
-                  :aria-label="t('alerts.editRuleAriaLabel')"
-                  @click="$emit('edit', rule)"
+                  v-if="ruleSourceType(rule) === 'agent'"
+                  class="badge bg-secondary-lt text-secondary"
+                  :title="agentTargetHint(rule)"
+                >{{ t('alerts.agentSourceLabel', { host: agentTargetLabel(rule) }) }}</span>
+                <span
+                  v-else-if="ruleSourceType(rule) === 'docker'"
+                  class="badge bg-teal-lt text-teal"
+                >{{ dockerScopeLabel(rule) }}</span>
+                <span
+                  v-else-if="ruleSourceType(rule) === 'synthetic'"
+                  class="badge bg-purple-lt text-purple"
+                >{{ t('alerts.syntheticLabel') }}</span>
+                <span
+                  v-else-if="ruleSourceType(rule) === 'ups'"
+                  class="badge bg-orange-lt text-orange"
+                >{{ upsScopeLabel(rule) }}</span>
+                <span
+                  v-else
+                  class="badge bg-cyan-lt text-cyan"
+                >{{ proxmoxScopeLabel(rule) }}</span>
+              </td>
+              <td role="cell">
+                <span
+                  class="badge"
+                  :class="getMetricBadgeClass(rule.metric)"
+                >{{ getMetricLabel(rule.metric) }}</span>
+              </td>
+              <td role="cell">
+                <div
+                  v-if="rule.metric === 'heartbeat_timeout'"
+                  class="condition-cell"
                 >
-                  <IconPencil
-                    :size="14"
-                    class="icon"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :title="t('alerts.deleteTooltip')"
-                  :aria-label="t('alerts.deleteRuleAriaLabel')"
-                  @click="$emit('delete', rule)"
+                  <code>{{ rule.operator }} {{ rule.threshold_crit }}s</code>
+                </div>
+                <span
+                  v-else-if="ruleSourceType(rule) === 'ups'"
+                  class="badge"
+                  :class="rule.threshold_crit === 1 ? 'bg-danger-lt text-danger' : 'bg-warning-lt text-warning'"
+                >{{ rule.threshold_crit === 1 ? t('alerts.warRoomCriticalColumn') : t('alerts.warRoomWarningColumn') }}</span>
+                <div
+                  v-else
+                  class="condition-cell d-flex flex-wrap column-gap-2 d-md-block"
                 >
-                  <IconTrash
-                    :size="14"
-                    class="icon"
-                  />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+                  <div><code>{{ rule.operator }} {{ rule.threshold_warn }}{{ getMetricUnit(rule.metric) }} (warn)</code></div>
+                  <div><code>{{ rule.operator }} {{ rule.threshold_crit }}{{ getMetricUnit(rule.metric) }} (crit)</code></div>
+                  <div class="text-muted small mt-1 d-none d-md-block">
+                    {{ t('alerts.clearWarnLabel') }}
+                    <code v-if="rule.threshold_clear_warn != null">{{ formatClearThreshold(rule, rule.threshold_clear_warn) }}</code>
+                    <span v-else>{{ autoHysteresisHint(rule, 'warn') }}</span>
+                  </div>
+                  <div class="text-muted small d-none d-md-block">
+                    {{ t('alerts.clearCritLabel') }}
+                    <code v-if="rule.threshold_clear_crit != null">{{ formatClearThreshold(rule, rule.threshold_clear_crit) }}</code>
+                    <span v-else>{{ autoHysteresisHint(rule, 'crit') }}</span>
+                  </div>
+                </div>
+              </td>
+              <td
+                :data-label="t('alerts.durationColumn')"
+                role="cell"
+              >
+                {{ formatDurationSecs(rule.duration_seconds) }}
+              </td>
+              <td
+                :class="{ 'tc-hide': !rule.actions?.channels?.length && !rule.actions?.command_trigger }"
+                role="cell"
+              >
+                <span
+                  v-for="channel in rule.actions?.channels"
+                  :key="channel"
+                  class="badge me-1"
+                  :class="notificationChannelBadgeClass(channel)"
+                >
+                  {{ channelLabel(channel) }}
+                </span>
+                <span
+                  v-if="rule.actions?.command_trigger"
+                  class="badge bg-orange-lt text-orange me-1"
+                  :title="`${rule.actions.command_trigger.module}/${rule.actions.command_trigger.action}${rule.actions.command_trigger.target ? ' -> ' + rule.actions.command_trigger.target : ''}`"
+                >
+                  cmd
+                </span>
+              </td>
+              <td
+                class="tc-actions"
+                role="cell"
+              >
+                <div
+                  v-if="isAdmin"
+                  class="btn-group"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-icon btn-sm btn-ghost-secondary"
+                    :title="t('alerts.editTooltip')"
+                    :aria-label="t('alerts.editRuleAriaLabel')"
+                    @click="$emit('edit', rule)"
+                  >
+                    <IconPencil
+                      :size="14"
+                      class="icon"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-icon btn-sm btn-ghost-danger"
+                    :title="t('alerts.deleteTooltip')"
+                    :aria-label="t('alerts.deleteRuleAriaLabel')"
+                    @click="$emit('delete', rule)"
+                  >
+                    <IconTrash
+                      :size="14"
+                      class="icon"
+                    />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -229,6 +257,7 @@ import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { IconPencil, IconTrash } from '@tabler/icons-vue'
 import { formatDurationSecs } from '../../utils/formatters'
 import { getAlertMetricMeta } from '../../utils/alertMetrics'
@@ -293,6 +322,12 @@ function toggleSort(key: SortKey): void {
   sortKey.value = key
   sortDir.value = 'asc'
 }
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('alerts.nameColumn') },
+  { key: 'metric' as const, label: t('alerts.metricColumn') },
+  { key: 'duration_seconds' as const, label: t('alerts.durationColumn') },
+])
 
 const sortedRules = computed(() => {
   const dir = sortDir.value === 'asc' ? 1 : -1
@@ -398,5 +433,15 @@ function dockerScopeLabel(rule: AlertRule): string {
 <style scoped>
 .condition-cell {
   line-height: 1.4;
+}
+
+@media (max-width: 767.98px) {
+  .rule-switch {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 </style>

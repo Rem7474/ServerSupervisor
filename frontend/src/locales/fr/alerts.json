@@ -10,6 +10,8 @@
   "warRoomUnknownSource": "Source inconnue",
   "warRoomSinceLabel": "Depuis {duration}",
   "warRoomAckTooltip": "Accuser réception — je m'en occupe",
+  "ackShort": "Acquitter",
+  "closeShort": "Clôturer",
   "warRoomAckAriaLabel": "Accuser réception de l'incident",
   "warRoomCloseTooltip": "Clôturer manuellement",
   "warRoomAckButton": "Acquitter",

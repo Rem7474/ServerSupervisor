@@ -10,6 +10,8 @@
   "warRoomUnknownSource": "Unknown source",
   "warRoomSinceLabel": "Since {duration}",
   "warRoomAckTooltip": "Acknowledge — I'm on it",
+  "ackShort": "Acknowledge",
+  "closeShort": "Close",
   "warRoomAckAriaLabel": "Acknowledge the incident",
   "warRoomCloseTooltip": "Close manually",
   "warRoomAckButton": "Acknowledge",
