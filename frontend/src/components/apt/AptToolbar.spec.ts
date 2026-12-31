@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import AptToolbar from './AptToolbar.vue'
@@ -93,5 +93,24 @@ describe('AptToolbar', () => {
     expect(wrapper.find('[title="Croissant"]').exists()).toBe(true)
     await wrapper.find('[title="Croissant"]').trigger('click')
     expect(wrapper.emitted('update:sortDir')?.[0]).toEqual(['desc'])
+  })
+})
+
+describe('AptToolbar on a small screen', () => {
+  const realMatchMedia = window.matchMedia
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    document.body.innerHTML = ''
+  })
+
+  it('moves the bulk commands into the bar fixed at the bottom', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true })) as never
+    const wrapper = mountToolbar({ selectedCount: 2 })
+
+    const bar = document.querySelector('.bulk-action-bar')!
+    expect([...bar.querySelectorAll('.bulk-action-bar__actions button')]).toHaveLength(3)
+    ;(bar.querySelector('.bulk-action-bar__close') as HTMLButtonElement).click()
+    expect(wrapper.emitted('clear-selection')).toHaveLength(1)
+    wrapper.unmount()
   })
 })

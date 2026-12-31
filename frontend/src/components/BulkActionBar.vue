@@ -107,4 +107,42 @@ defineEmits<{ clear: [] }>()
   opacity: 0;
   transform: translateX(-50%) translateY(1rem);
 }
+
+/* Phone: full width above the bottom bar, count and cross on the first line,
+   actions in equal columns under them. */
+@media (max-width: 767.98px) {
+  .bulk-action-bar {
+    right: 0.5rem;
+    bottom: calc(0.5rem + max(var(--app-bottom-nav-h, 0px), env(safe-area-inset-bottom)));
+    left: 0.5rem;
+    transform: none;
+    max-width: none;
+    row-gap: 0.5rem;
+  }
+
+  .bulk-action-bar__close {
+    order: 1;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .bulk-action-bar__actions {
+    order: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    flex-basis: 100%;
+  }
+
+  .bulk-action-bar__actions :deep(.btn) {
+    min-height: 44px;
+    margin: 0;
+    white-space: normal;
+  }
+
+  .bulk-bar-enter-from,
+  .bulk-bar-leave-to {
+    transform: translateY(1rem);
+  }
+}
 </style>

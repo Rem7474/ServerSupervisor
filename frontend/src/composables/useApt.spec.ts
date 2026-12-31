@@ -391,6 +391,30 @@ describe('useApt — bulkAptCmd', () => {
     expect(toasts[toasts.length - 1]?.type).toBe('success')
   })
 
+  it('keeps the hosts a bulk command was sent to, each output openable', async () => {
+    sendAptCommand.mockResolvedValue({
+      data: {
+        commands: [
+          { command_id: 'cmd1', host_id: 'h1', status: 'pending' },
+          { command_id: 'cmd2', host_id: 'h2', status: 'pending' },
+        ],
+      },
+    })
+    const { api } = mountUseApt()
+    emitFullAptSnapshot({ hosts: [HOST, HOST2] })
+    api.selectedHosts.value = ['h1', 'h2']
+
+    const dialog = useConfirmDialog()
+    const promise = api.bulkAptCmd('update')
+    dialog.onConfirm()
+    await promise
+
+    expect(api.bulkRun.value?.launched.map((r) => r.commandId)).toEqual(['cmd1', 'cmd2'])
+    api.watchBulkRun('h2', 'cmd2')
+    expect(api.showConsole.value).toBe(true)
+    expect(api.liveCommand.value?.id).toBe('cmd2')
+  })
+
   it('reports a mixed launched/failed summary', async () => {
     sendAptCommand.mockResolvedValue({
       data: {

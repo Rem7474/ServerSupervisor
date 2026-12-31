@@ -119,7 +119,38 @@
       :agent-update-loading="bulkAgentUpdateLoading"
       @bulk-cmd="bulkAptCmd"
       @agent-update-cmd="bulkAgentUpdate"
+      @clear-selection="selectedHosts = []"
     />
+
+    <div
+      v-if="bulkRun"
+      class="card mb-3 d-lg-none"
+      data-test="bulk-run"
+    >
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title">
+          {{ t('apt.bulkRunTitle', { command: bulkRun.command }) }}
+        </h3>
+        <button
+          type="button"
+          class="btn-close"
+          :aria-label="t('common.close')"
+          @click="bulkRun = null"
+        />
+      </div>
+      <div class="list-group list-group-flush">
+        <button
+          v-for="run in bulkRun.launched"
+          :key="run.commandId"
+          type="button"
+          class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-2"
+          @click="watchBulkRun(run.hostId, run.commandId)"
+        >
+          <span class="text-truncate">{{ run.hostName }}</span>
+          <span class="text-primary small flex-shrink-0">{{ t('apt.bulkRunOutput') }}</span>
+        </button>
+      </div>
+    </div>
 
     <div class="side-layout">
       <div class="side-main">
@@ -220,6 +251,8 @@ const {
   uuStatuses,
   latestAgentVersion,
   hostCmdLoading,
+  bulkRun,
+  watchBulkRun,
   enrichingHosts,
   canRunApt,
   selectAll,

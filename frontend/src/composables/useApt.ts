@@ -81,6 +81,8 @@ export function useApt() {
   const uuStatuses = ref<Record<string, UnattendedUpgradesDB | undefined>>({})
   const latestAgentVersion = ref('')
   const hostCmdLoading = ref<Record<string, string | null>>({})
+  // The last command sent to several hosts, so each output can be opened.
+  const bulkRun = ref<{ command: string; launched: { hostId: string; hostName: string; commandId: string }[] } | null>(null)
   const bulkAgentUpdateLoading = ref(false)
 
   // ── Enrichissement CVE en arrière-plan (post-commande) ──────────────────────
@@ -373,6 +375,16 @@ export function useApt() {
       const launchedCommands = commandResults.filter((item: AptCommandResult) => item.command_id)
       const failedCommands = commandResults.filter((item: AptCommandResult) => item.error)
       const createdAt = new Date().toISOString()
+      bulkRun.value = launchedCommands.length > 1
+        ? {
+            command,
+            launched: launchedCommands.map((item: AptCommandResult) => ({
+              hostId: item.host_id ?? '',
+              hostName: hostNameById.get(item.host_id ?? '') || (item.host_id ?? ''),
+              commandId: item.command_id!,
+            })),
+          }
+        : null
 
       launchedCommands.forEach((item: AptCommandResult) => {
         upsertAptHistory(item.host_id ?? '', {
@@ -419,6 +431,13 @@ export function useApt() {
     } finally {
       aptBulkLoading.value = null
     }
+  }
+
+  function watchBulkRun(hostId: string, commandId: string): void {
+    const host = hosts.value.find((h: Host) => h.id === hostId)
+    const past = aptHistories.value[hostId]?.find((c) => c.id === commandId)
+    if (!host || !bulkRun.value) return
+    watchCommand({ id: commandId, action: bulkRun.value.command, status: past?.status || 'pending', output: past?.output || '' }, host)
   }
 
   // ── Mise à jour des agents ────────────────────────────────────────────────────
@@ -530,6 +549,8 @@ export function useApt() {
     aptHistories,
     uuStatuses,
     latestAgentVersion,
+    bulkRun,
+    watchBulkRun,
     hostCmdLoading,
     enrichingHosts,
     auth,

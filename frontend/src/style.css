@@ -191,6 +191,13 @@ body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
   padding-bottom: var(--app-bottom-nav-h);
 }
 
+/* Room to scroll the last rows clear of the bulk action bar. */
+@media (max-width: 767.98px) {
+  body:has(.bulk-action-bar) .page-wrapper {
+    padding-bottom: calc(var(--app-bottom-nav-h) + 10rem);
+  }
+}
+
 .toast-container.bottom-0 {
   bottom: var(--app-bottom-nav-h) !important;
 }

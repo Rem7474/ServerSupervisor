@@ -1,5 +1,7 @@
 {
   "pageTitle": "APT — Mises à jour système",
+  "bulkRunTitle": "apt {command} lancé",
+  "bulkRunOutput": "Voir la sortie",
   "commandHistory": "Historique des commandes",
   "pageDescription": "Gérer les mises à jour APT sur tous les hôtes",
   "noHostsMatchFilters": "Aucun hôte ne correspond aux filtres.",
