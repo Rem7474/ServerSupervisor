@@ -17,7 +17,11 @@
     >
       {{ error }}
     </div>
-    <div v-else-if="node">
+    <!-- Under 992 px the guests come before the history and the settings (order-*). -->
+    <div
+      v-else-if="node"
+      class="d-flex flex-column"
+    >
       <PageRefreshBar
         v-model="autoRefresh"
         :label="t('proxmox.nodeRefreshLabel')"
@@ -69,7 +73,7 @@
       </div>
 
       <!-- Shared sensor source mapping (CPU temp + fan RPM) -->
-      <div class="card mb-3">
+      <div class="card mb-3 order-3 order-lg-0 mt-3 mt-lg-0">
         <div class="card-body d-flex flex-wrap align-items-center gap-2">
           <div class="subheader mb-0 me-2">
             {{ t('proxmox.sensorSourceTitle') }}
@@ -303,6 +307,7 @@
 
       <!-- RRD Charts -->
       <ProxmoxNodeChartsPanel
+        class="order-2 order-lg-0 mt-3 mt-lg-0"
         :cpu-chart="rrdCpuChart"
         :ram-chart="rrdRamChart"
         :iowait-chart="rrdIowaitChart"
@@ -359,7 +364,7 @@
       </div>
 
       <!-- Tabs + side console -->
-      <div class="side-layout">
+      <div class="side-layout order-1 order-lg-0">
         <div class="side-main">
           <div class="card">
             <EntityTabShell

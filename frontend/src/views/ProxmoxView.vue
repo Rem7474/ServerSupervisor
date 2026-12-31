@@ -16,7 +16,7 @@
           <h1 class="page-title">
             {{ t('proxmox.breadcrumbTitle') }}
           </h1>
-          <div class="text-secondary">
+          <div class="text-secondary d-none d-md-block">
             {{ t('proxmox.overviewPageDescription') }}
           </div>
         </div>
@@ -31,7 +31,7 @@
 
     <!-- Summary cards -->
     <div class="row row-cards mb-4">
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="d-flex align-items-center">
@@ -45,7 +45,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -54,10 +54,16 @@
             <div class="h1 mt-2 mb-0">
               {{ summary.node_count ?? '—' }}
             </div>
+            <div
+              v-if="(summary.nodes_down ?? 0) > 0"
+              class="text-danger small"
+            >
+              {{ t('proxmox.nodesDownText', { n: summary.nodes_down }) }}
+            </div>
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -70,7 +76,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -85,7 +91,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -103,7 +109,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
