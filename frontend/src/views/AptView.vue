@@ -315,10 +315,3 @@ function onScheduleCreated(): void {
   addToast(t('apt.scheduledTaskCreated'), 'success')
 }
 </script>
-
-
-<style scoped>
-.bulk-run {
-  scroll-margin-top: var(--app-header-h);
-}
-</style>

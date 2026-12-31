@@ -452,7 +452,7 @@ function download(): void {
 
 .console-fab {
   position: fixed;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--app-bottom-nav-h, 0px));
   left: 1.5rem;
   right: auto;
   z-index: 100;
@@ -465,14 +465,13 @@ function download(): void {
 
 /* On a phone the labelled pill covers a full table row; collapse it to a
    round icon-only button (the label stays as title/aria-label). */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .console-fab {
     width: 3rem;
     height: 3rem;
     padding: 0;
     border-radius: 50%;
     justify-content: center;
-    bottom: 1rem;
     left: 1rem;
     right: auto;
   }
