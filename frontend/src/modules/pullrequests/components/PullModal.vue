@@ -29,6 +29,12 @@
               @click="emit('close')"
             />
           </div>
+          <div
+            v-if="$slots.toolbar"
+            class="modal-header"
+          >
+            <slot name="toolbar" />
+          </div>
           <div class="modal-body">
             <slot />
           </div>

@@ -7,6 +7,23 @@
     @close="emit('close')"
     @submit="save"
   >
+    <template
+      v-if="!loading && !loadFailed && all.length"
+      #toolbar
+    >
+      <input
+        v-model="search"
+        type="search"
+        class="form-control"
+        :placeholder="t('pullrequests.search')"
+        :aria-label="t('pullrequests.search')"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
+        @keydown.enter.prevent
+      >
+    </template>
     <div
       v-if="failure"
       class="alert alert-danger"
@@ -26,20 +43,6 @@
         :subtitle="account?.manage_url ? t('pullrequests.noReadableHint') : ''"
       />
       <template v-else>
-        <div class="search">
-          <input
-            v-model="search"
-            type="search"
-            class="form-control"
-            :placeholder="t('pullrequests.search')"
-            :aria-label="t('pullrequests.search')"
-            autocapitalize="none"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="search"
-            @keydown.enter.prevent
-          >
-        </div>
         <p class="text-secondary small">
           {{ t('pullrequests.claudeHint') }}
         </p>
@@ -57,7 +60,7 @@
             class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2"
             data-test="option"
           >
-            <label class="form-check mb-0 me-auto text-break tick">
+            <label class="form-check mb-0 me-auto text-break">
               <input
                 type="checkbox"
                 class="form-check-input"
@@ -72,19 +75,23 @@
                 >{{ t('pullrequests.private') }}</span>
               </span>
             </label>
-            <label
+            <div
               v-if="o.tracked"
-              class="form-check form-switch mb-0 tick claude"
+              class="col-12 col-sm-auto ps-4 ps-sm-0"
             >
-              <input
-                type="checkbox"
-                class="form-check-input"
-                :checked="o.claude_visible"
-                :aria-label="t('pullrequests.claudeVisibleAria', { name: o.full_name })"
-                @change="set(o, o.tracked, ($event.target as HTMLInputElement).checked)"
+              <label
+                class="form-check form-switch mb-0"
               >
-              <span class="form-check-label">{{ t('pullrequests.claudeVisible') }}</span>
-            </label>
+                <input
+                  type="checkbox"
+                  class="form-check-input"
+                  :checked="o.claude_visible"
+                  :aria-label="t('pullrequests.claudeVisibleAria', { name: o.full_name })"
+                  @change="set(o, o.tracked, ($event.target as HTMLInputElement).checked)"
+                >
+                <span class="form-check-label">{{ t('pullrequests.claudeVisible') }}</span>
+              </label>
+            </div>
           </div>
         </div>
       </template>
@@ -129,27 +136,3 @@ const { shown, all, count, search, set, save, saving, loading, loadFailed, failu
   useRepositoryChoice(computed(() => props.account?.id ?? ''), () => emit('close'))
 </script>
 
-<style scoped>
-.tick {
-  min-height: 2rem;
-  padding-top: 0.25rem;
-}
-
-/* Stays reachable while the list scrolls under it. */
-.search {
-  position: sticky;
-  top: calc(-1 * var(--tblr-modal-padding));
-  z-index: 2;
-  margin: calc(-1 * var(--tblr-modal-padding)) -0.25rem 0;
-  padding: var(--tblr-modal-padding) 0.25rem 0.5rem;
-  background: var(--tblr-modal-bg);
-}
-
-/* On a phone the switch wraps: indented, it reads as part of its repository. */
-@media (max-width: 575.98px) {
-  .claude {
-    flex-basis: 100%;
-    margin-left: 1.5rem;
-  }
-}
-</style>

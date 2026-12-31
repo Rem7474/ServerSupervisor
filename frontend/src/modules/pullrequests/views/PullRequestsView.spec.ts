@@ -148,7 +148,7 @@ describe('pull requests', () => {
     const { w, router } = await mountAt('/pull-requests?show=fixes')
     expect(w.findAll('[data-test="pull"]')).toHaveLength(2)
     expect(w.findAll('[data-test="count"]').map((c) => c.text())).toEqual(['2', '2', '7'])
-    await w.findAll('.scopes button')[1]!.trigger('click')
+    await w.findAll('[data-test="scopes"] button')[1]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.show).toBe('examine')
     expect(w.findAll('[data-test="pull"]').map((r) => r.text().match(/pull \d/)?.[0])).toEqual(['pull 2', 'pull 5'])

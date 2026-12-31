@@ -29,7 +29,7 @@
   </span>
   <span
     v-else
-    class="text-secondary no-exam"
+    class="text-secondary"
   >—</span>
 </template>
 

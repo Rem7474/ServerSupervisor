@@ -38,7 +38,7 @@
           <template v-if="detail.pull_request.check">
             <!-- Written by a model that read strangers' pages: plain text only. -->
             <p
-              class="exam-reason text-break mt-2 mb-1"
+              class="text-pre-wrap text-break mt-2 mb-1"
               v-text="detail.pull_request.check.reason"
             />
             <div class="small text-secondary">
@@ -62,7 +62,7 @@
             <VulnPriorityBadge :priority="v.priority" />
             <router-link
               :to="{ path: '/security/watch', query: { item: v.id } }"
-              class="fw-medium text-decoration-none text-break linked-line"
+              class="fw-medium text-decoration-none text-break d-inline-flex align-items-center py-1"
             >
               {{ v.product }}
             </router-link>
@@ -146,7 +146,7 @@
       <!-- Written by strangers: plain text only. -->
       <div
         v-if="detail.body"
-        class="pull-body border rounded p-2 small"
+        class="text-pre-wrap dropdown-menu-scrollable overflow-y-auto border rounded p-2 small"
         data-test="body"
         role="region"
         :aria-label="t('pullrequests.description')"
@@ -233,21 +233,3 @@ const alertsState = computed(() =>
   props.repositories.find((r) => r.id === detail.value?.pull_request.repository_id)?.alerts_state ?? 'unknown')
 </script>
 
-<style scoped>
-.exam-reason {
-  white-space: pre-wrap;
-}
-
-.linked-line {
-  display: inline-flex;
-  min-height: 2rem;
-  align-items: center;
-}
-
-.pull-body {
-  max-height: 20rem;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-</style>

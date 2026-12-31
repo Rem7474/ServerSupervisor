@@ -14,31 +14,28 @@
     />
     <table
       v-else
-      class="table table-hover table-vcenter card-table pull-table"
-      :class="{ 'with-exam': exam }"
+      class="table table-hover table-vcenter card-table table-mobile-xl"
     >
       <thead>
         <tr>
           <th
             v-if="exam"
-            class="col-priority"
-          >
+            >
             {{ t('pullrequests.priority') }}
           </th>
           <th>{{ t('pullrequests.pullRequest') }}</th>
-          <th class="col-updates">
+          <th>
             {{ t('pullrequests.updates') }}
           </th>
           <th
             v-if="exam"
-            class="col-exam"
           >
             {{ t('pullrequests.exam') }}
           </th>
-          <th class="col-ci">
+          <th>
             {{ t('pullrequests.checks') }}
           </th>
-          <th class="col-opened">
+          <th>
             {{ t('pullrequests.opened') }}
           </th>
         </tr>
@@ -47,23 +44,24 @@
         <tr
           v-for="p in pulls"
           :key="p.id"
-          class="pull-row cursor-pointer"
+          class="flex-row flex-wrap cursor-pointer"
           data-test="pull"
           @click="emit('open', p.id)"
         >
           <td
             v-if="exam"
-            class="cell-priority"
+            class="col-3 col-xl-auto text-end text-xl-start"
           >
             <VulnPriorityBadge
               v-if="p.priority"
               :priority="p.priority"
             />
           </td>
-          <td class="cell-title">
+          <td class="order-first col-9 col-xl-auto">
             <button
               type="button"
-              class="pull-open fw-medium text-break"
+              class="btn btn-link d-block w-100 p-0 text-start text-wrap text-reset text-decoration-none fw-medium text-break"
+              data-test="pull-open"
               aria-haspopup="dialog"
               @click.stop="emit('open', p.id)"
             >
@@ -74,7 +72,10 @@
             </div>
             <PullFlags :pull="p" />
           </td>
-          <td class="cell-updates text-break">
+          <td
+            class="col-12 col-xl-auto text-break"
+            :class="{ 'd-none d-xl-table-cell': !updatesSummary(p) && p.updates_read !== 'not_read' }"
+          >
             <span v-if="updatesSummary(p)">{{ updatesSummary(p) }}</span>
             <span
               v-if="p.updates_read === 'not_read'"
@@ -82,16 +83,17 @@
             >{{ t('pullrequests.notRead') }}</span>
             <span
               v-else-if="!updatesSummary(p)"
-              class="text-secondary no-update"
+              class="text-secondary"
             >—</span>
           </td>
           <td
             v-if="exam"
-            class="cell-exam"
+            class="col-12 col-xl-auto"
+            :class="{ 'd-none d-xl-table-cell': !p.check && !missingExam(p) }"
           >
             <PullExam :pull="p" />
           </td>
-          <td class="cell-ci">
+          <td class="col-6 col-xl-auto">
             <span
               class="badge"
               :class="ciBadge(p.ci_state).class"
@@ -99,7 +101,7 @@
             >{{ ciBadge(p.ci_state).text }}</span>
           </td>
           <td
-            class="cell-opened text-secondary"
+            class="col-6 col-xl-auto text-end text-xl-start text-secondary text-nowrap"
             :title="formatDateTime(p.created_at)"
           >
             {{ formatRelativeTime(p.created_at) }}
@@ -118,7 +120,7 @@ import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import type { GitPullRequest } from '../../../types/generated'
 import { formatDateTime } from '../../../utils/formatters'
 import { VulnPriorityBadge } from '../../vulnwatch/public'
-import { ciBadge, updatesSummary } from '../lib/pullrequests'
+import { ciBadge, missingExam, updatesSummary } from '../lib/pullrequests'
 import PullExam from './PullExam.vue'
 import PullFlags from './PullFlags.vue'
 
@@ -133,122 +135,3 @@ const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 const { t } = useI18n()
 </script>
 
-<style scoped>
-.pull-table {
-  table-layout: fixed;
-}
-
-.col-updates {
-  width: 28%;
-}
-
-.col-ci,
-.col-opened {
-  width: 9rem;
-}
-
-.col-priority {
-  width: 6rem;
-}
-
-.col-exam {
-  width: 15rem;
-}
-
-.with-exam .col-updates {
-  width: 20%;
-}
-
-.with-exam .col-ci,
-.with-exam .col-opened {
-  width: 7.5rem;
-}
-
-.pull-open {
-  display: block;
-  width: 100%;
-  min-height: 2rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-}
-
-/* Below this width the sidebar leaves no room for the columns: one card per line. */
-@media (max-width: 1199.98px) {
-  .pull-table,
-  .pull-table tbody {
-    display: block;
-  }
-
-  .pull-table thead {
-    display: none;
-  }
-
-  .pull-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'title priority'
-      'updates updates'
-      'exam exam'
-      'ci opened';
-    column-gap: 0.5rem;
-    align-items: center;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--tblr-border-color);
-  }
-
-  .pull-row:last-child {
-    border-bottom: 0;
-  }
-
-  /* Beats the outer padding .card-table gives the first and last cells. */
-  .pull-table tr > td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  /* A margin rather than a row gap: an empty line must leave no space. */
-  .pull-table tr > td.cell-updates,
-  .pull-table tr > td.cell-exam,
-  .pull-table tr > td.cell-ci,
-  .pull-table tr > td.cell-opened {
-    margin-top: 0.5rem;
-  }
-
-  .cell-priority {
-    grid-area: priority;
-    align-self: start;
-    text-align: right;
-  }
-
-  .cell-title {
-    grid-area: title;
-  }
-
-  .cell-updates {
-    grid-area: updates;
-  }
-
-  .cell-exam {
-    grid-area: exam;
-  }
-
-  .pull-table tr > td.cell-updates:has(.no-update),
-  .pull-table tr > td.cell-exam:has(.no-exam) {
-    display: none;
-  }
-
-  .cell-ci {
-    grid-area: ci;
-  }
-
-  .cell-opened {
-    grid-area: opened;
-    text-align: right;
-  }
-}
-</style>
