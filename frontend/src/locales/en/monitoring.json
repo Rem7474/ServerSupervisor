@@ -101,6 +101,7 @@
   "tickKoLabel": "KO",
   "sslCertStatusUnknown": "Unknown",
   "sslCertStatusExpired": "Expired",
+  "sslCertStatusInvalid": "Invalid",
   "sslCertStatusCritical": "Critical",
   "sslCertStatusWarning": "Warning",
   "sslCertStatusValid": "Valid",

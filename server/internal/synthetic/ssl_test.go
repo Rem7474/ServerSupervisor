@@ -24,11 +24,12 @@ func TestCertificateIssues(t *testing.T) {
 	past := time.Now().Add(-24 * time.Hour)
 
 	tests := []struct {
-		name      string
-		notAfter  time.Time
-		verifyErr error
-		wantEmpty bool
-		want      []string // exact expected messages, checked when non-nil
+		name        string
+		notAfter    time.Time
+		verifyErr   error
+		hostnameErr error
+		wantEmpty   bool
+		want        []string // exact expected messages, checked when non-nil
 	}{
 		{
 			name:      "valid and trusted: no issues",
@@ -68,11 +69,28 @@ func TestCertificateIssues(t *testing.T) {
 			verifyErr: errors.Join(x509.CertificateInvalidError{Reason: x509.Expired}),
 			want:      []string{"certificate expired on " + past.Format(time.RFC3339)},
 		},
+		{
+			name:        "expired and hostname mismatch: both reported",
+			notAfter:    past,
+			verifyErr:   x509.CertificateInvalidError{Reason: x509.Expired, Detail: "irrelevant"},
+			hostnameErr: x509.HostnameError{Certificate: &x509.Certificate{DNSNames: []string{"bike.remcorp.fr"}}, Host: "plumea.remcorp.fr"},
+			want: []string{
+				"certificate expired on " + past.Format(time.RFC3339),
+				"x509: certificate is valid for bike.remcorp.fr, not plumea.remcorp.fr",
+			},
+		},
+		{
+			name:        "hostname error in both verifyErr and hostnameErr: reported once",
+			notAfter:    future,
+			verifyErr:   x509.HostnameError{Certificate: &x509.Certificate{DNSNames: []string{"bike.remcorp.fr"}}, Host: "plumea.remcorp.fr"},
+			hostnameErr: x509.HostnameError{Certificate: &x509.Certificate{DNSNames: []string{"bike.remcorp.fr"}}, Host: "plumea.remcorp.fr"},
+			want:        []string{"x509: certificate is valid for bike.remcorp.fr, not plumea.remcorp.fr"},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := certificateIssues(tt.notAfter, tt.verifyErr)
+			got := certificateIssues(tt.notAfter, tt.verifyErr, tt.hostnameErr)
 			if tt.wantEmpty {
 				if len(got) != 0 {
 					t.Fatalf("certificateIssues() = %v, want none", got)
@@ -81,6 +99,9 @@ func TestCertificateIssues(t *testing.T) {
 			}
 			if len(got) == 0 {
 				t.Fatalf("certificateIssues() = %v, want at least one issue", got)
+			}
+			if tt.want != nil && len(got) != len(tt.want) {
+				t.Fatalf("certificateIssues() = %v (len %d), want %v (len %d)", got, len(got), tt.want, len(tt.want))
 			}
 			for _, w := range tt.want {
 				found := false
@@ -277,5 +298,38 @@ func TestCheckCertificate_DialFailureIsReported(t *testing.T) {
 
 	if result.LastError == "" {
 		t.Fatal("expected a dial error to be reported in last_error")
+	}
+}
+
+func TestCheckCertificate_ExpiredWrongHostnameReportsBoth(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generate key: %v", err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(99),
+		Subject:      pkix.Name{CommonName: "bike.remcorp.fr"},
+		NotBefore:    time.Now().Add(-48 * time.Hour),
+		NotAfter:     time.Now().Add(-24 * time.Hour),
+		DNSNames:     []string{"bike.remcorp.fr"},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatalf("create certificate: %v", err)
+	}
+	port := listenTLS(t, tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key})
+
+	result := checkCertificate(context.Background(), models.SSLCertificate{
+		ID:         "cert-mismatch",
+		Host:       "127.0.0.1",
+		Port:       port,
+		ServerName: "plumea.remcorp.fr",
+	})
+
+	if !strings.Contains(result.LastError, "certificate expired on") {
+		t.Fatalf("expected expiry in last_error, got %q", result.LastError)
+	}
+	if !strings.Contains(result.LastError, "plumea.remcorp.fr") {
+		t.Fatalf("expected hostname mismatch in last_error, got %q", result.LastError)
 	}
 }
