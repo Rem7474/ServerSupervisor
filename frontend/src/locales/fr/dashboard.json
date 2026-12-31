@@ -6,6 +6,8 @@
   "searchHostLabel": "Recherche d'hôte",
   "searchHostPlaceholder": "Rechercher un hôte…",
   "statusFilterLabel": "Filtre de statut",
+  "allStates": "Tous les états",
+  "allTags": "Tous les tags",
   "tagLabel": "Tag",
   "selectAllVisible": "Sélectionner tous les hôtes affichés",
   "nameColumn": "Nom",

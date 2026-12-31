@@ -6,6 +6,8 @@
   "searchHostLabel": "Search host",
   "searchHostPlaceholder": "Search a host…",
   "statusFilterLabel": "Status filter",
+  "allStates": "All states",
+  "allTags": "All tags",
   "tagLabel": "Tag",
   "selectAllVisible": "Select all displayed hosts",
   "nameColumn": "Name",

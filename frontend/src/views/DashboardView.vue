@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <!-- A flex column: on narrow screens the hosts come before the figures (order-*). -->
+  <div class="d-flex flex-column">
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
     <div
       class="page-header d-flex flex-column flex-md-row align-items-md-center
@@ -94,11 +95,13 @@
     <!-- ─── KPIs ─────────────────────────────────────────────────────────────── -->
     <LoadingSkeleton
       v-if="loading"
+      class="order-2 order-lg-1"
       variant="kpi"
       :lines="4"
     />
     <DashboardKPIs
       v-else
+      class="order-2 order-lg-1"
       :cve-summary="(cveSummary as any)"
       :active-status-filter="statusFilter"
       :attention-count="bannerItems.length"
@@ -107,7 +110,7 @@
     />
 
     <!-- ─── Posture + cluster Proxmox ───────────────────────────────────────── -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4 order-3 order-lg-2">
       <div
         v-if="loading && hasProxmox"
         class="col-lg-8"
@@ -133,7 +136,7 @@
     <!-- ─── Hosts table ──────────────────────────────────────────────────── -->
     <div
       ref="hostsCardEl"
-      class="card mb-4"
+      class="card mb-4 order-1 order-lg-3"
     >
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h3 class="card-title mb-0">
@@ -156,7 +159,7 @@
             :aria-label="t('dashboard.statusFilterLabel')"
           >
             <option value="all">
-              {{ t('common.all') }}
+              {{ t('dashboard.allStates') }}
             </option>
             <option value="online">
               {{ t('common.statusOnline') }}
@@ -165,7 +168,7 @@
               {{ t('common.statusOffline') }}
             </option>
             <option value="warning">
-              Warning
+              {{ formatHostStatus('warning') }}
             </option>
           </select>
           <select
@@ -176,7 +179,7 @@
             :aria-label="t('dashboard.tagLabel')"
           >
             <option value="all">
-              {{ t('common.all') }}
+              {{ t('dashboard.allTags') }}
             </option>
             <option
               v-for="tag in allTags"
@@ -498,7 +501,7 @@
     </div>
 
     <!-- ─── Trend chart (collapsible, collapsed by default) ──────────── -->
-    <div class="card mb-4">
+    <div class="card mb-4 order-4">
       <div
         class="card-header dashboard-chart-header clickable-row"
         role="button"
@@ -584,7 +587,10 @@
     </div>
 
     <!-- ─── Versions Docker (collapsible) ───────────────────────────────────── -->
-    <DashboardDockerVersions :versions="(versionComparisons as any)" />
+    <DashboardDockerVersions
+      class="order-4"
+      :versions="(versionComparisons as any)"
+    />
 
     <!-- ─── Bulk action bar ──────────────────────────────────────────── -->
     <BulkActionBar
