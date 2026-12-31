@@ -112,7 +112,7 @@
           :options="sortOptions"
         />
         <table
-          class="table table-vcenter card-table table-cards npm-table"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -181,13 +181,12 @@
               role="row"
             >
               <td
-                class="text-muted small"
+                class="text-muted small d-none d-md-table-cell"
                 role="cell"
               >
                 {{ h.connection_name }}
               </td>
               <td
-                class="tc-title"
                 role="cell"
               >
                 <div class="d-flex align-items-center gap-1">
@@ -228,7 +227,7 @@
                 </div>
               </td>
               <td
-                class="text-muted small tc-full"
+                class="text-muted small d-none d-md-table-cell"
                 role="cell"
                 :data-label="t('npm.forwardColumn')"
               >
@@ -237,7 +236,7 @@
 
               <!-- Active in NPM — direct call to the NPM API -->
               <td
-                class="text-center tc-full"
+                class="text-md-center"
                 role="cell"
               >
                 <label class="form-check form-switch mb-0 d-inline-flex justify-content-center align-items-center">
@@ -261,10 +260,10 @@
                    still applies independently (a proxy host can monitor
                    uptime only, SSL only, both, or neither). -->
               <td
-                class="text-center tc-full"
+                class="text-md-center"
                 role="cell"
               >
-                <div class="d-flex flex-column flex-md-row justify-content-center gap-md-3">
+                <div class="d-flex flex-column flex-md-row justify-content-center gap-2 gap-md-3">
                   <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
                     <label class="form-check form-switch mb-0">
                       <input
@@ -402,13 +401,5 @@ const sslBadge = (days: number): string => sslDaysClass(days)
 <style scoped>
 .npm-sub-label {
   font-size: 0.7rem;
-}
-
-@media (max-width: 767.98px) {
-  .npm-table .form-switch {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
 }
 </style>

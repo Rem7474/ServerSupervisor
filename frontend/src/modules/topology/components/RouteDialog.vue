@@ -9,7 +9,7 @@
       data-test="route-dialog"
       @click.self="emit('close')"
     >
-      <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
         <form
           class="modal-content"
           novalidate

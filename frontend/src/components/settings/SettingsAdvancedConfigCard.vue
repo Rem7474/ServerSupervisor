@@ -292,7 +292,7 @@
         </div>
 
         <div class="table-responsive">
-          <table class="table table-vcenter card-table table-striped table-cards">
+          <table class="table table-vcenter card-table table-striped table-mobile-md">
             <thead>
               <tr>
                 <th style="width: 38%;">
@@ -319,7 +319,7 @@
                 :class="{ 'table-danger-subtle': entry.has_conflict }"
               >
                 <!-- Parameter Info -->
-                <td class="tc-full text-break">
+                <td class="text-break">
                   <div class="d-flex align-items-baseline gap-2 flex-wrap mb-1">
                     <span class="fw-bold">{{ paramLabel(entry) }}</span>
                     <code class="text-muted small">{{ entry.key }}</code>
@@ -359,7 +359,7 @@
                 </td>
 
                 <!-- Source Badge -->
-                <td class="tc-full">
+                <td>
                   <div class="d-flex flex-md-column gap-1 align-items-start">
                     <span
                       v-if="entry.source === 'env'"
@@ -394,7 +394,7 @@
                 </td>
 
                 <!-- Value Edit Field -->
-                <td class="tc-full config-value">
+                <td>
                   <!-- Boolean Switch -->
                   <div
                     v-if="entry.type === 'bool'"
@@ -507,10 +507,10 @@
 
                 <!-- Actions Column -->
                 <td
-                  class="text-end"
-                  :class="entry.is_editable ? 'tc-actions' : 'tc-hide'"
+                  class="text-md-end"
+                  :class="entry.is_editable ? '' : 'd-none d-md-table-cell'"
                 >
-                  <div class="d-inline-flex align-items-center gap-1">
+                  <div class="d-inline-flex align-items-center gap-1 flex-wrap">
                     <button
                       type="button"
                       class="btn btn-sm btn-outline-primary"
@@ -829,12 +829,6 @@ onMounted(() => {
 <style scoped>
 .rotate-spinner {
   animation: spin 1s linear infinite;
-}
-
-@media (width < 768px) {
-  .config-value > * {
-    width: 100%;
-  }
 }
 
 @keyframes spin {

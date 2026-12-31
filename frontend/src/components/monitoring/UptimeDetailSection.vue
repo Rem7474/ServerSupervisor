@@ -224,7 +224,7 @@
         </div>
         <div class="table-responsive scroll-table">
           <table
-            class="table table-vcenter card-table table-cards"
+            class="table table-vcenter card-table table-mobile-md"
             role="table"
           >
             <thead>
@@ -244,7 +244,7 @@
                 role="row"
               >
                 <td
-                  class="text-secondary small tc-title"
+                  class="text-secondary small"
                   role="cell"
                 >
                   <div class="d-inline d-md-block">
@@ -258,7 +258,6 @@
                   </div>
                 </td>
                 <td
-                  class="tc-status"
                   role="cell"
                 >
                   <span :class="['badge', g.success ? 'bg-success-lt text-success' : 'bg-danger-lt text-danger']">
@@ -271,7 +270,10 @@
                 >
                   {{ g.statusCode ?? '—' }}
                 </td>
-                <td role="cell">
+                <td
+                  role="cell"
+                  :data-label="t('monitoring.latencyColumn')"
+                >
                   <template v-if="g.minLatency === g.maxLatency">
                     {{ g.minLatency }} ms
                   </template>
@@ -281,12 +283,15 @@
                     </span>
                   </template>
                 </td>
-                <td role="cell">
+                <td
+                  role="cell"
+                  :data-label="t('monitoring.checksColumn')"
+                >
                   <span class="badge bg-secondary-lt text-secondary">×{{ g.count }}</span>
                 </td>
                 <td
-                  class="small tc-full"
-                  :class="[g.success ? 'text-secondary' : 'text-danger', { 'tc-hide': !g.error }]"
+                  class="small"
+                  :class="[g.success ? 'text-secondary' : 'text-danger', { 'd-none d-md-table-cell': !g.error }]"
                   role="cell"
                 >
                   {{ g.error || '' }}

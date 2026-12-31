@@ -51,7 +51,7 @@
         class="table-responsive"
       >
         <table
-          class="table table-vcenter card-table table-cards"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -87,13 +87,11 @@
               role="row"
             >
               <td
-                class="tc-title"
                 role="cell"
               >
                 {{ task.name }}
               </td>
               <td
-                class="tc-full"
                 role="cell"
               >
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
@@ -104,7 +102,6 @@
                 >- {{ task.target }}</span>
               </td>
               <td
-                class="tc-full"
                 role="cell"
               >
                 <span
@@ -123,7 +120,7 @@
                 </template>
               </td>
               <td
-                :class="{ 'tc-hide': !task.next_run_at || isManualOnly(task) }"
+                :class="{ 'd-none d-md-table-cell': !task.next_run_at || isManualOnly(task) }"
                 role="cell"
                 :data-label="t('host.tasksNextRunColumn')"
               >
@@ -134,7 +131,6 @@
                 >-</span>
               </td>
               <td
-                class="tc-full"
                 role="cell"
                 :data-label="t('host.tasksLastResultColumn')"
               >
@@ -154,12 +150,13 @@
                 >{{ t('host.tasksNeverLabel') }}</span>
               </td>
               <td
-                :class="isManualOnly(task) ? 'tc-hide' : 'tc-status'"
+                :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
+                :data-label="t('host.tasksEnabledColumn')"
                 role="cell"
               >
                 <label
                   v-if="canRunApt && !isManualOnly(task)"
-                  class="tc-check mb-0"
+                  class="mb-0"
                 >
                   <input
                     type="checkbox"
@@ -176,10 +173,10 @@
                 <span v-else>{{ task.enabled ? t('host.tasksEnabledYes') : t('host.tasksEnabledNo') }}</span>
               </td>
               <td
-                class="text-end tc-actions"
+                class="text-md-end"
                 role="cell"
               >
-                <div class="d-flex gap-1 justify-content-end">
+                <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
                   <button
                     v-if="task.last_command_id"
                     type="button"
@@ -256,7 +253,7 @@
         role="dialog"
         aria-modal="true"
       >
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">

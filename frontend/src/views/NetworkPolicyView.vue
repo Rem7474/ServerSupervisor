@@ -385,7 +385,7 @@
           class="table-responsive"
         >
           <table
-            class="table table-vcenter card-table table-cards"
+            class="table table-vcenter card-table table-mobile-md"
             role="table"
           >
             <thead>
@@ -407,7 +407,6 @@
                 role="row"
               >
                 <td
-                  class="tc-full"
                   :data-label="t('netpolicy.source')"
                   role="cell"
                 >
@@ -425,7 +424,6 @@
                   </template>
                 </td>
                 <td
-                  class="tc-full"
                   :data-label="t('netpolicy.destination')"
                   role="cell"
                 >
@@ -443,24 +441,24 @@
                   </template>
                 </td>
                 <td
-                  class="text-nowrap tc-title"
+                  class="text-nowrap"
                   role="cell"
                 >
                   {{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span>
                 </td>
                 <td
-                  class="text-break tc-full"
+                  class="text-break"
                   role="cell"
                 >
                   {{ f.reason }}
                 </td>
                 <td
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <span class="badge bg-secondary-lt">{{ t(`netpolicy.origins.${f.origin}`) }}</span>
                 </td>
                 <td
-                  class="tc-status"
                   role="cell"
                 >
                   <span
@@ -470,30 +468,32 @@
                 </td>
                 <td
                   class="text-nowrap"
-                  :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+                  :class="isAdmin ? '' : 'd-none d-md-table-cell'"
                   role="cell"
                 >
-                  <template v-if="isAdmin">
-                    <button
-                      v-if="f.status === 'pending'"
-                      type="button"
-                      class="btn btn-sm btn-primary me-1"
-                      :disabled="busy"
-                      @click="approveFlow(f.id)"
-                    >
-                      {{ t('netpolicy.approve') }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-icon btn-sm btn-ghost-danger"
-                      :title="t('netpolicy.deleteFlow')"
-                      :aria-label="t('netpolicy.deleteFlow')"
-                      :disabled="busy"
-                      @click="removeFlow(f.id)"
-                    >
-                      <IconTrash :size="14" />
-                    </button>
-                  </template>
+                  <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                    <template v-if="isAdmin">
+                      <button
+                        v-if="f.status === 'pending'"
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        :disabled="busy"
+                        @click="approveFlow(f.id)"
+                      >
+                        {{ t('netpolicy.approve') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-icon btn-sm btn-ghost-danger"
+                        :title="t('netpolicy.deleteFlow')"
+                        :aria-label="t('netpolicy.deleteFlow')"
+                        :disabled="busy"
+                        @click="removeFlow(f.id)"
+                      >
+                        <IconTrash :size="14" />
+                      </button>
+                    </template>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -529,7 +529,7 @@
           class="table-responsive"
         >
           <table
-            class="table table-vcenter card-table table-cards"
+            class="table table-vcenter card-table table-mobile-md"
             role="table"
           >
             <thead>
@@ -551,7 +551,6 @@
                   role="row"
                 >
                   <td
-                    class="tc-status"
                     role="cell"
                   >
                     <span
@@ -560,7 +559,6 @@
                     >{{ t(`netpolicy.severities.${f.severity}`) }}</span>
                   </td>
                   <td
-                    class="tc-full"
                     role="cell"
                   >
                     {{ describeFinding(f) }}
@@ -581,28 +579,30 @@
                   </td>
                   <td
                     class="text-nowrap"
-                    :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+                    :class="isAdmin ? '' : 'd-none d-md-table-cell'"
                     role="cell"
                   >
-                    <template v-if="isAdmin">
-                      <button
-                        v-if="f.ack"
-                        type="button"
-                        class="btn btn-sm"
-                        :disabled="busy"
-                        @click="unackFinding(f)"
-                      >
-                        {{ t('netpolicy.unack') }}
-                      </button>
-                      <button
-                        v-else
-                        type="button"
-                        class="btn btn-sm"
-                        @click="startAck(f)"
-                      >
-                        {{ t('netpolicy.ack') }}
-                      </button>
-                    </template>
+                    <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                      <template v-if="isAdmin">
+                        <button
+                          v-if="f.ack"
+                          type="button"
+                          class="btn btn-sm"
+                          :disabled="busy"
+                          @click="unackFinding(f)"
+                        >
+                          {{ t('netpolicy.unack') }}
+                        </button>
+                        <button
+                          v-else
+                          type="button"
+                          class="btn btn-sm"
+                          @click="startAck(f)"
+                        >
+                          {{ t('netpolicy.ack') }}
+                        </button>
+                      </template>
+                    </div>
                   </td>
                 </tr>
                 <tr v-if="ackTarget === f">

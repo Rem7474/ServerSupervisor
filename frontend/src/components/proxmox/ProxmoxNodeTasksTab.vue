@@ -1,7 +1,7 @@
 <template>
   <div class="table-responsive scroll-table">
     <table
-      class="table table-vcenter card-table table-cards"
+      class="table table-vcenter card-table table-mobile-md"
       role="table"
     >
       <thead>
@@ -73,14 +73,13 @@
           role="row"
         >
           <td
-            class="tc-title"
             role="cell"
           >
             <span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span>
           </td>
           <td
             class="text-muted"
-            :class="{ 'tc-hide': !task.object_id }"
+            :class="{ 'd-none d-md-table-cell': !task.object_id }"
             role="cell"
           >
             {{ task.object_id || '—' }}
@@ -104,7 +103,6 @@
             {{ taskDuration(task) }}
           </td>
           <td
-            class="tc-status"
             role="cell"
           >
             <span
@@ -122,27 +120,28 @@
           </td>
           <td
             v-if="taskStatusDetail(task)"
-            class="d-md-none tc-full text-secondary small"
+            class="d-md-none text-secondary small"
             role="cell"
           >
             {{ taskStatusDetail(task) }}
           </td>
           <td
-            class="tc-actions"
             role="cell"
           >
-            <button
-              type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
-              :title="t('proxmox.viewLogsTooltip')"
-              :aria-label="t('proxmox.viewLogsTooltip')"
-              @click="emit('view-logs', { upid: task.upid, action: task.task_type, label: task.object_id })"
-            >
-              <IconList
-                :size="16"
-                class="icon icon-sm"
-              />
-            </button>
+            <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+              <button
+                type="button"
+                class="btn btn-icon btn-sm btn-ghost-secondary"
+                :title="t('proxmox.viewLogsTooltip')"
+                :aria-label="t('proxmox.viewLogsTooltip')"
+                @click="emit('view-logs', { upid: task.upid, action: task.task_type, label: task.object_id })"
+              >
+                <IconList
+                  :size="16"
+                  class="icon icon-sm"
+                />
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>

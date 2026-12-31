@@ -213,7 +213,7 @@ describe('AuditLogsView', () => {
     })
     const wrapper = mountAuditView()
     await flushPromises()
-    const titles = () => wrapper.findAll('td.tc-title code').map((c) => c.text())
+    const titles = () => wrapper.findAll('td[data-test="command-label"] code, td[data-test="log-action"] code').map((c) => c.text())
     expect(titles()).toEqual(['upgrade', 'update'])
 
     await wrapper.find('.sort-select button').trigger('click')

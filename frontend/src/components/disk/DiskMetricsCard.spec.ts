@@ -55,7 +55,7 @@ describe('DiskMetricsCard', () => {
       },
     })
     const inodes = wrapper.findAll('tbody tr').map(row => row.find('td[data-label="Inodes"]').classes())
-    expect(inodes[0]).toContain('tc-hide')
-    expect(inodes[1]).toContain('tc-full')
+    expect(inodes[0]).toContain('d-none')
+    expect(inodes[1]).not.toContain('d-none')
   })
 })

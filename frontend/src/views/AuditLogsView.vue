@@ -91,7 +91,7 @@
             <div class="card">
               <div class="table-responsive scroll-table">
                 <table
-                  class="table table-vcenter card-table table-cards"
+                  class="table table-vcenter card-table table-mobile-md"
                   role="table"
                 >
                   <thead>
@@ -185,69 +185,73 @@
                           {{ cmd.host_name || cmd.host_id }}
                         </router-link>
                       </td>
-                      <td role="cell">
+                      <td
+                        class="d-none d-md-table-cell"
+                        role="cell"
+                      >
                         <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
                       </td>
                       <td
-                        class="tc-title"
+                        data-test="command-label"
                         role="cell"
                       >
                         <code class="small">{{ cmdLabel(cmd) }}</code>
                       </td>
                       <td
-                        class="text-secondary small"
+                        class="text-secondary small d-none d-md-table-cell"
                         role="cell"
                       >
                         {{ cmd.triggered_by || '—' }}
                       </td>
                       <td
-                        class="tc-status"
                         role="cell"
                       >
                         <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
                       </td>
                       <td
-                        class="text-secondary small tc-hide"
+                        class="text-secondary small d-none d-md-table-cell"
                         role="cell"
                       >
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
                       <td
-                        class="text-end tc-actions"
+                        class="text-md-end"
                         role="cell"
                       >
-                        <button
-                          type="button"
-                          class="btn btn-icon btn-sm btn-ghost-secondary"
-                          :disabled="!cmd.output && cmd.status === 'pending'"
-                          :title="t('account.viewLogsTooltip')"
-                          :aria-label="t('account.viewLogsTooltip')"
-                          @click="openLogViewer(cmd)"
-                        >
-                          <IconList
-                            :size="16"
-                            class="icon icon-sm"
-                          />
-                        </button>
-                        <button
-                          v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
-                          type="button"
-                          class="btn btn-icon btn-sm btn-ghost-danger cancel-cmd-btn ms-1"
-                          :disabled="cancellingId === cmd.id"
-                          :title="t('common.cancel')"
-                          :aria-label="t('account.cancelCommandAriaLabel')"
-                          @click="cancelCmd(cmd)"
-                        >
-                          <span
-                            v-if="cancellingId === cmd.id"
-                            class="spinner-border spinner-border-sm"
-                          />
-                          <IconX
-                            v-else
-                            :size="16"
-                            class="icon icon-sm"
-                          />
-                        </button>
+                        <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                          <button
+                            type="button"
+                            class="btn btn-icon btn-sm btn-ghost-secondary"
+                            :disabled="!cmd.output && cmd.status === 'pending'"
+                            :title="t('account.viewLogsTooltip')"
+                            :aria-label="t('account.viewLogsTooltip')"
+                            @click="openLogViewer(cmd)"
+                          >
+                            <IconList
+                              :size="16"
+                              class="icon icon-sm"
+                            />
+                          </button>
+                          <button
+                            v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
+                            type="button"
+                            class="btn btn-icon btn-sm btn-ghost-danger"
+                            :disabled="cancellingId === cmd.id"
+                            :title="t('common.cancel')"
+                            :aria-label="t('account.cancelCommandAriaLabel')"
+                            @click="cancelCmd(cmd)"
+                          >
+                            <span
+                              v-if="cancellingId === cmd.id"
+                              class="spinner-border spinner-border-sm"
+                            />
+                            <IconX
+                              v-else
+                              :size="16"
+                              class="icon icon-sm"
+                            />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -374,7 +378,7 @@
           </div>
           <div class="table-responsive scroll-table">
             <table
-              class="table table-vcenter card-table table-cards"
+              class="table table-vcenter card-table table-mobile-md"
               role="table"
             >
               <thead>
@@ -424,7 +428,7 @@
                     <span class="badge bg-secondary-lt text-secondary">{{ categoryLabel(log.category) }}</span>
                   </td>
                   <td
-                    class="tc-title"
+                    data-test="log-action"
                     role="cell"
                   >
                     {{ auditActionLabel(log.action) }}
@@ -437,7 +441,7 @@
                   </td>
                   <td
                     role="cell"
-                    :class="{ 'tc-hide': !log.host_id }"
+                    :class="{ 'd-none d-md-table-cell': !log.host_id }"
                   >
                     <router-link
                       v-if="log.host_id"
@@ -450,7 +454,6 @@
                     <span v-else>—</span>
                   </td>
                   <td
-                    class="tc-status"
                     role="cell"
                   >
                     <span :class="statusClass(log.status)">{{ statusLabel(log.status) }}</span>
@@ -618,12 +621,6 @@ function onAuditTabChange(key: string): void {
 </script>
 
 <style scoped>
-/* Cancelling sits under the log button once the cell wraps: keep them apart. */
-@media (max-width: 991.98px) {
-  .cancel-cmd-btn {
-    margin-top: 0.75rem;
-  }
-}
 .audit-filter-select,
 .audit-filter-date {
   width: auto;

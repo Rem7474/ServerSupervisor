@@ -70,7 +70,7 @@
         <div class="col-12 col-xl-8">
           <div class="d-flex flex-wrap gap-2 d-md-none">
             <select
-              class="form-select incident-filter-select"
+              class="form-select w-auto flex-fill"
               :value="filterType"
               :aria-label="t('alerts.typeFilterLabel')"
               @change="setTypeFilter(($event.target as HTMLSelectElement).value)"
@@ -84,7 +84,7 @@
               </option>
             </select>
             <select
-              class="form-select incident-filter-select"
+              class="form-select w-auto flex-fill"
               :value="filterStatus"
               :aria-label="t('alerts.statusFilterLabel')"
               @change="setStatusFilter(($event.target as HTMLSelectElement).value)"
@@ -212,7 +212,7 @@
       />
     </div>
     <template v-else>
-      <div class="table-cards-bar">
+      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
         <SortSelect
           v-model:sort-key="sortKey"
           v-model:direction="sortDir"
@@ -221,7 +221,7 @@
       </div>
       <div class="table-responsive scroll-table">
         <table
-          class="table table-vcenter card-table table-cards"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -299,7 +299,7 @@
                   <td
                     role="cell"
                     colspan="8"
-                    class="text-center text-muted small py-1 border-top"
+                    class="text-md-center text-muted small py-1 border-top"
                   >
                     {{ t('alerts.olderThan7DaysSeparator') }}
                   </td>
@@ -309,7 +309,6 @@
                   role="row"
                 >
                   <td
-                    class="tc-status"
                     role="cell"
                   >
                     <BadgePill
@@ -332,7 +331,6 @@
                     />
                   </td>
                   <td
-                    class="tc-title"
                     role="cell"
                   >
                     <div
@@ -404,7 +402,7 @@
                   </td>
                   <td
                     class="text-muted small"
-                    :class="{ 'tc-hide': !row.item.resolved_at }"
+                    :class="{ 'd-none d-md-table-cell': !row.item.resolved_at }"
                     :data-label="t('alerts.completedColumn')"
                     role="cell"
                   >
@@ -419,59 +417,61 @@
                   </td>
                   <td
                     class="text-nowrap"
-                    :class="hasRowActions(row.item) ? 'tc-actions' : 'tc-hide'"
+                    :class="hasRowActions(row.item) ? '' : 'd-none d-md-table-cell'"
                     role="cell"
                   >
-                    <router-link
-                      v-if="incidentLogsRoute(row.item)"
-                      :to="incidentLogsRoute(row.item)!"
-                      class="btn btn-icon btn-sm btn-ghost-secondary"
-                      :title="t('logs.viewLogsAround')"
-                      :aria-label="t('logs.viewLogsAround')"
-                      data-test="incident-logs-link"
-                    >
-                      <IconFileText :size="14" />
-                    </router-link>
-                    <button
-                      v-if="isAdmin && !isCompleted(row.item) && !isTrackerType(row.item) && !isAcknowledged(row.item) && row.item.id"
-                      type="button"
-                      class="btn btn-icon btn-sm btn-ghost-warning tc-text"
-                      :disabled="acknowledgingId === row.item.id"
-                      :title="t('alerts.warRoomAckTooltip')"
-                      :aria-label="t('alerts.warRoomAckAriaLabel')"
-                      @click="$emit('acknowledge', row.item)"
-                    >
-                      <span
-                        v-if="acknowledgingId === row.item.id"
-                        class="spinner-border spinner-border-sm"
-                      />
-                      <IconEye
-                        v-else
-                        :size="14"
-                        class="icon d-none d-md-inline"
-                      />
-                      <span class="d-md-none">{{ t('alerts.ackShort') }}</span>
-                    </button>
-                    <button
-                      v-if="isAdmin && !isCompleted(row.item) && row.item.id"
-                      type="button"
-                      class="btn btn-icon btn-sm btn-ghost-success tc-text"
-                      :disabled="resolvingId === row.item.id"
-                      :title="t('alerts.warRoomCloseTooltip')"
-                      :aria-label="t('alerts.warRoomCloseTooltip')"
-                      @click="$emit('resolve', row.item)"
-                    >
-                      <span
-                        v-if="resolvingId === row.item.id"
-                        class="spinner-border spinner-border-sm"
-                      />
-                      <IconCheck
-                        v-else
-                        :size="14"
-                        class="icon d-none d-md-inline"
-                      />
-                      <span class="d-md-none">{{ t('alerts.closeShort') }}</span>
-                    </button>
+                    <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                      <router-link
+                        v-if="incidentLogsRoute(row.item)"
+                        :to="incidentLogsRoute(row.item)!"
+                        class="btn btn-icon btn-sm btn-ghost-secondary"
+                        :title="t('logs.viewLogsAround')"
+                        :aria-label="t('logs.viewLogsAround')"
+                        data-test="incident-logs-link"
+                      >
+                        <IconFileText :size="14" />
+                      </router-link>
+                      <button
+                        v-if="isAdmin && !isCompleted(row.item) && !isTrackerType(row.item) && !isAcknowledged(row.item) && row.item.id"
+                        type="button"
+                        class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-warning"
+                        :disabled="acknowledgingId === row.item.id"
+                        :title="t('alerts.warRoomAckTooltip')"
+                        :aria-label="t('alerts.warRoomAckAriaLabel')"
+                        @click="$emit('acknowledge', row.item)"
+                      >
+                        <span
+                          v-if="acknowledgingId === row.item.id"
+                          class="spinner-border spinner-border-sm"
+                        />
+                        <IconEye
+                          v-else
+                          :size="14"
+                          class="icon d-none d-md-inline"
+                        />
+                        <span class="d-md-none">{{ t('alerts.ackShort') }}</span>
+                      </button>
+                      <button
+                        v-if="isAdmin && !isCompleted(row.item) && row.item.id"
+                        type="button"
+                        class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-success"
+                        :disabled="resolvingId === row.item.id"
+                        :title="t('alerts.warRoomCloseTooltip')"
+                        :aria-label="t('alerts.warRoomCloseTooltip')"
+                        @click="$emit('resolve', row.item)"
+                      >
+                        <span
+                          v-if="resolvingId === row.item.id"
+                          class="spinner-border spinner-border-sm"
+                        />
+                        <IconCheck
+                          v-else
+                          :size="14"
+                          class="icon d-none d-md-inline"
+                        />
+                        <span class="d-md-none">{{ t('alerts.closeShort') }}</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </template>
@@ -821,27 +821,5 @@ function formatDate(dateStr: string | undefined | null): string {
 
 .incident-source-cell {
   max-width: 260px;
-}
-
-@media (max-width: 767.98px) {
-  .incident-title-cell {
-    max-width: none;
-    white-space: normal;
-  }
-
-  .incident-filter-select {
-    flex: 1 1 9.5rem;
-    width: auto;
-    min-height: 44px;
-  }
-
-  .tc-actions .tc-text {
-    padding-inline: 0.875rem;
-    border-color: var(--tblr-border-color);
-  }
-
-  .tc-actions .tc-text + .tc-text {
-    margin-inline-start: 1.5rem;
-  }
 }
 </style>

@@ -32,7 +32,7 @@
       class="table-responsive"
     >
       <table
-        class="table table-vcenter card-table table-sm table-cards"
+        class="table table-vcenter card-table table-sm table-mobile-md"
         role="table"
       >
         <thead>
@@ -65,7 +65,7 @@
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
               <td
-                class="small tc-title"
+                class="small"
                 role="cell"
               >
                 <div>
@@ -82,7 +82,8 @@
                 </div>
                 <div
                   v-if="execution.release_name && execution.release_name !== execution.tag_name"
-                  class="text-muted execution-release"
+                  class="text-muted text-truncate"
+                  style="max-width: 180px"
                 >
                   {{ execution.release_name }}
                 </div>
@@ -94,7 +95,6 @@
                 {{ execution.host_name || execution.host_id || '—' }}
               </td>
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span
@@ -123,7 +123,8 @@
                 role="cell"
               >
                 <div
-                  class="execution-repo"
+                  class="text-truncate"
+                  style="max-width: 160px"
                   :title="execution.repo_name"
                 >
                   {{ execution.repo_name || execution.sourceName || '—' }}
@@ -133,7 +134,7 @@
                 </div>
               </td>
               <td
-                class="small tc-title"
+                class="small"
                 role="cell"
               >
                 <div
@@ -143,14 +144,14 @@
                   {{ execution.commit_sha.slice(0, 7) }}
                 </div>
                 <div
-                  class="execution-commit"
+                  class="text-truncate"
+                  style="max-width: 140px"
                   :title="execution.commit_message"
                 >
                   {{ execution.commit_message || '—' }}
                 </div>
               </td>
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span
@@ -160,45 +161,47 @@
               </td>
             </template>
             <td
-              :class="hasActions(execution) ? 'tc-actions' : 'tc-hide'"
+              :class="hasActions(execution) ? '' : 'd-none d-md-table-cell'"
               role="cell"
             >
-              <button
-                v-if="execution.command_id && logsMode === 'inline'"
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('proxmox.viewLogsTooltip')"
-                :aria-label="t('proxmox.viewLogsTooltip')"
-                @click="$emit('open-logs', execution.command_id)"
-              >
-                <IconFileText :size="14" />
-                <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
-              </button>
-              <router-link
-                v-else-if="execution.command_id"
-                :to="`/audit?command=${execution.command_id}`"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('proxmox.viewLogsTooltip')"
-                :aria-label="t('proxmox.viewLogsTooltip')"
-              >
-                <IconFileText :size="14" />
-                <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
-              </router-link>
-              <span
-                v-else
-                class="text-muted d-none d-md-inline"
-              >—</span>
-              <button
-                v-if="kind !== 'tracker' && execution.raw_payload"
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('webhooks.viewReceivedPayloadTooltip')"
-                :aria-label="t('webhooks.viewReceivedPayloadTooltip')"
-                @click="$emit('open-payload', execution.raw_payload)"
-              >
-                <IconBraces :size="14" />
-                <span class="d-md-none ms-1">{{ t('webhooks.payloadButton') }}</span>
-              </button>
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <button
+                  v-if="execution.command_id && logsMode === 'inline'"
+                  type="button"
+                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  :title="t('proxmox.viewLogsTooltip')"
+                  :aria-label="t('proxmox.viewLogsTooltip')"
+                  @click="$emit('open-logs', execution.command_id)"
+                >
+                  <IconFileText :size="14" />
+                  <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
+                </button>
+                <router-link
+                  v-else-if="execution.command_id"
+                  :to="`/audit?command=${execution.command_id}`"
+                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  :title="t('proxmox.viewLogsTooltip')"
+                  :aria-label="t('proxmox.viewLogsTooltip')"
+                >
+                  <IconFileText :size="14" />
+                  <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
+                </router-link>
+                <span
+                  v-else
+                  class="text-muted d-none d-md-inline"
+                >—</span>
+                <button
+                  v-if="kind !== 'tracker' && execution.raw_payload"
+                  type="button"
+                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  :title="t('webhooks.viewReceivedPayloadTooltip')"
+                  :aria-label="t('webhooks.viewReceivedPayloadTooltip')"
+                  @click="$emit('open-payload', execution.raw_payload)"
+                >
+                  <IconBraces :size="14" />
+                  <span class="d-md-none ms-1">{{ t('webhooks.payloadButton') }}</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -300,33 +303,3 @@ function execStatusBadge(status: string | undefined): string {
   return execBadgeColor(status)
 }
 </script>
-
-<style scoped>
-@media (min-width: 768px) {
-  .execution-repo,
-  .execution-commit,
-  .execution-release {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .execution-repo {
-    max-width: 160px;
-  }
-
-  .execution-commit {
-    max-width: 140px;
-  }
-
-  .execution-release {
-    max-width: 180px;
-  }
-}
-
-@media (max-width: 767.98px) {
-  td.tc-actions .btn {
-    padding-inline: 0.75rem;
-  }
-}
-</style>

@@ -9,7 +9,7 @@
     @click.self="open = false"
   >
     <div
-      class="modal-dialog modal-dialog-centered modal-permissions-dialog"
+      class="modal-dialog modal-dialog-centered modal-permissions-dialog modal-dialog-scrollable modal-fullscreen-sm-down"
     >
       <div class="modal-content">
         <div class="modal-header">

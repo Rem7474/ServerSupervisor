@@ -746,6 +746,24 @@ async function handleBanClick() {
     font-size: 0.85rem;
   }
 
+  .timeline-controls-collapsible > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.3rem 0;
+    margin-bottom: 0.4rem;
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: var(--tblr-secondary);
+    border-bottom: 1px solid var(--tblr-border-color);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .timeline-controls-collapsible:not([open]) .timeline-controls-toggle-arrow {
+    transform: rotate(-90deg);
+  }
+
   .timeline-frieze {
     padding: 0.5rem 0.75rem;
   }
@@ -797,34 +815,6 @@ async function handleBanClick() {
 
   .timeline-event-meta {
     gap: 0.15rem;
-  }
-}
-/* The frieze scrolls away with the requests, and the statistics fold. */
-@media (max-width: 991.98px), (max-height: 600px) {
-  .timeline-drawer-backdrop {
-    padding: 0;
-  }
-
-  .timeline-frieze {
-    position: static;
-  }
-
-  .timeline-controls-collapsible > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.3rem 0;
-    margin-bottom: 0.4rem;
-    cursor: pointer;
-    font-size: 0.78rem;
-    color: var(--tblr-secondary);
-    border-bottom: 1px solid var(--tblr-border-color);
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .timeline-controls-collapsible:not([open]) .timeline-controls-toggle-arrow {
-    transform: rotate(-90deg);
   }
 }
 </style>

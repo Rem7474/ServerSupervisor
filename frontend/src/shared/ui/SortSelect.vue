@@ -1,7 +1,7 @@
 <!-- Sorting for a table whose header is hidden (cards on a phone). Works on the
      same useTableSort refs as SortableHeader. -->
 <template>
-  <div class="d-flex gap-2 sort-select">
+  <div class="d-flex flex-fill gap-2 sort-select">
     <select
       class="form-select"
       :aria-label="t('common.sortSelect.label')"
@@ -25,7 +25,7 @@
     </select>
     <button
       type="button"
-      class="btn btn-icon"
+      class="btn btn-icon flex-shrink-0"
       :disabled="sortKey === null"
       :aria-label="directionLabel"
       :title="directionLabel"
@@ -63,15 +63,3 @@ function onKeyChange(event: Event): void {
   sortKey.value = (event.target as HTMLSelectElement).value as K
 }
 </script>
-
-<style scoped>
-.sort-select .form-select,
-.sort-select .btn {
-  min-height: 44px;
-}
-
-.sort-select .btn {
-  min-width: 44px;
-  flex: none;
-}
-</style>

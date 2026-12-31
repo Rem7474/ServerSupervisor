@@ -7,7 +7,7 @@
     </div>
     <div
       v-if="containers.length"
-      class="table-cards-bar"
+      class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom"
     >
       <SortSelect
         v-model:sort-key="sortKey"
@@ -17,7 +17,7 @@
     </div>
     <div class="table-responsive scroll-table">
       <table
-        class="table table-vcenter table-striped card-table table-cards"
+        class="table table-vcenter table-striped card-table table-mobile-md"
         role="table"
       >
         <thead>
@@ -76,13 +76,13 @@
             role="row"
           >
             <td
-              class="fw-semibold tc-title"
+              class="fw-semibold"
               role="cell"
             >
               {{ c.name }}
             </td>
             <td
-              class="tc-hide"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <DockerComposeBadge :labels="c.labels" />
@@ -104,7 +104,7 @@
               </template>
             </td>
             <td
-              :class="{ 'tc-hide': !containerVersion(c)?.running_version && !containerVersion(c)?.running_built_at }"
+              :class="{ 'd-none d-md-table-cell': !containerVersion(c)?.running_version && !containerVersion(c)?.running_built_at }"
               :data-label="containerVersion(c)?.running_version ? t('host.dockerRunningVersionColumn') : undefined"
               role="cell"
             >
@@ -119,7 +119,6 @@
               >—</span>
             </td>
             <td
-              class="tc-status"
               role="cell"
             >
               <span :class="getEntityStateClass(c.state)">
@@ -127,13 +126,13 @@
               </span>
             </td>
             <td
-              class="text-secondary small"
+              class="text-secondary small d-none d-md-table-cell"
               role="cell"
             >
               {{ c.status }}
             </td>
             <td
-              class="tc-hide"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <DockerPortBadges
@@ -142,7 +141,7 @@
               />
             </td>
             <td
-              class="tc-hide"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <DockerPortBadges
@@ -152,10 +151,10 @@
             </td>
             <td
               v-if="canRun"
-              class="text-end text-nowrap tc-actions"
+              class="text-md-end text-nowrap"
               role="cell"
             >
-              <div class="d-flex align-items-center justify-content-end gap-1">
+              <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
                 <button
                   v-if="['exited', 'dead', 'created', 'paused'].includes(c.state || '')"
                   type="button"

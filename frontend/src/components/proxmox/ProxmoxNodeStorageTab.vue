@@ -1,7 +1,7 @@
 <template>
   <div class="table-responsive">
     <table
-      class="table table-vcenter table-striped card-table table-cards"
+      class="table table-vcenter table-striped card-table table-mobile-md"
       role="table"
     >
       <thead>
@@ -84,7 +84,7 @@
           role="row"
         >
           <td
-            class="fw-medium tc-title"
+            class="fw-medium"
             role="cell"
           >
             {{ s.storage_name }}
@@ -105,13 +105,12 @@
             {{ formatBytes(s.used) }}
           </td>
           <td
-            class="tc-hide"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             {{ formatBytes(s.avail) }}
           </td>
           <td
-            class="tc-full"
             role="cell"
           >
             <div class="d-flex align-items-center gap-2 flex-grow-1">
@@ -126,7 +125,7 @@
             </div>
           </td>
           <td
-            class="tc-hide"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             <span
@@ -139,7 +138,6 @@
             >—</span>
           </td>
           <td
-            class="tc-status"
             role="cell"
           >
             <span

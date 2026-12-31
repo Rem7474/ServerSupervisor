@@ -20,7 +20,7 @@
     >
       {{ trackerFeedback }}
     </div>
-    <div class="table-cards-bar">
+    <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
       <label
         v-if="canRunDocker"
         class="form-check"
@@ -41,7 +41,7 @@
     </div>
     <div class="table-responsive">
       <table
-        class="table table-vcenter card-table table-cards"
+        class="table table-vcenter card-table table-mobile-md"
         role="table"
       >
         <thead>

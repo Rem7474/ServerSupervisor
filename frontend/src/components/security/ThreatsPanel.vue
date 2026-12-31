@@ -170,7 +170,7 @@
             </div>
             <div class="table-responsive scroll-table">
               <table
-                class="table table-vcenter card-table table-cards"
+                class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -216,34 +216,33 @@
                     :key="ip.ip"
                   >
                     <td
-                      class="font-monospace small tc-title"
+                      class="font-monospace small"
                       role="cell"
                     >
                       {{ ip.ip }}
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end"
                       :data-label="t('common.hits')"
                       role="cell"
                     >
                       {{ formatNumber(ip.hits || 0) }}
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end d-none d-md-table-cell"
                       :data-label="t('security.pathsColumn')"
                       role="cell"
                     >
                       {{ formatNumber(ip.unique_paths || 0) }}
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end d-none d-md-table-cell"
                       :data-label="t('security.domainsColumn')"
                       role="cell"
                     >
                       {{ formatNumber(ip.host_count || 0) }}
                     </td>
                     <td
-                      class="tc-status"
                       role="cell"
                     >
                       <span
@@ -252,7 +251,7 @@
                       >{{ ip.level || 'LOW' }}</span>
                     </td>
                     <td
-                      :class="{ 'tc-hide': !(ip.blocked || ip.blocked_type || ip.blocked_source) }"
+                      :class="{ 'd-none d-md-table-cell': !(ip.blocked || ip.blocked_type || ip.blocked_source) }"
                       role="cell"
                     >
                       <template v-if="ip.blocked || ip.blocked_type || ip.blocked_source">
@@ -272,16 +271,18 @@
                       </span>
                     </td>
                     <td
-                      class="text-end tc-actions"
+                      class="text-md-end"
                       role="cell"
                     >
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-primary"
-                        @click="openTimeline(ip.ip)"
-                      >
-                        {{ t('security.timelineButton') }}
-                      </button>
+                      <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-primary"
+                          @click="openTimeline(ip.ip)"
+                        >
+                          {{ t('security.timelineButton') }}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -405,7 +406,7 @@
                     <td class="font-monospace small">
                       {{ h.host_name || h.host_id || '—' }}
                     </td>
-                    <td class="text-end">
+                    <td class="text-md-end">
                       {{ formatNumber(h.hits || 0) }}
                     </td>
                   </tr>
@@ -429,7 +430,7 @@
                 :options="matrixSortOptions"
               />
               <table
-                class="table table-vcenter card-table table-cards"
+                class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -465,36 +466,38 @@
                     :key="m.ip"
                   >
                     <td
-                      class="font-monospace small tc-title"
+                      class="font-monospace small"
                       role="cell"
                     >
                       {{ m.ip }}
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end"
                       :data-label="t('security.domainsColumn')"
                       role="cell"
                     >
                       {{ formatNumber(m.host_count || 0) }}
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end"
                       :data-label="t('common.hits')"
                       role="cell"
                     >
                       {{ formatNumber(m.hits || 0) }}
                     </td>
                     <td
-                      class="text-end tc-actions"
+                      class="text-md-end"
                       role="cell"
                     >
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-primary"
-                        @click="openTimeline(m.ip)"
-                      >
-                        {{ t('security.timelineButton') }}
-                      </button>
+                      <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-primary"
+                          @click="openTimeline(m.ip)"
+                        >
+                          {{ t('security.timelineButton') }}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -526,7 +529,7 @@
                 :options="crowdSecSortOptions"
               />
               <table
-                class="table table-vcenter card-table table-cards"
+                class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -568,13 +571,12 @@
                     :key="entry.ip"
                   >
                     <td
-                      class="font-monospace small tc-title"
+                      class="font-monospace small"
                       role="cell"
                     >
                       {{ entry.ip }}
                     </td>
                     <td
-                      class="tc-status"
                       role="cell"
                     >
                       <span
@@ -583,12 +585,13 @@
                       >{{ decisionLabel(entry.type) }}</span>
                     </td>
                     <td
-                      class="small text-secondary tc-full"
+                      class="small text-secondary"
                       role="cell"
                     >
                       {{ entry.reason || '—' }}
                     </td>
                     <td
+                      class="d-none d-md-table-cell"
                       role="cell"
                     >
                       <span
@@ -597,13 +600,13 @@
                       >{{ entry.origin || '—' }}</span>
                     </td>
                     <td
-                      class="small"
+                      class="small d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ entry.country || '—' }}
                     </td>
                     <td
-                      class="small text-secondary tc-hide"
+                      class="small text-secondary d-none d-md-table-cell"
                       :title="entry.as_name"
                       role="cell"
                     >
@@ -617,10 +620,10 @@
                       {{ formatBlockedUntil(entry.blocked_until) }}
                     </td>
                     <td
-                      class="text-end tc-actions"
+                      class="text-md-end"
                       role="cell"
                     >
-                      <div class="d-flex gap-1 justify-content-end">
+                      <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
                         <button
                           type="button"
                           class="btn btn-icon btn-sm"

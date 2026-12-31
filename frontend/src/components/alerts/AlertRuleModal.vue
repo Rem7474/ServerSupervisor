@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -24,30 +24,30 @@
             <div class="alert-steps mb-4">
               <div
                 class="step-chip"
-                :class="{ active: step === 1, done: step > 1 }"
+                :class="{ active: step === 1, done: step > 1, 'd-none d-md-flex': step !== 1 }"
               >
                 <span class="step-chip-index">1</span>
-                <span class="step-chip-label">{{ t('alerts.stepWhatLabel') }}</span>
+                <span>{{ t('alerts.stepWhatLabel') }}</span>
               </div>
               <div
                 class="step-chip"
-                :class="{ active: step === 2, done: step > 2 }"
+                :class="{ active: step === 2, done: step > 2, 'd-none d-md-flex': step !== 2 }"
               >
                 <span class="step-chip-index">2</span>
-                <span class="step-chip-label">{{ t('alerts.stepConditionsLabel') }}</span>
+                <span>{{ t('alerts.stepConditionsLabel') }}</span>
               </div>
               <div
                 class="step-chip"
-                :class="{ active: step === 3 }"
+                :class="{ active: step === 3, 'd-none d-md-flex': step !== 3 }"
               >
                 <span class="step-chip-index">3</span>
-                <span class="step-chip-label">{{ t('alerts.notification') }}</span>
+                <span>{{ t('alerts.notification') }}</span>
               </div>
             </div>
 
             <div
               v-if="!rule && step === 1"
-              class="alert-presets mb-3"
+              class="mb-3"
             >
               <div class="text-secondary small mb-2">
                 {{ t('alerts.presetsIntroLabel') }}
@@ -140,7 +140,7 @@
             </div>
             <button
               type="button"
-              class="btn btn-secondary alert-rule-cancel"
+              class="btn btn-secondary"
               @click="requestClose"
             >
               {{ t('alerts.cancelButton') }}
@@ -758,38 +758,9 @@ const currentMetricUnit = computed(() => getMetricUnit(form.value.metric))
 }
 
 
-/* One line: numbers only, and the name of the step being filled. */
-@media (max-width: 767.98px) {
+@media (max-width: 768px) {
   .alert-steps {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .step-chip.active {
-    flex: 1;
-  }
-
-  .step-chip:not(.active) .step-chip-label {
-    display: none;
-  }
-}
-
-@media (max-width: 575.98px) {
-  .alert-presets .d-flex {
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-  }
-
-  .alert-presets .btn {
-    flex: 0 0 auto;
-  }
-
-  .modal-footer .btn.alert-rule-cancel {
-    margin-right: auto;
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-    color: var(--tblr-secondary);
+    grid-template-columns: 1fr;
   }
 }
 </style>

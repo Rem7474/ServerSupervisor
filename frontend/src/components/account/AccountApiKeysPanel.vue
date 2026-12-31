@@ -24,7 +24,7 @@
       <div class="card-body">
         <button
           type="button"
-          class="btn btn-link px-0 d-md-none api-keys-help-toggle"
+          class="btn btn-link px-0 d-md-none"
           :aria-expanded="showHelp"
           :aria-controls="`${uid}-help`"
           @click="showHelp = !showHelp"
@@ -88,7 +88,7 @@
             :options="sortOptions"
             class="d-md-none my-2"
           />
-          <table class="table table-vcenter table-striped card-table table-cards">
+          <table class="table table-vcenter table-striped card-table table-mobile-md">
             <thead>
               <tr>
                 <th>
@@ -150,7 +150,7 @@
                 :key="key.id"
                 :class="{ 'text-secondary': apiKeyStatus(key) !== 'active' }"
               >
-                <td class="tc-title text-break">
+                <td class="text-break">
                   <div class="fw-medium">
                     {{ key.name }}
                   </div>
@@ -158,7 +158,7 @@
                     {{ t('account.addedOnLabel', { date: formatExactDate(key.created_at) }) }}
                   </div>
                 </td>
-                <td class="tc-hide">
+                <td class="d-none d-md-table-cell">
                   <code>{{ key.prefix }}</code>
                 </td>
                 <td>
@@ -167,7 +167,7 @@
                     :class="key.scope === 'write' ? 'bg-warning-lt text-warning' : 'bg-secondary-lt text-secondary'"
                   >{{ key.scope === 'write' ? t('account.apiKeyScopeWrite') : t('account.apiKeyScopeRead') }}</span>
                 </td>
-                <td class="small tc-hide">
+                <td class="small d-none d-md-table-cell">
                   {{ key.last_used_at ? formatRelativeTime(key.last_used_at) : t('account.apiKeyNeverUsed') }}
                 </td>
                 <td
@@ -176,27 +176,29 @@
                 >
                   {{ key.expires_at ? formatExactDate(key.expires_at) : t('account.apiKeyNoExpiry') }}
                 </td>
-                <td class="tc-status">
+                <td>
                   <span
                     class="badge"
                     :class="statusClass[apiKeyStatus(key)]"
                   >{{ t(statusLabel[apiKeyStatus(key)]) }}</span>
                 </td>
                 <td
-                  class="text-end"
-                  :class="key.revoked_at ? 'tc-hide' : 'tc-actions'"
+                  class="text-md-end"
+                  :class="key.revoked_at ? 'd-none d-md-table-cell' : ''"
                 >
-                  <button
-                    v-if="!key.revoked_at"
-                    type="button"
-                    class="btn btn-sm btn-ghost-danger"
-                    :title="t('account.apiKeyRevokeButton')"
-                    :aria-label="t('account.apiKeyRevokeAriaLabel', { name: key.name })"
-                    @click="revoke(key)"
-                  >
-                    <IconTrash :size="16" />
-                    <span class="d-md-none ms-1">{{ t('account.apiKeyRevokeButton') }}</span>
-                  </button>
+                  <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                    <button
+                      v-if="!key.revoked_at"
+                      type="button"
+                      class="btn btn-sm btn-ghost-danger"
+                      :title="t('account.apiKeyRevokeButton')"
+                      :aria-label="t('account.apiKeyRevokeAriaLabel', { name: key.name })"
+                      @click="revoke(key)"
+                    >
+                      <IconTrash :size="16" />
+                      <span class="d-md-none ms-1">{{ t('account.apiKeyRevokeButton') }}</span>
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -216,7 +218,7 @@
       :aria-labelledby="`${uid}-title`"
       @click.self="!secret && closeCreate()"
     >
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <form
           class="modal-content"
           @submit.prevent="create"
@@ -332,7 +334,7 @@
                 :id="`${uid}-secret`"
                 :value="secret"
                 rows="4"
-                class="form-control font-monospace api-key-secret"
+                class="form-control font-monospace text-break"
                 autocomplete="off"
                 spellcheck="false"
                 readonly
@@ -499,23 +501,3 @@ onMounted(() => {
   void load()
 })
 </script>
-
-<style scoped>
-.api-key-secret {
-  resize: none;
-  word-break: break-all;
-}
-
-@media (max-width: 991.98px), (pointer: coarse) {
-  .api-key-copy {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
-@media (max-width: 767.98px), (pointer: coarse) {
-  .api-keys-help-toggle {
-    min-height: 44px;
-  }
-}
-</style>

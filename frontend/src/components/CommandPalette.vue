@@ -9,7 +9,7 @@
     @click.self="close"
     @keydown.tab="trapFocus"
   >
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
       <div class="modal-content command-palette">
         <div class="command-palette-input-wrap">
           <IconSearch

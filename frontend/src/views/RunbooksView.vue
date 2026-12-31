@@ -76,7 +76,7 @@
         class="table-responsive scroll-table"
       >
         <table
-          class="table table-vcenter table-striped card-table table-cards"
+          class="table table-vcenter table-striped card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -109,7 +109,6 @@
               role="row"
             >
               <td
-                class="tc-title"
                 role="cell"
               >
                 <div class="fw-bold">
@@ -123,7 +122,6 @@
                 </div>
               </td>
               <td
-                class="tc-full"
                 role="cell"
               >
                 <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
@@ -132,7 +130,6 @@
                 </div>
               </td>
               <td
-                class="tc-actions"
                 role="cell"
               >
                 <div class="btn-group">
@@ -207,7 +204,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -349,7 +346,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -375,7 +372,7 @@
               class="table-responsive scroll-table"
             >
               <table
-                class="table table-sm table-vcenter table-cards"
+                class="table table-sm table-vcenter table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -400,7 +397,6 @@
                       @keydown.space.prevent="selectExecution(exec)"
                     >
                       <td
-                        class="tc-status"
                         role="cell"
                       >
                         <span
@@ -412,14 +408,14 @@
                         {{ exec.triggered_by }}
                       </td>
                       <td
-                        class="text-muted small tc-title"
+                        class="text-muted small"
                         role="cell"
                       >
                         {{ formatDate(exec.started_at) }}
                       </td>
                       <td
                         class="text-muted small"
-                        :class="{ 'tc-hide': !exec.completed_at }"
+                        :class="{ 'd-none d-md-table-cell': !exec.completed_at }"
                         role="cell"
                         :data-label="t('runbooks.endedLabel')"
                       >
@@ -432,7 +428,7 @@
                         class="bg-dark-subtle"
                       >
                         <table
-                          class="table table-vcenter table-sm mb-0 table-cards"
+                          class="table table-vcenter table-sm mb-0 table-mobile-md"
                           role="table"
                         >
                           <thead>
@@ -451,25 +447,21 @@
                               role="row"
                             >
                               <td
-                                class="tc-select"
                                 role="cell"
                               >
                                 {{ s.position + 1 }}
                               </td>
                               <td
-                                class="tc-title"
                                 role="cell"
                               >
                                 {{ hostName(s.host_id) }}
                               </td>
                               <td
-                                class="tc-full"
                                 role="cell"
                               >
                                 <code>{{ s.module }}/{{ s.action }}{{ s.target ? ' → ' + s.target : '' }}</code>
                               </td>
                               <td
-                                class="tc-status"
                                 role="cell"
                               >
                                 <span
@@ -487,18 +479,20 @@
                                 >{{ t('runbooks.pendingLowerLabel') }}</span>
                               </td>
                               <td
-                                :class="s.command_id ? 'tc-actions' : 'tc-hide'"
+                                :class="s.command_id ? '' : 'd-none d-md-table-cell'"
                                 role="cell"
                               >
-                                <button
-                                  v-if="s.command_id"
-                                  type="button"
-                                  class="btn btn-sm btn-ghost-secondary"
-                                  :title="t('runbooks.viewStepLogsTooltip')"
-                                  @click="openStepLogs(s)"
-                                >
-                                  <IconFileText :size="16" />
-                                </button>
+                                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                                  <button
+                                    v-if="s.command_id"
+                                    type="button"
+                                    class="btn btn-sm btn-ghost-secondary"
+                                    :title="t('runbooks.viewStepLogsTooltip')"
+                                    @click="openStepLogs(s)"
+                                  >
+                                    <IconFileText :size="16" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           </tbody>

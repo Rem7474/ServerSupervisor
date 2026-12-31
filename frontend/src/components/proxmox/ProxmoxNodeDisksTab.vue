@@ -1,7 +1,7 @@
 <template>
   <div class="table-responsive">
     <table
-      class="table table-vcenter card-table table-cards"
+      class="table table-vcenter card-table table-mobile-md"
       role="table"
     >
       <thead>
@@ -68,13 +68,12 @@
           role="row"
         >
           <td
-            class="fw-medium font-monospace tc-title"
+            class="fw-medium font-monospace"
             role="cell"
           >
             {{ d.dev_path }}
           </td>
           <td
-            class="tc-full"
             role="cell"
           >
             {{ d.model || '—' }}<div class="text-muted small">
@@ -88,7 +87,6 @@
             {{ formatBytes(d.size_bytes) }}
           </td>
           <td
-            class="tc-status"
             role="cell"
           >
             <span
@@ -106,7 +104,7 @@
           </td>
           <td
             role="cell"
-            :class="{ 'tc-hide': !(d.wearout >= 0) }"
+            :class="{ 'd-none d-md-table-cell': !(d.wearout >= 0) }"
             :data-label="t('proxmox.ssdWearColumn')"
           >
             <template v-if="d.wearout >= 0">

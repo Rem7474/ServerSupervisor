@@ -10,7 +10,7 @@
       class="table-responsive"
     >
       <table
-        class="table table-vcenter card-table table-cards"
+        class="table table-vcenter card-table table-mobile-md"
         role="table"
       >
         <thead>
@@ -34,7 +34,6 @@
               role="row"
             >
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span
@@ -51,7 +50,6 @@
                 </router-link>
               </td>
               <td
-                class="tc-full"
                 role="cell"
               >
                 <div class="fw-medium">
@@ -90,40 +88,42 @@
                 >{{ t('exposure.resolved') }}</span>
               </td>
               <td
-                class="text-end text-nowrap"
-                :class="f.rule_key === 'new_listener' || (canAck && !f.resolved_at) ? 'tc-actions' : 'tc-hide'"
+                class="text-md-end text-nowrap"
+                :class="f.rule_key === 'new_listener' || (canAck && !f.resolved_at) ? '' : 'd-none d-md-table-cell'"
                 role="cell"
               >
-                <router-link
-                  v-if="f.rule_key === 'new_listener'"
-                  :to="logsRoute(f)"
-                  class="btn btn-sm btn-ghost-secondary"
-                  data-test="finding-logs"
-                >
-                  {{ t('exposure.viewLogs') }}
-                </router-link>
-                <template v-if="canAck && !f.resolved_at">
-                  <button
-                    v-if="f.acknowledged_at"
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busy"
-                    data-test="unack"
-                    @click="emit('unack', f.id)"
+                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                  <router-link
+                    v-if="f.rule_key === 'new_listener'"
+                    :to="logsRoute(f)"
+                    class="btn btn-sm btn-ghost-secondary"
+                    data-test="finding-logs"
                   >
-                    {{ t('exposure.unacknowledge') }}
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busy"
-                    data-test="ack-open"
-                    @click="startAck(f.id)"
-                  >
-                    {{ t('exposure.acknowledge') }}
-                  </button>
-                </template>
+                    {{ t('exposure.viewLogs') }}
+                  </router-link>
+                  <template v-if="canAck && !f.resolved_at">
+                    <button
+                      v-if="f.acknowledged_at"
+                      type="button"
+                      class="btn btn-sm"
+                      :disabled="busy"
+                      data-test="unack"
+                      @click="emit('unack', f.id)"
+                    >
+                      {{ t('exposure.unacknowledge') }}
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      class="btn btn-sm"
+                      :disabled="busy"
+                      data-test="ack-open"
+                      @click="startAck(f.id)"
+                    >
+                      {{ t('exposure.acknowledge') }}
+                    </button>
+                  </template>
+                </div>
               </td>
             </tr>
             <tr
@@ -135,7 +135,7 @@
                 role="cell"
               >
                 <form
-                  class="d-flex flex-column flex-md-row gap-2 align-items-stretch align-items-md-center ack-form"
+                  class="d-flex flex-column flex-md-row gap-2 align-items-stretch align-items-md-center"
                   @submit.prevent="submitAck(f.id)"
                 >
                   <input
@@ -227,12 +227,3 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleString()
 }
 </script>
-
-<style scoped>
-@media (max-width: 767.98px) {
-  .ack-form .btn,
-  .ack-form .form-control {
-    min-height: 44px;
-  }
-}
-</style>

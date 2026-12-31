@@ -1,7 +1,7 @@
 <template>
   <div class="table-responsive scroll-table">
     <table
-      class="table table-vcenter card-table table-cards"
+      class="table table-vcenter card-table table-mobile-md"
       role="table"
     >
       <thead>
@@ -40,14 +40,13 @@
         >
           <td
             class="text-secondary small"
-            :class="{ 'tc-title': !showUsername }"
             role="cell"
           >
             {{ formatDateTime(ev.created_at) }}
           </td>
           <td
             v-if="showUsername"
-            class="fw-semibold tc-title"
+            class="fw-semibold"
             role="cell"
           >
             {{ ev.username }}
@@ -59,19 +58,18 @@
             {{ ev.ip_address }}
           </td>
           <td
-            class="text-secondary small"
+            class="text-secondary small d-none d-md-table-cell"
             role="cell"
           >
             {{ parseUserAgent(ev.user_agent).browser }}
           </td>
           <td
-            class="text-secondary small"
+            class="text-secondary small d-none d-md-table-cell"
             role="cell"
           >
             {{ parseUserAgent(ev.user_agent).os }}
           </td>
           <td
-            class="tc-status"
             role="cell"
           >
             <span

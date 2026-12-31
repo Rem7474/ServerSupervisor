@@ -73,18 +73,21 @@ describe('LogViewer', () => {
     expect(address.replace).toHaveBeenLastCalledWith(expect.objectContaining({ query: expect.objectContaining({ q: 'sudo' }) }))
   })
 
-  it('unfolds a message on tap, with its full date', async () => {
+  it('unfolds a cut message on tap, with its full date', async () => {
+    const long = `${'a'.repeat(200)} end`
+    api.getHostLogs.mockResolvedValue({ data: [lines[0], { ...lines[1], message: long }] })
     const w = mountViewer({ hostId: 'h1' })
     await flushPromises()
     const time = () => w.findAll('[data-test="log-time-short"]')[1].text()
     const message = w.findAll('[data-test="log-message"]')[1]
     expect(time()).not.toContain('/')
+    expect(message.text()).toBe(`${'a'.repeat(160)}…`)
     await message.trigger('click')
     expect(message.attributes('aria-expanded')).toBe('true')
-    expect(message.classes()).toContain('is-open')
+    expect(message.text()).toBe(long)
     expect(time()).toContain('/')
     await message.trigger('click')
-    expect(message.classes()).not.toContain('is-open')
+    expect(message.text()).not.toBe(long)
   })
 
   it('draws one bar per histogram bucket', async () => {

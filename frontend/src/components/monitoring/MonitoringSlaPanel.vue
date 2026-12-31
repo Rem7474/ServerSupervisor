@@ -44,7 +44,7 @@
         :options="sortOptions"
       />
       <table
-        class="table table-vcenter table-striped card-table table-cards"
+        class="table table-vcenter table-striped card-table table-mobile-md"
         role="table"
       >
         <thead>
@@ -103,7 +103,6 @@
             role="row"
           >
             <td
-              class="tc-title"
               role="cell"
             >
               <router-link :to="`/monitoring/probes/${probe.probe_id}`">
@@ -115,7 +114,7 @@
               >{{ t('monitoring.sla.disabledBadge') }}</span>
             </td>
             <td
-              class="text-end text-nowrap tc-status"
+              class="text-md-end text-nowrap"
               role="cell"
               :data-label="t('monitoring.sla.colTarget')"
             >
@@ -124,7 +123,7 @@
             <td
               v-for="w in probe.windows"
               :key="w.days"
-              class="text-end text-nowrap sla-window"
+              class="text-md-end text-nowrap"
               role="cell"
               :data-label="t('monitoring.sla.colWindow', { days: w.days })"
             >
@@ -148,7 +147,6 @@
             </td>
             <td
               style="min-width: 10rem"
-              class="tc-full"
               role="cell"
             >
               <template v-if="budgetWindow(probe)?.budget_remaining_percent != null">
@@ -183,7 +181,7 @@
               >{{ t('monitoring.sla.noData') }}</span>
             </td>
             <td
-              class="text-nowrap small text-secondary"
+              class="text-nowrap small text-secondary d-none d-md-table-cell"
               role="cell"
             >
               {{ probe.data_since ? t('monitoring.sla.dataSince', { date: formatDay(probe.data_since) }) : t('monitoring.sla.noDataYet') }}
@@ -297,14 +295,3 @@ onMounted(() => { void load() })
 
 defineExpose({ reload: load })
 </script>
-
-<style scoped>
-/* The three windows share one line of the card. */
-@media (max-width: 767.98px) {
-  .table.table-cards > tbody > tr > td.sla-window {
-    flex: 1 1 0;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
-</style>

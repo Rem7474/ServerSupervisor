@@ -126,7 +126,11 @@
                     @keydown.enter="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
                     @keydown.space.prevent="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
                   >
-                    <span class="font-monospace small me-2 user-select-all min-w-0 top-path">{{ p.path }}</span>
+                    <span class="d-md-none font-monospace small me-2 user-select-all min-w-0 text-break">{{ p.path }}</span>
+                    <span
+                      class="d-none d-md-inline font-monospace small text-truncate me-2 user-select-all"
+                      style="max-width: 75%;"
+                    >{{ p.path }}</span>
                     <span class="badge bg-azure-lt text-azure">{{ p.hits }}</span>
                   </div>
                 </div>
@@ -316,7 +320,7 @@
                 @update:direction="$emit('toggle-sort', sortKey)"
               />
               <table
-                class="table table-sm table-vcenter mb-0 table-cards"
+                class="table table-sm table-vcenter mb-0 table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -363,13 +367,13 @@
                     role="row"
                   >
                     <td
-                      class="small tc-title"
+                      class="small"
                       role="cell"
                     >
                       {{ formatDate(r.timestamp) }}
                     </td>
                     <td
-                      class="font-monospace small tc-full"
+                      class="font-monospace small"
                       role="cell"
                     >
                       <span class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
@@ -418,14 +422,21 @@
                       <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
                     </td>
                     <td
-                      class="font-monospace small domain-path tc-full"
+                      class="font-monospace small domain-path"
                       :title="r.path"
                       role="cell"
                     >
-                      {{ r.path }}
+                      <div class="d-md-none text-break">
+                        {{ r.path }}
+                      </div>
+                      <div
+                        class="d-none d-md-block text-truncate"
+                        style="max-width: 18rem;"
+                      >
+                        {{ r.path }}
+                      </div>
                     </td>
                     <td
-                      class="tc-status"
                       role="cell"
                     >
                       <span
@@ -444,13 +455,14 @@
                       >S</span>
                     </td>
                     <td
-                      class="small"
+                      class="small d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ formatBytes(r.bytes || 0) }}
                     </td>
                     <td
-                      class="small domain-ua tc-hide"
+                      class="small text-truncate domain-ua d-none d-md-table-cell"
+                      style="max-width: 20rem;"
                       :title="r.user_agent || '-'"
                       role="cell"
                     >
@@ -631,44 +643,16 @@ function blockIpLabel(row: { ip: string; host_id?: string }): string {
     padding: 0.75rem;
   }
 
+  .domain-path,
+  .domain-ua {
+    max-width: 12rem !important;
+  }
 }
 
+/* The log list is its own scroll box on a desktop only: on a phone the dialog scrolls. */
 @media (min-width: 768px) {
   .domain-logs {
     max-height: 360px;
-  }
-
-  .domain-path,
-  .domain-ua,
-  .top-path {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .domain-path {
-    max-width: 18rem;
-  }
-
-  .domain-ua {
-    max-width: 20rem;
-  }
-
-  .top-path {
-    max-width: 75%;
-  }
-}
-
-@media (min-width: 768px) and (max-width: 992px) {
-  .domain-path,
-  .domain-ua {
-    max-width: 12rem;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .top-path {
-    overflow-wrap: anywhere;
   }
 }
 </style>

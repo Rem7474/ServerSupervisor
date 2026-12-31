@@ -31,7 +31,7 @@
     <div class="card mb-3">
       <div class="table-responsive">
         <table
-          class="table table-vcenter card-table table-cards"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -60,7 +60,6 @@
               @keydown.space.prevent="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
             >
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span
@@ -69,7 +68,6 @@
                 >{{ t(`firewall.severity.${f.severity}`) }}</span>
               </td>
               <td
-                class="tc-title"
                 role="cell"
               >
                 <div class="fw-medium">
@@ -115,7 +113,7 @@
       </div>
       <div class="table-responsive">
         <table
-          class="table table-vcenter card-table table-sm table-cards"
+          class="table table-vcenter card-table table-sm table-mobile-md"
           role="table"
         >
           <thead>
@@ -132,7 +130,6 @@
               :key="`${s.connectionId}:${s.kind}:${s.ref}`"
             >
               <td
-                class="tc-title"
                 role="cell"
               >
                 {{ s.scopeLabel }}
@@ -141,14 +138,13 @@
                 {{ s.connectionName }}
               </td>
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span class="badge bg-warning-lt text-warning">{{ t(`firewall.access.${s.access_status}`) }}</span>
               </td>
               <td
-                class="text-muted small tc-full"
-                :class="{ 'tc-hide': !s.access_error }"
+                class="text-muted small"
+                :class="{ 'd-none d-md-table-cell': !s.access_error }"
                 role="cell"
               >
                 {{ s.access_error }}

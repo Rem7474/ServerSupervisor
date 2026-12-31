@@ -108,7 +108,7 @@
             :options="sortOptions"
           />
           <table
-            class="table table-vcenter card-table table-cards"
+            class="table table-vcenter card-table table-mobile-md"
             role="table"
           >
             <thead>
@@ -200,7 +200,6 @@
                 </template>
                 <template v-else>
                   <td
-                    class="tc-title"
                     role="cell"
                   >
                     <span v-if="talker.process_name">{{ talker.process_name }}<span
@@ -213,7 +212,7 @@
                     >{{ t('network.flowsUnknownProcess') }}</span>
                   </td>
                   <td
-                    class="fw-medium tc-full"
+                    class="fw-medium"
                     role="cell"
                   >
                     {{ talker.remote_ip }}
@@ -244,7 +243,6 @@
                     </div>
                   </td>
                   <td
-                    class="tc-status"
                     role="cell"
                   >
                     <span
@@ -258,21 +256,21 @@
                   </td>
                 </template>
                 <td
-                  class="text-end"
+                  class="text-md-end"
                   data-label="↓"
                   role="cell"
                 >
                   {{ formatBytes(talker.rx_bytes) }}
                 </td>
                 <td
-                  class="text-end"
+                  class="text-md-end"
                   data-label="↑"
                   role="cell"
                 >
                   {{ formatBytes(talker.tx_bytes) }}
                 </td>
                 <td
-                  class="text-end"
+                  class="text-md-end d-none d-md-table-cell"
                   :data-label="t('network.flowsConnectionsColumn')"
                   role="cell"
                 >
@@ -294,7 +292,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title min-w-0 text-break">
@@ -485,14 +483,5 @@ watch(() => props.active, (isActive) => {
 /* Signals "hover me for the caveat" on the port-derived guess. */
 .heuristic-label {
   cursor: help;
-}
-
-@media (max-width: 767.98px) {
-  .flows-filters > .form-select,
-  .flows-filters > .form-control {
-    flex: 1 1 100%;
-    width: 100% !important;
-    min-height: 44px;
-  }
 }
 </style>

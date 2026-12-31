@@ -47,7 +47,7 @@
   >
     <div class="table-responsive scroll-table">
       <table
-        class="table table-vcenter card-table table-cards"
+        class="table table-vcenter card-table table-mobile-md"
         role="table"
       >
         <thead>
@@ -67,7 +67,7 @@
             role="row"
           >
             <td
-              class="fw-semibold tc-title"
+              class="fw-semibold"
               role="cell"
             >
               <div class="d-flex justify-content-between align-items-start gap-2">
@@ -87,7 +87,7 @@
               </router-link>
             </td>
             <td
-              :class="{ 'tc-hide': !getComposeUpdates(p).length && !getComposeRebuilt(p).length }"
+              :class="{ 'd-none d-md-table-cell': !getComposeUpdates(p).length && !getComposeRebuilt(p).length }"
               role="cell"
             >
               <div class="d-flex flex-wrap gap-1">
@@ -175,16 +175,16 @@
               </div>
             </td>
             <td
-              class="font-monospace small text-secondary tc-hide"
+              class="font-monospace small text-secondary d-none d-md-table-cell"
               role="cell"
             >
               {{ p.config_file || p.working_dir || '-' }}
             </td>
             <td
-              class="text-end tc-actions"
+              class="text-md-end"
               role="cell"
             >
-              <div class="d-flex align-items-center justify-content-end gap-1">
+              <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
                 <template v-if="canRunDocker">
                   <button
                     v-if="getComposeStatus(p) === 'stopped'"
@@ -305,7 +305,7 @@
     aria-modal="true"
     @click.self="selectedProject = null"
   >
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
           <div>

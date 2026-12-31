@@ -91,7 +91,7 @@
                 v-for="hours in QUICK_DURATIONS"
                 :key="hours"
                 type="button"
-                class="btn btn-sm flex-fill maintenance-duration"
+                class="btn btn-sm flex-fill"
                 :disabled="!form.startsAt"
                 @click="setDuration(hours)"
               >
@@ -169,7 +169,7 @@
         :options="sortOptions"
         class="d-md-none m-2"
       />
-      <table class="table table-vcenter table-striped card-table table-cards">
+      <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
             <th>
@@ -230,36 +230,38 @@
             v-for="w in sortedWindows"
             :key="w.id"
           >
-            <td class="tc-title text-break">
+            <td class="text-break">
               <span
                 v-if="!w.host_id"
                 class="badge bg-orange-lt text-orange"
               >{{ t('alerts.allHostsBadge') }}</span>
               <span v-else>{{ w.host_name || w.host_id }}</span>
             </td>
-            <td class="tc-full text-break">
+            <td class="text-break">
               {{ w.reason }}
             </td>
             <td :data-label="t('alerts.startsAtLabel')">
               {{ formatLocaleDateTime(w.starts_at) }}
             </td>
-            <td class="tc-full maintenance-end">
-              <span class="d-md-none">{{ t('alerts.untilLabel') }} </span>{{ formatLocaleDateTime(w.ends_at) }}
+            <td>
+              <span class="d-md-none me-1">{{ t('alerts.untilLabel') }}</span>{{ formatLocaleDateTime(w.ends_at) }}
             </td>
-            <td class="text-muted tc-hide">
+            <td class="text-muted d-none d-md-table-cell">
               {{ w.created_by }}
             </td>
-            <td class="text-end tc-actions">
-              <button
-                type="button"
-                class="btn btn-sm btn-ghost-danger"
-                :title="t('alerts.deleteTooltip')"
-                :aria-label="t('alerts.deleteWindowAriaLabel')"
-                @click="remove(w)"
-              >
-                <IconTrash :size="16" />
-                <span class="d-md-none ms-1">{{ t('alerts.deleteTooltip') }}</span>
-              </button>
+            <td class="text-md-end">
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost-danger"
+                  :title="t('alerts.deleteTooltip')"
+                  :aria-label="t('alerts.deleteWindowAriaLabel')"
+                  @click="remove(w)"
+                >
+                  <IconTrash :size="16" />
+                  <span class="d-md-none ms-1">{{ t('alerts.deleteTooltip') }}</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -354,21 +356,3 @@ onMounted(async () => {
   await Promise.all([load(), hostsStore.fetchHosts()])
 })
 </script>
-
-<style scoped>
-.maintenance-end {
-  font-weight: 600;
-}
-
-@media (width < 768px), (pointer: coarse) {
-  .maintenance-duration {
-    min-height: 44px;
-  }
-}
-
-@media (width >= 768px) {
-  .maintenance-end {
-    font-weight: inherit;
-  }
-}
-</style>

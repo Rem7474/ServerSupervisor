@@ -1,7 +1,7 @@
 <template>
   <div class="table-responsive">
     <table
-      class="table table-vcenter table-sm table-cards"
+      class="table table-vcenter table-sm table-mobile-md"
       role="table"
     >
       <thead>
@@ -54,16 +54,16 @@
             >{{ t('firewall.ruleDisabled') }}</span>
           </td>
           <td
-            class="font-monospace tc-full"
-            :class="{ 'tc-hide': !r.source }"
+            class="font-monospace"
+            :class="{ 'd-none d-md-table-cell': !r.source }"
             :data-label="t('firewall.colSource')"
             role="cell"
           >
             {{ r.source || '—' }}
           </td>
           <td
-            class="font-monospace tc-full"
-            :class="{ 'tc-hide': !r.dest }"
+            class="font-monospace"
+            :class="{ 'd-none d-md-table-cell': !r.dest }"
             :data-label="t('firewall.colDest')"
             role="cell"
           >
@@ -73,66 +73,68 @@
             {{ r.proto || r.macro || '—' }}
           </td>
           <td
-            :class="{ 'tc-hide': !r.dport }"
+            :class="{ 'd-none d-md-table-cell': !r.dport }"
             role="cell"
             :data-label="t('firewall.colPort')"
           >
             {{ r.dport || '—' }}
           </td>
           <td
-            class="text-muted small tc-full"
-            :class="{ 'tc-hide': !r.comment }"
+            class="text-muted small"
+            :class="{ 'd-none d-md-table-cell': !r.comment }"
             role="cell"
           >
             {{ r.comment }}
           </td>
           <td
             v-if="editable"
-            class="text-end text-nowrap tc-actions"
+            class="text-md-end text-nowrap"
             role="cell"
           >
-            <button
-              type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
-              :title="t('firewall.ruleMoveUp')"
-              :aria-label="t('firewall.ruleMoveUp')"
-              :disabled="i === 0"
-              data-test="rule-up"
-              @click="$emit('move', r, -1)"
-            >
-              <IconArrowUp :size="14" />
-            </button>
-            <button
-              type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
-              :title="t('firewall.ruleMoveDown')"
-              :aria-label="t('firewall.ruleMoveDown')"
-              :disabled="i === rules.length - 1"
-              data-test="rule-down"
-              @click="$emit('move', r, 1)"
-            >
-              <IconArrowDown :size="14" />
-            </button>
-            <button
-              type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
-              :title="t('firewall.ruleEdit')"
-              :aria-label="t('firewall.ruleEdit')"
-              data-test="rule-edit"
-              @click="$emit('edit', r)"
-            >
-              <IconPencil :size="14" />
-            </button>
-            <button
-              type="button"
-              class="btn btn-icon btn-sm btn-ghost-danger"
-              :title="t('firewall.ruleDelete')"
-              :aria-label="t('firewall.ruleDelete')"
-              data-test="rule-delete"
-              @click="$emit('remove', r)"
-            >
-              <IconTrash :size="14" />
-            </button>
+            <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+              <button
+                type="button"
+                class="btn btn-icon btn-sm btn-ghost-secondary"
+                :title="t('firewall.ruleMoveUp')"
+                :aria-label="t('firewall.ruleMoveUp')"
+                :disabled="i === 0"
+                data-test="rule-up"
+                @click="$emit('move', r, -1)"
+              >
+                <IconArrowUp :size="14" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-icon btn-sm btn-ghost-secondary"
+                :title="t('firewall.ruleMoveDown')"
+                :aria-label="t('firewall.ruleMoveDown')"
+                :disabled="i === rules.length - 1"
+                data-test="rule-down"
+                @click="$emit('move', r, 1)"
+              >
+                <IconArrowDown :size="14" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-icon btn-sm btn-ghost-secondary"
+                :title="t('firewall.ruleEdit')"
+                :aria-label="t('firewall.ruleEdit')"
+                data-test="rule-edit"
+                @click="$emit('edit', r)"
+              >
+                <IconPencil :size="14" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-icon btn-sm btn-ghost-danger"
+                :title="t('firewall.ruleDelete')"
+                :aria-label="t('firewall.ruleDelete')"
+                data-test="rule-delete"
+                @click="$emit('remove', r)"
+              >
+                <IconTrash :size="14" />
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>

@@ -175,7 +175,7 @@
           :options="sortOptions"
           class="d-md-none m-2"
         />
-        <table class="table table-vcenter table-striped card-table table-cards">
+        <table class="table table-vcenter table-striped card-table table-mobile-md">
           <thead>
             <tr>
               <th>
@@ -211,7 +211,7 @@
               v-for="user in sortedUsers"
               :key="user.id"
             >
-              <td class="fw-semibold tc-title text-break">
+              <td class="fw-semibold text-break">
                 <div>
                   {{ user.username }}
                   <span
@@ -230,7 +230,7 @@
                   {{ user.email }}
                 </div>
               </td>
-              <td class="tc-full">
+              <td>
                 <select
                   v-model="user.role"
                   class="form-select form-select-sm"
@@ -249,11 +249,11 @@
                   </option>
                 </select>
               </td>
-              <td class="text-secondary small tc-hide">
+              <td class="text-secondary small d-none d-md-table-cell">
                 {{ formatDate(user.created_at) }}
               </td>
-              <td class="tc-full">
-                <label class="form-check form-switch mb-0 users-mcp">
+              <td>
+                <label class="form-check form-switch mb-0">
                   <input
                     type="checkbox"
                     class="form-check-input"
@@ -265,21 +265,23 @@
                   <span class="form-check-label text-secondary small"><span class="d-md-none">{{ t('account.mcpColumnLabel') }} : </span>{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
                 </label>
               </td>
-              <td class="text-end tc-actions">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost-danger"
-                  :disabled="saving || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin')"
-                  :title="getDeleteButtonTitle(user)"
-                  :aria-label="t('account.deleteUserAriaLabel')"
-                  @click="deleteUser(user)"
-                >
-                  <IconTrash
-                    :size="14"
-                    class="icon"
-                  />
-                  <span class="d-md-none ms-1">{{ t('common.delete') }}</span>
-                </button>
+              <td class="text-md-end">
+                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost-danger"
+                    :disabled="saving || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin')"
+                    :title="getDeleteButtonTitle(user)"
+                    :aria-label="t('account.deleteUserAriaLabel')"
+                    @click="deleteUser(user)"
+                  >
+                    <IconTrash
+                      :size="14"
+                      class="icon"
+                    />
+                    <span class="d-md-none ms-1">{{ t('common.delete') }}</span>
+                  </button>
+                </div>
               </td>
             </tr>
             <tr v-if="!users.length && !loading">
@@ -363,18 +365,5 @@ const sortedUsers = computed(() => {
 <style scoped>
 .users-actions-col {
   width: 200px;
-}
-
-@media (width < 768px), (pointer: coarse) {
-  .users-add-toggle,
-  .users-mcp {
-    min-height: 44px;
-  }
-
-  .users-mcp {
-    align-items: center;
-    display: flex;
-    gap: 0.5rem;
-  }
 }
 </style>

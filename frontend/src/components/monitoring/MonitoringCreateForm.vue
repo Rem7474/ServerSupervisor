@@ -1,5 +1,5 @@
 <template>
-  <div class="modal-body pb-0">
+  <div class="modal-body flex-grow-0 flex-shrink-0 pb-0">
     <div class="btn-group w-100 mb-3">
       <button
         type="button"
@@ -19,7 +19,10 @@
       </button>
     </div>
   </div>
-  <form @submit.prevent="submitCreateModal">
+  <form
+    class="d-flex flex-column overflow-hidden"
+    @submit.prevent="submitCreateModal"
+  >
     <div class="modal-body pt-0">
       <div
         v-if="error"

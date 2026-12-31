@@ -5,10 +5,9 @@
   >
     <td
       v-if="canRunDocker"
-      class="tc-select"
       role="cell"
     >
-      <label class="form-check mb-0 tc-check">
+      <label class="form-check mb-0">
         <input
           class="form-check-input"
           type="checkbox"
@@ -19,7 +18,7 @@
       </label>
     </td>
     <td
-      class="fw-semibold text-nowrap tc-title"
+      class="fw-semibold text-nowrap"
       role="cell"
     >
       {{ container.name }}
@@ -34,7 +33,7 @@
     </td>
     <td
       v-if="showCompose"
-      class="tc-hide"
+      class="d-none d-md-table-cell"
       role="cell"
     >
       <DockerComposeBadge :labels="container.labels" />
@@ -57,13 +56,12 @@
       </div>
     </td>
     <td
-      class="tc-status"
       role="cell"
     >
       <span :class="getEntityStateClass(container.state)">{{ getEntityStateLabel(container.state) }}</span>
     </td>
     <td
-      class="small tc-hide"
+      class="small d-none d-md-table-cell"
       role="cell"
     >
       <div
@@ -87,7 +85,7 @@
       >—</span>
     </td>
     <td
-      class="text-secondary small font-monospace tc-hide"
+      class="text-secondary small font-monospace d-none d-md-table-cell"
       role="cell"
     >
       <template v-if="container.state === 'running' && ((container.net_rx_bytes ?? 0) > 0 || (container.net_tx_bytes ?? 0) > 0)">
@@ -99,10 +97,10 @@
       >—</span>
     </td>
     <td
-      class="text-end tc-actions"
+      class="text-md-end"
       role="cell"
     >
-      <div class="d-flex align-items-center justify-content-end gap-1">
+      <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
         <template v-if="canRunDocker">
           <button
             v-if="['exited', 'dead', 'created', 'paused'].includes(container.state)"
@@ -262,10 +260,11 @@
         <button
           v-if="hasMoreActions"
           type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary d-md-none tc-more"
+          class="btn btn-icon btn-sm btn-ghost-secondary d-md-none"
           :title="t('docker.moreActions')"
           :aria-label="t('docker.moreActions')"
           :aria-expanded="moreOpen"
+          data-test="more-actions"
           @click="moreOpen = !moreOpen"
         >
           <IconDots

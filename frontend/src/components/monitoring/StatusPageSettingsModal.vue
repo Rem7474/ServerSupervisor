@@ -8,7 +8,7 @@
     aria-modal="true"
     :aria-labelledby="titleId"
   >
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <form
         class="modal-content"
         @submit.prevent="save"

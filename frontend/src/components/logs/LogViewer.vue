@@ -193,7 +193,7 @@
           class="table-responsive"
         >
           <table
-            class="table table-vcenter card-table table-sm table-cards"
+            class="table table-vcenter card-table table-sm table-mobile-md"
             role="table"
           >
             <thead>
@@ -237,19 +237,20 @@
                   {{ e.fields.hostname || e.fields.host_id }}
                 </td>
                 <td
-                  class="text-nowrap log-unit"
-                  :class="{ 'is-open': opened.has(e) }"
+                  class="text-nowrap"
                   role="cell"
                 >
-                  <span>{{ e.fields.unit }}</span>
+                  {{ e.fields.unit }}
                 </td>
                 <td
-                  class="text-break font-monospace small tc-full"
+                  class="text-break font-monospace small"
                   role="cell"
                 >
+                  <div class="d-none d-md-block">
+                    {{ e.message }}
+                  </div>
                   <div
-                    class="log-message"
-                    :class="{ 'is-open': opened.has(e) }"
+                    class="d-md-none"
                     role="button"
                     tabindex="0"
                     :aria-expanded="opened.has(e)"
@@ -258,7 +259,7 @@
                     @keydown.enter="toggle(e)"
                     @keydown.space.prevent="toggle(e)"
                   >
-                    {{ e.message }}
+                    {{ preview(e) }}
                   </div>
                 </td>
               </tr>
@@ -324,8 +325,15 @@ const bars = computed(() => {
   return hits.value.map((b) => ({ ...b, pct: Math.round((b.count / max) * 100) }))
 })
 
-// Entries unfolded on a phone, where a message is cut to four lines.
+// Entries unfolded on a phone, where a long message is cut.
+const PREVIEW_CHARS = 160
 const opened = ref(new Set<object>())
+
+function preview(entry: { message: string }): string {
+  const { message } = entry
+  if (opened.value.has(entry) || message.length <= PREVIEW_CHARS) return message
+  return `${message.slice(0, PREVIEW_CHARS)}…`
+}
 
 function toggle(entry: object): void {
   if (opened.value.has(entry)) opened.value.delete(entry)
@@ -361,30 +369,3 @@ onMounted(() => {
   void load()
 })
 </script>
-
-<style scoped>
-@media (max-width: 767.98px) {
-  .log-unit:not(.is-open) > span {
-    display: inline-block;
-    white-space: nowrap;
-    max-width: 11rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: bottom;
-  }
-
-  .log-message {
-    width: 100%;
-    font-size: 0.8125rem;
-    cursor: pointer;
-  }
-
-  .log-message:not(.is-open) {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
-}
-</style>

@@ -183,8 +183,8 @@ describe('HostTimelineTab', () => {
     const wrapper = mount(HostTimelineTab, { props: { hostId: 'h1' } })
     await flushPromises()
 
-    const cells = wrapper.findAll('td.timeline-detail')
-    expect(cells[0].classes()).toContain('tc-hide')
-    expect(cells[1].classes()).toContain('tc-full')
+    const cells = wrapper.findAll('[data-test="timeline-detail"]')
+    expect(cells[0].classes()).toContain('d-none')
+    expect(cells[1].classes()).not.toContain('d-none')
   })
 })

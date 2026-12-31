@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="table-cards-bar">
+    <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
       <SortSelect
         :sort-key="(sort.col as SortCol)"
         :direction="sort.dir"
@@ -11,7 +11,7 @@
     </div>
     <div class="table-responsive scroll-table">
       <table
-        class="table table-vcenter card-table table-cards"
+        class="table table-vcenter card-table table-mobile-md"
         role="table"
       >
         <thead>
@@ -68,7 +68,6 @@
             role="row"
           >
             <td
-              class="tc-title"
               role="cell"
             >
               <router-link
@@ -103,7 +102,6 @@
               </div>
             </td>
             <td
-              class="tc-status"
               role="cell"
             >
               <template v-if="row.probe">
@@ -126,8 +124,7 @@
               </template>
             </td>
             <td
-              class="tc-full monitoring-history"
-              :class="{ 'tc-hide': !row.probe || !probeHistory[row.probe.id]?.length }"
+              :class="{ 'd-none d-md-table-cell': !row.probe || !probeHistory[row.probe.id]?.length }"
               role="cell"
             >
               <div
@@ -150,7 +147,7 @@
               >—</span>
             </td>
             <td
-              :class="{ 'tc-hide': !row.probe || !probeStats[row.probe.id] }"
+              :class="{ 'd-none d-md-table-cell': !row.probe || !probeStats[row.probe.id] }"
               :data-label="t('monitoring.uptime24hColumn')"
               role="cell"
             >
@@ -165,7 +162,7 @@
               >—</span>
             </td>
             <td
-              :class="{ 'tc-hide': !row.cert || !row.probe }"
+              :class="{ 'd-none d-md-table-cell': !row.cert || !row.probe }"
               data-label="SSL"
               role="cell"
             >
@@ -181,7 +178,7 @@
               >—</span>
             </td>
             <td
-              class="text-secondary small"
+              class="text-secondary small d-none d-md-table-cell"
               :data-label="t('monitoring.lastCheckedColumn')"
               role="cell"
             >
@@ -195,11 +192,11 @@
               >{{ t('monitoring.neverLabel') }}</span>
             </td>
             <td
-              class="text-end"
-              :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+              class="text-md-end"
+              :class="isAdmin ? '' : 'd-none d-md-table-cell'"
               role="cell"
             >
-              <div class="btn-list flex-nowrap justify-content-end">
+              <div class="btn-list flex-nowrap justify-content-md-end">
                 <button
                   v-if="isAdmin"
                   type="button"
@@ -215,7 +212,7 @@
                 >
                   <button
                     type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
+                    class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
                     :title="t('monitoring.editProbeTooltip')"
                     :aria-label="t('monitoring.editProbeTooltip')"
                     @click="emit('editProbe', row.probe)"
@@ -239,7 +236,7 @@
                 >
                   <button
                     type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
+                    class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
                     :title="t('monitoring.editCertTooltip')"
                     :aria-label="t('monitoring.editCertTooltip')"
                     @click="emit('editCert', row.cert)"
@@ -337,11 +334,3 @@ const sortOptions = computed(() => [
   { key: 'last_checked' as const, label: t('monitoring.lastCheckedColumn') },
 ])
 </script>
-
-<style scoped>
-@media (max-width: 767.98px) {
-  .monitoring-history > .tracking {
-    flex: 1;
-  }
-}
-</style>

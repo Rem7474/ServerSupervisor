@@ -31,7 +31,7 @@
     <div class="card">
       <div class="table-responsive">
         <table
-          class="table table-vcenter card-table table-cards"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -104,20 +104,28 @@
                 >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
               </td>
               <td
-                class="fw-medium tc-title"
+                class="fw-medium"
                 role="cell"
               >
                 {{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}
               </td>
               <td
-                class="text-secondary small timeline-detail"
-                :class="isReadableDetail(ev.detail) ? 'tc-full' : 'tc-hide'"
+                class="text-secondary small"
+                :class="isReadableDetail(ev.detail) ? '' : 'd-none d-md-table-cell'"
+                data-test="timeline-detail"
                 role="cell"
               >
-                {{ ev.detail || '—' }}
+                <div class="d-md-none text-break">
+                  {{ ev.detail || '—' }}
+                </div>
+                <div
+                  class="d-none d-md-block text-truncate"
+                  style="max-width: 320px"
+                >
+                  {{ ev.detail || '—' }}
+                </div>
               </td>
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span
@@ -134,29 +142,32 @@
               </td>
               <td
                 class="text-secondary small"
-                :class="{ 'tc-hide': !ev.user }"
+                :class="{ 'd-none d-md-table-cell': !ev.user }"
+                :data-label="t('host.userColumn')"
                 role="cell"
               >
                 {{ ev.user || '—' }}
               </td>
               <td
-                class="text-end"
-                :class="ev.type === 'command' ? 'tc-actions' : 'tc-hide'"
+                class="text-md-end"
+                :class="ev.type === 'command' ? '' : 'd-none d-md-table-cell'"
                 role="cell"
               >
-                <button
-                  v-if="ev.type === 'command'"
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('host.viewLogsTooltip')"
-                  :aria-label="t('host.viewLogsTooltip')"
-                  @click="emit('watch-command', ev)"
-                >
-                  <IconList
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
+                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                  <button
+                    v-if="ev.type === 'command'"
+                    type="button"
+                    class="btn btn-icon btn-sm btn-ghost-secondary"
+                    :title="t('host.viewLogsTooltip')"
+                    :aria-label="t('host.viewLogsTooltip')"
+                    @click="emit('watch-command', ev)"
+                  >
+                    <IconList
+                      :size="16"
+                      class="icon icon-sm"
+                    />
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -279,14 +290,3 @@ function filterCommands(): void {
 
 defineExpose({ filterCommands })
 </script>
-
-<style scoped>
-@media (min-width: 768px) {
-  .timeline-detail {
-    max-width: 320px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-</style>

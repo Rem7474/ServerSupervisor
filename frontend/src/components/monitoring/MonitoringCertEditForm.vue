@@ -1,5 +1,8 @@
 <template>
-  <form @submit.prevent="emit('save')">
+  <form
+    class="d-flex flex-column overflow-hidden"
+    @submit.prevent="emit('save')"
+  >
     <div class="modal-body pt-0">
       <div
         v-if="error"

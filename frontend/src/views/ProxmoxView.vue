@@ -293,7 +293,7 @@
       />
       <div class="table-responsive scroll-table">
         <table
-          class="table table-vcenter card-table table-cards"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -399,11 +399,10 @@
             <tr
               v-for="node in sortedNodes"
               :key="node.id"
-              class="node-row"
+              class="position-relative"
               role="row"
             >
               <td
-                class="tc-title"
                 role="cell"
               >
                 <router-link
@@ -421,7 +420,7 @@
               </td>
               <td
                 role="cell"
-                :class="{ 'tc-hide': !node.cluster_name }"
+                :class="{ 'd-none d-md-table-cell': !node.cluster_name }"
               >
                 <span
                   v-if="node.cluster_name"
@@ -439,7 +438,7 @@
                 <router-link
                   v-if="(node.vm_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=vms`"
-                  class="badge bg-azure-lt text-azure text-decoration-none"
+                  class="badge bg-azure-lt text-azure text-decoration-none position-relative z-2"
                 >
                   {{ node.vm_count }}
                 </router-link>
@@ -455,7 +454,7 @@
                 <router-link
                   v-if="(node.lxc_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=lxc`"
-                  class="badge bg-azure-lt text-azure text-decoration-none"
+                  class="badge bg-azure-lt text-azure text-decoration-none position-relative z-2"
                 >
                   {{ node.lxc_count }}
                 </router-link>
@@ -465,7 +464,6 @@
                 >0</span>
               </td>
               <td
-                class="tc-full"
                 role="cell"
                 :data-label="t('proxmox.cpuColumn')"
               >
@@ -481,7 +479,6 @@
                 </div>
               </td>
               <td
-                class="tc-full"
                 role="cell"
                 :data-label="t('proxmox.ramColumn')"
               >
@@ -497,7 +494,6 @@
                 </div>
               </td>
               <td
-                class="tc-status"
                 role="cell"
               >
                 <span
@@ -517,14 +513,14 @@
               </td>
               <td
                 class="text-muted small"
-                :class="{ 'tc-hide': node.status === 'online' }"
+                :class="{ 'd-none d-md-table-cell': node.status === 'online' }"
                 role="cell"
                 :data-label="t('proxmox.lastContactColumn')"
               >
                 {{ formatDate(node.last_seen_at) }}
               </td>
               <td
-                class="tc-hide"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <router-link
@@ -629,18 +625,6 @@ function formatDate(iso: string | undefined): string {
 </script>
 
 <style scoped>
-/* The whole card opens the node; the other links stay above the stretched one. */
-@media (max-width: 767.98px) {
-  .node-row {
-    position: relative;
-  }
-
-  .node-row .badge {
-    position: relative;
-    z-index: 2;
-  }
-}
-
 .cursor-pointer {
   cursor: pointer;
 }

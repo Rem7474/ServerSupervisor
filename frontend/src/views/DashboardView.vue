@@ -195,7 +195,7 @@
           </select>
         </div>
       </div>
-      <div class="table-cards-bar">
+      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
         <label class="form-check">
           <input
             class="form-check-input"
@@ -213,7 +213,7 @@
       </div>
       <div class="table-responsive">
         <table
-          class="table table-vcenter table-striped card-table table-cards"
+          class="table table-vcenter table-striped card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -312,10 +312,9 @@
                 role="row"
               >
                 <td
-                  class="tc-select"
                   role="cell"
                 >
-                  <label class="form-check tc-check">
+                  <label class="form-check">
                     <input
                       v-model="selectedHostIds"
                       class="form-check-input"
@@ -327,7 +326,6 @@
                   </label>
                 </td>
                 <td
-                  class="tc-title"
                   role="cell"
                 >
                   <router-link
@@ -369,7 +367,7 @@
                   </div>
                 </td>
                 <td
-                  class="status-col tc-status"
+                  class="status-col"
                   role="cell"
                 >
                   <span :class="hostStatusClass(host.status || '')">
@@ -378,7 +376,7 @@
                   </span>
                 </td>
                 <td
-                  class="tc-hide"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <div class="text-body">
@@ -421,7 +419,7 @@
                 <td
                   data-label="APT"
                   role="cell"
-                  :class="{ 'tc-hide': !aptPendingHosts[host.id] }"
+                  :class="{ 'd-none d-md-table-cell': !aptPendingHosts[host.id] }"
                 >
                   <span
                     v-if="aptPendingHosts[host.id]"
@@ -433,14 +431,14 @@
                   >—</span>
                 </td>
                 <td
-                  class="tc-hide"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   {{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}
                 </td>
                 <td
                   class="last-activity-col"
-                  :class="{ 'tc-hide': host.status === 'online' }"
+                  :class="{ 'd-none d-md-table-cell': host.status === 'online' }"
                   :data-label="isNeverConnectedHost(host) ? undefined : t('dashboard.lastActivityColumn')"
                   role="cell"
                 >

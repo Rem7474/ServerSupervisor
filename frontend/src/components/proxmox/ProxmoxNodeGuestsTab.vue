@@ -8,7 +8,7 @@
   />
   <div class="table-responsive scroll-table">
     <table
-      class="table table-vcenter card-table table-cards"
+      class="table table-vcenter card-table table-mobile-md"
       role="table"
     >
       <thead>
@@ -99,7 +99,7 @@
             {{ g.vmid }}
           </td>
           <td
-            class="fw-medium tc-title"
+            class="fw-medium"
             role="cell"
           >
             <router-link
@@ -110,14 +110,13 @@
             </router-link>
           </td>
           <td
-            class="tc-status"
             role="cell"
           >
             <span :class="getEntityStateClass(g.status)">{{ getEntityStateLabel(g.status) }}</span>
           </td>
           <td
             role="cell"
-            :class="{ 'tc-hide': !guestNetworksLoading && !guestPrimaryIp(g) }"
+            :class="{ 'd-none d-md-table-cell': !guestNetworksLoading && !guestPrimaryIp(g) }"
           >
             <span
               v-if="guestNetworksLoading"
@@ -133,9 +132,8 @@
             >—</span>
           </td>
           <td
-            class="tc-full"
             role="cell"
-            :class="{ 'tc-hide': !guestExposureLoading && !guestDomains(g).length }"
+            :class="{ 'd-none d-md-table-cell': !guestExposureLoading && !guestDomains(g).length }"
           >
             <span
               v-if="guestExposureLoading"
@@ -198,10 +196,9 @@
           </td>
           <td
             v-if="showActionsCol"
-            class="tc-actions"
             role="cell"
           >
-            <div class="d-flex align-items-center gap-1">
+            <div class="d-flex align-items-center gap-1 flex-wrap">
               <template v-if="can('proxmox.guests')">
                 <button
                   v-if="g.status === 'stopped'"
@@ -401,11 +398,3 @@ const sortedGuests = computed(() => {
   return list
 })
 </script>
-
-<style scoped>
-@media (max-width: 767.98px) {
-  td.tc-actions .btn {
-    padding-inline: 0.75rem;
-  }
-}
-</style>

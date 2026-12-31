@@ -33,7 +33,7 @@
     </div>
 
     <template v-else>
-      <div class="table-cards-bar">
+      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
         <SortSelect
           v-model:sort-key="sortKey"
           v-model:direction="sortDir"
@@ -42,7 +42,7 @@
       </div>
       <div class="table-responsive scroll-table">
         <table
-          class="table table-vcenter card-table table-cards"
+          class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -88,11 +88,10 @@
               role="row"
             >
               <td
-                class="tc-status"
                 role="cell"
               >
                 <label
-                  class="form-check form-switch m-0 rule-switch"
+                  class="form-check form-switch m-0"
                   :title="isAdmin ? '' : t('alerts.adminOnlyTitle')"
                 >
                   <input
@@ -106,7 +105,6 @@
                 </label>
               </td>
               <td
-                class="tc-title"
                 role="cell"
               >
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -190,7 +188,7 @@
                 {{ formatDurationSecs(rule.duration_seconds) }}
               </td>
               <td
-                :class="{ 'tc-hide': !rule.actions?.channels?.length && !rule.actions?.command_trigger }"
+                :class="{ 'd-none d-md-table-cell': !rule.actions?.channels?.length && !rule.actions?.command_trigger }"
                 role="cell"
               >
                 <span
@@ -210,7 +208,6 @@
                 </span>
               </td>
               <td
-                class="tc-actions"
                 role="cell"
               >
                 <div
@@ -433,15 +430,5 @@ function dockerScopeLabel(rule: AlertRule): string {
 <style scoped>
 .condition-cell {
   line-height: 1.4;
-}
-
-@media (max-width: 767.98px) {
-  .rule-switch {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-width: 44px;
-    min-height: 44px;
-  }
 }
 </style>

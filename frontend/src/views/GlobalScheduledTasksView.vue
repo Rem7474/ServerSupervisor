@@ -116,7 +116,7 @@
           />
           <label
             v-if="canManage && filteredTasks.length"
-            class="form-check d-md-none tasks-select-all mb-0"
+            class="form-check d-md-none mb-0"
           >
             <input
               class="form-check-input"
@@ -162,7 +162,7 @@
         class="table-responsive scroll-table"
       >
         <table
-          class="table table-vcenter table-hover card-table table-cards"
+          class="table table-vcenter table-hover card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -229,10 +229,9 @@
             >
               <td
                 v-if="canManage"
-                class="tc-select"
                 role="cell"
               >
-                <label class="form-check tc-check mb-0">
+                <label class="form-check mb-0">
                   <input
                     class="form-check-input"
                     type="checkbox"
@@ -251,7 +250,6 @@
                 </router-link>
               </td>
               <td
-                class="tc-title"
                 role="cell"
               >
                 {{ task.name }}
@@ -265,7 +263,6 @@
                 >— {{ task.target }}</span>
               </td>
               <td
-                class="tc-full"
                 role="cell"
               >
                 <span
@@ -292,7 +289,6 @@
                 </template>
               </td>
               <td
-                class="tc-full"
                 role="cell"
                 :data-label="t('scheduledTasks.lastResultColumn')"
               >
@@ -312,7 +308,9 @@
                 >{{ t('scheduledTasks.neverRunLabel') }}</span>
               </td>
               <td
-                :class="isManualOnly(task) ? 'tc-hide' : 'tc-status'"
+                data-test="task-enabled"
+                :data-label="t('scheduledTasks.enabledColumn')"
+                :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
                 role="cell"
               >
                 <span
@@ -328,7 +326,7 @@
                 </span>
                 <label
                   v-else
-                  class="task-enabled-toggle tc-check"
+                  class="d-inline-flex m-0"
                 >
                   <!-- The box follows the server's answer, not the tap. -->
                   <input
@@ -341,10 +339,10 @@
                 </label>
               </td>
               <td
-                class="text-end tc-actions"
+                class="text-md-end"
                 role="cell"
               >
-                <div class="d-flex gap-1 justify-content-end">
+                <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
                   <button
                     type="button"
                     class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -459,7 +457,7 @@
         aria-modal="true"
         @click.self="requestCloseCreate"
       >
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">
@@ -472,7 +470,10 @@
                 @click="requestCloseCreate"
               />
             </div>
-            <form @submit.prevent="saveCreate">
+            <form
+              class="d-flex flex-column overflow-hidden"
+              @submit.prevent="saveCreate"
+            >
               <div class="modal-body">
                 <div
                   v-if="createError"
@@ -579,7 +580,7 @@
         aria-modal="true"
         @click.self="requestCloseEdit"
       >
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">
@@ -691,7 +692,7 @@
         aria-modal="true"
         @click.self="historyTask = null"
       >
-        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <div>
@@ -728,7 +729,7 @@
               <div v-else>
                 <div class="table-responsive">
                   <table
-                    class="table table-vcenter table-hover mb-0 table-cards"
+                    class="table table-vcenter table-hover mb-0 table-mobile-md"
                     role="table"
                   >
                     <thead>
@@ -747,13 +748,12 @@
                         role="row"
                       >
                         <td
-                          class="text-nowrap tc-title"
+                          class="text-nowrap"
                           role="cell"
                         >
                           {{ formatDate(ex.created_at) }}
                         </td>
                         <td
-                          class="tc-status"
                           role="cell"
                         >
                           <span :class="statusBadge(ex.status)">{{ commandStatusLabel(ex.status) }}</span>
@@ -776,21 +776,23 @@
                           {{ ex.triggered_by || '—' }}
                         </td>
                         <td
-                          class="text-end tc-actions"
+                          class="text-md-end"
                           role="cell"
                         >
-                          <button
-                            type="button"
-                            class="btn btn-icon btn-sm btn-ghost-secondary"
-                            :title="t('scheduledTasks.viewLogsTooltip')"
-                            :aria-label="t('scheduledTasks.viewLogsTooltip')"
-                            @click="watchExecution(historyTask, ex)"
-                          >
-                            <IconList
-                              :size="16"
-                              class="icon icon-sm"
-                            />
-                          </button>
+                          <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                            <button
+                              type="button"
+                              class="btn btn-icon btn-sm btn-ghost-secondary"
+                              :title="t('scheduledTasks.viewLogsTooltip')"
+                              :aria-label="t('scheduledTasks.viewLogsTooltip')"
+                              @click="watchExecution(historyTask, ex)"
+                            >
+                              <IconList
+                                :size="16"
+                                class="icon icon-sm"
+                              />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     </tbody>
@@ -964,20 +966,6 @@ watch(() => createForm.value.host_id, () => {
 </script>
 
 <style scoped>
-.task-enabled-toggle {
-  display: inline-flex;
-  margin: 0;
-}
-
-@media (max-width: 991.98px), (pointer: coarse) {
-  .task-enabled-toggle {
-    min-width: 44px;
-    min-height: 44px;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
 .tasks-select-col {
   width: 1%;
 }
@@ -985,13 +973,6 @@ watch(() => createForm.value.host_id, () => {
 .tasks-filter-select {
   width: auto;
   min-width: 140px;
-}
-
-.tasks-select-all {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
 }
 
 @media (max-width: 576px) {

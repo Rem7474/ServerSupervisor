@@ -69,7 +69,7 @@
       class="table-responsive scroll-table"
     >
       <table
-        class="table table-vcenter table-striped card-table table-cards"
+        class="table table-vcenter table-striped card-table table-mobile-md"
         role="table"
       >
         <thead>
@@ -126,13 +126,12 @@
             role="row"
           >
             <td
-              class="font-monospace small fw-medium tc-title"
+              class="font-monospace small fw-medium"
               role="cell"
             >
               {{ svc.name }}
             </td>
             <td
-              class="tc-status"
               role="cell"
             >
               <span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span>
@@ -151,17 +150,17 @@
             </td>
             <td
               role="cell"
-              class="text-secondary small proxmox-service-desc tc-full"
+              class="text-secondary small text-truncate proxmox-service-desc"
               :title="svc.desc"
             >
               {{ svc.desc || '—' }}
             </td>
             <td
               v-if="can('proxmox.nodes')"
-              class="text-nowrap tc-actions"
+              class="text-nowrap"
               role="cell"
             >
-              <div class="d-flex align-items-center gap-1">
+              <div class="d-flex align-items-center gap-1 flex-wrap">
                 <button
                   v-if="svc['active-state'] !== 'active'"
                   type="button"
@@ -306,12 +305,7 @@ function svcStateClass(state?: string): string {
 </script>
 
 <style scoped>
-@media (min-width: 768px) {
-  .proxmox-service-desc {
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.proxmox-service-desc {
+  max-width: 240px;
 }
 </style>

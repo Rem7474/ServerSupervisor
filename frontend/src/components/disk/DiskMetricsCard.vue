@@ -34,7 +34,7 @@
         :options="sortOptions"
         class="d-md-none m-2"
       />
-      <table class="table table-vcenter table-striped card-table table-cards">
+      <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
             <th>
@@ -76,7 +76,7 @@
             v-for="metric in sortedMetrics"
             :key="metric.mount_point"
           >
-            <td class="tc-title text-break">
+            <td class="text-break">
               <div class="fw-bold">
                 {{ metric.mount_point }}
               </div>
@@ -84,13 +84,13 @@
                 {{ metric.filesystem }}
               </div>
             </td>
-            <td class="tc-status d-md-none">
+            <td class="d-md-none">
               <span :class="getMetricColorClass(metric.used_percent, 'text')">{{ metric.used_percent.toFixed(1) }}%</span>
             </td>
             <td>
               <span class="text-muted">{{ formatGB(metric.used_gb) }} / {{ formatGB(metric.size_gb) }}</span>
             </td>
-            <td class="tc-full">
+            <td>
               <div class="d-flex align-items-center gap-2">
                 <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
                   <div
@@ -111,7 +111,7 @@
               </div>
             </td>
             <td
-              :class="metric.inodes_percent >= INODES_WARN_PERCENT ? 'tc-full' : 'tc-hide'"
+              :class="metric.inodes_percent >= INODES_WARN_PERCENT ? '' : 'd-none d-md-table-cell'"
               :data-label="t('monitoring.inodes')"
             >
               <div
@@ -210,12 +210,6 @@ function forecastClass(days: number): string {
 
 .disk-metrics-bar-col {
   width: 220px;
-}
-
-@media (width < 768px) {
-  .table-cards td.tc-full > div {
-    width: 100%;
-  }
 }
 </style>
 

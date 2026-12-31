@@ -162,7 +162,7 @@
             </div>
             <div class="table-responsive">
               <table
-                class="table table-vcenter card-table table-cards"
+                class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -194,21 +194,29 @@
                       <span class="badge bg-blue-lt text-blue">{{ row.method }}</span>
                     </td>
                     <td
-                      class="font-monospace small endpoint-path tc-title"
+                      class="font-monospace small endpoint-path"
                       :title="row.path"
                       role="cell"
                     >
-                      {{ row.path }}
+                      <div class="d-md-none text-break">
+                        {{ row.path }}
+                      </div>
+                      <div
+                        class="d-none d-md-block text-truncate"
+                        style="max-width: 24rem;"
+                      >
+                        {{ row.path }}
+                      </div>
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end"
                       :data-label="t('security.reqAbbrColumn')"
                       role="cell"
                     >
                       {{ numberFormat(row.hits || 0) }}
                     </td>
                     <td
-                      class="text-end tc-status"
+                      class="text-md-end"
                       role="cell"
                     >
                       <span
@@ -318,7 +326,7 @@
             </div>
             <div class="table-responsive">
               <table
-                class="table table-vcenter card-table table-cards"
+                class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -352,27 +360,27 @@
                     @keydown.space.prevent="item.domain && openDomain(item.domain)"
                   >
                     <td
-                      class="font-monospace small tc-full"
+                      class="font-monospace small"
                       role="cell"
                     >
                       {{ item.domain || t('security.unknownDomainLabel') }}
                     </td>
                     <td
-                      class="text-end"
+                      class="text-md-end"
                       data-label="Hits"
                       role="cell"
                     >
                       {{ numberFormat(item.hits || 0) }}
                     </td>
                     <td
-                      class="text-end text-warning"
+                      class="text-md-end text-warning"
                       data-label="4xx"
                       role="cell"
                     >
                       {{ numberFormat(item.errors_4xx || 0) }}
                     </td>
                     <td
-                      class="text-end text-danger"
+                      class="text-md-end text-danger"
                       data-label="5xx"
                       role="cell"
                     >
@@ -395,7 +403,7 @@
         </div>
         <div class="table-responsive">
           <table
-            class="table table-sm table-vcenter card-table table-cards"
+            class="table table-sm table-vcenter card-table table-mobile-md"
             role="table"
           >
             <thead>
@@ -421,13 +429,13 @@
                 role="row"
               >
                 <td
-                  class="small tc-title"
+                  class="small"
                   role="cell"
                 >
                   {{ formatDate(r.timestamp) }}
                 </td>
                 <td
-                  class="font-monospace small tc-full"
+                  class="font-monospace small"
                   role="cell"
                 >
                   <button
@@ -439,7 +447,7 @@
                   </button>
                 </td>
                 <td
-                  class="small tc-full"
+                  class="small"
                   role="cell"
                 >
                   <router-link
@@ -461,10 +469,17 @@
                   :title="r.path"
                   role="cell"
                 >
-                  {{ r.path }}
+                  <div class="d-md-none text-break">
+                    {{ r.path }}
+                  </div>
+                  <div
+                    class="d-none d-md-block text-truncate"
+                    style="max-width: 28rem;"
+                  >
+                    {{ r.path }}
+                  </div>
                 </td>
                 <td
-                  class="tc-status"
                   role="cell"
                 >
                   <span
@@ -473,7 +488,7 @@
                   >{{ r.status }}</span>
                 </td>
                 <td
-                  class="small tc-hide"
+                  class="small d-none d-md-table-cell"
                   role="cell"
                 >
                   {{ formatBytes(r.bytes || 0) }}
@@ -585,24 +600,7 @@ const {
 </script>
 
 <style scoped>
-@media (min-width: 768px) {
-  .endpoint-path,
-  .live-path {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .endpoint-path {
-    max-width: 24rem;
-  }
-
-  .live-path {
-    max-width: 28rem;
-  }
-}
-
-@media (width: 768px) {
+@media (max-width: 768px) {
   .endpoint-path,
   .live-path {
     max-width: 12rem !important;

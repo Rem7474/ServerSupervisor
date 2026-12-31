@@ -47,7 +47,7 @@
               <div class="text-secondary mb-1">
                 {{ t('account.auditDetailDetails') }}
               </div>
-              <pre class="audit-details mb-0">{{ details }}</pre>
+              <pre class="mb-0">{{ details }}</pre>
             </template>
           </div>
         </div>
@@ -101,10 +101,3 @@ const details = computed(() => {
   }
 })
 </script>
-
-<style scoped>
-.audit-details {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-</style>

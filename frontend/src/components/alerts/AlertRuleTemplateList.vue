@@ -36,7 +36,7 @@
         :options="sortOptions"
         class="d-md-none m-2"
       />
-      <table class="table table-vcenter table-striped card-table table-cards">
+      <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
             <th>
@@ -73,51 +73,53 @@
             v-for="tpl in sortedTemplates"
             :key="tpl.id"
           >
-            <td class="fw-semibold tc-title text-break">
+            <td class="fw-semibold text-break">
               {{ tpl.name }}
             </td>
-            <td class="tc-full">
+            <td>
               <code class="small">{{ tpl.metric }} {{ tpl.operator }}</code>
             </td>
-            <td class="text-muted small tc-full">
+            <td class="text-muted small">
               {{ t('alerts.thresholdsSummary', { warn: tpl.threshold_warn, crit: tpl.threshold_crit }) }}
             </td>
             <td
-              class="text-end"
-              :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+              class="text-md-end"
+              :class="isAdmin ? '' : 'd-none d-md-table-cell'"
             >
-              <button
-                v-if="isAdmin"
-                type="button"
-                class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
-                :title="t('alerts.applyToHostsTooltip')"
-                @click="$emit('apply', tpl)"
-              >
-                <IconTargetArrow :size="14" />
-                {{ t('alerts.applyButton') }}
-              </button>
-              <button
-                v-if="isAdmin"
-                type="button"
-                class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
-                :title="t('alerts.editTooltip')"
-                :aria-label="t('alerts.editTemplateAriaLabel')"
-                @click="$emit('edit', tpl)"
-              >
-                <IconPencil :size="14" />
-                <span class="d-md-none">{{ t('alerts.editTooltip') }}</span>
-              </button>
-              <button
-                v-if="isAdmin"
-                type="button"
-                class="btn btn-sm btn-ghost-danger d-inline-flex align-items-center justify-content-center gap-1"
-                :title="t('alerts.deleteTooltip')"
-                :aria-label="t('alerts.deleteTemplateAriaLabel')"
-                @click="$emit('delete', tpl)"
-              >
-                <IconTrash :size="14" />
-                <span class="d-md-none">{{ t('alerts.deleteTooltip') }}</span>
-              </button>
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
+                  :title="t('alerts.applyToHostsTooltip')"
+                  @click="$emit('apply', tpl)"
+                >
+                  <IconTargetArrow :size="14" />
+                  {{ t('alerts.applyButton') }}
+                </button>
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
+                  :title="t('alerts.editTooltip')"
+                  :aria-label="t('alerts.editTemplateAriaLabel')"
+                  @click="$emit('edit', tpl)"
+                >
+                  <IconPencil :size="14" />
+                  <span class="d-md-none">{{ t('alerts.editTooltip') }}</span>
+                </button>
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="btn btn-sm btn-ghost-danger d-inline-flex align-items-center justify-content-center gap-1"
+                  :title="t('alerts.deleteTooltip')"
+                  :aria-label="t('alerts.deleteTemplateAriaLabel')"
+                  @click="$emit('delete', tpl)"
+                >
+                  <IconTrash :size="14" />
+                  <span class="d-md-none">{{ t('alerts.deleteTooltip') }}</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
