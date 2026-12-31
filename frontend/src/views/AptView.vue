@@ -124,7 +124,8 @@
 
     <div
       v-if="bulkRun"
-      class="card mb-3 d-lg-none"
+      ref="bulkRunCard"
+      class="card mb-3 d-lg-none bulk-run"
       data-test="bulk-run"
     >
       <div class="card-header d-flex align-items-center justify-content-between">
@@ -225,7 +226,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, unref } from 'vue'
+import { computed, ref, unref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconList } from '@tabler/icons-vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
@@ -306,8 +307,18 @@ const fleetSummary = computed(() => {
   return { pendingPackages, securityUpdates, criticalCves, rebootRequired }
 })
 
+// Sent from the bar far down the list: bring the outputs to the reader.
+const bulkRunCard = ref<HTMLElement | null>(null)
+watch(bulkRun, () => bulkRunCard.value?.scrollIntoView?.({ block: 'nearest' }), { flush: 'post' })
+
 function onScheduleCreated(): void {
   addToast(t('apt.scheduledTaskCreated'), 'success')
 }
 </script>
 
+
+<style scoped>
+.bulk-run {
+  scroll-margin-top: var(--app-header-h);
+}
+</style>

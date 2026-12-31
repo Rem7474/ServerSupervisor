@@ -113,7 +113,7 @@ const entries = computed(() => {
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  padding: 0 2px;
+  padding: 0;
   background: none;
   border: 0;
   color: var(--ss-text-muted-on-dark);
@@ -125,7 +125,6 @@ const entries = computed(() => {
 
 .app-bottom-nav__item.active {
   color: var(--tblr-primary);
-  font-weight: 600;
 }
 
 .app-bottom-nav__icon {
