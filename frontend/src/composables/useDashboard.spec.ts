@@ -41,6 +41,8 @@ import { useDashboard } from './useDashboard'
 import { useConfirmDialog } from './useConfirmDialog'
 import { useHostsStore } from '../stores/hosts'
 import { setLocale } from '../i18n'
+import { signIn } from '../shared/auth/testing'
+import { useGlobalToast } from './useGlobalToast'
 
 function mountUseDashboard() {
   let api!: ReturnType<typeof useDashboard>
@@ -250,6 +252,24 @@ describe('useDashboard — sendBulkApt', () => {
     await api.sendBulkApt('update')
 
     expect(sendAptCommand).toHaveBeenCalledWith(['h1'], 'update')
+  })
+
+  it('says on how many hosts the command went out, offers to follow it and clears the selection', async () => {
+    signIn('admin')
+    useHostsStore().setHosts([{ id: 'h1', name: 'web-01' } as never, { id: 'h2', name: 'web-02' } as never])
+    sendAptCommand.mockResolvedValue({ data: { commands: [{ host_id: 'h1', command_id: 'c1' }, { host_id: 'h2', error: 'x' }] } })
+    const { api } = mountUseDashboard()
+    await flushPromises()
+    api.selectedHostIds.value = ['h1', 'h2']
+
+    await api.sendBulkApt('update')
+
+    expect(useGlobalToast().toasts.slice(-1)[0]).toMatchObject({
+      type: 'warning',
+      message: 'apt update lancée sur 1 hôte — échec sur : web-02',
+      link: { to: '/audit?tab=commands' },
+    })
+    expect(api.selectedHostIds.value).toEqual([])
   })
 
   it('shows a translated error dialog when the apt command fails', async () => {

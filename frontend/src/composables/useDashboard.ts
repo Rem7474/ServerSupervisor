@@ -10,6 +10,7 @@ import type { WSDashboardSnapshot } from '../types/ws'
 import type { DashboardHostMetrics } from '../types/generated'
 import type { Host } from '../types/host'
 import { useConfirmDialog } from './useConfirmDialog'
+import { addToast } from './useGlobalToast'
 import { confirmBulkAction } from '../utils/bulkActionHelpers'
 import { translateError } from '../utils/translateError'
 import { formatRelativeTime } from './useDateFormatter'
@@ -19,6 +20,12 @@ import { clampTimestamp, getMinPointTimestamp, getMaxPointTimestamp, formatChart
 import { getMetricColorClass } from '../utils/metricColor'
 import { formatUptime } from '../utils/formatters'
 import { can } from '../shared/auth'
+
+interface AptCommandResult {
+  host_id?: string
+  command_id?: string
+  error?: string
+}
 
 interface DashboardCveSummary {
   critical_count?: number
@@ -421,6 +428,27 @@ export function useDashboard() {
     selectedHostIds.value = []
   }
 
+  function reportBulkApt(command: string, results: unknown) {
+    const list = (Array.isArray(results) ? results : []) as AptCommandResult[]
+    const count = list.filter((r) => r.command_id).length
+    const failed = list
+      .filter((r) => r.error)
+      .map((r) => {
+        const host = hosts.value.find((h: DashboardHostRecord) => h.id === r.host_id) as DashboardHostRecord | undefined
+        return host?.name || host?.hostname || r.host_id
+      })
+    const message = count > 0
+      ? t('apt.commandLaunchedOnHosts', { command, count }, count)
+      : t('apt.commandNoneLaunched', { command })
+    addToast(
+      failed.length ? `${message}${t('apt.commandFailedOnList', { list: failed.join(', ') })}` : message,
+      count > 0 && !failed.length ? 'success' : 'warning',
+      10000,
+      count > 0 && can('commands.read') ? { to: '/audit?tab=commands', label: t('dashboard.bulkAptFollowLink') } : undefined,
+    )
+    if (count > 0) clearSelection()
+  }
+
   async function sendBulkApt(command: string) {
     if (!selectedHostIds.value.length || aptLoading.value) return
     const hostnames = hosts.value
@@ -441,7 +469,8 @@ export function useDashboard() {
     }
     aptLoading.value = command
     try {
-      await apiClient.sendAptCommand(selectedHostIds.value, command)
+      const response = await apiClient.sendAptCommand(selectedHostIds.value, command)
+      reportBulkApt(command, response.data?.commands)
     } catch (e: unknown) {
       await dialog.confirm({ title: t('common.error'), message: translateError(e), variant: 'danger' })
     } finally {

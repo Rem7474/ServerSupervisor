@@ -33,6 +33,7 @@
   "sourceProxmox": "Proxmox nodes",
   "neverUpdated": "Never updated",
   "bulkAptWarningWithHosts": "Run on {count} host:\n{hostnames}\n\nThis may affect the stability of several servers. | Run on {count} hosts:\n{hostnames}\n\nThis may affect the stability of several servers.",
+  "bulkAptFollowLink": "Follow in the command log",
   "bulkAptWarning": "This action may affect the stability of several servers.",
   "hostsLabel": "Hosts",
   "onlineCount": "{count} online",

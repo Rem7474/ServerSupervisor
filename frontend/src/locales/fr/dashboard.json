@@ -33,6 +33,7 @@
   "sourceProxmox": "Nœuds Proxmox",
   "neverUpdated": "Jamais mis à jour",
   "bulkAptWarningWithHosts": "Exécuter sur {count} hôte :\n{hostnames}\n\nCela peut affecter la stabilité de plusieurs serveurs. | Exécuter sur {count} hôtes :\n{hostnames}\n\nCela peut affecter la stabilité de plusieurs serveurs.",
+  "bulkAptFollowLink": "Suivre dans le journal des commandes",
   "bulkAptWarning": "Cette action peut affecter la stabilité de plusieurs serveurs.",
   "hostsLabel": "Hôtes",
   "onlineCount": "{count} en ligne",
