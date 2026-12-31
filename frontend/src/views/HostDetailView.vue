@@ -8,6 +8,8 @@
       :has-guest-console="hasGuestConsole"
       :has-vnc-console="hasVncConsole"
       :console-active="hasVncConsole ? showVncConsole : showLxcConsole"
+      :can-link-proxmox="!proxmoxLink && showLinkButton && can('proxmox.links')"
+      @link-proxmox="openLinkForm"
       @edit="isEditing = true"
       @update-agent="sendAgentUpdate"
       @delete="deleteHost"
@@ -20,6 +22,14 @@
       :retry-count="retryCount"
       @reconnect="reconnect"
     />
+
+    <div
+      v-if="isOffline && host && !isNeverConnectedHost(host)"
+      class="alert alert-warning mb-3"
+      data-test="offline-banner"
+    >
+      {{ t('host.offlineStaleNotice') }} <RelativeTime :date="host.last_seen ?? ''" />.
+    </div>
 
     <HostDiagnosticsBanner
       :diagnostics="hostDiagnostics"
@@ -81,6 +91,7 @@
               :alerts-link="hostAlertsLink"
               :effective-metrics="effectiveMetrics"
               :disk-metrics="(diskMetrics as DiskMetric[] | null)"
+              :offline="isOffline"
               :show-apt="tabVisibility.apt"
               :show-docker="tabVisibility.docker"
               @go-tab="navigateToTab"
@@ -91,7 +102,6 @@
           <template #metrics>
             <HostMetricsTab
               :host-id="hostId"
-              :host="host"
               :effective-metrics="effectiveMetrics"
               :effective-metrics-source="effectiveMetricsSource"
               :proxmox-link="proxmoxLink"
@@ -173,6 +183,7 @@
                 :containers="(containers as any)"
                 :version-comparisons="(versionComparisons as any)"
                 :can-run="canRunApt"
+                :offline-host="isOffline ? host?.hostname || host?.name : ''"
                 @open-command="openCommand"
                 @history-changed="loadCmdHistoryRefresh"
               />
@@ -576,6 +587,8 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
 import { can } from '../shared/auth'
+import RelativeTime from '../components/RelativeTime.vue'
+import { isNeverConnectedHost } from '../utils/hosts'
 import { moduleHostTabs } from '../app/registry'
 import { useModuleCapabilities, useModuleHostTabs } from '../composables/useModuleHostTabs'
 
@@ -687,6 +700,7 @@ const moduleTabs = useModuleHostTabs(hostId)
 
 const aptSecurityUpdates = computed(() => aptStatus.value?.security_updates || 0)
 const aptPendingPackages = computed(() => aptStatus.value?.pending_packages || 0)
+const isOffline = computed(() => host.value?.status === 'offline')
 const exposureDomainCount = ref(0)
 const hostCollectors = computed(() => host.value?.collectors as Record<string, boolean> | undefined)
 const hostDiagnostics = computed(() => host.value?.diagnostics as DiagnosticIssue[] | undefined)

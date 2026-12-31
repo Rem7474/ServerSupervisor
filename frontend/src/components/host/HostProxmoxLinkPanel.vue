@@ -131,7 +131,7 @@
   <!-- No link banner + manual link button -->
   <div
     v-else-if="!proxmoxLink && showLinkButton && canEdit"
-    class="d-flex align-items-center gap-2 mb-3"
+    class="d-none d-lg-flex align-items-center gap-2 mb-3"
   >
     <button
       type="button"

@@ -1,14 +1,4 @@
 <template>
-  <div
-    v-if="host && host.status !== 'online'"
-    class="alert alert-warning mb-3"
-  >
-    <IconAlertCircle
-      :size="16"
-      class="icon me-2"
-    />
-    {{ t('host.agentOfflineWarning') }}
-  </div>
   <HostMetricsPanel
     :host-id="hostId"
     :metrics="effectiveMetrics"
@@ -42,8 +32,6 @@
 </template>
 
 <script setup lang="ts">
-import { IconAlertCircle } from '@tabler/icons-vue'
-import { useI18n } from 'vue-i18n'
 import HostMetricsPanel from './HostMetricsPanel.vue'
 import DiskMetricsCard from '../disk/DiskMetricsCard.vue'
 import DiskHistoryChart from '../disk/DiskHistoryChart.vue'
@@ -55,7 +43,6 @@ import type { HostRecord } from '../../types/hostDetail'
 
 defineProps<{
   hostId: string
-  host: HostRecord | null
   effectiveMetrics: HostRecord | null
   effectiveMetricsSource: string
   proxmoxLink: HostRecord | null
@@ -65,6 +52,4 @@ defineProps<{
   hasLocalSmart: boolean
   isProxmoxLinked: boolean
 }>()
-
-const { t } = useI18n()
 </script>

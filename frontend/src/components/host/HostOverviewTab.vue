@@ -3,6 +3,7 @@
   <div
     v-if="effectiveMetrics || primaryDiskPct != null"
     class="card card-sm mb-3"
+    :class="{ 'opacity-50': offline }"
   >
     <div class="card-body py-2">
       <div class="row g-3 align-items-center">
@@ -70,7 +71,7 @@
             >{{ t('host.seeLabel') }}</a>
           </div>
           <div class="fw-semibold text-primary">
-            {{ effectiveMetrics?.uptime ? formatUptime(effectiveMetrics.uptime) : '—' }}
+            {{ !offline && effectiveMetrics?.uptime ? formatUptime(effectiveMetrics.uptime) : '—' }}
           </div>
         </div>
       </div>
@@ -251,11 +252,14 @@ const props = withDefaults(defineProps<{
   alertsLink: { path: string; query: Record<string, string> }
   effectiveMetrics?: HostRecord | null
   diskMetrics?: DiskMetric[] | null
+  // The host does not answer: the figures are the last known ones.
+  offline?: boolean
   showApt?: boolean
   showDocker?: boolean
 }>(), {
   effectiveMetrics: null,
   diskMetrics: null,
+  offline: false,
   showApt: true,
   showDocker: true,
 })
