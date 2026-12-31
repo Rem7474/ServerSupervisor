@@ -18,6 +18,15 @@
         <div class="text-secondary">
           {{ t('account.rolesManagementSubtitle') }}
         </div>
+        <div class="text-secondary small">
+          {{ t('account.hostRightsHint') }}
+          <router-link
+            to="/"
+            class="text-decoration-none"
+          >
+            {{ t('account.hostRightsLink') }}
+          </router-link>
+        </div>
       </div>
       <PageRefreshBar
         v-model="autoRefresh"
@@ -84,7 +93,6 @@
                 name="new-password"
                 type="password"
                 class="form-control"
-                placeholder="••••••••"
                 autocomplete="new-password"
                 required
                 :disabled="creatingUser"

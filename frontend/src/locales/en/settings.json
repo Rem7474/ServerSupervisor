@@ -81,6 +81,8 @@
   "noProxmoxConnections": "No Proxmox connection configured.",
   "testTooltip": "Test",
   "pollNowTooltip": "Collect now",
+  "testShort": "Test",
+  "pollShort": "Collect",
   "nameUrlTokenRequired": "Name, API URL and Token ID are required.",
   "tokenSecretRequiredOnCreate": "The token secret is required on creation.",
   "apiSuccessConsoleNotConfigured": "API connection successful. Console not configured (PVE credentials missing).",

@@ -76,6 +76,8 @@ describe('AccountSecurityPanel', () => {
     expect(wrapper.text()).toContain('Clé secrète')
     expect(wrapper.text()).toContain('Code TOTP')
     expect(wrapper.text()).toContain('Vérifier et activer')
+    // The phone showing the QR code cannot scan it.
+    expect(wrapper.find('[data-test="open-authenticator"]').attributes('href')).toContain('secret=ABC123&issuer=ServerSupervisor')
   })
 
   it('renders the passkeys empty state and add-key form', async () => {

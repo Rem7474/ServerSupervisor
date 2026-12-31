@@ -10,6 +10,7 @@ import type { RemoteCommand } from '../types/generated'
 import { useStatusBadge } from './useStatusBadge'
 import { moduleLabel, moduleClass } from '../utils/moduleMeta'
 import { can } from '../shared/auth'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 // The audit/commands endpoint enriches RemoteCommand with the resolved host name.
 type CommandRow = RemoteCommand & { host_name?: string }
@@ -27,9 +28,12 @@ export function useAccount() {
   const auth = useAuthStore()
 
   const signal = useAbortSignal()
-  const requestedTab = new URLSearchParams(window.location.search).get('tab')
-  const tabFromQuery: Record<string, string> = { logins: 'logins', 'api-keys': 'apiKeys' }
-  const activeTab = ref(tabFromQuery[requestedTab ?? ''] ?? 'profile')
+  // Addresses are written by others (the router, the server): keep their spelling.
+  const tabInAddress = useQueryParam<string>('tab', 'profile', ['profile', 'history', 'logins', 'api-keys'])
+  const activeTab = computed({
+    get: () => (tabInAddress.value === 'api-keys' ? 'apiKeys' : tabInAddress.value),
+    set: (tab: string) => { tabInAddress.value = tab === 'apiKeys' ? 'api-keys' : tab },
+  })
 
   const profile = ref<Profile | null>(null)
 

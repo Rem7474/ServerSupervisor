@@ -160,7 +160,6 @@
                       type="password"
                       class="form-control"
                       :class="{ 'is-invalid': pwErrors.current }"
-                      placeholder="••••••••"
                       required
                     >
                     <div
@@ -181,7 +180,6 @@
                       type="password"
                       class="form-control"
                       :class="{ 'is-invalid': pwErrors.next }"
-                      placeholder="••••••••"
                       required
                     >
                     <div
@@ -223,7 +221,6 @@
                       type="password"
                       class="form-control"
                       :class="{ 'is-invalid': pwErrors.confirm }"
-                      placeholder="••••••••"
                       required
                     >
                     <div

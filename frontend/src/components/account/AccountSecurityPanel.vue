@@ -73,6 +73,14 @@
             <div class="text-secondary small mb-3">
               {{ t('account.scanQrCodeHint') }}
             </div>
+            <!-- A phone cannot scan its own screen. -->
+            <a
+              :href="otpauthUrl"
+              class="btn btn-primary w-100 mb-3 d-md-none"
+              data-test="open-authenticator"
+            >
+              {{ t('account.openAuthenticatorButton') }}
+            </a>
             <div class="d-flex flex-column flex-md-row gap-3 align-items-center">
               <img
                 :src="setup.qr_code"
@@ -160,7 +168,6 @@
                 v-model="disablePassword"
                 type="password"
                 class="form-control"
-                placeholder="••••••••"
               >
             </div>
             <button
@@ -395,6 +402,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconClock, IconCopy, IconDeviceDesktop, IconKey, IconX } from '@tabler/icons-vue'
 import ConnectionsTable from '../common/ConnectionsTable.vue'
@@ -445,6 +453,11 @@ const {
   registerPasskey,
   deletePasskey,
 } = useAccountSecurity()
+
+// The same account and issuer as the QR code (server/internal/auth/totp.go).
+const otpauthUrl = computed(() =>
+  `otpauth://totp/ServerSupervisor:${encodeURIComponent(auth.username)}?secret=${setup.value.secret}&issuer=ServerSupervisor`
+)
 </script>
 
 <style scoped>

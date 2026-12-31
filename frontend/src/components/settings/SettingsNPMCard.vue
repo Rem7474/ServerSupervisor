@@ -190,7 +190,7 @@
         </div>
         <div
           v-if="authIsAdmin"
-          class="text-nowrap"
+          class="d-flex gap-2 gap-md-0"
         >
           <button
             type="button"
@@ -203,16 +203,17 @@
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
+            class="btn btn-icon btn-sm px-2 px-md-0 btn-ghost-secondary"
             :title="t('settings.refreshNowTooltip')"
             :aria-label="t('settings.refreshNowTooltip')"
             @click="refreshNow(conn)"
           >
             <IconRefresh :size="16" />
+            <span class="d-md-none ms-1">{{ t('settings.pollShort') }}</span>
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
+            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
             :title="t('settings.delete')"
             :aria-label="t('settings.delete')"
             @click="remove(conn)"

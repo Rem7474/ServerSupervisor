@@ -77,7 +77,6 @@
                 v-model="password"
                 type="password"
                 class="form-control"
-                placeholder="••••••••"
                 name="password"
                 autocomplete="current-password"
                 enterkeyhint="go"

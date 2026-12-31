@@ -79,17 +79,18 @@
           <button
             v-if="a.kind === 'token'"
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
+            class="btn btn-icon btn-sm px-2 px-md-0 btn-ghost-secondary"
             :title="t('pullrequests.replaceToken')"
             :aria-label="t('pullrequests.replaceTokenAria', { name: a.name })"
             data-test="replace-token"
             @click="edit(a)"
           >
             <IconKey :size="16" />
+            <span class="d-md-none ms-1">{{ t('pullrequests.tokenShort') }}</span>
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
+            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
             :title="t('common.delete')"
             :aria-label="t('pullrequests.deleteAccountAria', { name: a.name })"
             data-test="delete-account"

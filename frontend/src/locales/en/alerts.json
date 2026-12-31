@@ -270,7 +270,7 @@
   "rulesPageTitle": "Alerts",
   "rulesTabLabel": "Rules",
   "notificationHistoryPageTitle": "Notification history",
-  "notificationHistoryTabLabel": "Notification history",
+  "notificationHistoryTabLabel": "History",
   "maintenanceTabLabel": "Maintenance",
   "templatesTabLabel": "Templates",
   "newAlertButton": "New alert",

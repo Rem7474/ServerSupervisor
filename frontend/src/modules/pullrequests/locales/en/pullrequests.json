@@ -91,6 +91,7 @@
   "chooseAria": "Choose the repositories of {name}",
   "manageOnGitHub": "Manage the access on GitHub",
   "replaceToken": "Replace the token",
+  "tokenShort": "Token",
   "replaceTokenAria": "Replace the token of {name}",
   "replaceTokenTitle": "Replace the token of {name}",
   "token": "Token",

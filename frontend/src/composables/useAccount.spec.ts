@@ -27,6 +27,11 @@ class FakeWebSocket {
   close() { /* no-op */ }
 }
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/account', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 import { useAccount } from './useAccount'
 
 function mountHost() {

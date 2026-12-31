@@ -34,6 +34,7 @@
         :id="`${uid}-2`"
         v-model="module"
         class="form-select form-select-sm"
+        :disabled="waitingForHost"
         @change="onModuleChange"
       >
         <option
@@ -58,6 +59,7 @@
         :id="`${uid}-3`"
         v-model="action"
         class="form-select form-select-sm"
+        :disabled="waitingForHost"
       >
         <option
           v-for="a in actionOptions"
@@ -152,6 +154,9 @@ const target = defineModel<string>('target', { required: true })
 const cronExpression = defineModel<string>('cronExpression', { default: '' })
 
 const hostsStore = useHostsStore()
+
+// What a host can run depends on the host: there is nothing to choose before it.
+const waitingForHost = computed(() => props.showHost && !hostId.value)
 
 const actionOptions = computed(() => props.actionsForModule(module.value))
 const targetInfo = computed(() => props.targetConfig(module.value))

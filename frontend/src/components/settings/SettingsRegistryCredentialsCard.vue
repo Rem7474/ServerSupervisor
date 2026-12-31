@@ -144,7 +144,7 @@
         </div>
         <div
           v-if="authIsAdmin"
-          class="text-nowrap"
+          class="d-flex gap-2 gap-md-0"
         >
           <button
             type="button"
@@ -157,7 +157,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
+            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
             :title="t('settings.delete')"
             :aria-label="t('settings.deleteCredentialAriaLabel')"
             @click="remove(cred)"

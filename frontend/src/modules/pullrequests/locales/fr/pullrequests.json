@@ -91,6 +91,7 @@
   "chooseAria": "Choisir les dépôts de {name}",
   "manageOnGitHub": "Gérer l'accès sur GitHub",
   "replaceToken": "Remplacer le jeton",
+  "tokenShort": "Jeton",
   "replaceTokenAria": "Remplacer le jeton de {name}",
   "replaceTokenTitle": "Remplacer le jeton de {name}",
   "token": "Jeton",

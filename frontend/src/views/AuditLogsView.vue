@@ -354,18 +354,22 @@
                   {{ opt.label }}
                 </option>
               </select>
-              <input
-                v-model="journalFrom"
-                type="date"
-                class="form-control form-control-sm audit-filter-date"
-                :aria-label="t('account.sinceFilterAriaLabel')"
-              >
-              <input
-                v-model="journalTo"
-                type="date"
-                class="form-control form-control-sm audit-filter-date"
-                :aria-label="t('account.untilFilterAriaLabel')"
-              >
+              <label class="d-flex align-items-center gap-1 mb-0">
+                <span class="small text-secondary">{{ t('account.sinceFilterLabel') }}</span>
+                <input
+                  v-model="journalFrom"
+                  type="date"
+                  class="form-control form-control-sm audit-filter-date"
+                >
+              </label>
+              <label class="d-flex align-items-center gap-1 mb-0">
+                <span class="small text-secondary">{{ t('account.untilFilterLabel') }}</span>
+                <input
+                  v-model="journalTo"
+                  type="date"
+                  class="form-control form-control-sm audit-filter-date"
+                >
+              </label>
             </div>
           </div>
           <div class="table-responsive scroll-table">

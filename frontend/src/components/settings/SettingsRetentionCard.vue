@@ -60,7 +60,7 @@
           <div
             v-for="cat in auditCategories"
             :key="cat.key"
-            class="col-6 col-md-3"
+            class="col-12 col-md-3"
           >
             <div class="input-group input-group-flat">
               <span class="input-group-text">{{ cat.label }}</span>

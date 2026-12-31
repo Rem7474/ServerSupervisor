@@ -38,13 +38,13 @@
               <router-link
                 v-if="notificationRoute(item)"
                 :to="notificationRoute(item)"
-                class="fw-semibold text-decoration-none text-truncate"
+                class="fw-semibold text-decoration-none text-break"
               >
                 {{ notificationTitle(item) }}
               </router-link>
               <span
                 v-else
-                class="fw-semibold text-truncate"
+                class="fw-semibold text-break"
               >{{ notificationTitle(item) }}</span>
               <BadgePill
                 v-if="notificationAcknowledged(item)"
