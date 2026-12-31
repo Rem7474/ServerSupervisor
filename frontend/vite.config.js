@@ -1,8 +1,30 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+/**
+ * Gives the service worker of each build its own version: browsers compare that
+ * file byte by byte, which is how an open page learns that a new version is out.
+ * Two identical builds keep the same version (the bundle's file names are hashes).
+ */
+function stampServiceWorker() {
+  return {
+    name: 'stamp-service-worker',
+    apply: 'build',
+    writeBundle(options, bundle) {
+      const version = createHash('sha256').update(Object.keys(bundle).sort().join()).digest('hex').slice(0, 12)
+      const file = join(options.dir, 'service-worker.js')
+      const source = readFileSync(file, 'utf8')
+      if (!source.includes('__SW_VERSION__')) throw new Error('service-worker.js has no version to stamp')
+      writeFileSync(file, source.replace('__SW_VERSION__', version))
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), stampServiceWorker()],
   define: {
     // Set by the release build (server/Dockerfile); a local build has no version.
     __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'dev'),

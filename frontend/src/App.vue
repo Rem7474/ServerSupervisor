@@ -286,6 +286,29 @@
           </div>
 
           <div
+            v-if="newVersionReady"
+            class="alert alert-info alert-dismissible mb-0 rounded-0 border-0 border-bottom"
+            role="status"
+          >
+            <div class="container-xl d-flex align-items-center gap-2">
+              <span class="flex-fill">{{ t('common.newVersionReady') }}</span>
+              <button
+                type="button"
+                class="btn btn-primary flex-shrink-0"
+                @click="reloadPage"
+              >
+                {{ t('common.reload') }}
+              </button>
+              <button
+                type="button"
+                class="btn-close"
+                :aria-label="t('common.close')"
+                @click="newVersionReady = false"
+              />
+            </div>
+          </div>
+
+          <div
             v-if="httpError"
             class="alert alert-danger alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-http-alert"
             role="alert"
@@ -378,6 +401,7 @@ import { visibleSidebarNav } from './config/navigation'
 import { useFeatures } from './shared/data/features'
 import { queryClient } from './shared/data/queryClient'
 import { formatDateTime } from './utils/formatters'
+import { newVersionReady } from './utils/newVersion'
 
 const { t } = useI18n()
 const auth = useAuthStore()

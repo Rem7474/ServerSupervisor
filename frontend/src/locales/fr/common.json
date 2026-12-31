@@ -37,6 +37,8 @@
   "staleData": "Certaines données datent du {date}.",
   "pageUnavailableOffline": "Page indisponible hors connexion.",
   "refresh": "Actualiser",
+  "newVersionReady": "Une nouvelle version est disponible.",
+  "reload": "Recharger",
   "retry": "Réessayer",
   "unexpectedError": "Une erreur inattendue s'est produite",
   "custom": "Personnalisé…",

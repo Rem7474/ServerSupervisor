@@ -1,4 +1,5 @@
-const SW_VERSION = '2026-08-08-v1'
+// Replaced at build time (vite.config.js).
+const SW_VERSION = '__SW_VERSION__'
 const STATIC_CACHE_PREFIX = 'serversupervisor-static'
 const RUNTIME_CACHE_PREFIX = 'serversupervisor-runtime'
 const CACHE_NAME = `${STATIC_CACHE_PREFIX}-${SW_VERSION}`

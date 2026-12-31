@@ -13,6 +13,11 @@
 
 **TypeScript adoption**: all `.vue` files use `<script setup lang="ts">` (100% migrated). Composables, stores and `utils/` are `.ts`. WebSocket payloads and most API responses are typed against the generated models (see "Generated API types" in the root [CLAUDE.md](../../CLAUDE.md)), including the dashboard / notification / IP-timeline consumers; some `api.get(` calls in the domain modules (mostly `api/proxmox.ts`, `api/hosts.ts`, `api/auth.ts`) still return untyped data — give them the generated response type when touching them rather than casting at the call site. One intentional residual remains: `useHostDetail.ts` keeps its 12 host-detail display refs as a local `AnyRecord` behind safe `asRecord`/`asRecordArray` coercers — the WS boundary feeding them is already typed (`WSHostSnapshot`), so this is a deliberate display-layer abstraction, not an unchecked wire contract. Typing it would cascade through the large `HostDetailView` + its sub-tabs for no contract-robustness gain.
 
+## New versions
+
+- The build gives `service-worker.js` its own version (`stampServiceWorker` in `vite.config.js`), so each deployed build brings a new worker. [utils/newVersion.ts](../../frontend/src/utils/newVersion.ts) checks for it every hour and when the application comes back to the front.
+- The new worker takes over at once, but the open page is never reloaded by itself, as a form may be half filled: `App.vue` offers a « Recharger » button instead.
+
 ## Shell on small screens
 
 - The shell and the panels use native Tabler components and utilities, no custom CSS.

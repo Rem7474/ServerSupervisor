@@ -37,6 +37,8 @@
   "staleData": "Some data dates from {date}.",
   "pageUnavailableOffline": "This page is not available offline.",
   "refresh": "Refresh",
+  "newVersionReady": "A new version is available.",
+  "reload": "Reload",
   "retry": "Retry",
   "unexpectedError": "An unexpected error occurred",
   "custom": "Custom…",

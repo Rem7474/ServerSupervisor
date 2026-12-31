@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, useRoute } from 'vue-router'
 import { h, ref } from 'vue'
+import { newVersionReady } from './utils/newVersion'
 
 const { logout, unsubscribePush } = vi.hoisted(() => ({
   logout: vi.fn().mockResolvedValue(undefined),
@@ -175,6 +176,24 @@ describe('App.vue — connectivity/HTTP error banners', () => {
     await router.push('/alerts')
     await flushPromises()
     expect(wrapper.find('.app-http-alert').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('App.vue — new version', () => {
+  it('offers to reload, and leaves the page alone once dismissed', async () => {
+    const { wrapper, router } = mountApp()
+    await router.push('/')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Une nouvelle version est disponible.')
+
+    newVersionReady.value = true
+    await flushPromises()
+    const banner = wrapper.findAll('.alert').find((a) => a.text().includes('Une nouvelle version est disponible.'))!
+    expect(banner.find('.btn-primary').text()).toBe('Recharger')
+
+    await banner.find('.btn-close').trigger('click')
+    expect(wrapper.text()).not.toContain('Une nouvelle version est disponible.')
     wrapper.unmount()
   })
 })
