@@ -1155,3 +1155,44 @@ code {
     border-radius: var(--tblr-border-radius-lg, 8px) var(--tblr-border-radius-lg, 8px) 0 0;
   }
 }
+
+/* ── Touch targets ──
+ * 44 px for the shared small controls, on a narrow window or a coarse pointer. */
+@media (max-width: 991.98px), (pointer: coarse) {
+  .btn-sm,
+  .btn-group-sm > .btn,
+  .btn-icon,
+  .form-select-sm,
+  .form-control-sm,
+  .pagination .page-link,
+  .page-refresh-bar button.badge,
+  .card-header > .btn-close,
+  .ss-toast-close {
+    min-height: 44px;
+  }
+
+  .btn-icon,
+  .pagination .page-link,
+  .card-header > .btn-close,
+  .ss-toast-close {
+    min-width: 44px;
+  }
+
+  .pagination .page-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* The notification's host name: a taller tap area, same text. */
+  a.notification-host-link {
+    padding-block: 0.75rem;
+    margin-block: -0.75rem;
+  }
+
+  /* The action hardest to undo stands apart from the other two. */
+  .btn-group > .btn.btn-apart {
+    margin-left: 0.75rem !important;
+    border-radius: var(--tblr-border-radius) !important;
+  }
+}

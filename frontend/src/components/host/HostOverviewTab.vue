@@ -102,7 +102,7 @@
             >{{ t('apt.repositories.incomplete') }}</span>
             <a
               href="#"
-              class="ms-1 text-decoration-none"
+              class="ms-1 text-decoration-none kpi-link"
               @click.prevent="$emit('go-tab', 'apt')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -125,7 +125,7 @@
             {{ t('host.runningLabel') }}
             <a
               href="#"
-              class="ms-1 text-decoration-none"
+              class="ms-1 text-decoration-none kpi-link"
               @click.prevent="$emit('go-tab', 'docker')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -144,7 +144,7 @@
           <div class="text-secondary small">
             <a
               href="#"
-              class="text-decoration-none"
+              class="text-decoration-none kpi-link"
               @click.prevent="$emit('go-tab', 'planifiees')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -163,7 +163,7 @@
           <div class="text-secondary small">
             <a
               href="#"
-              class="text-decoration-none"
+              class="text-decoration-none kpi-link"
               @click.prevent="$emit('go-commands')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -284,3 +284,14 @@ const primaryDiskPct = computed<number | null>(() => {
   return Math.max(...valid.map((d) => d.used_percent))
 })
 </script>
+
+<style scoped>
+/* Under 992 px the whole card opens its tab, not the small word alone. */
+@media (max-width: 991.98px) {
+  .kpi-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+}
+</style>

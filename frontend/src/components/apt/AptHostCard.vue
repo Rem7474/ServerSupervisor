@@ -130,7 +130,7 @@
             </button>
             <button
               type="button"
-              class="btn btn-outline-danger"
+              class="btn btn-outline-danger btn-apart"
               :disabled="isCmdLoading"
               @click="$emit('run-cmd', 'dist-upgrade')"
             >
