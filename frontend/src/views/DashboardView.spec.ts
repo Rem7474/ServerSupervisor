@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref, computed } from 'vue'
 
@@ -10,6 +10,7 @@ const proxmoxSummary = ref<{
 const attentionItems = ref<Array<{ key: string; label: string; to: string; severity: string; count?: number }>>([])
 const statusFilter = ref('all')
 const routeQuery = ref<Record<string, string>>({})
+const replace = vi.fn()
 
 vi.mock('../composables/useDashboard', () => ({
   useDashboard: () => ({
@@ -64,7 +65,7 @@ vi.mock('../composables/useAttentionCenter', () => ({
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
   useRoute: () => ({ path: '/', get query() { return routeQuery.value } }),
 }))
 
@@ -159,5 +160,29 @@ describe('DashboardView — inline filters and route query sync', () => {
     routeQuery.value = { status: 'offline' }
     mountView()
     expect(statusFilter.value).toBe('offline')
+  })
+
+  it('writes the chosen host filter to the address', async () => {
+    routeQuery.value = { tag: 'web' }
+    statusFilter.value = 'all'
+    const wrapper = mountView()
+
+    await wrapper.find('#dashboard-status-filter').setValue('offline')
+
+    expect(replace).toHaveBeenLastCalledWith({ query: { tag: 'web', status: 'offline' } })
+  })
+
+  it('brings the hosts card into view on a narrow screen when the address filters them', async () => {
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+
+    routeQuery.value = { status: 'offline' }
+    mountView()
+    await flushPromises()
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    window.matchMedia = realMatchMedia
   })
 })

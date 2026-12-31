@@ -131,7 +131,10 @@
     </div>
 
     <!-- ─── Hosts table ──────────────────────────────────────────────────── -->
-    <div class="card mb-4">
+    <div
+      ref="hostsCardEl"
+      class="card mb-4"
+    >
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h3 class="card-title mb-0">
           {{ t('dashboard.hostsLabel') }}
@@ -560,7 +563,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { isNarrowScreen, reveal } from '../composables/useReveal'
 import { useI18n } from 'vue-i18n'
 import RelativeTime from '../components/RelativeTime.vue'
 import WsStatusBar from '../components/WsStatusBar.vue'
@@ -583,6 +587,8 @@ import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
+const hostsCardEl = ref<HTMLElement | null>(null)
 const VALID_STATUS_FILTERS = new Set(['all', 'online', 'offline', 'warning'])
 
 const {
@@ -705,6 +711,27 @@ watch(
     }
   },
   { immediate: true }
+)
+
+// The filtered list sits below the fold on a narrow screen.
+function revealHosts() {
+  if (isNarrowScreen()) void reveal(() => hostsCardEl.value)
+}
+
+watch(statusFilter, (status) => {
+  const current = route.query?.status
+  const inAddress = typeof current === 'string' && VALID_STATUS_FILTERS.has(current) ? current : 'all'
+  if (status === inAddress) return
+  void router.replace({ query: { ...route.query, status: status === 'all' ? undefined : status } })
+})
+
+// Also once loaded: the first load moves the card down.
+watch(
+  [() => route.query?.status, loading],
+  ([status, isLoading]) => {
+    if (!isLoading && typeof status === 'string' && status !== 'all') revealHosts()
+  },
+  { immediate: true },
 )
 
 watch(
