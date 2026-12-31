@@ -39,7 +39,9 @@
               <hr>
               <VulnDecision
                 :key="item.id"
+                ref="decisionRef"
                 :item="item"
+                :accept-elsewhere="phone"
               />
               <div
                 v-if="failure"
@@ -70,7 +72,8 @@
             <button
               v-if="item && can('vulnwatch.manage')"
               type="button"
-              class="btn btn-danger me-auto"
+              class="btn me-auto"
+              :class="phone ? 'btn-ghost-danger' : 'btn-danger'"
               :disabled="removing"
               data-test="delete"
               @click="emit('remove', item)"
@@ -84,10 +87,19 @@
             </button>
             <button
               type="button"
-              class="btn"
+              class="btn d-none d-sm-inline-flex"
               @click="emit('close')"
             >
               {{ t('common.close') }}
+            </button>
+            <button
+              v-if="phone && item && can('vulnwatch.manage') && isOpen(item) && !item.decision && !decisionRef?.editing"
+              type="button"
+              class="btn btn-primary"
+              data-test="accept-footer"
+              @click="decisionRef?.open()"
+            >
+              {{ t('vulnwatch.acceptRisk') }}
             </button>
           </div>
         </div>
@@ -103,6 +115,7 @@ import { useI18n } from 'vue-i18n'
 import { IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import { useMediaQuery } from '../../../composables/useMediaQuery'
 import { useModalChrome } from '../../../composables/useModalChrome'
 import { can } from '../../../shared/auth'
 import type { Vulnerability } from '../../../types/generated'
@@ -128,5 +141,7 @@ const emit = defineEmits<{ close: []; remove: [item: Vulnerability] }>()
 const uid = useId()
 const { t } = useI18n()
 const modalRef = ref<HTMLElement | null>(null)
+const decisionRef = ref<InstanceType<typeof VulnDecision> | null>(null)
+const phone = useMediaQuery('(max-width: 575.98px)')
 useModalChrome(modalRef, () => props.open, { onClose: () => emit('close'), autoFocus: 'first' })
 </script>

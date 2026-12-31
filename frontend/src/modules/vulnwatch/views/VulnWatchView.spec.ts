@@ -279,6 +279,22 @@ describe('decision', () => {
     expect(notices).toEqual(['Risque accepté en P2, priorité relevée depuis', 'Décision à revoir depuis le 5 mars 2026'])
   })
 
+  it('offers to accept from the foot of the window on a phone and brings the form into view', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), addEventListener: () => {}, removeEventListener: () => {} }))
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P2' })] })
+    const { w } = await at()
+    expect(w.find('[data-test=accept]').exists()).toBe(false)
+    expect(w.get('[data-test=delete]').classes()).toContain('btn-ghost-danger')
+    await w.get('.modal-footer [data-test=accept-footer]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=decision-form]').exists()).toBe(true)
+    expect(scroll).toHaveBeenCalled()
+    expect(w.find('[data-test=accept-footer]').exists()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
   it('accepts at the priority shown, and keeps what was typed when refused', async () => {
     api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P2' })] })
     api.acceptRisk.mockRejectedValueOnce({ response: { status: 409, data: { error: 'priorité changée' } } })
