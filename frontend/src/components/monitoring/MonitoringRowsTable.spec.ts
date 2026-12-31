@@ -200,3 +200,17 @@ describe('MonitoringRowsTable', () => {
     expect(last.find('.card-footer').text()).toContain('51–60 sur 60')
   })
 })
+
+describe('MonitoringRowsTable — ongoing outage', () => {
+  it('dates the outage of a down probe only', () => {
+    const rows: MonitoringRow[] = [
+      { id: 'r1', name: 'down', probe: mkProbe({ id: 'p1', last_status: 'down' }) },
+      { id: 'r2', name: 'up', probe: mkProbe({ id: 'p2' }) },
+    ]
+    const since = '2026-01-01T10:00:00Z'
+    const wrapper = mountTable(rows, { downSince: { p1: since, p2: since } })
+    const notes = wrapper.findAll('[data-test="down-since"]')
+    expect(notes).toHaveLength(1)
+    expect(notes[0].text()).toContain('En panne depuis le')
+  })
+})

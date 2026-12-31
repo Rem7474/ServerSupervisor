@@ -19,6 +19,10 @@ vi.mock('../../api', () => ({
   isApiAbort: () => false,
 }))
 
+vi.mock('../../modules/monitoring/public', () => ({
+  useDownSince: () => ({ value: { 'probe-1': '2026-01-01T10:00:00Z' } }),
+}))
+
 import UptimeDetailSection from './UptimeDetailSection.vue'
 
 describe('UptimeDetailSection — autoRefresh when mounted without override props', () => {
@@ -195,5 +199,31 @@ describe('UptimeDetailSection — background refresh', () => {
     const kpiSkeletons = wrapper.findAllComponents({ name: 'LoadingSkeleton' }).filter((c) => c.props('variant') === 'kpi')
     expect(kpiSkeletons).toHaveLength(0)
     wrapper.unmount()
+  })
+})
+
+describe('UptimeDetailSection — ongoing outage', () => {
+  beforeEach(() => {
+    setLocale('fr')
+    getUptimeHistory.mockResolvedValue({ data: { results: [] } })
+    getUptimeStats.mockResolvedValue({ data: null })
+    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
+  })
+
+  it('says since when a down probe is down, with its last error', async () => {
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'down', last_error: 'connexion refusée' } })
+    const wrapper = shallowMount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+
+    const since = wrapper.find('[data-test="down-since"]')
+    expect(since.text()).toContain('En panne depuis le')
+    expect(since.text()).toContain('connexion refusée')
+  })
+
+  it('drops the date once the probe answers again', async () => {
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up' } })
+    const wrapper = shallowMount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="down-since"]').exists()).toBe(false)
   })
 })

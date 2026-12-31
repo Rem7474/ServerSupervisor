@@ -146,6 +146,7 @@
   "statsLoadError": "Failed to load the statistics",
   "avgLatencyLabel": "Avg latency",
   "consecutiveFailuresLabel": "Consecutive failures",
+  "downSince": "Down since {date}",
   "availabilityTitle": "Availability",
   "noChecksYet": "No check recorded yet.",
   "nowLabel": "now",

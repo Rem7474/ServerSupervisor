@@ -1,6 +1,6 @@
 {
   "title": "Monitoring board",
-  "open": "Show everything",
+  "open": "Overview",
   "search": "Search…",
   "updatedAt": "Updated at {time}",
   "loadError": "Some data could not be refreshed",

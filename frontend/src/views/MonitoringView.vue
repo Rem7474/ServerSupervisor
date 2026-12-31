@@ -16,7 +16,7 @@
           <h1 class="page-title">
             {{ t('monitoring.pageTitle') }}
           </h1>
-          <div class="text-muted">
+          <div class="text-muted d-none d-md-block">
             {{ t('monitoring.pageSubtitle') }}
           </div>
         </div>

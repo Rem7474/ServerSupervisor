@@ -1,7 +1,15 @@
 <template>
   <div class="row row-cards mb-3">
-    <div class="col-6 col-md-4">
-      <div class="card card-sm h-100">
+    <div class="col-4">
+      <a
+        href="#"
+        role="button"
+        class="card card-sm card-link h-100 text-reset text-decoration-none"
+        :class="{ 'active': active === 'probe' }"
+        :aria-pressed="active === 'probe'"
+        @click.prevent="$emit('filter', 'probe')"
+        @keydown.space.prevent="$emit('filter', 'probe')"
+      >
         <div class="card-body">
           <div class="subheader">
             {{ t('monitoring.downProbesLabel') }}
@@ -13,10 +21,18 @@
             {{ downCount }}
           </div>
         </div>
-      </div>
+      </a>
     </div>
-    <div class="col-6 col-md-4">
-      <div class="card card-sm h-100">
+    <div class="col-4">
+      <a
+        href="#"
+        role="button"
+        class="card card-sm card-link h-100 text-reset text-decoration-none"
+        :class="{ 'active': active === 'ssl' }"
+        :aria-pressed="active === 'ssl'"
+        @click.prevent="$emit('filter', 'ssl')"
+        @keydown.space.prevent="$emit('filter', 'ssl')"
+      >
         <div class="card-body">
           <div class="subheader">
             {{ t('monitoring.certsExpiringLabel') }}
@@ -28,10 +44,16 @@
             {{ expiringCount }}
           </div>
         </div>
-      </div>
+      </a>
     </div>
-    <div class="col-6 col-md-4">
-      <div class="card card-sm h-100">
+    <div class="col-4">
+      <a
+        href="#"
+        role="button"
+        class="card card-sm card-link h-100 text-reset text-decoration-none"
+        @click.prevent="$emit('filter', null)"
+        @keydown.space.prevent="$emit('filter', null)"
+      >
         <div class="card-body">
           <div class="subheader">
             {{ t('monitoring.totalMonitoredLabel') }}
@@ -40,7 +62,7 @@
             {{ totalMonitored }}
           </div>
         </div>
-      </div>
+      </a>
     </div>
   </div>
 </template>
@@ -52,7 +74,10 @@ defineProps<{
   downCount: number
   expiringCount: number
   totalMonitored: number
+  active?: 'all' | 'probe' | 'ssl' | null
 }>()
+
+defineEmits<{ filter: [type: 'probe' | 'ssl' | null] }>()
 
 const { t } = useI18n()
 </script>

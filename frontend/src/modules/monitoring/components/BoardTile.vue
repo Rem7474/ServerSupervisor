@@ -12,7 +12,10 @@
         :class="DOTS[tile.level]"
         aria-hidden="true"
       />
-      <span class="fw-medium text-truncate flex-fill">{{ row.name }}</span>
+      <span
+        class="fw-medium flex-fill min-w-0"
+        :class="narrow ? 'text-break' : 'text-truncate'"
+      >{{ row.name }}</span>
       <span class="visually-hidden">{{ t(`monitoringBoard.level.${tile.level}`) }}</span>
       <span
         v-if="row.probe?.enabled && row.probe.last_status === 'up' && row.probe.last_latency_ms != null"
@@ -27,8 +30,8 @@
 
     <div
       v-if="problem"
-      class="small text-truncate"
-      :class="tile.level === 'down' ? 'text-danger' : 'text-warning'"
+      class="small"
+      :class="[tile.level === 'down' ? 'text-danger' : 'text-warning', narrow ? 'text-break' : 'text-truncate']"
       :title="problem"
       data-test="problem"
     >
@@ -94,6 +97,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '../../../composables/useMediaQuery'
 import RelativeTime from '../../../components/RelativeTime.vue'
 import { formatDate, formatDateTime } from '../../../utils/formatters'
 import { monitoringRowLink } from '../../../utils/monitoringRows'
@@ -111,6 +115,9 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+// Two compact tiles share a phone's width: names and reasons wrap instead of being cut.
+const narrow = useMediaQuery('(max-width: 575.98px)')
 
 const DOTS: Record<Level, string> = {
   down: 'status-red status-dot-animated',

@@ -10,6 +10,8 @@
       :down-count="downCount"
       :expiring-count="expiringCount"
       :total-monitored="totalMonitored"
+      :active="statusFilter === 'issues' ? typeFilter : null"
+      @filter="applyKpiFilter"
     />
 
     <div
@@ -109,6 +111,7 @@
       :probe-history="probeHistory"
       :checking-probe-id="checkingProbeId"
       :checking-cert-id="checkingCertId"
+      :down-since="downSince"
       :is-admin="can('monitoring.manage')"
       :page="rowPage"
       :total-pages="rowTotalPages"
@@ -159,6 +162,7 @@ import MonitoringRowsTable from './MonitoringRowsTable.vue'
 import MonitoringTrackerModal from './MonitoringTrackerModal.vue'
 import { useMonitoringOverview } from '../../composables/useMonitoringOverview'
 import { can } from '../../shared/auth'
+import { useDownSince } from '../../modules/monitoring/public'
 
 const { t } = useI18n()
 
@@ -211,6 +215,15 @@ const {
 
 const typeFilter = ref<'all' | 'probe' | 'ssl'>('all')
 const statusFilter = ref<'all' | 'issues'>('all')
+
+const downSince = useDownSince()
+
+/** A figure of the strip filters the list to what it counts; the total, or the active one again, shows all. */
+function applyKpiFilter(type: 'probe' | 'ssl' | null): void {
+  const clear = !type || (statusFilter.value === 'issues' && typeFilter.value === type)
+  typeFilter.value = clear ? 'all' : type
+  statusFilter.value = clear ? 'all' : 'issues'
+}
 
 const hasQuickFilters = computed(() => typeFilter.value !== 'all' || statusFilter.value !== 'all')
 const hasActiveFilters = computed(() => Boolean(search.value.trim()) || hasQuickFilters.value)

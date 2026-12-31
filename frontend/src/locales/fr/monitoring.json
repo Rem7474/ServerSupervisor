@@ -146,6 +146,7 @@
   "statsLoadError": "Impossible de charger les statistiques",
   "avgLatencyLabel": "Latence moy.",
   "consecutiveFailuresLabel": "Échecs consécutifs",
+  "downSince": "En panne depuis le {date}",
   "availabilityTitle": "Disponibilité",
   "noChecksYet": "Aucun check encore enregistré.",
   "nowLabel": "maintenant",

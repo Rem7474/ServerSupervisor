@@ -93,6 +93,14 @@
                 v-if="row.npmProxyHostId"
                 class="badge bg-azure-lt text-azure mt-1"
               >NPM</span>
+              <!-- A card keeps the last check out of sight: say since when it is down. -->
+              <div
+                v-if="row.probe?.last_status === 'down' && row.probe.enabled && downSince[row.probe.id]"
+                class="small text-danger d-md-none"
+                data-test="down-since"
+              >
+                {{ t('monitoring.downSince', { date: formatDateTime(downSince[row.probe.id]) }) }}
+              </div>
             </td>
             <td
               class="tc-status"
@@ -286,13 +294,15 @@ import type { UptimeProbe } from '../../types/uptime'
 
 type SortCol = 'name' | 'status' | 'uptime' | 'ssl_days' | 'last_checked'
 
-defineProps<{
+withDefaults(defineProps<{
   rows: MonitoringRow[]
   sort: { col: string; dir: 'asc' | 'desc' }
   probeStats: Record<string, { uptime_percent: number }>
   probeHistory: Record<string, { id: string | number; checked_at: string; success: boolean }[]>
   checkingProbeId: string | null
   checkingCertId: string | null
+  // Start of the ongoing outage of each probe that is down.
+  downSince?: Record<string, string>
   isAdmin: boolean
   page: number
   totalPages: number
@@ -303,7 +313,9 @@ defineProps<{
   uptimeBadgeClass: (pct: number) => string
   daysLabel: (d: number | null | undefined) => string
   daysBadge: (d: number | null | undefined) => string
-}>()
+}>(), {
+  downSince: () => ({}),
+})
 
 const emit = defineEmits<{
   (e: 'toggleSort', col: SortCol): void

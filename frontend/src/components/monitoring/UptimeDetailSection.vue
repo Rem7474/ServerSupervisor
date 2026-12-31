@@ -28,6 +28,23 @@
               >
                 {{ statusLabel }}
               </div>
+              <div
+                v-if="downSince"
+                class="small"
+                data-test="down-since"
+              >
+                <div>{{ t('monitoring.downSince', { date: formatDateTime(downSince) }) }}</div>
+                <RelativeTime
+                  class="text-secondary"
+                  :date="downSince"
+                />
+                <div
+                  v-if="probe.last_error"
+                  class="text-danger text-break"
+                >
+                  {{ probe.last_error }}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -291,6 +308,8 @@ import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApexOptions } from 'apexcharts'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import RelativeTime from '../RelativeTime.vue'
+import { useDownSince } from '../../modules/monitoring/public'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
@@ -314,6 +333,9 @@ const props = defineProps<{
   /** Shares the width with the other section. */
   compact?: boolean
 }>()
+const downSinceByProbe = useDownSince()
+// The board may lag behind a probe that has just recovered.
+const downSince = computed(() => (probe.value?.last_status === 'down' ? downSinceByProbe.value[probe.value.id] : undefined))
 const kpiColumn = computed(() => (props.compact ? 'col-6' : 'col-6 col-md-3'))
 const emit = defineEmits<{
   (e: 'loaded', probe: UptimeProbe | null): void
