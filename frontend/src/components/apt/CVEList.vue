@@ -29,44 +29,44 @@
         data-test="cve-group"
       >
         <div class="row g-0">
-        <!-- A phone stacks this above the badge and the chips, which say the same. -->
-        <div class="d-none d-md-flex col-md-3 flex-column justify-content-center bg-surface-secondary border-end px-3 py-2">
-          <div
-            class="fw-semibold"
-            data-test="cve-group-id"
-          >
-            {{ group.id }}
-          </div>
-          <div class="text-secondary small">
-            {{ t('apt.impactedPackagesLabel', { count: group.packages.length }, group.packages.length) }}
-          </div>
-        </div>
-        <div class="col d-flex flex-column justify-content-center gap-1 px-3 py-2">
-          <div class="d-flex align-items-center flex-wrap gap-2">
-            <CVEBadge
-              :cve="group"
-              :show-icon="true"
-            />
-            <span
-              :class="cveSeverityClass(group.severity)"
-              class="badge"
-            >{{ normalizeCveSeverity(group.severity) }}</span>
-            <span
-              v-if="group.cvss_score"
-              class="text-secondary small"
-            >CVSS {{ group.cvss_score.toFixed(1) }}</span>
-          </div>
-          <div class="d-flex align-items-start gap-2 text-secondary small">
-            <span>{{ t('apt.packagesLabel') }}</span>
-            <div class="d-inline-flex align-items-center flex-wrap gap-1">
-              <span
-                v-for="pkg in group.packages"
-                :key="`${group.id}-${pkg}`"
-                class="badge bg-secondary-lt text-secondary"
-              >{{ pkg }}</span>
+          <!-- A phone stacks this above the badge and the chips, which say the same. -->
+          <div class="d-none d-md-flex col-md-3 flex-column justify-content-center bg-surface-secondary border-end px-3 py-2">
+            <div
+              class="fw-semibold"
+              data-test="cve-group-id"
+            >
+              {{ group.id }}
+            </div>
+            <div class="text-secondary small">
+              {{ t('apt.impactedPackagesLabel', { count: group.packages.length }, group.packages.length) }}
             </div>
           </div>
-        </div>
+          <div class="col d-flex flex-column justify-content-center gap-1 px-3 py-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <CVEBadge
+                :cve="group"
+                :show-icon="true"
+              />
+              <span
+                :class="cveSeverityClass(group.severity)"
+                class="badge"
+              >{{ normalizeCveSeverity(group.severity) }}</span>
+              <span
+                v-if="group.cvss_score"
+                class="text-secondary small"
+              >CVSS {{ group.cvss_score.toFixed(1) }}</span>
+            </div>
+            <div class="d-flex align-items-start gap-2 text-secondary small">
+              <span>{{ t('apt.packagesLabel') }}</span>
+              <div class="d-inline-flex align-items-center flex-wrap gap-1">
+                <span
+                  v-for="pkg in group.packages"
+                  :key="`${group.id}-${pkg}`"
+                  class="badge bg-secondary-lt text-secondary"
+                >{{ pkg }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

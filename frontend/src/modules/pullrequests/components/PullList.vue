@@ -20,7 +20,7 @@
         <tr>
           <th
             v-if="exam"
-            >
+          >
             {{ t('pullrequests.priority') }}
           </th>
           <th>{{ t('pullrequests.pullRequest') }}</th>

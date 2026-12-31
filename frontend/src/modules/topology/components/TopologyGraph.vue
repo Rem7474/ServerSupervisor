@@ -214,21 +214,21 @@
               type="button"
               class="card card-link flex-row align-items-center gap-2 h-100 w-100 px-3 py-2 text-start text-reset"
               :class="{ 'border-primary': selectedId === machine.id }"
-            :data-test="`other-${machine.name}`"
-            @click="emit('select', machine.id)"
-          >
-            <MachineState
-              :machine="machine"
-              dot-only
-            />
-            <span class="overflow-hidden flex-fill">
-              <span class="d-block text-truncate">{{ machine.name }}</span>
-              <span class="d-block text-truncate small text-secondary">{{ subtitle(machine) }}</span>
-            </span>
-            <span
-              v-if="publishedCount(machine)"
-              class="small text-secondary text-nowrap"
-            >{{ t('topology.portCount', { count: publishedCount(machine) }, publishedCount(machine)) }}</span>
+              :data-test="`other-${machine.name}`"
+              @click="emit('select', machine.id)"
+            >
+              <MachineState
+                :machine="machine"
+                dot-only
+              />
+              <span class="overflow-hidden flex-fill">
+                <span class="d-block text-truncate">{{ machine.name }}</span>
+                <span class="d-block text-truncate small text-secondary">{{ subtitle(machine) }}</span>
+              </span>
+              <span
+                v-if="publishedCount(machine)"
+                class="small text-secondary text-nowrap"
+              >{{ t('topology.portCount', { count: publishedCount(machine) }, publishedCount(machine)) }}</span>
             </button>
           </div>
         </div>

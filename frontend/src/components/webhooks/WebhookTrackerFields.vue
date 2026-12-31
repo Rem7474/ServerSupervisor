@@ -7,10 +7,10 @@
     <div class="form-selectgroup form-selectgroup-boxes row g-2 m-0">
       <label class="form-selectgroup-item col-6 m-0 mt-2">
         <input
-            v-model="trackerTypeModel"
-            class="form-selectgroup-input"
-            type="radio"
-            value="git"
+          v-model="trackerTypeModel"
+          class="form-selectgroup-input"
+          type="radio"
+          value="git"
         >
         <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
           <span class="me-2">
@@ -24,10 +24,10 @@
       </label>
       <label class="form-selectgroup-item col-6 m-0 mt-2">
         <input
-            v-model="trackerTypeModel"
-            class="form-selectgroup-input"
-            type="radio"
-            value="docker"
+          v-model="trackerTypeModel"
+          class="form-selectgroup-input"
+          type="radio"
+          value="docker"
         >
         <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
           <span class="me-2">

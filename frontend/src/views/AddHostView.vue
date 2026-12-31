@@ -138,54 +138,54 @@
                   data-test="guest-picker"
                 >
                   <div class="card-body">
-                  <input
-                    v-model="guestSearch"
-                    type="text"
-                    class="form-control form-control-sm mb-2"
-                    :placeholder="t('host.searchPveHostPlaceholder')"
-                    :autofocus="!isTouch"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck="false"
-                    enterkeyhint="search"
-                  >
-                  <div
-                    v-if="guestsLoading"
-                    class="text-secondary small py-2"
-                  >
-                    {{ t('host.loadingPveHosts') }}
-                  </div>
-                  <div
-                    v-else-if="guestsError"
-                    class="text-danger small py-2"
-                  >
-                    {{ guestsError }}
-                  </div>
-                  <div
-                    v-else-if="!filteredGuestIPOptions.length"
-                    class="text-secondary small py-2"
-                  >
-                    {{ t('host.noPveHostsAvailable') }}
-                  </div>
-                  <div
-                    v-else
-                    class="list-group list-group-flush dropdown-menu-scrollable overflow-y-auto"
-                  >
-                    <button
-                      v-for="option in filteredGuestIPOptions"
-                      :key="`${option.guest.guest_id}-${option.ip}`"
-                      type="button"
-                      class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-2"
-                      data-test="guest-picker-item"
-                      @click="pickGuestIP(option)"
+                    <input
+                      v-model="guestSearch"
+                      type="text"
+                      class="form-control form-control-sm mb-2"
+                      :placeholder="t('host.searchPveHostPlaceholder')"
+                      :autofocus="!isTouch"
+                      autocapitalize="none"
+                      autocorrect="off"
+                      spellcheck="false"
+                      enterkeyhint="search"
                     >
-                      <span class="fw-medium">{{ option.guest.name }}</span>
-                      <span class="text-secondary small">
-                        {{ option.guest.node }} · {{ option.guest.guest_type === 'lxc' ? 'LXC' : 'VM' }}
-                      </span>
-                      <span class="ms-auto flex-shrink-0 font-monospace small text-secondary">{{ option.ip }}</span>
-                    </button>
-                  </div>
+                    <div
+                      v-if="guestsLoading"
+                      class="text-secondary small py-2"
+                    >
+                      {{ t('host.loadingPveHosts') }}
+                    </div>
+                    <div
+                      v-else-if="guestsError"
+                      class="text-danger small py-2"
+                    >
+                      {{ guestsError }}
+                    </div>
+                    <div
+                      v-else-if="!filteredGuestIPOptions.length"
+                      class="text-secondary small py-2"
+                    >
+                      {{ t('host.noPveHostsAvailable') }}
+                    </div>
+                    <div
+                      v-else
+                      class="list-group list-group-flush dropdown-menu-scrollable overflow-y-auto"
+                    >
+                      <button
+                        v-for="option in filteredGuestIPOptions"
+                        :key="`${option.guest.guest_id}-${option.ip}`"
+                        type="button"
+                        class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-2"
+                        data-test="guest-picker-item"
+                        @click="pickGuestIP(option)"
+                      >
+                        <span class="fw-medium">{{ option.guest.name }}</span>
+                        <span class="text-secondary small">
+                          {{ option.guest.node }} · {{ option.guest.guest_type === 'lxc' ? 'LXC' : 'VM' }}
+                        </span>
+                        <span class="ms-auto flex-shrink-0 font-monospace small text-secondary">{{ option.ip }}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
