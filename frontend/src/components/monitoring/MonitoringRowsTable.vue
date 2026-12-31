@@ -64,10 +64,12 @@
           <tr
             v-for="row in rows"
             :key="row.id"
+            class="flex-row flex-wrap"
             :class="{ 'opacity-60': row.probe && !row.probe.enabled }"
             role="row"
           >
             <td
+              class="col-8 col-md-auto"
               role="cell"
             >
               <router-link
@@ -102,6 +104,7 @@
               </div>
             </td>
             <td
+              class="col-4 col-md-auto text-end text-md-start"
               role="cell"
             >
               <template v-if="row.probe">
@@ -124,6 +127,7 @@
               </template>
             </td>
             <td
+              class="col-12 col-md-auto"
               :class="{ 'd-none d-md-table-cell': !row.probe || !probeHistory[row.probe.id]?.length }"
               role="cell"
             >
@@ -147,6 +151,7 @@
               >—</span>
             </td>
             <td
+              class="flex-fill"
               :class="{ 'd-none d-md-table-cell': !row.probe || !probeStats[row.probe.id] }"
               :data-label="t('monitoring.uptime24hColumn')"
               role="cell"
@@ -162,6 +167,7 @@
               >—</span>
             </td>
             <td
+              class="flex-fill"
               :class="{ 'd-none d-md-table-cell': !row.cert || !row.probe }"
               data-label="SSL"
               role="cell"
@@ -192,7 +198,7 @@
               >{{ t('monitoring.neverLabel') }}</span>
             </td>
             <td
-              class="text-md-end"
+              class="text-md-end col-12 col-md-auto"
               :class="isAdmin ? '' : 'd-none d-md-table-cell'"
               role="cell"
             >

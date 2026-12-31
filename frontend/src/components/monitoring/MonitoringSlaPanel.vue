@@ -99,10 +99,12 @@
           <tr
             v-for="probe in sortedProbes"
             :key="probe.probe_id"
+            class="flex-row flex-wrap"
             :data-probe="probe.probe_id"
             role="row"
           >
             <td
+              class="col-12 col-md-auto"
               role="cell"
             >
               <router-link :to="`/monitoring/probes/${probe.probe_id}`">
@@ -114,7 +116,7 @@
               >{{ t('monitoring.sla.disabledBadge') }}</span>
             </td>
             <td
-              class="text-md-end text-nowrap"
+              class="text-md-end text-nowrap flex-fill"
               role="cell"
               :data-label="t('monitoring.sla.colTarget')"
             >
@@ -123,7 +125,7 @@
             <td
               v-for="w in probe.windows"
               :key="w.days"
-              class="text-md-end text-nowrap"
+              class="text-md-end text-nowrap flex-fill"
               role="cell"
               :data-label="t('monitoring.sla.colWindow', { days: w.days })"
             >
@@ -146,6 +148,7 @@
               </div>
             </td>
             <td
+              class="col-12 col-md-auto"
               style="min-width: 10rem"
               role="cell"
             >

@@ -224,11 +224,13 @@
             <tr
               v-for="task in filteredTasks"
               :key="task.id"
+              class="flex-row flex-wrap"
               role="row"
               :class="{ 'table-active': selectedIds.has(task.id), 'opacity-60': !task.enabled }"
             >
               <td
                 v-if="canManage"
+                class="col-2 col-md-auto order-first"
                 role="cell"
               >
                 <label class="form-check mb-0">
@@ -241,7 +243,10 @@
                   >
                 </label>
               </td>
-              <td role="cell">
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <router-link
                   :to="`/hosts/${task.host_id}`"
                   class="text-decoration-none fw-medium"
@@ -250,11 +255,16 @@
                 </router-link>
               </td>
               <td
+                class="order-first col-md-auto"
+                :class="isManualOnly(task) ? 'col-10' : 'col-7'"
                 role="cell"
               >
                 {{ task.name }}
               </td>
-              <td role="cell">
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
                 <span class="text-secondary small">{{ task.action }}</span>
                 <span
@@ -263,6 +273,7 @@
                 >— {{ task.target }}</span>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
               >
                 <span
@@ -289,6 +300,7 @@
                 </template>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
                 :data-label="t('scheduledTasks.lastResultColumn')"
               >
@@ -308,8 +320,8 @@
                 >{{ t('scheduledTasks.neverRunLabel') }}</span>
               </td>
               <td
+                class="order-first col-3 col-md-auto text-end text-md-start"
                 data-test="task-enabled"
-                :data-label="t('scheduledTasks.enabledColumn')"
                 :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
                 role="cell"
               >
@@ -339,7 +351,7 @@
                 </label>
               </td>
               <td
-                class="text-md-end"
+                class="text-md-end flex-fill"
                 role="cell"
               >
                 <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">

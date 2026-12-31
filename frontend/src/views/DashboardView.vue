@@ -308,10 +308,12 @@
               <tr
                 v-for="host in paginatedHosts"
                 :key="host.id"
+                class="flex-row flex-wrap"
                 :class="{ 'table-active': selectedHostIds.includes(host.id) }"
                 role="row"
               >
                 <td
+                  class="col-2 col-md-auto"
                   role="cell"
                 >
                   <label class="form-check">
@@ -326,6 +328,7 @@
                   </label>
                 </td>
                 <td
+                  class="col-5 col-md-auto"
                   role="cell"
                 >
                   <router-link
@@ -367,7 +370,7 @@
                   </div>
                 </td>
                 <td
-                  class="status-col"
+                  class="status-col col-4 col-md-auto flex-fill"
                   role="cell"
                 >
                   <span :class="hostStatusClass(host.status || '')">
@@ -387,6 +390,7 @@
                   </div>
                 </td>
                 <td
+                  class="flex-fill"
                   data-label="CPU"
                   role="cell"
                 >
@@ -398,6 +402,7 @@
                   </span>
                 </td>
                 <td
+                  class="flex-fill"
                   data-label="RAM"
                   role="cell"
                 >
@@ -409,6 +414,7 @@
                   </span>
                 </td>
                 <td
+                  class="flex-fill"
                   :data-label="t('dashboard.diskColumn')"
                   role="cell"
                 >
@@ -417,6 +423,7 @@
                   </span>
                 </td>
                 <td
+                  class="flex-fill"
                   data-label="APT"
                   role="cell"
                   :class="{ 'd-none d-md-table-cell': !aptPendingHosts[host.id] }"
@@ -437,7 +444,7 @@
                   {{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}
                 </td>
                 <td
-                  class="last-activity-col"
+                  class="last-activity-col flex-fill"
                   :class="{ 'd-none d-md-table-cell': host.status === 'online' }"
                   :data-label="isNeverConnectedHost(host) ? undefined : t('dashboard.lastActivityColumn')"
                   role="cell"

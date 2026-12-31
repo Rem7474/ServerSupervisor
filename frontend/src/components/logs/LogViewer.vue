@@ -212,10 +212,11 @@
                 v-for="(e, i) in entries"
                 :key="i"
                 data-test="log-row"
+                class="flex-row flex-wrap"
                 role="row"
               >
                 <td
-                  class="text-nowrap text-secondary"
+                  class="flex-fill text-nowrap text-secondary"
                   role="cell"
                 >
                   <span class="d-none d-md-inline">{{ formatDateTimeSeconds(e.time) }}</span>
@@ -224,7 +225,10 @@
                     data-test="log-time-short"
                   >{{ shortTime(i) }}</span>
                 </td>
-                <td role="cell">
+                <td
+                  class="flex-fill"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="priorityBadgeClass(logPriority(e))"
@@ -232,18 +236,19 @@
                 </td>
                 <td
                   v-if="!hostId"
+                  class="flex-fill"
                   role="cell"
                 >
                   {{ e.fields.hostname || e.fields.host_id }}
                 </td>
                 <td
-                  class="text-nowrap"
+                  class="flex-fill text-nowrap"
                   role="cell"
                 >
                   {{ e.fields.unit }}
                 </td>
                 <td
-                  class="text-break font-monospace small"
+                  class="col-12 col-md-auto text-break font-monospace small"
                   role="cell"
                 >
                   <div class="d-none d-md-block">

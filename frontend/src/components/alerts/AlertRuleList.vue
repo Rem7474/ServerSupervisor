@@ -84,10 +84,12 @@
             <tr
               v-for="rule in sortedRules"
               :key="rule.id"
+              class="flex-row flex-wrap"
               :class="{ 'opacity-60': !rule.enabled }"
               role="row"
             >
               <td
+                class="col-3 col-md-auto order-1 text-end text-md-start"
                 role="cell"
               >
                 <label
@@ -105,6 +107,7 @@
                 </label>
               </td>
               <td
+                class="order-first col-9 col-md-auto"
                 role="cell"
               >
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -122,7 +125,10 @@
                   {{ t('alerts.lastFiredLabel', { date: formatDate(rule.last_fired) }) }}
                 </div>
               </td>
-              <td role="cell">
+              <td
+                class="order-2 flex-fill"
+                role="cell"
+              >
                 <span
                   v-if="ruleSourceType(rule) === 'agent'"
                   class="badge bg-secondary-lt text-secondary"
@@ -145,13 +151,19 @@
                   class="badge bg-cyan-lt text-cyan"
                 >{{ proxmoxScopeLabel(rule) }}</span>
               </td>
-              <td role="cell">
+              <td
+                class="order-2 flex-fill"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="getMetricBadgeClass(rule.metric)"
                 >{{ getMetricLabel(rule.metric) }}</span>
               </td>
-              <td role="cell">
+              <td
+                class="order-2 flex-fill"
+                role="cell"
+              >
                 <div
                   v-if="rule.metric === 'heartbeat_timeout'"
                   class="condition-cell"
@@ -182,12 +194,14 @@
                 </div>
               </td>
               <td
+                class="order-2 flex-fill"
                 :data-label="t('alerts.durationColumn')"
                 role="cell"
               >
                 {{ formatDurationSecs(rule.duration_seconds) }}
               </td>
               <td
+                class="order-2 flex-fill"
                 :class="{ 'd-none d-md-table-cell': !rule.actions?.channels?.length && !rule.actions?.command_trigger }"
                 role="cell"
               >
@@ -208,6 +222,7 @@
                 </span>
               </td>
               <td
+                class="order-2 flex-fill"
                 role="cell"
               >
                 <div

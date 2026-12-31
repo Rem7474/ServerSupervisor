@@ -168,16 +168,20 @@
                     <tr
                       v-for="cmd in sortedCmds"
                       :key="cmd.id"
+                      class="flex-row flex-wrap"
                       :class="{ 'table-active': selectedCmd?.id === cmd.id }"
                       role="row"
                     >
                       <td
-                        class="text-secondary small text-nowrap"
+                        class="text-secondary small text-nowrap flex-fill"
                         role="cell"
                       >
                         {{ formatDate(cmd.created_at) }}
                       </td>
-                      <td role="cell">
+                      <td
+                        class="order-first col-8 col-md-auto"
+                        role="cell"
+                      >
                         <router-link
                           :to="`/hosts/${cmd.host_id}`"
                           class="text-decoration-none fw-semibold"
@@ -192,6 +196,7 @@
                         <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
                       </td>
                       <td
+                        class="flex-fill"
                         data-test="command-label"
                         role="cell"
                       >
@@ -204,6 +209,7 @@
                         {{ cmd.triggered_by || '—' }}
                       </td>
                       <td
+                        class="order-first col-4 col-md-auto text-end text-md-start"
                         role="cell"
                       >
                         <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
@@ -215,7 +221,7 @@
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
                       <td
-                        class="text-md-end"
+                        class="text-md-end flex-fill"
                         role="cell"
                       >
                         <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
