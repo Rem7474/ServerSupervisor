@@ -2,88 +2,88 @@
   <div>
     <div :class="{ 'card-header': cardHeader }">
       <div class="ui-tabs-row">
-      <ul
-        ref="stripRef"
-        role="tablist"
-        class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
-        :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass, { 'has-more': moreToRight }]"
-        @scroll.passive="measure"
-        @touchmove.passive="stripMoved = true"
-        @wheel.passive="stripMoved = true"
-      >
-        <li
-          v-for="(t, idx) in tabs"
-          :key="t.key"
-          role="presentation"
-          class="nav-item flex-shrink-0"
+        <ul
+          ref="stripRef"
+          role="tablist"
+          class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
+          :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass, { 'has-more': moreToRight }]"
+          @scroll.passive="measure"
+          @touchmove.passive="stripMoved = true"
+          @wheel.passive="stripMoved = true"
         >
-          <button
-            :id="tabId(t.key)"
-            :ref="(el) => setTabButtonRef(t.key, el)"
-            type="button"
-            role="tab"
-            class="nav-link text-nowrap"
-            :class="{ active: modelValue === t.key }"
-            :aria-selected="modelValue === t.key"
-            :aria-controls="panelId(t.key)"
-            :tabindex="modelValue === t.key ? 0 : -1"
-            @click="emit('update:modelValue', t.key)"
-            @keydown="onTabKeydown($event, idx)"
+          <li
+            v-for="(t, idx) in tabs"
+            :key="t.key"
+            role="presentation"
+            class="nav-item flex-shrink-0"
           >
-            {{ t.label }}
-            <span
-              v-for="(b, i) in t.badges"
-              :key="i"
-              :class="b.badgeClass || 'badge bg-secondary-lt text-secondary ms-1'"
-            >{{ b.value }}</span>
-          </button>
-        </li>
-      </ul>
-      <div
-        v-if="overflowing"
-        ref="listRef"
-        class="ui-tabs-all d-lg-none"
-      >
-        <button
-          type="button"
-          class="btn btn-icon btn-ghost-secondary"
-          :aria-label="t('common.allTabs')"
-          :title="t('common.allTabs')"
-          aria-haspopup="menu"
-          :aria-expanded="listOpen"
-          @click="listOpen = !listOpen"
-        >
-          <IconLayoutList
-            :size="16"
-            class="icon"
-          />
-        </button>
-        <div
-          v-if="listOpen"
-          class="dropdown-menu dropdown-menu-end show ui-tabs-menu"
-          role="menu"
-        >
-          <button
-            v-for="tab in tabs"
-            :key="tab.key"
-            type="button"
-            role="menuitem"
-            class="dropdown-item d-flex justify-content-between gap-3"
-            :class="{ active: modelValue === tab.key }"
-            :aria-current="modelValue === tab.key ? 'true' : undefined"
-            @click="choose(tab.key)"
-          >
-            <span>{{ tab.label }}</span>
-            <span class="d-flex gap-1">
+            <button
+              :id="tabId(t.key)"
+              :ref="(el) => setTabButtonRef(t.key, el)"
+              type="button"
+              role="tab"
+              class="nav-link text-nowrap"
+              :class="{ active: modelValue === t.key }"
+              :aria-selected="modelValue === t.key"
+              :aria-controls="panelId(t.key)"
+              :tabindex="modelValue === t.key ? 0 : -1"
+              @click="emit('update:modelValue', t.key)"
+              @keydown="onTabKeydown($event, idx)"
+            >
+              {{ t.label }}
               <span
-                v-for="(b, i) in tab.badges"
+                v-for="(b, i) in t.badges"
                 :key="i"
-                :class="b.badgeClass || 'badge bg-secondary-lt text-secondary'"
+                :class="b.badgeClass || 'badge bg-secondary-lt text-secondary ms-1'"
               >{{ b.value }}</span>
-            </span>
+            </button>
+          </li>
+        </ul>
+        <div
+          v-if="overflowing"
+          ref="listRef"
+          class="ui-tabs-all d-lg-none"
+        >
+          <button
+            type="button"
+            class="btn btn-icon btn-ghost-secondary"
+            :aria-label="translate('common.allTabs')"
+            :title="translate('common.allTabs')"
+            aria-haspopup="menu"
+            :aria-expanded="listOpen"
+            @click="listOpen = !listOpen"
+          >
+            <IconLayoutList
+              :size="16"
+              class="icon"
+            />
           </button>
+          <div
+            v-if="listOpen"
+            class="dropdown-menu dropdown-menu-end show ui-tabs-menu"
+            role="menu"
+          >
+            <button
+              v-for="tab in tabs"
+              :key="tab.key"
+              type="button"
+              role="menuitem"
+              class="dropdown-item d-flex justify-content-between gap-3"
+              :class="{ active: modelValue === tab.key }"
+              :aria-current="modelValue === tab.key ? 'true' : undefined"
+              @click="choose(tab.key)"
+            >
+              <span>{{ tab.label }}</span>
+              <span class="d-flex gap-1">
+                <span
+                  v-for="(b, i) in tab.badges"
+                  :key="i"
+                  :class="b.badgeClass || 'badge bg-secondary-lt text-secondary'"
+                >{{ b.value }}</span>
+              </span>
+            </button>
+          </div>
         </div>
-      </div>
       </div>
     </div>
     <div
@@ -152,7 +152,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
-const { t } = useI18n()
+const { t: translate } = useI18n()
 const shellId = useId()
 const tabButtonRefs = new Map<string, HTMLButtonElement>()
 
