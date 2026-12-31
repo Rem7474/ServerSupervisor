@@ -57,6 +57,10 @@
               class="form-control"
               placeholder="192.168.1.0/24"
               required
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
             <button
               type="submit"

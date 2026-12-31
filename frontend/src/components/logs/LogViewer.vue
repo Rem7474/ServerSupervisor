@@ -54,6 +54,10 @@
                 class="form-control form-control-sm"
                 :placeholder="t('logs.searchPlaceholder')"
                 data-test="q-filter"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
               >
             </div>
             <div class="col-6 col-md-2">
@@ -67,6 +71,10 @@
                 class="form-control form-control-sm"
                 :placeholder="t('logs.unitPlaceholder')"
                 data-test="unit-filter"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
               >
             </div>
             <div class="col-6 col-md-2">

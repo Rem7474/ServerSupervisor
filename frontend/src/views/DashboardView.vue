@@ -151,6 +151,10 @@
             class="form-control form-control-sm dashboard-search-input"
             :placeholder="t('dashboard.searchHostPlaceholder')"
             :aria-label="t('dashboard.searchHostLabel')"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="search"
           >
           <select
             id="dashboard-status-filter"

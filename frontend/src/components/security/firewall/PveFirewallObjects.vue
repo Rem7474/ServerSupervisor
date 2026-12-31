@@ -74,6 +74,10 @@
               :placeholder="t('firewall.fieldCidr')"
               :list="`${uid}-aliases`"
               required
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
           </div>
           <div class="col-md-4">
@@ -120,6 +124,9 @@
             :aria-label="t('firewall.newIpset')"
             :placeholder="t('firewall.newIpset')"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
@@ -214,6 +221,10 @@
             :aria-label="t('firewall.fieldCidr')"
             :placeholder="t('firewall.fieldCidr')"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-4">
@@ -297,6 +308,9 @@
             :aria-label="t('firewall.newGroup')"
             :placeholder="t('firewall.newGroup')"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">

@@ -61,6 +61,10 @@
                 autocomplete="username webauthn"
                 required
                 :disabled="loading || needsMFA"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="next"
               >
             </div>
             <div class="mb-3">
@@ -76,6 +80,7 @@
                 placeholder="••••••••"
                 name="password"
                 autocomplete="current-password"
+                enterkeyhint="go"
                 required
                 :disabled="loading || needsMFA"
               >

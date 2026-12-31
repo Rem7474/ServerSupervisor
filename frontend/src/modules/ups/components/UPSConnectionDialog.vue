@@ -57,6 +57,8 @@
                 autocomplete="off"
                 spellcheck="false"
                 required
+                autocorrect="off"
+                inputmode="url"
               >
             </div>
             <div class="col-4">
@@ -88,6 +90,7 @@
               autocapitalize="off"
               autocomplete="off"
               spellcheck="false"
+              autocorrect="off"
             >
             <div class="form-hint">
               {{ t('ups.fieldUserHint') }}

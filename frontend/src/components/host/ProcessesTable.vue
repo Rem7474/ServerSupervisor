@@ -12,6 +12,10 @@
         class="form-control form-control-sm"
         :placeholder="t('host.filterPlaceholder')"
         style="width: 160px;"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
       >
     </div>
     <div

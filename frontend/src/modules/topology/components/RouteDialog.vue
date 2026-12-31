@@ -118,6 +118,10 @@
                     type="text"
                     class="form-control"
                     placeholder="app.example.com"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    inputmode="url"
                   >
                 </div>
                 <div class="col-sm-4">
@@ -130,6 +134,9 @@
                     v-model.trim="form.path"
                     type="text"
                     class="form-control"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                 </div>
               </div>

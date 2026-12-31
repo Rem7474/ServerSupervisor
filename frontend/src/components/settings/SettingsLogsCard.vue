@@ -104,6 +104,9 @@
               maxlength="64"
               :disabled="editingKey !== null"
               placeholder="oom_killer"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
             >
             <div class="form-hint">
               {{ t('settings.logsRuleKeyHint') }}
@@ -147,6 +150,9 @@
               type="text"
               class="form-control font-monospace"
               placeholder="ident:=&quot;sshd&quot; &quot;Failed password&quot;"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
             >
             <div class="form-hint">
               {{ t('settings.logsRuleQueryHint') }}

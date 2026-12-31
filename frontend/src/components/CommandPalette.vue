@@ -29,6 +29,9 @@
             aria-autocomplete="list"
             :aria-controls="listboxId"
             :aria-activedescendant="activeOptionId"
+            autocapitalize="none"
+            autocorrect="off"
+            enterkeyhint="search"
           >
           <button
             v-if="query.trim()"

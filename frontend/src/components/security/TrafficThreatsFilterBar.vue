@@ -149,6 +149,11 @@
             class="form-control form-control-sm"
             :placeholder="t('security.searchPlaceholderExample')"
             style="min-width: 16rem;"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
+            enterkeyhint="search"
             @keyup.enter="$emit('search')"
           >
           <button

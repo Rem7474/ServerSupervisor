@@ -61,6 +61,10 @@
           class="form-control"
           placeholder="203.0.113.10"
           data-test="eval-src"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          inputmode="url"
         >
         <div class="form-hint">
           {{ t('firewall.evalSourceHint') }}

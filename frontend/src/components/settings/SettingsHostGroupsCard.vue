@@ -71,6 +71,9 @@
             class="form-control"
             :aria-describedby="`${uid}-tags-hint`"
             placeholder="prod, web"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
           <div
             :id="`${uid}-tags-hint`"
@@ -108,6 +111,9 @@
             maxlength="100"
             :aria-describedby="`${uid}-os-hint`"
             placeholder="debian"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
           <div
             :id="`${uid}-os-hint`"

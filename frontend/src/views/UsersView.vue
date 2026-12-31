@@ -70,6 +70,7 @@
                 spellcheck="false"
                 required
                 :disabled="creatingUser"
+                autocorrect="off"
               >
             </div>
             <div class="col-md-4">

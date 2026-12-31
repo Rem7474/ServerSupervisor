@@ -76,6 +76,9 @@
         type="text"
         class="form-control"
         placeholder="ex: home-assistant"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
     </div>
     <div class="col-md-4">
@@ -89,6 +92,9 @@
         type="text"
         class="form-control"
         placeholder="ex: core"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
     </div>
     <WebhookGitInstanceFields
@@ -237,6 +243,9 @@
               type="text"
               class="form-control"
               placeholder="ex: home-assistant"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
             >
           </div>
           <div class="col-md-4">
@@ -250,6 +259,9 @@
               type="text"
               class="form-control"
               placeholder="ex: core"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
             >
           </div>
           <WebhookGitInstanceFields

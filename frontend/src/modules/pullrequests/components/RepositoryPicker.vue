@@ -33,6 +33,10 @@
             class="form-control"
             :placeholder="t('pullrequests.search')"
             :aria-label="t('pullrequests.search')"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="search"
             @keydown.enter.prevent
           >
         </div>

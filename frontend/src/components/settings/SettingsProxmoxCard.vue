@@ -51,6 +51,10 @@
             type="text"
             class="form-control"
             placeholder="https://pve.example.com:8006/api2/json"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -64,6 +68,9 @@
             type="text"
             class="form-control"
             placeholder="root@pam!supervision"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
@@ -133,6 +140,9 @@
             type="text"
             class="form-control"
             placeholder="root@pam"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">

@@ -109,6 +109,10 @@
                     :class="['form-control', touched.ip_address && isValidIp === false ? 'is-invalid' : touched.ip_address && isValidIp ? 'is-valid' : '']"
                     required
                     placeholder="192.168.1.100"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    inputmode="url"
                     @blur="touched.ip_address = true"
                   >
                   <button
@@ -137,7 +141,11 @@
                     type="text"
                     class="form-control form-control-sm mb-2"
                     :placeholder="t('host.searchPveHostPlaceholder')"
-                    autofocus
+                    :autofocus="!isTouch"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="search"
                   >
                   <div
                     v-if="guestsLoading"
@@ -188,6 +196,9 @@
                   type="text"
                   class="form-control"
                   placeholder="prod, site-lyon"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
                 <div class="form-hint">
                   {{ t('host.tagsHintFilter') }}
@@ -357,8 +368,11 @@ import { useI18n } from 'vue-i18n'
 import { IconCheck, IconCircleCheck, IconCopy, IconServer2 } from '@tabler/icons-vue'
 import { useAddHost } from '../composables/useAddHost'
 import NetworkDiscoveryPanel from '../components/host/NetworkDiscoveryPanel.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 
 const { t } = useI18n()
+// A keyboard that opens by itself hides the list to choose from.
+const isTouch = useMediaQuery('(pointer: coarse)')
 
 const mode = ref<'manual' | 'scan'>('manual')
 

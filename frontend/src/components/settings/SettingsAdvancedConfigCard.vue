@@ -171,6 +171,10 @@
                 class="form-control"
                 :placeholder="t('config.actions.searchPlaceholder')"
                 :aria-label="t('config.actions.searchPlaceholder')"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
               >
             </div>
           </div>
@@ -445,6 +449,9 @@
                       :placeholder="entry.effective_value ? '••••••••' : t('config.values.notSet')"
                       :disabled="!entry.is_editable"
                       :aria-label="paramLabel(entry) || entry.key"
+                      autocapitalize="none"
+                      autocorrect="off"
+                      spellcheck="false"
                     >
                     <button
                       type="button"
@@ -469,6 +476,9 @@
                       :placeholder="entry.default_value || '-'"
                       :disabled="!entry.is_editable"
                       :aria-label="paramLabel(entry) || entry.key"
+                      autocapitalize="none"
+                      autocorrect="off"
+                      spellcheck="false"
                     >
                   </div>
 

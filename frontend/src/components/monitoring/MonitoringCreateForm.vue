@@ -77,6 +77,10 @@
               class="form-control"
               :placeholder="probeTargetPlaceholder"
               required
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
             <div
               v-if="probeForm.type === 'icmp'"
@@ -138,6 +142,9 @@
                 type="text"
                 class="form-control"
                 :placeholder="t('monitoring.expectedBodyRegexPlaceholder')"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
               >
             </div>
             <div class="col-md-6">
@@ -193,6 +200,10 @@
                 class="form-control"
                 placeholder="api.example.com"
                 required
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                inputmode="url"
               >
             </div>
             <div class="col-md-4">
@@ -227,6 +238,10 @@
               type="text"
               class="form-control"
               :placeholder="t('monitoring.sniPlaceholder')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
           </div>
           <div class="col-12">

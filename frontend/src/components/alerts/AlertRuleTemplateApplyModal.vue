@@ -39,6 +39,10 @@
                     type="text"
                     class="form-control"
                     :placeholder="t('alerts.filterHostsPlaceholder')"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="search"
                   >
                 </div>
                 <div

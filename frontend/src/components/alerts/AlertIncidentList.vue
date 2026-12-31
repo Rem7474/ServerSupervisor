@@ -48,6 +48,10 @@
               class="form-control"
               :placeholder="t('alerts.incidentSearchPlaceholder')"
               :aria-label="t('alerts.searchLabel')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
             >
             <button
               v-if="searchQuery"

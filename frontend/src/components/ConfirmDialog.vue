@@ -46,6 +46,9 @@
               class="form-control"
               :placeholder="dialog.requiredText.value"
               autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
               @keyup.enter="tryConfirm"
             >
           </div>

@@ -26,6 +26,10 @@
         type="text"
         class="form-control proxmox-security-search"
         :placeholder="t('proxmox.syslogFilterPlaceholder')"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
       >
       <button
         type="button"

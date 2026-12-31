@@ -51,6 +51,10 @@
             type="text"
             class="form-control"
             placeholder="http://192.168.1.10:81"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -65,6 +69,9 @@
             class="form-control"
             placeholder="admin@example.com"
             autocomplete="username"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">

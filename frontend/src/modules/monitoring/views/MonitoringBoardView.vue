@@ -24,6 +24,10 @@
             class="form-control form-control-sm board-search"
             :placeholder="t('monitoringBoard.search')"
             :aria-label="t('monitoringBoard.search')"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="search"
           >
           <div
             v-for="choice in choices"

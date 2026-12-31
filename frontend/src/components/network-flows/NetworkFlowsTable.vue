@@ -70,6 +70,10 @@
               class="form-control form-control-sm"
               style="width: auto;"
               :placeholder="t('network.flowsSearchPlaceholder')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
             >
           </div>
         </div>

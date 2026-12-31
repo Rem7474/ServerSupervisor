@@ -34,6 +34,10 @@
             class="form-control"
             placeholder="api.example.com"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-4">
@@ -61,6 +65,10 @@
             type="text"
             class="form-control"
             :placeholder="t('monitoring.sniPlaceholder')"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-12">

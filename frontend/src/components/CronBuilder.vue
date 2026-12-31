@@ -34,6 +34,9 @@
         class="form-control font-monospace"
         placeholder="0 3 * * 1"
         aria-describedby="cron-format-hint"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       >
       <div

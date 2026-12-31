@@ -13,6 +13,9 @@
         :placeholder="t('webhooks.gitBaseUrlPlaceholder')"
         autocomplete="off"
         :aria-describedby="`${uid}-base-url-hint`"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
       <div
         :id="`${uid}-base-url-hint`"

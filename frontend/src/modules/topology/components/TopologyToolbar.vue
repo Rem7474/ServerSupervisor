@@ -8,6 +8,10 @@
         class="form-control"
         :placeholder="t(phone ? 'topology.searchShortPlaceholder' : 'topology.searchPlaceholder')"
         :aria-label="t('topology.searchPlaceholder')"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
       >
     </div>
     <select

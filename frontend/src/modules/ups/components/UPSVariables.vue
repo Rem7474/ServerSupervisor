@@ -7,6 +7,10 @@
         class="form-control"
         :placeholder="t('common.search')"
         :aria-label="t('ups.searchVariables')"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
       >
     </div>
     <div class="list-group list-group-flush">

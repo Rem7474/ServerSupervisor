@@ -10,6 +10,10 @@
               type="text"
               class="form-control form-control-sm ui-toolbar-search"
               :placeholder="searchPlaceholder"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
               @input="emit('update:search', ($event.target as HTMLInputElement).value)"
             >
           </slot>

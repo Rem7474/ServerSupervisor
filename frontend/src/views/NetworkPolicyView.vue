@@ -192,6 +192,10 @@
                   class="form-control"
                   :placeholder="memberDraft(z.key).kind === 'cidr' ? '192.168.1.0/24' : '192.168.1.20'"
                   :aria-label="t('netpolicy.memberRef')"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  inputmode="url"
                 >
                 <button
                   type="submit"

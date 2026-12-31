@@ -72,6 +72,9 @@
         v-model="action"
         type="text"
         class="form-control form-control-sm"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
     </div>
     <div

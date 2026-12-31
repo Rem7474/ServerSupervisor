@@ -104,6 +104,9 @@
                   type="text"
                   class="form-control"
                   placeholder="ex: monorg/mon-app"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
               </div>
               <div class="col-md-6">
@@ -117,6 +120,9 @@
                   type="text"
                   class="form-control"
                   placeholder="ex: main"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
               </div>
             </template>
@@ -265,6 +271,9 @@
                     class="form-control"
                     placeholder="ex: mon-app"
                     aria-describedby="compose-project-hint"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                   <div
                     id="compose-project-hint"
@@ -284,6 +293,9 @@
                     type="text"
                     class="form-control"
                     :placeholder="t('webhooks.leaveEmptyWholeProjectPlaceholder')"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                 </div>
                 <div class="col-md-4">
@@ -369,6 +381,9 @@
                     type="text"
                     class="form-control"
                     placeholder="ex: backup-postgres"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                   <div class="form-hint">
                     {{ t('webhooks.preUpdateHookHint', { code: 'tasks.yaml' }) }}
@@ -403,6 +418,9 @@
                     type="text"
                     class="form-control"
                     placeholder="ex: verify-health"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                 </div>
               </template>
@@ -445,6 +463,9 @@
                   class="form-control"
                   :placeholder="mode === 'webhook' ? 'ex: deploy-mon-app' : 'ex: update-home-assistant'"
                   aria-describedby="task-id-hint"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
                 <div
                   id="task-id-hint"

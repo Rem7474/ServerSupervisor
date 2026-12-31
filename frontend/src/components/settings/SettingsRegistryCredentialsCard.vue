@@ -54,6 +54,10 @@
             type="text"
             class="form-control"
             placeholder="ghcr.io"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -67,6 +71,9 @@
             type="text"
             class="form-control"
             autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
