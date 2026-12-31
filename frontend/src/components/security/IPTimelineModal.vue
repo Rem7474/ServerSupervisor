@@ -9,8 +9,8 @@
   >
     <div class="timeline-modal card shadow-lg">
       <div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap timeline-header">
-        <div>
-          <h3 class="card-title mb-0">
+        <div class="min-w-0">
+          <h3 class="card-title mb-0 text-break">
             {{ t('security.ipTimelineTitlePrefix') }} <span class="font-monospace">{{ ip }}</span>
           </h3>
           <div class="text-secondary small">
@@ -692,9 +692,6 @@ async function handleBanClick() {
   }
 
   .timeline-header .card-title {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     font-size: 0.9rem;
   }
 
@@ -709,7 +706,6 @@ async function handleBanClick() {
     width: auto;
     min-width: 0;
     font-size: 0.8rem;
-    padding-inline: 0.4rem;
   }
 
   .timeline-header-actions .btn-icon {

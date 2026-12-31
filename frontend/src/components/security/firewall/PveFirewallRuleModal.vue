@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down modal-lg">
         <form
           class="modal-content"
           @submit.prevent="submit"

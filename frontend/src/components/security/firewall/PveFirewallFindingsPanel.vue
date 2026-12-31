@@ -86,7 +86,10 @@
                 role="cell"
               >
                 {{ f.scopeLabel }}
-                <span class="text-muted small">· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
+                <span
+                  v-if="f.scope_kind !== 'cluster'"
+                  class="text-muted small"
+                >· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
               </td>
               <td role="cell">
                 {{ f.connectionName }}

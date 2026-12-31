@@ -35,7 +35,10 @@
           >
             <td>
               <span class="fw-medium">{{ s.scopeLabel }}</span>
-              <span class="text-muted small"> · {{ t(`firewall.kind.${s.kind}`) }}</span>
+              <span
+                v-if="s.kind !== 'cluster'"
+                class="text-muted small"
+              > · {{ t(`firewall.kind.${s.kind}`) }}</span>
             </td>
             <td>{{ s.connectionName }}</td>
             <td>

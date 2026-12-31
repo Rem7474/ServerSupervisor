@@ -93,6 +93,14 @@ describe('LogViewer', () => {
     expect(w.get('[data-test="hits"]').findAll('div')).toHaveLength(2)
   })
 
+  it('writes the total under the bars, which a finger cannot hover', async () => {
+    const w = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    const total = w.get('[data-test="hits"]').findAll('div').length
+    expect(total).toBeGreaterThan(0)
+    expect(w.get('[data-test="hits-scale"]').findAll('span')).toHaveLength(3)
+  })
+
   it('explains how to enable logs when the server answers 404', async () => {
     api.searchLogs.mockRejectedValue({ response: { status: 404 } })
     const w = mountViewer()

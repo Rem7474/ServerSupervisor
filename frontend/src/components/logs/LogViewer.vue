@@ -164,6 +164,14 @@
             :title="`${formatDateTimeSeconds(b.time)} — ${b.count}`"
           />
         </div>
+        <div
+          class="card-footer d-flex flex-wrap justify-content-between gap-2 py-2 small text-secondary"
+          data-test="hits-scale"
+        >
+          <span>{{ formatDateTimeSeconds(bars[0].time) }}</span>
+          <span>{{ t('logs.histogram', { n: total }) }}</span>
+          <span>{{ formatDateTimeSeconds(bars[bars.length - 1].time) }}</span>
+        </div>
       </div>
 
       <div class="card">
