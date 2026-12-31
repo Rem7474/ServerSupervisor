@@ -17,8 +17,8 @@ describe('BulkActionBar', () => {
   it('renders the translated singular label and aria attributes for one selection', () => {
     const wrapper = mount(BulkActionBar, { props: { count: 1 }, attachTo: document.body })
     const bar = document.querySelector('[role="toolbar"]') as HTMLElement
-    expect(bar.textContent).toContain('1 hôte sélectionné')
-    expect(bar.getAttribute('aria-label')).toBe('Actions groupées — 1 hôte sélectionné')
+    expect(bar.textContent).toContain('1 élément sélectionné')
+    expect(bar.getAttribute('aria-label')).toBe('Actions groupées — 1 élément sélectionné')
     expect(bar.querySelector('.btn-close')?.getAttribute('aria-label')).toBe('Annuler la sélection')
     wrapper.unmount()
   })
@@ -26,7 +26,15 @@ describe('BulkActionBar', () => {
   it('pluralizes the count label for 2+ selections', () => {
     const wrapper = mount(BulkActionBar, { props: { count: 3 }, attachTo: document.body })
     const bar = document.querySelector('[role="toolbar"]') as HTMLElement
-    expect(bar.textContent).toContain('3 hôtes sélectionnés')
+    expect(bar.textContent).toContain('3 éléments sélectionnés')
+    wrapper.unmount()
+  })
+
+  it('counts what the caller says is selected', () => {
+    const wrapper = mount(BulkActionBar, { props: { count: 2, label: '2 conteneurs sélectionnés' }, attachTo: document.body })
+    const bar = document.querySelector('[role="toolbar"]') as HTMLElement
+    expect(bar.textContent).toContain('2 conteneurs sélectionnés')
+    expect(bar.getAttribute('aria-label')).toBe('Actions groupées — 2 conteneurs sélectionnés')
     wrapper.unmount()
   })
 
@@ -43,7 +51,7 @@ describe('BulkActionBar', () => {
     setLocale('en')
     const wrapper = mount(BulkActionBar, { props: { count: 2 }, attachTo: document.body })
     const bar = document.querySelector('[role="toolbar"]') as HTMLElement
-    expect(bar.textContent).toContain('2 hosts selected')
+    expect(bar.textContent).toContain('2 items selected')
     wrapper.unmount()
   })
 })

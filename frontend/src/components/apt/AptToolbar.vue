@@ -65,7 +65,7 @@
         <div class="ms-auto d-flex flex-wrap gap-2">
           <component
             :is="compact ? BulkActionBar : 'div'"
-            v-bind="compact ? { count: selectedCount } : { class: 'd-contents' }"
+            v-bind="compact ? { count: selectedCount, label: t('common.bulkSelectedHosts', { count: selectedCount }, selectedCount) } : { class: 'd-contents' }"
             @clear="$emit('clear-selection')"
           >
             <template v-if="canRunApt && selectedCount > 0">

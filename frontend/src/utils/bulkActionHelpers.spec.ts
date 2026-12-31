@@ -36,6 +36,15 @@ describe('confirmBulkAction', () => {
     dialog.onCancel()
   })
 
+  it('asks without a red button nor a warning when nothing is destroyed', () => {
+    void confirmBulkAction('Activer', 2, undefined, { harmless: true })
+    const dialog = useConfirmDialog()
+    expect(dialog.destructive.value).toBe(false)
+    expect(dialog.variant.value).toBe('warning')
+    expect(dialog.message.value).toBe('')
+    dialog.onCancel()
+  })
+
   it('resolves true/false based on which dialog action fires', async () => {
     const confirmed = confirmBulkAction('apt upgrade', 1)
     useConfirmDialog().onConfirm()

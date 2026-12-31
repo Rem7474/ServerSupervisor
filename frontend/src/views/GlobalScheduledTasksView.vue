@@ -412,6 +412,7 @@
 
     <BulkActionBar
       :count="selectedIds.size"
+      :label="t('common.bulkSelectedTasks', { count: selectedIds.size }, selectedIds.size)"
       @clear="clearSelection"
     >
       <button

@@ -1,7 +1,7 @@
 {
   "stopContainerTitle": "Stop the container",
   "restartContainerTitle": "Restart the container",
-  "confirmContainerAction": "Confirm: {action} the \"{name}\" container?",
+  "confirmContainerAction": "{action} container “{name}”?",
   "dockerError": "Docker error",
   "verbStart": "Start",
   "verbStop": "Stop",
@@ -13,7 +13,7 @@
   "bulkFailedCount": "{count} failed | {count} failed",
   "stopProjectTitle": "Stop the project",
   "restartProjectTitle": "Restart the project",
-  "confirmComposeAction": "Confirm: {action} the \"{name}\" project?",
+  "confirmComposeAction": "{action} project “{name}”?",
   "searchProjectPlaceholder": "Search a project…",
   "allHosts": "All hosts",
   "allStates": "All states",

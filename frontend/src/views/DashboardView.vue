@@ -600,6 +600,7 @@
     <BulkActionBar
       v-if="canRunApt"
       :count="selectedCount"
+      :label="t('common.bulkSelectedHosts', { count: selectedCount }, selectedCount)"
       @clear="clearSelection"
     >
       <button

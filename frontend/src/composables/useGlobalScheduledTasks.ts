@@ -383,10 +383,12 @@ export function useGlobalScheduledTasks() {
   async function runBulk(
     items: ScheduledTaskWithHost[],
     verb: string,
-    action: (task: ScheduledTaskWithHost) => Promise<unknown>
+    action: (task: ScheduledTaskWithHost) => Promise<unknown>,
+    harmless = true
   ): Promise<void> {
     if (!items.length || bulkLoading.value) return
-    const ok = await confirmBulkAction(verb, items.length)
+    const names = items.map((task) => task.name).join(', ')
+    const ok = await confirmBulkAction(verb, items.length, harmless ? names : undefined, { harmless })
     if (!ok) return
     clearSelection()
     bulkLoading.value = true
@@ -419,7 +421,7 @@ export function useGlobalScheduledTasks() {
   }
 
   async function handleBulkDelete(items: ScheduledTaskWithHost[]): Promise<void> {
-    await runBulk(items, t('scheduledTasks.deleteVerb'), (task) => api.deleteScheduledTask(task.id))
+    await runBulk(items, t('scheduledTasks.deleteVerb'), (task) => api.deleteScheduledTask(task.id), false)
   }
 
   async function handleBulkRun(items: ScheduledTaskWithHost[]): Promise<void> {

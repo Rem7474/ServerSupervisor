@@ -10,7 +10,7 @@
       <div
         class="card shadow-lg pe-auto"
         role="toolbar"
-        :aria-label="t('common.bulkActionsAriaLabel', { count }, count)"
+        :aria-label="t('common.bulkActionsAriaLabel', { label: countLabel })"
       >
         <div class="card-body d-flex flex-wrap align-items-center gap-2 p-2">
           <span class="d-flex align-items-center gap-1 fw-semibold me-auto">
@@ -18,7 +18,7 @@
               :size="16"
               class="icon"
             />
-            {{ t('common.bulkSelectedCountLabel', { count }, count) }}
+            {{ countLabel }}
           </span>
 
           <button
@@ -38,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconCheck } from '@tabler/icons-vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
@@ -45,6 +46,12 @@ import { useMediaQuery } from '../composables/useMediaQuery'
 const { t } = useI18n()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
 
-defineProps<{ count: number }>()
+const props = defineProps<{
+  count: number
+  /** What is selected, counted ("2 hôtes sélectionnés"); items by default. */
+  label?: string
+}>()
 defineEmits<{ clear: [] }>()
+
+const countLabel = computed(() => props.label ?? t('common.bulkSelectedCountLabel', { count: props.count }, props.count))
 </script>

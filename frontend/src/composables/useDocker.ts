@@ -56,7 +56,7 @@ export function useDocker() {
     if (action === 'stop' || action === 'restart') {
       const ok = await dialog.confirm({
         title: action === 'stop' ? t('docker.stopContainerTitle') : t('docker.restartContainerTitle'),
-        message: t('docker.confirmContainerAction', { action, name }),
+        message: t('docker.confirmContainerAction', { action: action === 'stop' ? t('docker.verbStop') : t('docker.verbRestart'), name }),
         variant: 'warning',
       })
       if (!ok) return
@@ -103,7 +103,8 @@ export function useDocker() {
     const ok = await confirmBulkAction(
       verb,
       containers.length,
-      t('docker.bulkConfirmMessage', { verb, count: containers.length, names }, containers.length)
+      t('docker.bulkConfirmMessage', { verb, count: containers.length, names }, containers.length),
+      { harmless: action === 'start' }
     )
     if (!ok) return
 
@@ -144,7 +145,7 @@ export function useDocker() {
     if (action === 'compose_down' || action === 'compose_restart') {
       const ok = await dialog.confirm({
         title: action === 'compose_down' ? t('docker.stopProjectTitle') : t('docker.restartProjectTitle'),
-        message: t('docker.confirmComposeAction', { action: action.replace('compose_', ''), name }),
+        message: t('docker.confirmComposeAction', { action: action === 'compose_down' ? t('docker.verbStop') : t('docker.verbRestart'), name }),
         variant: 'warning',
       })
       if (!ok) return
