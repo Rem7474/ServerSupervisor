@@ -1,10 +1,10 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
       <h3 class="card-title">
         {{ t('webhooks.configurationTitle') }}
       </h3>
-      <div class="d-flex gap-2">
+      <div class="d-flex flex-wrap gap-2">
         <button
           type="button"
           class="btn btn-sm btn-ghost-secondary"
