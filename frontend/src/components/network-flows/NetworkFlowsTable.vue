@@ -183,6 +183,7 @@
               <tr
                 v-for="talker in sortedTalkers"
                 :key="`${talker.is_others}-${talker.remote_ip}-${talker.remote_port}-${talker.protocol}-${talker.direction}`"
+                class="flex-row flex-wrap"
                 :class="talker.is_others ? 'text-muted fst-italic' : 'clickable-row'"
                 :role="talker.is_others ? undefined : 'button'"
                 :tabindex="talker.is_others ? undefined : 0"
@@ -200,6 +201,7 @@
                 </template>
                 <template v-else>
                   <td
+                    class="col-8 col-md-auto order-first"
                     role="cell"
                   >
                     <span v-if="talker.process_name">{{ talker.process_name }}<span
@@ -212,18 +214,20 @@
                     >{{ t('network.flowsUnknownProcess') }}</span>
                   </td>
                   <td
-                    class="fw-medium"
+                    class="fw-medium col-12 col-md-auto text-break"
                     role="cell"
                   >
                     {{ talker.remote_ip }}
                   </td>
                   <td
+                    class="flex-fill"
                     role="cell"
                     :data-label="t('network.flowsPortColumn')"
                   >
                     {{ talker.remote_port }}
                   </td>
                   <td
+                    class="flex-fill"
                     role="cell"
                   >
                     <div class="d-flex align-items-center gap-1 flex-wrap">
@@ -243,6 +247,7 @@
                     </div>
                   </td>
                   <td
+                    class="col-4 col-md-auto order-first text-end text-md-start"
                     role="cell"
                   >
                     <span
@@ -256,14 +261,14 @@
                   </td>
                 </template>
                 <td
-                  class="text-md-end"
+                  class="text-md-end col-6 col-md-auto"
                   data-label="↓"
                   role="cell"
                 >
                   {{ formatBytes(talker.rx_bytes) }}
                 </td>
                 <td
-                  class="text-md-end"
+                  class="text-md-end col-6 col-md-auto"
                   data-label="↑"
                   role="cell"
                 >

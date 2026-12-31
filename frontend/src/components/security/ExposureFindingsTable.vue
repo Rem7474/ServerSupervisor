@@ -30,10 +30,12 @@
             :key="f.id"
           >
             <tr
+              class="flex-row flex-wrap"
               :data-test="`finding-${f.id}`"
               role="row"
             >
               <td
+                class="flex-fill order-first"
                 role="cell"
               >
                 <span
@@ -43,6 +45,7 @@
               </td>
               <td
                 v-if="showHost"
+                class="flex-fill text-end text-md-start order-first"
                 role="cell"
               >
                 <router-link :to="`/hosts/${f.host_id}`">
@@ -50,6 +53,7 @@
                 </router-link>
               </td>
               <td
+                class="col-12 col-md-auto"
                 role="cell"
               >
                 <div class="fw-medium">
@@ -78,7 +82,7 @@
                 </div>
               </td>
               <td
-                class="text-secondary small text-nowrap"
+                class="text-secondary small text-nowrap flex-fill"
                 role="cell"
               >
                 {{ formatDate(f.first_seen) }}
@@ -88,7 +92,7 @@
                 >{{ t('exposure.resolved') }}</span>
               </td>
               <td
-                class="text-md-end text-nowrap"
+                class="text-md-end text-nowrap flex-fill"
                 :class="f.rule_key === 'new_listener' || (canAck && !f.resolved_at) ? '' : 'd-none d-md-table-cell'"
                 role="cell"
               >

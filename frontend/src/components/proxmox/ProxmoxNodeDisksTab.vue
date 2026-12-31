@@ -65,28 +65,37 @@
         <tr
           v-for="d in sortedDisks"
           :key="d.id"
+          class="flex-row flex-wrap"
           role="row"
         >
           <td
-            class="fw-medium font-monospace"
+            class="fw-medium font-monospace col-8 col-md-auto order-first"
             role="cell"
           >
             {{ d.dev_path }}
           </td>
           <td
+            class="flex-fill"
             role="cell"
           >
             {{ d.model || '—' }}<div class="text-muted small">
               {{ d.serial }}
             </div>
           </td>
-          <td role="cell">
+          <td
+            class="flex-fill"
+            role="cell"
+          >
             <span class="badge bg-secondary-lt text-secondary text-uppercase">{{ d.disk_type || '?' }}</span>
           </td>
-          <td role="cell">
+          <td
+            class="flex-fill"
+            role="cell"
+          >
             {{ formatBytes(d.size_bytes) }}
           </td>
           <td
+            class="col-4 col-md-auto order-first text-end text-md-start"
             role="cell"
           >
             <span
@@ -103,6 +112,7 @@
             >{{ d.health }}</span>
           </td>
           <td
+            class="col-12 col-md-auto"
             role="cell"
             :class="{ 'd-none d-md-table-cell': !(d.wearout >= 0) }"
             :data-label="t('proxmox.ssdWearColumn')"

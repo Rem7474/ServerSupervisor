@@ -757,21 +757,23 @@
                       <tr
                         v-for="ex in executions"
                         :key="ex.id"
+                        class="flex-row flex-wrap"
                         role="row"
                       >
                         <td
-                          class="text-nowrap"
+                          class="text-nowrap col-8 col-md-auto order-first"
                           role="cell"
                         >
                           {{ formatDate(ex.created_at) }}
                         </td>
                         <td
+                          class="col-4 col-md-auto order-first text-end text-md-start"
                           role="cell"
                         >
                           <span :class="statusBadge(ex.status)">{{ commandStatusLabel(ex.status) }}</span>
                         </td>
                         <td
-                          class="text-nowrap"
+                          class="text-nowrap flex-fill"
                           role="cell"
                           :data-label="t('scheduledTasks.durationColumn')"
                         >
@@ -782,13 +784,14 @@
                           >—</span>
                         </td>
                         <td
+                          class="flex-fill"
                           role="cell"
                           :data-label="t('scheduledTasks.triggeredByColumn')"
                         >
                           {{ ex.triggered_by || '—' }}
                         </td>
                         <td
-                          class="text-md-end"
+                          class="text-md-end flex-fill"
                           role="cell"
                         >
                           <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">

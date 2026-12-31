@@ -305,10 +305,12 @@
                   </td>
                 </tr>
                 <tr
+                  class="flex-row flex-wrap"
                   :class="{ 'text-muted': row.item._isOld }"
                   role="row"
                 >
                   <td
+                    class="flex-fill text-end text-md-start order-1"
                     role="cell"
                   >
                     <BadgePill
@@ -317,7 +319,10 @@
                       compact
                     />
                   </td>
-                  <td role="cell">
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
                     <BadgePill
                       :tone="notificationTypeTone(row.item)"
                       :text="notificationTypeLabel(row.item)"
@@ -331,6 +336,7 @@
                     />
                   </td>
                   <td
+                    class="flex-fill order-first"
                     role="cell"
                   >
                     <div
@@ -346,7 +352,10 @@
                       {{ metricLabel(row.item.metric) }}
                     </div>
                   </td>
-                  <td role="cell">
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
                     <router-link
                       v-if="notificationRoute(row.item)"
                       :to="notificationRoute(row.item)"
@@ -363,7 +372,10 @@
                       {{ row.item.source_label }}
                     </div>
                   </td>
-                  <td role="cell">
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
                     <template v-if="isTrackerType(row.item)">
                       <div>
                         {{ t('alerts.versionPrefixLabel') }} <code>{{ row.item.version || '-' }}</code>
@@ -395,13 +407,13 @@
                     </template>
                   </td>
                   <td
-                    class="text-muted small"
+                    class="text-muted small flex-fill order-2"
                     role="cell"
                   >
                     {{ formatDate(row.item.triggered_at) }}
                   </td>
                   <td
-                    class="text-muted small"
+                    class="text-muted small flex-fill order-2"
                     :class="{ 'd-none d-md-table-cell': !row.item.resolved_at }"
                     :data-label="t('alerts.completedColumn')"
                     role="cell"
@@ -416,7 +428,7 @@
                     >-</span>
                   </td>
                   <td
-                    class="text-nowrap"
+                    class="text-nowrap col-12 col-md-auto order-2"
                     :class="hasRowActions(row.item) ? '' : 'd-none d-md-table-cell'"
                     role="cell"
                   >

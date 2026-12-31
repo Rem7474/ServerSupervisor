@@ -69,40 +69,43 @@
           v-for="task in sortedTasks"
           v-else
           :key="task.id"
+          class="flex-row flex-wrap"
           :class="activeUpid === task.upid ? 'table-active' : ''"
           role="row"
         >
           <td
+            class="col-8 col-md-auto order-first"
             role="cell"
           >
             <span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span>
           </td>
           <td
-            class="text-muted"
+            class="text-muted flex-fill"
             :class="{ 'd-none d-md-table-cell': !task.object_id }"
             role="cell"
           >
             {{ task.object_id || '—' }}
           </td>
           <td
-            class="text-muted small"
+            class="text-muted small flex-fill"
             role="cell"
           >
             {{ task.user_name }}
           </td>
           <td
-            class="text-muted small"
+            class="text-muted small flex-fill"
             role="cell"
           >
             {{ formatDate(task.start_time) }}
           </td>
           <td
-            class="text-muted small"
+            class="text-muted small flex-fill"
             role="cell"
           >
             {{ taskDuration(task) }}
           </td>
           <td
+            class="col-4 col-md-auto order-first text-end text-md-start"
             role="cell"
           >
             <span
@@ -120,12 +123,13 @@
           </td>
           <td
             v-if="taskStatusDetail(task)"
-            class="d-md-none text-secondary small"
+            class="d-md-none text-secondary small col-12 col-md-auto"
             role="cell"
           >
             {{ taskStatusDetail(task) }}
           </td>
           <td
+            class="flex-fill"
             role="cell"
           >
             <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">

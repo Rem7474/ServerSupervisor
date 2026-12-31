@@ -72,18 +72,19 @@
           <tr
             v-for="tpl in sortedTemplates"
             :key="tpl.id"
+            class="flex-row flex-wrap"
           >
-            <td class="fw-semibold text-break">
+            <td class="fw-semibold text-break col-12 col-md-auto">
               {{ tpl.name }}
             </td>
-            <td>
+            <td class="flex-fill">
               <code class="small">{{ tpl.metric }} {{ tpl.operator }}</code>
             </td>
-            <td class="text-muted small">
+            <td class="text-muted small flex-fill">
               {{ t('alerts.thresholdsSummary', { warn: tpl.threshold_warn, crit: tpl.threshold_crit }) }}
             </td>
             <td
-              class="text-md-end"
+              class="text-md-end col-12 col-md-auto"
               :class="isAdmin ? '' : 'd-none d-md-table-cell'"
             >
               <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">

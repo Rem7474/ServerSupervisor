@@ -1,10 +1,12 @@
 <template>
   <tr
+    class="flex-row flex-wrap"
     :class="{ 'table-active': selected }"
     role="row"
   >
     <td
       v-if="canRunDocker"
+      class="col-auto col-md-auto order-first"
       role="cell"
     >
       <label class="form-check mb-0">
@@ -18,12 +20,15 @@
       </label>
     </td>
     <td
-      class="fw-semibold text-nowrap"
+      class="fw-semibold text-nowrap flex-fill order-first"
       role="cell"
     >
       {{ container.name }}
     </td>
-    <td role="cell">
+    <td
+      class="col-4 col-md-auto"
+      role="cell"
+    >
       <router-link
         :to="`/hosts/${container.host_id}`"
         class="text-decoration-none"
@@ -39,7 +44,7 @@
       <DockerComposeBadge :labels="container.labels" />
     </td>
     <td
-      class="small"
+      class="small col-8 col-md-auto"
       role="cell"
     >
       <div>{{ container.image }}</div>
@@ -56,6 +61,7 @@
       </div>
     </td>
     <td
+      class="flex-fill text-end text-md-start order-first"
       role="cell"
     >
       <span :class="getEntityStateClass(container.state)">{{ getEntityStateLabel(container.state) }}</span>
@@ -97,7 +103,7 @@
       >—</span>
     </td>
     <td
-      class="text-md-end"
+      class="text-md-end col-12 col-md-auto"
       role="cell"
     >
       <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">

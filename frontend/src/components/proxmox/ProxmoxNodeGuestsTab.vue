@@ -89,17 +89,18 @@
         <tr
           v-for="g in sortedGuests"
           :key="g.id"
+          class="flex-row flex-wrap"
           role="row"
         >
           <td
-            class="text-muted"
+            class="text-muted flex-fill"
             role="cell"
             :data-label="idLabel"
           >
             {{ g.vmid }}
           </td>
           <td
-            class="fw-medium"
+            class="fw-medium col-8 col-md-auto order-first"
             role="cell"
           >
             <router-link
@@ -110,11 +111,13 @@
             </router-link>
           </td>
           <td
+            class="col-4 col-md-auto order-first text-end text-md-start"
             role="cell"
           >
             <span :class="getEntityStateClass(g.status)">{{ getEntityStateLabel(g.status) }}</span>
           </td>
           <td
+            class="flex-fill"
             role="cell"
             :class="{ 'd-none d-md-table-cell': !guestNetworksLoading && !guestPrimaryIp(g) }"
           >
@@ -132,6 +135,7 @@
             >—</span>
           </td>
           <td
+            class="flex-fill"
             role="cell"
             :class="{ 'd-none d-md-table-cell': !guestExposureLoading && !guestDomains(g).length }"
           >
@@ -163,12 +167,14 @@
             >—</span>
           </td>
           <td
+            class="col-4 col-md-auto"
             role="cell"
             :data-label="t('proxmox.cpuColumn')"
           >
             <span :class="getMetricColorClass(g.cpu_usage * 100)">{{ (g.cpu_usage * 100).toFixed(1) }}%</span>
           </td>
           <td
+            class="col-4 col-md-auto"
             role="cell"
             :data-label="t('proxmox.ramColumn')"
           >
@@ -182,6 +188,7 @@
             >—</span>
           </td>
           <td
+            class="col-4 col-md-auto"
             role="cell"
             :data-label="t('proxmox.diskColumn')"
           >
@@ -196,6 +203,7 @@
           </td>
           <td
             v-if="showActionsCol"
+            class="col-12 col-md-auto"
             role="cell"
           >
             <div class="d-flex align-items-center gap-1 flex-wrap">

@@ -399,10 +399,11 @@
             <tr
               v-for="node in sortedNodes"
               :key="node.id"
-              class="position-relative"
+              class="position-relative flex-row flex-wrap"
               role="row"
             >
               <td
+                class="col-8 col-md-auto order-first"
                 role="cell"
               >
                 <router-link
@@ -419,6 +420,7 @@
                 </div>
               </td>
               <td
+                class="col-4 col-md-auto"
                 role="cell"
                 :class="{ 'd-none d-md-table-cell': !node.cluster_name }"
               >
@@ -432,6 +434,7 @@
                 >—</span>
               </td>
               <td
+                class="col-4 col-md-auto"
                 role="cell"
                 :data-label="t('proxmox.vmsColumn')"
               >
@@ -448,6 +451,7 @@
                 >0</span>
               </td>
               <td
+                class="col-4 col-md-auto"
                 role="cell"
                 :data-label="t('proxmox.lxcColumn')"
               >
@@ -464,6 +468,7 @@
                 >0</span>
               </td>
               <td
+                class="col-5 col-md-auto"
                 role="cell"
                 :data-label="t('proxmox.cpuColumn')"
               >
@@ -479,6 +484,7 @@
                 </div>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
                 :data-label="t('proxmox.ramColumn')"
               >
@@ -494,6 +500,7 @@
                 </div>
               </td>
               <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
                 role="cell"
               >
                 <span
@@ -512,7 +519,7 @@
                 </span>
               </td>
               <td
-                class="text-muted small"
+                class="text-muted small col-12 col-md-auto"
                 :class="{ 'd-none d-md-table-cell': node.status === 'online' }"
                 role="cell"
                 :data-label="t('proxmox.lastContactColumn')"

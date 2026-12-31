@@ -177,6 +177,7 @@
             <tr
               v-for="h in sortedHosts"
               :key="h.id"
+              class="flex-row flex-wrap"
               :class="{ 'opacity-60': !h.npm_enabled, 'table-warning': needsAttention(h) }"
               role="row"
             >
@@ -187,6 +188,7 @@
                 {{ h.connection_name }}
               </td>
               <td
+                class="col-7 col-md-auto"
                 role="cell"
               >
                 <div class="d-flex align-items-center gap-1">
@@ -236,7 +238,7 @@
 
               <!-- Active in NPM — direct call to the NPM API -->
               <td
-                class="text-md-center"
+                class="text-md-center col-5 col-md-auto"
                 role="cell"
               >
                 <label class="form-check form-switch mb-0 d-inline-flex justify-content-center align-items-center">
@@ -260,7 +262,7 @@
                    still applies independently (a proxy host can monitor
                    uptime only, SSL only, both, or neither). -->
               <td
-                class="text-md-center"
+                class="text-md-center col-12 col-md-auto"
                 role="cell"
               >
                 <div class="d-flex flex-column flex-md-row justify-content-center gap-2 gap-md-3">

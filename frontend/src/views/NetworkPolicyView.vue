@@ -403,10 +403,12 @@
               <tr
                 v-for="f in flows"
                 :key="f.id"
+                class="flex-row flex-wrap"
                 :data-test="`flow-${f.id}`"
                 role="row"
               >
                 <td
+                  class="col-6 col-md-auto"
                   :data-label="t('netpolicy.source')"
                   role="cell"
                 >
@@ -424,6 +426,7 @@
                   </template>
                 </td>
                 <td
+                  class="col-6 col-md-auto"
                   :data-label="t('netpolicy.destination')"
                   role="cell"
                 >
@@ -441,13 +444,13 @@
                   </template>
                 </td>
                 <td
-                  class="text-nowrap"
+                  class="text-nowrap flex-fill"
                   role="cell"
                 >
                   {{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span>
                 </td>
                 <td
-                  class="text-break"
+                  class="text-break col-12 col-md-auto"
                   role="cell"
                 >
                   {{ f.reason }}
@@ -459,6 +462,7 @@
                   <span class="badge bg-secondary-lt">{{ t(`netpolicy.origins.${f.origin}`) }}</span>
                 </td>
                 <td
+                  class="flex-fill text-end text-md-start"
                   role="cell"
                 >
                   <span
@@ -467,7 +471,7 @@
                   >{{ f.status === 'pending' ? t('netpolicy.statusPending') : (f.enabled ? t('netpolicy.statusActive') : t('netpolicy.statusDisabled')) }}</span>
                 </td>
                 <td
-                  class="text-nowrap"
+                  class="text-nowrap col-12 col-md-auto"
                   :class="isAdmin ? '' : 'd-none d-md-table-cell'"
                   role="cell"
                 >
@@ -546,11 +550,13 @@
                 :key="f.code + f.subject"
               >
                 <tr
+                  class="flex-row flex-wrap"
                   :class="{ 'text-secondary': f.ack }"
                   :data-test="`finding-${f.subject}`"
                   role="row"
                 >
                   <td
+                    class="col-4 col-md-auto order-1 text-end text-md-start"
                     role="cell"
                   >
                     <span
@@ -559,6 +565,7 @@
                     >{{ t(`netpolicy.severities.${f.severity}`) }}</span>
                   </td>
                   <td
+                    class="col-8 col-md-auto order-first"
                     role="cell"
                   >
                     {{ describeFinding(f) }}
@@ -570,6 +577,7 @@
                     </div>
                   </td>
                   <td
+                    class="flex-fill order-2"
                     role="cell"
                   >
                     {{ f.host_name }}<span
@@ -578,7 +586,7 @@
                     > · {{ endpointLabel('zone', f.zone) }}</span>
                   </td>
                   <td
-                    class="text-nowrap"
+                    class="text-nowrap flex-fill order-2"
                     :class="isAdmin ? '' : 'd-none d-md-table-cell'"
                     role="cell"
                   >

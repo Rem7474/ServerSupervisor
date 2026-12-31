@@ -241,10 +241,11 @@
               <tr
                 v-for="g in groupedResults"
                 :key="g.key"
+                class="flex-row flex-wrap"
                 role="row"
               >
                 <td
-                  class="text-secondary small"
+                  class="text-secondary small col-8 col-md-auto order-first"
                   role="cell"
                 >
                   <div class="d-inline d-md-block">
@@ -258,6 +259,7 @@
                   </div>
                 </td>
                 <td
+                  class="col-4 col-md-auto order-first text-end text-md-start"
                   role="cell"
                 >
                   <span :class="['badge', g.success ? 'bg-success-lt text-success' : 'bg-danger-lt text-danger']">
@@ -265,12 +267,14 @@
                   </span>
                 </td>
                 <td
+                  class="col-4 col-md-auto"
                   role="cell"
                   data-label="HTTP"
                 >
                   {{ g.statusCode ?? '—' }}
                 </td>
                 <td
+                  class="col-4 col-md-auto"
                   role="cell"
                   :data-label="t('monitoring.latencyColumn')"
                 >
@@ -284,13 +288,14 @@
                   </template>
                 </td>
                 <td
+                  class="col-4 col-md-auto"
                   role="cell"
                   :data-label="t('monitoring.checksColumn')"
                 >
                   <span class="badge bg-secondary-lt text-secondary">×{{ g.count }}</span>
                 </td>
                 <td
-                  class="small"
+                  class="small col-12 col-md-auto"
                   :class="[g.success ? 'text-secondary' : 'text-danger', { 'd-none d-md-table-cell': !g.error }]"
                   role="cell"
                 >

@@ -229,27 +229,31 @@
           <tr
             v-for="w in sortedWindows"
             :key="w.id"
+            class="flex-row flex-wrap"
           >
-            <td class="text-break">
+            <td class="text-break flex-fill order-first">
               <span
                 v-if="!w.host_id"
                 class="badge bg-orange-lt text-orange"
               >{{ t('alerts.allHostsBadge') }}</span>
               <span v-else>{{ w.host_name || w.host_id }}</span>
             </td>
-            <td class="text-break">
+            <td class="text-break col-12 col-md-auto">
               {{ w.reason }}
             </td>
-            <td :data-label="t('alerts.startsAtLabel')">
+            <td
+              class="flex-fill"
+              :data-label="t('alerts.startsAtLabel')"
+            >
               {{ formatLocaleDateTime(w.starts_at) }}
             </td>
-            <td>
+            <td class="flex-fill">
               <span class="d-md-none me-1">{{ t('alerts.untilLabel') }}</span>{{ formatLocaleDateTime(w.ends_at) }}
             </td>
             <td class="text-muted d-none d-md-table-cell">
               {{ w.created_by }}
             </td>
-            <td class="text-md-end">
+            <td class="text-md-end col-auto col-md-auto order-first">
               <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
                 <button
                   type="button"

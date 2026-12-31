@@ -210,8 +210,9 @@
             <tr
               v-for="user in sortedUsers"
               :key="user.id"
+              class="flex-row flex-wrap"
             >
-              <td class="fw-semibold text-break">
+              <td class="fw-semibold text-break col-6 col-md-auto order-first">
                 <div>
                   {{ user.username }}
                   <span
@@ -230,7 +231,7 @@
                   {{ user.email }}
                 </div>
               </td>
-              <td>
+              <td class="col-7 col-md-auto">
                 <select
                   v-model="user.role"
                   class="form-select form-select-sm"
@@ -252,7 +253,7 @@
               <td class="text-secondary small d-none d-md-table-cell">
                 {{ formatDate(user.created_at) }}
               </td>
-              <td>
+              <td class="col-6 col-md-auto order-first text-end text-md-start">
                 <label class="form-check form-switch mb-0">
                   <input
                     type="checkbox"
@@ -265,7 +266,7 @@
                   <span class="form-check-label text-secondary small"><span class="d-md-none">{{ t('account.mcpColumnLabel') }} : </span>{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
                 </label>
               </td>
-              <td class="text-md-end">
+              <td class="text-md-end col-5 col-md-auto">
                 <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
                   <button
                     type="button"

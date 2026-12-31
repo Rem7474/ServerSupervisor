@@ -51,7 +51,7 @@
             <tr
               v-for="f in findings"
               :key="`${f.connectionId}:${f.code}:${f.scope_kind}:${f.scope_ref}`"
-              class="clickable-row"
+              class="clickable-row flex-row flex-wrap"
               role="button"
               tabindex="0"
               data-test="finding-row"
@@ -60,6 +60,7 @@
               @keydown.space.prevent="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
             >
               <td
+                class="col-4 col-md-auto order-1 text-end text-md-start"
                 role="cell"
               >
                 <span
@@ -68,6 +69,7 @@
                 >{{ t(`firewall.severity.${f.severity}`) }}</span>
               </td>
               <td
+                class="col-8 col-md-auto order-first"
                 role="cell"
               >
                 <div class="fw-medium">
@@ -81,6 +83,7 @@
                 </div>
               </td>
               <td
+                class="flex-fill order-2"
                 role="cell"
               >
                 {{ f.scopeLabel }}
@@ -89,7 +92,10 @@
                   class="text-muted small"
                 >· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
               </td>
-              <td role="cell">
+              <td
+                class="flex-fill order-2"
+                role="cell"
+              >
                 {{ f.connectionName }}
               </td>
             </tr>
@@ -128,22 +134,28 @@
             <tr
               v-for="s in unreadable"
               :key="`${s.connectionId}:${s.kind}:${s.ref}`"
+              class="flex-row flex-wrap"
             >
               <td
+                class="col-8 col-md-auto order-first"
                 role="cell"
               >
                 {{ s.scopeLabel }}
               </td>
-              <td role="cell">
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 {{ s.connectionName }}
               </td>
               <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
                 role="cell"
               >
                 <span class="badge bg-warning-lt text-warning">{{ t(`firewall.access.${s.access_status}`) }}</span>
               </td>
               <td
-                class="text-muted small"
+                class="text-muted small col-12 col-md-auto"
                 :class="{ 'd-none d-md-table-cell': !s.access_error }"
                 role="cell"
               >

@@ -65,15 +65,19 @@
             <tr
               v-for="ev in filteredEvents"
               :key="ev.type + ev.id"
+              class="flex-row flex-wrap"
               role="row"
             >
               <td
-                class="text-secondary small"
+                class="text-secondary small flex-fill"
                 role="cell"
               >
                 <RelativeTime :date="ev.timestamp" />
               </td>
-              <td role="cell">
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span
                   class="avatar avatar-xs rounded me-1"
                   :class="iconBg(ev)"
@@ -104,13 +108,13 @@
                 >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
               </td>
               <td
-                class="fw-medium"
+                class="fw-medium col-8 col-md-auto order-first"
                 role="cell"
               >
                 {{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}
               </td>
               <td
-                class="text-secondary small"
+                class="text-secondary small col-12 col-md-auto"
                 :class="isReadableDetail(ev.detail) ? '' : 'd-none d-md-table-cell'"
                 data-test="timeline-detail"
                 role="cell"
@@ -126,6 +130,7 @@
                 </div>
               </td>
               <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
                 role="cell"
               >
                 <span
@@ -141,7 +146,7 @@
                 <span v-if="!ev.severity && !ev.status">—</span>
               </td>
               <td
-                class="text-secondary small"
+                class="text-secondary small flex-fill"
                 :class="{ 'd-none d-md-table-cell': !ev.user }"
                 :data-label="t('host.userColumn')"
                 role="cell"
@@ -149,7 +154,7 @@
                 {{ ev.user || '—' }}
               </td>
               <td
-                class="text-md-end"
+                class="text-md-end flex-fill"
                 :class="ev.type === 'command' ? '' : 'd-none d-md-table-cell'"
                 role="cell"
               >

@@ -186,15 +186,17 @@
                   <tr
                     v-for="(row, idx) in topEndpoints.slice(0, 12)"
                     :key="`${row.method}-${row.path}-${idx}`"
+                    class="flex-row flex-wrap"
                     role="row"
                   >
                     <td
+                      class="col-3 col-md-auto"
                       role="cell"
                     >
                       <span class="badge bg-blue-lt text-blue">{{ row.method }}</span>
                     </td>
                     <td
-                      class="font-monospace small endpoint-path"
+                      class="font-monospace small endpoint-path col-9 col-md-auto"
                       :title="row.path"
                       role="cell"
                     >
@@ -209,14 +211,14 @@
                       </div>
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-6 col-md-auto"
                       :data-label="t('security.reqAbbrColumn')"
                       role="cell"
                     >
                       {{ numberFormat(row.hits || 0) }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-6 col-md-auto text-end text-md-start"
                       role="cell"
                     >
                       <span
@@ -352,6 +354,7 @@
                   <tr
                     v-for="item in topDomains.slice(0, 10)"
                     :key="item.domain"
+                    class="flex-row flex-wrap"
                     :class="{ 'clickable-row': item.domain }"
                     :tabindex="item.domain ? 0 : undefined"
                     :role="item.domain ? 'button' : undefined"
@@ -360,27 +363,27 @@
                     @keydown.space.prevent="item.domain && openDomain(item.domain)"
                   >
                     <td
-                      class="font-monospace small"
+                      class="font-monospace small col-12 col-md-auto"
                       role="cell"
                     >
                       {{ item.domain || t('security.unknownDomainLabel') }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-4 col-md-auto"
                       data-label="Hits"
                       role="cell"
                     >
                       {{ numberFormat(item.hits || 0) }}
                     </td>
                     <td
-                      class="text-md-end text-warning"
+                      class="text-md-end text-warning col-4 col-md-auto"
                       data-label="4xx"
                       role="cell"
                     >
                       {{ numberFormat(item.errors_4xx || 0) }}
                     </td>
                     <td
-                      class="text-md-end text-danger"
+                      class="text-md-end text-danger col-4 col-md-auto"
                       data-label="5xx"
                       role="cell"
                     >
@@ -426,16 +429,17 @@
               <tr
                 v-for="(r, idx) in liveRequests.slice(0, 16)"
                 :key="`${r.timestamp}-${idx}`"
+                class="flex-row flex-wrap"
                 role="row"
               >
                 <td
-                  class="small"
+                  class="small flex-fill"
                   role="cell"
                 >
                   {{ formatDate(r.timestamp) }}
                 </td>
                 <td
-                  class="font-monospace small"
+                  class="font-monospace small flex-fill order-first"
                   role="cell"
                 >
                   <button
@@ -447,7 +451,7 @@
                   </button>
                 </td>
                 <td
-                  class="small"
+                  class="small flex-fill"
                   role="cell"
                 >
                   <router-link
@@ -460,12 +464,13 @@
                   <span v-else>{{ r.domain || r.host || r.host_name || '-' }}</span>
                 </td>
                 <td
+                  class="col-3 col-md-auto"
                   role="cell"
                 >
                   <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
                 </td>
                 <td
-                  class="font-monospace small live-path"
+                  class="font-monospace small live-path col-9 col-md-auto"
                   :title="r.path"
                   role="cell"
                 >
@@ -480,6 +485,7 @@
                   </div>
                 </td>
                 <td
+                  class="flex-fill order-first text-end text-md-start"
                   role="cell"
                 >
                   <span

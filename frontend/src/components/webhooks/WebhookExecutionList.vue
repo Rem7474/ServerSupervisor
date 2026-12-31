@@ -55,17 +55,18 @@
           <tr
             v-for="execution in pagedExecutions"
             :key="execution.id || execution.sourceId"
+            class="flex-row flex-wrap"
             role="row"
           >
             <template v-if="kind === 'tracker'">
               <td
-                class="text-muted small text-nowrap"
+                class="text-muted small text-nowrap flex-fill"
                 role="cell"
               >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
               <td
-                class="small"
+                class="small col-8 col-md-auto order-first"
                 role="cell"
               >
                 <div>
@@ -89,12 +90,13 @@
                 </div>
               </td>
               <td
-                class="small text-muted"
+                class="small text-muted flex-fill"
                 role="cell"
               >
                 {{ execution.host_name || execution.host_id || '—' }}
               </td>
               <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
                 role="cell"
               >
                 <span
@@ -113,13 +115,13 @@
             </template>
             <template v-else>
               <td
-                class="text-muted small text-nowrap"
+                class="text-muted small text-nowrap flex-fill"
                 role="cell"
               >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
               <td
-                class="small"
+                class="small col-8 col-md-auto order-first"
                 role="cell"
               >
                 <div
@@ -134,7 +136,7 @@
                 </div>
               </td>
               <td
-                class="small"
+                class="small flex-fill"
                 role="cell"
               >
                 <div
@@ -152,6 +154,7 @@
                 </div>
               </td>
               <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
                 role="cell"
               >
                 <span
@@ -161,6 +164,7 @@
               </td>
             </template>
             <td
+              class="flex-fill"
               :class="hasActions(execution) ? '' : 'd-none d-md-table-cell'"
               role="cell"
             >

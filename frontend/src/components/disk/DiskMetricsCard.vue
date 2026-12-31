@@ -75,8 +75,9 @@
           <tr
             v-for="metric in sortedMetrics"
             :key="metric.mount_point"
+            class="flex-row flex-wrap"
           >
-            <td class="text-break">
+            <td class="text-break col-8 col-md-auto order-first">
               <div class="fw-bold">
                 {{ metric.mount_point }}
               </div>
@@ -84,13 +85,13 @@
                 {{ metric.filesystem }}
               </div>
             </td>
-            <td class="d-md-none">
+            <td class="d-md-none col-4 col-md-auto order-first text-end text-md-start">
               <span :class="getMetricColorClass(metric.used_percent, 'text')">{{ metric.used_percent.toFixed(1) }}%</span>
             </td>
-            <td>
+            <td class="flex-fill">
               <span class="text-muted">{{ formatGB(metric.used_gb) }} / {{ formatGB(metric.size_gb) }}</span>
             </td>
-            <td>
+            <td class="col-12 col-md-auto">
               <div class="d-flex align-items-center gap-2">
                 <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
                   <div
@@ -111,6 +112,7 @@
               </div>
             </td>
             <td
+              class="col-12 col-md-auto"
               :class="metric.inodes_percent >= INODES_WARN_PERCENT ? '' : 'd-none d-md-table-cell'"
               :data-label="t('monitoring.inodes')"
             >

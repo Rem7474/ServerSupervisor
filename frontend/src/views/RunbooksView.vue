@@ -106,9 +106,11 @@
             <tr
               v-for="rb in sortedRunbooks"
               :key="rb.id"
+              class="flex-row flex-wrap"
               role="row"
             >
               <td
+                class="col-12 col-md-auto"
                 role="cell"
               >
                 <div class="fw-bold">
@@ -122,6 +124,7 @@
                 </div>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
               >
                 <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
@@ -130,6 +133,7 @@
                 </div>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
               >
                 <div class="btn-group">
@@ -389,7 +393,7 @@
                     :key="exec.id"
                   >
                     <tr
-                      class="clickable-row"
+                      class="clickable-row flex-row flex-wrap"
                       role="button"
                       tabindex="0"
                       @click="selectExecution(exec)"
@@ -397,6 +401,7 @@
                       @keydown.space.prevent="selectExecution(exec)"
                     >
                       <td
+                        class="flex-fill"
                         role="cell"
                       >
                         <span
@@ -404,17 +409,20 @@
                           :class="execBadgeColor(exec.status)"
                         >{{ executionStatusLabel(exec.status) }}</span>
                       </td>
-                      <td role="cell">
+                      <td
+                        class="flex-fill"
+                        role="cell"
+                      >
                         {{ exec.triggered_by }}
                       </td>
                       <td
-                        class="text-muted small"
+                        class="text-muted small flex-fill"
                         role="cell"
                       >
                         {{ formatDate(exec.started_at) }}
                       </td>
                       <td
-                        class="text-muted small"
+                        class="text-muted small flex-fill"
                         :class="{ 'd-none d-md-table-cell': !exec.completed_at }"
                         role="cell"
                         :data-label="t('runbooks.endedLabel')"
@@ -444,24 +452,29 @@
                             <tr
                               v-for="s in selectedExecution.steps"
                               :key="s.position"
+                              class="flex-row flex-wrap"
                               role="row"
                             >
                               <td
+                                class="col-2 col-md-auto order-first"
                                 role="cell"
                               >
                                 {{ s.position + 1 }}
                               </td>
                               <td
+                                class="flex-fill order-first"
                                 role="cell"
                               >
                                 {{ hostName(s.host_id) }}
                               </td>
                               <td
+                                class="col-12 col-md-auto"
                                 role="cell"
                               >
                                 <code>{{ s.module }}/{{ s.action }}{{ s.target ? ' → ' + s.target : '' }}</code>
                               </td>
                               <td
+                                class="flex-fill text-end text-md-start order-first"
                                 role="cell"
                               >
                                 <span
@@ -479,6 +492,7 @@
                                 >{{ t('runbooks.pendingLowerLabel') }}</span>
                               </td>
                               <td
+                                class="flex-fill"
                                 :class="s.command_id ? '' : 'd-none d-md-table-cell'"
                                 role="cell"
                               >

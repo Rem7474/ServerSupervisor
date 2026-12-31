@@ -330,12 +330,13 @@
                     <tr
                       v-for="cmd in myCommands"
                       :key="cmd.id"
+                      class="flex-row flex-wrap"
                       :class="{ 'table-active': selectedCmd?.id === cmd.id }"
                     >
-                      <td class="text-secondary small">
+                      <td class="text-secondary small flex-fill">
                         {{ formatDateTime(cmd.created_at) }}
                       </td>
-                      <td>
+                      <td class="col-8 col-md-auto order-first">
                         <router-link
                           :to="`/hosts/${cmd.host_id}`"
                           class="text-decoration-none fw-semibold"
@@ -346,16 +347,16 @@
                       <td class="d-none d-md-table-cell">
                         <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
                       </td>
-                      <td class="text-break">
+                      <td class="text-break flex-fill">
                         <code class="small">{{ cmdLabel(cmd) }}</code>
                       </td>
-                      <td>
+                      <td class="col-4 col-md-auto order-first text-end text-md-start">
                         <span :class="statusClass(cmd.status)">{{ commandStatusLabel(cmd.status) }}</span>
                       </td>
                       <td class="text-secondary small d-none d-md-table-cell">
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
-                      <td>
+                      <td class="flex-fill">
                         <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
                           <button
                             type="button"

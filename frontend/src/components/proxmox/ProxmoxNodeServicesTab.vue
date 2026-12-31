@@ -123,41 +123,43 @@
           <tr
             v-for="svc in sortedServices"
             :key="svc.name"
+            class="flex-row flex-wrap"
             role="row"
           >
             <td
-              class="font-monospace small fw-medium"
+              class="font-monospace small fw-medium col-8 col-md-auto order-first"
               role="cell"
             >
               {{ svc.name }}
             </td>
             <td
+              class="col-4 col-md-auto order-first text-end text-md-start"
               role="cell"
             >
               <span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span>
             </td>
             <td
-              class="text-secondary small"
+              class="text-secondary small flex-fill"
               role="cell"
             >
               {{ svc['sub-state'] || '—' }}
             </td>
             <td
-              class="text-secondary small"
+              class="text-secondary small flex-fill"
               role="cell"
             >
               {{ svc['unit-state'] || '—' }}
             </td>
             <td
               role="cell"
-              class="text-secondary small text-truncate proxmox-service-desc"
+              class="text-secondary small text-truncate proxmox-service-desc col-12 col-md-auto"
               :title="svc.desc"
             >
               {{ svc.desc || '—' }}
             </td>
             <td
               v-if="can('proxmox.nodes')"
-              class="text-nowrap"
+              class="text-nowrap col-12 col-md-auto"
               role="cell"
             >
               <div class="d-flex align-items-center gap-1 flex-wrap">

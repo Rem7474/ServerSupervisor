@@ -36,23 +36,24 @@
         <tr
           v-for="ev in events"
           :key="ev.id"
+          class="flex-row flex-wrap"
           role="row"
         >
           <td
-            class="text-secondary small"
+            class="text-secondary small flex-fill"
             role="cell"
           >
             {{ formatDateTime(ev.created_at) }}
           </td>
           <td
             v-if="showUsername"
-            class="fw-semibold"
+            class="fw-semibold flex-fill order-first"
             role="cell"
           >
             {{ ev.username }}
           </td>
           <td
-            class="text-secondary small font-monospace"
+            class="text-secondary small font-monospace flex-fill"
             role="cell"
           >
             {{ ev.ip_address }}
@@ -70,6 +71,7 @@
             {{ parseUserAgent(ev.user_agent).os }}
           </td>
           <td
+            class="flex-fill text-end text-md-start order-first"
             role="cell"
           >
             <span

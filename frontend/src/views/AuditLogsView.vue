@@ -417,7 +417,7 @@
                 <tr
                   v-for="log in journalLogs"
                   :key="log.id"
-                  class="clickable-row"
+                  class="clickable-row flex-row flex-wrap"
                   role="button"
                   tabindex="0"
                   @click="detailLog = log"
@@ -425,27 +425,32 @@
                   @keydown.space.self.prevent="detailLog = log"
                 >
                   <td
-                    class="text-secondary small text-nowrap"
+                    class="text-secondary small text-nowrap flex-fill"
                     role="cell"
                   >
                     {{ formatDate(log.created_at) }}
                   </td>
-                  <td role="cell">
+                  <td
+                    class="flex-fill"
+                    role="cell"
+                  >
                     <span class="badge bg-secondary-lt text-secondary">{{ categoryLabel(log.category) }}</span>
                   </td>
                   <td
+                    class="col-8 col-md-auto order-first"
                     data-test="log-action"
                     role="cell"
                   >
                     {{ auditActionLabel(log.action) }}
                   </td>
                   <td
-                    class="text-secondary small"
+                    class="text-secondary small flex-fill"
                     role="cell"
                   >
                     {{ log.username || '—' }}
                   </td>
                   <td
+                    class="flex-fill"
                     role="cell"
                     :class="{ 'd-none d-md-table-cell': !log.host_id }"
                   >
@@ -460,6 +465,7 @@
                     <span v-else>—</span>
                   </td>
                   <td
+                    class="col-4 col-md-auto order-first text-end text-md-start"
                     role="cell"
                   >
                     <span :class="statusClass(log.status)">{{ statusLabel(log.status) }}</span>

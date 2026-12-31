@@ -148,9 +148,10 @@
               <tr
                 v-for="key in sortedKeys"
                 :key="key.id"
+                class="flex-row flex-wrap"
                 :class="{ 'text-secondary': apiKeyStatus(key) !== 'active' }"
               >
-                <td class="text-break">
+                <td class="text-break flex-fill order-first">
                   <div class="fw-medium">
                     {{ key.name }}
                   </div>
@@ -161,7 +162,7 @@
                 <td class="d-none d-md-table-cell">
                   <code>{{ key.prefix }}</code>
                 </td>
-                <td>
+                <td class="flex-fill">
                   <span
                     class="badge"
                     :class="key.scope === 'write' ? 'bg-warning-lt text-warning' : 'bg-secondary-lt text-secondary'"
@@ -171,19 +172,19 @@
                   {{ key.last_used_at ? formatRelativeTime(key.last_used_at) : t('account.apiKeyNeverUsed') }}
                 </td>
                 <td
-                  class="small"
+                  class="small flex-fill"
                   :data-label="t('account.apiKeyColumnExpires')"
                 >
                   {{ key.expires_at ? formatExactDate(key.expires_at) : t('account.apiKeyNoExpiry') }}
                 </td>
-                <td>
+                <td class="flex-fill order-first text-end text-md-start">
                   <span
                     class="badge"
                     :class="statusClass[apiKeyStatus(key)]"
                   >{{ t(statusLabel[apiKeyStatus(key)]) }}</span>
                 </td>
                 <td
-                  class="text-md-end"
+                  class="text-md-end flex-fill"
                   :class="key.revoked_at ? 'd-none d-md-table-cell' : ''"
                 >
                   <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">

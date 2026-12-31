@@ -73,10 +73,11 @@
           <tr
             v-for="c in sortedContainers"
             :key="c.id"
+            class="flex-row flex-wrap"
             role="row"
           >
             <td
-              class="fw-semibold"
+              class="fw-semibold flex-fill order-first"
               role="cell"
             >
               {{ c.name }}
@@ -88,12 +89,15 @@
               <DockerComposeBadge :labels="c.labels" />
             </td>
             <td
-              class="text-secondary"
+              class="text-secondary col-12 col-md-auto"
               role="cell"
             >
               {{ c.image }}
             </td>
-            <td role="cell">
+            <td
+              class="flex-fill"
+              role="cell"
+            >
               <code>{{ c.image_tag }}</code>
               <template v-if="containerVersion(c)">
                 <br class="d-none d-md-inline">
@@ -104,6 +108,7 @@
               </template>
             </td>
             <td
+              class="flex-fill"
               :class="{ 'd-none d-md-table-cell': !containerVersion(c)?.running_version && !containerVersion(c)?.running_built_at }"
               :data-label="containerVersion(c)?.running_version ? t('host.dockerRunningVersionColumn') : undefined"
               role="cell"
@@ -119,6 +124,7 @@
               >—</span>
             </td>
             <td
+              class="flex-fill text-end text-md-start order-first"
               role="cell"
             >
               <span :class="getEntityStateClass(c.state)">
@@ -151,7 +157,7 @@
             </td>
             <td
               v-if="canRun"
-              class="text-md-end text-nowrap"
+              class="text-md-end text-nowrap col-12 col-md-auto"
               role="cell"
             >
               <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">

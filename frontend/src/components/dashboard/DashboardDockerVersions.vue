@@ -59,9 +59,10 @@
           <tr
             v-for="v in versions"
             :key="[v.host_id, v.docker_image, v.image_tag, v.image_digest, v.tracker_id].join('|')"
+            class="flex-row flex-wrap"
             :class="{ 'is-outdated order-first order-md-0': v.status === 'update_available' }"
           >
-            <td class="fw-semibold text-break">
+            <td class="fw-semibold text-break flex-fill order-first">
               <div class="d-flex flex-wrap align-items-center gap-1">
                 <span>{{ v.docker_image }}</span>
                 <code
@@ -70,7 +71,7 @@
                 >{{ v.image_tag }}</code>
               </div>
             </td>
-            <td class="text-secondary text-nowrap">
+            <td class="text-secondary text-nowrap flex-fill order-first">
               {{ v.hostname }}
             </td>
             <td class="d-none d-md-table-cell">
@@ -84,13 +85,19 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td :data-label="t('dashboard.runningColumn')">
+            <td
+              class="col-6 col-md-auto"
+              :data-label="t('dashboard.runningColumn')"
+            >
               <code v-if="v.running_version">{{ v.running_version }}</code><span
                 v-else
                 class="text-secondary small"
               >{{ builtOn(v.running_built_at) || t('dashboard.unknownVersion') }}</span>
             </td>
-            <td :data-label="t('dashboard.latestVersionColumn')">
+            <td
+              class="col-6 col-md-auto"
+              :data-label="t('dashboard.latestVersionColumn')"
+            >
               <a
                 v-if="v.release_url && v.latest_version"
                 :href="v.release_url"
@@ -104,7 +111,7 @@
                 class="text-secondary small"
               >{{ builtOn(v.latest_built_at) || '—' }}</span>
             </td>
-            <td>
+            <td class="flex-fill order-first text-end text-md-start">
               <DockerVersionBadge :version="v" />
             </td>
             <td class="d-none d-md-table-cell">
@@ -125,7 +132,7 @@
               >{{ t('dashboard.notTrackedBadge') }}</span>
             </td>
             <td
-              class="text-md-end"
+              class="text-md-end col-12 col-md-auto"
               :class="v.tracker_id ? '' : 'd-none d-md-table-cell'"
             >
               <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">

@@ -83,15 +83,18 @@
             <tr
               v-for="task in sortedTasks"
               :key="task.id"
+              class="flex-row flex-wrap"
               :class="{ 'opacity-60': !task.enabled && !isManualOnly(task) }"
               role="row"
             >
               <td
+                class="col-8 col-md-auto order-first"
                 role="cell"
               >
                 {{ task.name }}
               </td>
               <td
+                class="flex-fill"
                 role="cell"
               >
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
@@ -102,6 +105,7 @@
                 >- {{ task.target }}</span>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
               >
                 <span
@@ -120,6 +124,7 @@
                 </template>
               </td>
               <td
+                class="flex-fill"
                 :class="{ 'd-none d-md-table-cell': !task.next_run_at || isManualOnly(task) }"
                 role="cell"
                 :data-label="t('host.tasksNextRunColumn')"
@@ -131,6 +136,7 @@
                 >-</span>
               </td>
               <td
+                class="flex-fill"
                 role="cell"
                 :data-label="t('host.tasksLastResultColumn')"
               >
@@ -150,6 +156,7 @@
                 >{{ t('host.tasksNeverLabel') }}</span>
               </td>
               <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
                 :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
                 :data-label="t('host.tasksEnabledColumn')"
                 role="cell"
@@ -173,7 +180,7 @@
                 <span v-else>{{ task.enabled ? t('host.tasksEnabledYes') : t('host.tasksEnabledNo') }}</span>
               </td>
               <td
-                class="text-md-end"
+                class="text-md-end flex-fill"
                 role="cell"
               >
                 <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">

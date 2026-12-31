@@ -64,10 +64,11 @@
           <tr
             v-for="p in filteredComposeProjects"
             :key="p.id"
+            class="flex-row flex-wrap"
             role="row"
           >
             <td
-              class="fw-semibold"
+              class="fw-semibold col-12 col-md-auto"
               role="cell"
             >
               <div class="d-flex justify-content-between align-items-start gap-2">
@@ -78,7 +79,10 @@
                 >{{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}</span>
               </div>
             </td>
-            <td role="cell">
+            <td
+              class="flex-fill"
+              role="cell"
+            >
               <router-link
                 :to="`/hosts/${p.host_id}`"
                 class="text-decoration-none"
@@ -87,6 +91,7 @@
               </router-link>
             </td>
             <td
+              class="flex-fill"
               :class="{ 'd-none d-md-table-cell': !getComposeUpdates(p).length && !getComposeRebuilt(p).length }"
               role="cell"
             >
@@ -159,6 +164,7 @@
               </div>
             </td>
             <td
+              class="flex-fill"
               :data-label="t('docker.servicesColumn')"
               role="cell"
             >
@@ -181,7 +187,7 @@
               {{ p.config_file || p.working_dir || '-' }}
             </td>
             <td
-              class="text-md-end"
+              class="text-md-end flex-fill"
               role="cell"
             >
               <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">

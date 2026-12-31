@@ -81,24 +81,30 @@
         <tr
           v-for="s in sortedStorages"
           :key="s.id"
+          class="flex-row flex-wrap"
           role="row"
         >
           <td
-            class="fw-medium"
+            class="fw-medium flex-fill order-first"
             role="cell"
           >
             {{ s.storage_name }}
           </td>
-          <td role="cell">
+          <td
+            class="flex-fill"
+            role="cell"
+          >
             <span class="badge bg-secondary-lt text-secondary">{{ s.storage_type }}</span>
           </td>
           <td
+            class="flex-fill"
             role="cell"
             :data-label="t('proxmox.totalColumn')"
           >
             {{ formatBytes(s.total) }}
           </td>
           <td
+            class="flex-fill"
             role="cell"
             :data-label="t('proxmox.usedColumn')"
           >
@@ -111,6 +117,7 @@
             {{ formatBytes(s.avail) }}
           </td>
           <td
+            class="col-12 col-md-auto"
             role="cell"
           >
             <div class="d-flex align-items-center gap-2 flex-grow-1">
@@ -138,6 +145,7 @@
             >—</span>
           </td>
           <td
+            class="flex-fill text-end text-md-start order-first"
             role="cell"
           >
             <span

@@ -31,17 +31,25 @@
         <tr
           v-for="(r, i) in rules"
           :key="r.pos"
+          class="flex-row flex-wrap"
           :class="{ 'text-muted': !r.enable }"
           data-test="rule-row"
           role="row"
         >
-          <td role="cell">
+          <td
+            class="flex-fill order-first"
+            role="cell"
+          >
             {{ r.pos }}
           </td>
-          <td role="cell">
+          <td
+            class="flex-fill order-first"
+            role="cell"
+          >
             {{ r.type }}
           </td>
           <td
+            class="flex-fill order-first"
             role="cell"
           >
             <span
@@ -54,7 +62,7 @@
             >{{ t('firewall.ruleDisabled') }}</span>
           </td>
           <td
-            class="font-monospace"
+            class="font-monospace col-6 col-md-auto"
             :class="{ 'd-none d-md-table-cell': !r.source }"
             :data-label="t('firewall.colSource')"
             role="cell"
@@ -62,17 +70,21 @@
             {{ r.source || '—' }}
           </td>
           <td
-            class="font-monospace"
+            class="font-monospace col-6 col-md-auto"
             :class="{ 'd-none d-md-table-cell': !r.dest }"
             :data-label="t('firewall.colDest')"
             role="cell"
           >
             {{ r.dest || '—' }}
           </td>
-          <td role="cell">
+          <td
+            class="flex-fill order-first"
+            role="cell"
+          >
             {{ r.proto || r.macro || '—' }}
           </td>
           <td
+            class="flex-fill"
             :class="{ 'd-none d-md-table-cell': !r.dport }"
             role="cell"
             :data-label="t('firewall.colPort')"
@@ -80,7 +92,7 @@
             {{ r.dport || '—' }}
           </td>
           <td
-            class="text-muted small"
+            class="text-muted small col-12 col-md-auto"
             :class="{ 'd-none d-md-table-cell': !r.comment }"
             role="cell"
           >
@@ -88,7 +100,7 @@
           </td>
           <td
             v-if="editable"
-            class="text-md-end text-nowrap"
+            class="text-md-end text-nowrap col-12 col-md-auto"
             role="cell"
           >
             <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">

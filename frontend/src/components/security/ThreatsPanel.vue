@@ -214,15 +214,16 @@
                   <tr
                     v-for="ip in pagedTopIPs"
                     :key="ip.ip"
+                    class="flex-row flex-wrap"
                   >
                     <td
-                      class="font-monospace small"
+                      class="font-monospace small flex-fill order-first"
                       role="cell"
                     >
                       {{ ip.ip }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end flex-fill"
                       :data-label="t('common.hits')"
                       role="cell"
                     >
@@ -243,6 +244,7 @@
                       {{ formatNumber(ip.host_count || 0) }}
                     </td>
                     <td
+                      class="flex-fill text-end text-md-start order-first"
                       role="cell"
                     >
                       <span
@@ -251,6 +253,7 @@
                       >{{ ip.level || 'LOW' }}</span>
                     </td>
                     <td
+                      class="flex-fill"
                       :class="{ 'd-none d-md-table-cell': !(ip.blocked || ip.blocked_type || ip.blocked_source) }"
                       role="cell"
                     >
@@ -271,7 +274,7 @@
                       </span>
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-12 col-md-auto"
                       role="cell"
                     >
                       <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
@@ -464,29 +467,30 @@
                   <tr
                     v-for="m in sortedIpHostMatrix"
                     :key="m.ip"
+                    class="flex-row flex-wrap"
                   >
                     <td
-                      class="font-monospace small"
+                      class="font-monospace small col-12 col-md-auto"
                       role="cell"
                     >
                       {{ m.ip }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-6 col-md-auto"
                       :data-label="t('security.domainsColumn')"
                       role="cell"
                     >
                       {{ formatNumber(m.host_count || 0) }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-6 col-md-auto"
                       :data-label="t('common.hits')"
                       role="cell"
                     >
                       {{ formatNumber(m.hits || 0) }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end col-12 col-md-auto"
                       role="cell"
                     >
                       <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
@@ -569,14 +573,16 @@
                   <tr
                     v-for="entry in sortedCrowdSecIPs"
                     :key="entry.ip"
+                    class="flex-row flex-wrap"
                   >
                     <td
-                      class="font-monospace small"
+                      class="font-monospace small col-8 col-md-auto order-first"
                       role="cell"
                     >
                       {{ entry.ip }}
                     </td>
                     <td
+                      class="col-4 col-md-auto order-first text-end text-md-start"
                       role="cell"
                     >
                       <span
@@ -585,7 +591,7 @@
                       >{{ decisionLabel(entry.type) }}</span>
                     </td>
                     <td
-                      class="small text-secondary"
+                      class="small text-secondary col-12 col-md-auto"
                       role="cell"
                     >
                       {{ entry.reason || '—' }}
@@ -613,14 +619,14 @@
                       {{ entry.as_name ? truncate(entry.as_name, 28) : '—' }}
                     </td>
                     <td
-                      class="small"
+                      class="small flex-fill"
                       :data-label="t('security.expirationColumn')"
                       role="cell"
                     >
                       {{ formatBlockedUntil(entry.blocked_until) }}
                     </td>
                     <td
-                      class="text-md-end"
+                      class="text-md-end flex-fill"
                       role="cell"
                     >
                       <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
