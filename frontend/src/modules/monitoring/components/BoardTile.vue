@@ -1,8 +1,8 @@
 <template>
   <router-link
     :to="monitoringRowLink(row)"
-    class="board-tile card text-reset text-decoration-none"
-    :class="`board-tile-${tile.level}`"
+    class="card card-sm card-link h-100 min-w-0 d-flex flex-column gap-1 p-2 text-reset text-decoration-none"
+    :class="{ 'border-danger': tile.level === 'down', 'opacity-50': tile.level === 'disabled' }"
     :title="`${row.name} · ${target}`"
     data-test="tile"
   >
@@ -49,14 +49,15 @@
 
     <div
       v-if="bar.length"
-      class="board-bar"
-      :class="{ 'board-bar-dense': bar.length > 60 }"
+      class="tracking"
+      :class="{ 'gap-0': bar.length > 60 }"
       role="img"
       :aria-label="t('monitoringBoard.barLabel', { name: row.name })"
     >
       <span
         v-for="slice in bar"
         :key="slice.start.getTime()"
+        class="tracking-block min-w-0"
         :class="uptimeDayClass(slice.percent)"
         :title="sliceTitle(slice)"
       />
@@ -64,29 +65,32 @@
 
     <dl
       v-if="!compact"
-      class="board-figures"
+      class="d-flex justify-content-between gap-1 mt-auto mb-0 fs-6 text-nowrap"
     >
       <template v-if="tile.figures">
         <div>
-          <dt>{{ t('monitoringBoard.last24h') }}</dt>
-          <dd>{{ percent(tile.figures.uptime_percent_24h) }}</dd>
+          <dt class="fw-normal text-secondary">{{ t('monitoringBoard.last24h') }}</dt>
+          <dd class="m-0">{{ percent(tile.figures.uptime_percent_24h) }}</dd>
         </div>
         <div>
-          <dt>{{ t('monitoringBoard.last30d') }}</dt>
-          <dd>{{ percent(tile.figures.uptime_percent_30d) }}</dd>
+          <dt class="fw-normal text-secondary">{{ t('monitoringBoard.last30d') }}</dt>
+          <dd class="m-0">{{ percent(tile.figures.uptime_percent_30d) }}</dd>
         </div>
         <div>
-          <dt>{{ t('monitoringBoard.last90d') }}</dt>
-          <dd>{{ percent(tile.figures.uptime_percent_90d) }}</dd>
+          <dt class="fw-normal text-secondary">{{ t('monitoringBoard.last90d') }}</dt>
+          <dd class="m-0">{{ percent(tile.figures.uptime_percent_90d) }}</dd>
         </div>
         <div>
-          <dt>{{ t('monitoringBoard.averageLatency') }}</dt>
-          <dd>{{ tile.figures.avg_latency_ms_24h == null ? '–' : `${Math.round(tile.figures.avg_latency_ms_24h)} ms` }}</dd>
+          <dt class="fw-normal text-secondary">{{ t('monitoringBoard.averageLatency') }}</dt>
+          <dd class="m-0">{{ tile.figures.avg_latency_ms_24h == null ? '–' : `${Math.round(tile.figures.avg_latency_ms_24h)} ms` }}</dd>
         </div>
       </template>
       <div v-if="cert">
-        <dt>{{ t('monitoringBoard.certificate') }}</dt>
-        <dd :class="certClass">
+        <dt class="fw-normal text-secondary">{{ t('monitoringBoard.certificate') }}</dt>
+        <dd
+          class="m-0"
+          :class="certClass"
+        >
           {{ row.probe ? certDays : formatDate(cert.valid_to) }}
         </dd>
       </div>
@@ -158,75 +162,3 @@ function sliceTitle({ start, percent: value }: BarSlice): string {
 }
 </script>
 
-<style scoped>
-.board-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-  padding: 0.5rem 0.625rem;
-}
-
-.board-tile:hover,
-.board-tile:focus-visible {
-  background: var(--tblr-bg-surface-secondary);
-}
-
-.board-tile-down {
-  background: var(--tblr-danger-lt);
-}
-
-.board-tile-disabled {
-  opacity: 0.6;
-}
-
-.board-bar {
-  display: flex;
-  gap: 1px;
-  height: 0.875rem;
-}
-
-.board-bar-dense {
-  gap: 0;
-}
-
-.board-bar > span {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.uptime-day-ok {
-  background: var(--tblr-success);
-}
-
-.uptime-day-warn {
-  background: var(--tblr-warning);
-}
-
-.uptime-day-down {
-  background: var(--tblr-danger);
-}
-
-.uptime-day-none {
-  background: var(--tblr-border-color);
-}
-
-.board-figures {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.375rem;
-  margin: auto 0 0;
-  font-size: 0.6875rem;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.board-figures dt {
-  font-weight: 400;
-  color: var(--tblr-secondary);
-}
-
-.board-figures dd {
-  margin: 0;
-}
-</style>

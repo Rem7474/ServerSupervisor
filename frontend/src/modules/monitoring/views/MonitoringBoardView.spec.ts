@@ -77,11 +77,11 @@ describe('MonitoringBoardView', () => {
   it('keeps period, size and search in the address', async () => {
     api.board.mockResolvedValue({ data: board({ probes: [probe({}), probe({ id: 'db', name: 'Base', target: '10.0.0.1:5432' })] }) })
     const { w, router, names } = await open()
-    const bar = () => w.findAll('[data-test=tile] [role=img]')[0]!.findAll('span').map((s) => [s.classes()[0], s.attributes('title')])
+    const bar = () => w.findAll('[data-test=tile] [role=img]')[0]!.findAll('span').map((s) => [s.classes().find((c) => c.startsWith('bg-')), s.attributes('title')])
     expect(bar()).toEqual([
-      ['uptime-day-none', expect.stringContaining('aucune vérification')],
-      ['uptime-day-ok', expect.stringContaining('100 %')],
-      ['uptime-day-down', expect.stringContaining('50 %')],
+      ['bg-secondary-lt', expect.stringContaining('aucune vérification')],
+      ['bg-success', expect.stringContaining('100 %')],
+      ['bg-danger', expect.stringContaining('50 %')],
     ])
 
     const click = async (label: string) => {
@@ -89,7 +89,7 @@ describe('MonitoringBoardView', () => {
       await flushPromises()
     }
     await click('90 jours')
-    expect(bar()).toEqual([['uptime-day-ok', '25 déc. 2026 · 100 %'], ['uptime-day-warn', '26 déc. 2026 · 97 %']])
+    expect(bar()).toEqual([['bg-success', '25 déc. 2026 · 100 %'], ['bg-warning', '26 déc. 2026 · 97 %']])
     await click('Compact')
     expect(w.find('dl').exists()).toBe(false)
     await w.get('input').setValue('5432')

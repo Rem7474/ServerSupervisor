@@ -50,7 +50,7 @@ describe('StatusPageView', () => {
 
     const service = wrapper.find('[data-test="service"]')
     expect(service.findAll('[data-test="degraded-days"] li')).toHaveLength(2)
-    const day = service.findAll('.uptime-day')[1]!
+    const day = service.findAll('[data-test="uptime-day"]')[1]!
     await day.trigger('click')
     expect(service.find('[data-test="picked-day"]').text()).toBe(day.attributes('title'))
   })
@@ -72,10 +72,10 @@ describe('StatusPageView', () => {
     expect(services[1]!.text()).toContain('En panne')
     expect(services[1]!.text()).toContain('Pas de données sur 90 jours')
 
-    const bar = services[0]!.findAll('.uptime-day')
-    expect(bar.map((d) => d.classes().find((c) => c.startsWith('uptime-day-')))).toEqual(['uptime-day-ok', 'uptime-day-warn', 'uptime-day-none'])
+    const bar = services[0]!.findAll('[data-test="uptime-day"]')
+    expect(bar.map((d) => d.classes().find((c) => c.startsWith('bg-')))).toEqual(['bg-success', 'bg-warning', 'bg-secondary-lt'])
     expect(bar[2]!.attributes('title')).toContain('aucune donnée')
-    expect(services[0]!.find('.uptime-bar').attributes('aria-label')).toContain('Website')
+    expect(services[0]!.find('[role="img"]').attributes('aria-label')).toContain('Website')
   })
 
   it('lists ongoing and resolved incidents generically, with a duration', async () => {

@@ -18,17 +18,19 @@
         >{{ t('monitoringBoard.updatedAt', { time: formatTime(updatedAt, true) }) }}</span>
 
         <div class="d-flex flex-wrap align-items-center gap-2 ms-lg-auto">
-          <input
-            v-model="search"
-            type="search"
-            class="form-control form-control-sm board-search"
-            :placeholder="t('monitoringBoard.search')"
-            :aria-label="t('monitoringBoard.search')"
-            autocapitalize="none"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="search"
-          >
+          <div class="col-12 col-sm-auto">
+            <input
+              v-model="search"
+              type="search"
+              class="form-control form-control-sm"
+              :placeholder="t('monitoringBoard.search')"
+              :aria-label="t('monitoringBoard.search')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
+            >
+          </div>
           <div
             v-for="choice in choices"
             :key="choice.name"
@@ -66,17 +68,23 @@
       />
       <div
         v-else
-        class="board-grid"
-        :class="{ 'board-grid-compact': compact }"
+        class="row g-2"
+        :class="compact
+          ? 'row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xxl-6'
+          : 'row-cols-1 row-cols-sm-2 row-cols-xl-3 row-cols-xxl-5'"
       >
-        <BoardTile
+        <div
           v-for="tile in tiles"
           :key="tile.row.id"
-          :tile="tile"
-          :bar="bar(tile)"
-          :period="period"
-          :compact="compact"
-        />
+          class="col"
+        >
+          <BoardTile
+            :tile="tile"
+            :bar="bar(tile)"
+            :period="period"
+            :compact="compact"
+          />
+        </div>
       </div>
 
       <section
@@ -86,11 +94,11 @@
         <h2 class="h3">
           {{ t('monitoringBoard.outages') }}
         </h2>
-        <ul class="board-outages list-unstyled small">
+        <ul class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 list-unstyled small">
           <li
             v-for="outage in outages"
             :key="`${outage.probe_id}-${outage.started_at}`"
-            class="d-flex gap-2"
+            class="col d-flex gap-2 py-1"
             data-test="outage"
           >
             <span class="text-secondary text-nowrap">{{ formatDateTime(outage.started_at) }}</span>
@@ -155,36 +163,3 @@ function outageDuration({ started_at, resolved_at }: UptimeBoardOutage): string 
 }
 </script>
 
-<style scoped>
-/* As many columns as the screen can hold. */
-.board-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 0.5rem;
-}
-
-.board-grid-compact {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-  gap: 0.375rem;
-}
-
-.board-outages {
-  columns: 22rem;
-  column-gap: 2rem;
-}
-
-.board-outages > li {
-  break-inside: avoid;
-  padding: 0.125rem 0;
-}
-
-.board-search {
-  width: 14rem;
-}
-
-@media (max-width: 575px) {
-  .board-search {
-    width: 100%;
-  }
-}
-</style>
