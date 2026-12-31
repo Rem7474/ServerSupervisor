@@ -20,7 +20,7 @@
       />
       <span
         v-if="unreadCount > 0"
-        class="badge bg-danger text-white badge-notification badge-pill"
+        class="badge badge-sm badge-notification bg-red text-red-fg"
       >{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </button>
 
