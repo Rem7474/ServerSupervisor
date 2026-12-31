@@ -411,11 +411,17 @@ async function handleBanClick() {
 }
 
 .timeline-frieze {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  backdrop-filter: blur(3px);
   background: linear-gradient(180deg, var(--tblr-bg-surface-secondary) 0%, var(--tblr-bg-surface) 100%);
+}
+
+/* On a small screen the frieze scrolls away and leaves the room to the requests. */
+@media (min-width: 992px) {
+  .timeline-frieze {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    backdrop-filter: blur(3px);
+  }
 }
 
 .timeline-interval-row {

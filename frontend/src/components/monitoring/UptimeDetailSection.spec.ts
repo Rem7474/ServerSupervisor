@@ -246,7 +246,7 @@ describe('UptimeDetailSection — recent history', () => {
     const wrapper = mount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
     await flushPromises()
 
-    const period = wrapper.get('tbody td.tc-title').text()
+    const period = wrapper.get('tbody td').text()
     expect(period.match(/04\/03\/2026/g)).toHaveLength(1)
     wrapper.unmount()
   })
