@@ -85,8 +85,6 @@
               >
             </div>
           </div>
-
-          <Transition name="slide-down">
             <div
               v-if="needsMFA"
               class="mb-3"
@@ -145,7 +143,6 @@
                 {{ webauthnAvailable ? t('auth.securityKeyPrompt') : t('auth.securityKeyUnsupported') }}
               </div>
             </div>
-          </Transition>
 
           <div
             v-if="error"
@@ -218,15 +215,3 @@ watch(totpFocusRequest, async () => {
   totpInput.value?.focus()
 })
 </script>
-
-<style scoped>
-.slide-down-enter-active,
-.slide-down-leave-active {
-  transition: all 0.25s ease;
-}
-.slide-down-enter-from,
-.slide-down-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

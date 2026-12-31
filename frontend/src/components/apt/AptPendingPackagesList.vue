@@ -19,13 +19,14 @@
         {{ showAll ? t('apt.collapse') : t('apt.seeAllWithCount', { count: packages.length }) }}
       </button>
     </div>
-    <div class="apt-packages-grid d-flex flex-wrap d-md-grid">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-1">
       <div
         v-for="pkg in visiblePackages"
         :key="pkg"
       >
         <code
-          class="small text-body apt-package-item"
+          class="col small text-body"
+          data-test="apt-package"
           :title="pkg"
         >{{ pkg }}</code>
       </div>
@@ -52,24 +53,3 @@ const visiblePackages = computed(() =>
   showAll.value ? props.packages : props.packages.slice(0, props.previewCount),
 )
 </script>
-
-<style scoped>
-.apt-packages-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.35rem 0.75rem;
-}
-.apt-package-item {
-  display: block;
-}
-@media (min-width: 768px) {
-  .apt-packages-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1200px) {
-  .apt-packages-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-</style>

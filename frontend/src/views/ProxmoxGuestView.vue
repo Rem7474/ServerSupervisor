@@ -319,7 +319,7 @@
                 {{ t('proxmox.cpuRamHistoryTitle') }}
               </h3>
               <div
-                class="btn-group btn-group-sm guest-range-group"
+                class="btn-group btn-group-sm flex-wrap col-12 col-md-auto"
                 role="group"
                 :aria-label="t('proxmox.timeRangeAriaLabel')"
               >
@@ -492,21 +492,3 @@ function formatBytes(bytes: number): string {
   return formatBytesShared(bytes || 0)
 }
 </script>
-
-<style scoped>
-.guest-range-group {
-  flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-  .guest-range-group {
-    width: 100%;
-  }
-
-  .guest-range-group .btn {
-    flex: 1 1 0;
-    min-width: 56px;
-  }
-}
-</style>
-

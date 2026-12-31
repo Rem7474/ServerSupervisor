@@ -148,7 +148,7 @@
             id="dashboard-search"
             v-model="searchQuery"
             type="text"
-            class="form-control form-control-sm dashboard-search-input"
+            class="form-control form-control-sm w-auto mw-100"
             :placeholder="t('dashboard.searchHostPlaceholder')"
             :aria-label="t('dashboard.searchHostLabel')"
             autocapitalize="none"
@@ -159,7 +159,7 @@
           <select
             id="dashboard-status-filter"
             v-model="statusFilter"
-            class="form-select form-select-sm dashboard-filter-select"
+            class="form-select form-select-sm w-auto"
             :aria-label="t('dashboard.statusFilterLabel')"
           >
             <option value="all">
@@ -179,7 +179,7 @@
             v-if="allTags.length > 0"
             id="dashboard-tag-filter"
             v-model="tagFilter"
-            class="form-select form-select-sm dashboard-filter-select"
+            class="form-select form-select-sm w-auto"
             :aria-label="t('dashboard.tagLabel')"
           >
             <option value="all">
@@ -218,7 +218,7 @@
         >
           <thead>
             <tr>
-              <th class="host-selection-col">
+              <th class="w-1">
                 <label class="form-check mb-0">
                   <input
                     class="form-check-input"
@@ -293,7 +293,7 @@
                   @toggle="toggleSort('uptime')"
                 />
               </th>
-              <th class="last-activity-col">
+              <th class="text-nowrap">
                 <SortableHeader
                   :label="t('dashboard.lastActivityColumn')"
                   :active="sortKey === 'last_seen'"
@@ -350,7 +350,7 @@
                     <router-link
                       v-if="isNeverConnectedHost(host)"
                       :to="`/hosts/${host.id}`"
-                      class="badge bg-warning-lt text-warning text-decoration-none badge-link"
+                      class="badge bg-warning-lt text-warning text-decoration-none"
                       :title="t('dashboard.neverConnectedTooltip')"
                     >
                       {{ t('dashboard.installPending') }}
@@ -358,7 +358,7 @@
                     <router-link
                       v-if="proxmoxGuestPath(host.id)"
                       :to="proxmoxGuestPath(host.id)"
-                      class="badge bg-orange-lt text-orange text-decoration-none badge-link"
+                      class="badge bg-orange-lt text-orange text-decoration-none"
                     >
                       {{ t('dashboard.proxmoxStats') }}
                     </router-link>
@@ -370,7 +370,7 @@
                   </div>
                 </td>
                 <td
-                  class="status-col col-4 col-md-auto flex-fill"
+                  class="text-nowrap col-4 col-md-auto flex-fill"
                   role="cell"
                 >
                   <span :class="hostStatusClass(host.status || '')">
@@ -444,7 +444,7 @@
                   {{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}
                 </td>
                 <td
-                  class="last-activity-col flex-fill"
+                  class="text-nowrap flex-fill"
                   :class="{ 'd-none d-md-table-cell': host.status === 'online' }"
                   :data-label="isNeverConnectedHost(host) ? undefined : t('dashboard.lastActivityColumn')"
                   role="cell"
@@ -523,10 +523,10 @@
       >
         <h3 class="card-title mb-0">
           {{ t('dashboard.trendTitle') }}
-          <IconChevronDown
+          <component
+            :is="chartOpen ? IconChevronUp : IconChevronDown"
             :size="16"
-            class="ms-auto chart-chevron"
-            :class="{ 'is-open': chartOpen }"
+            class="ms-auto flex-shrink-0"
           />
         </h3>
       </div>
@@ -538,7 +538,7 @@
           <div class="text-secondary small">
             <template v-if="hasProxmox">
               <div
-                class="summary-source-switch"
+                class="d-inline-flex gap-2 mt-2"
                 role="group"
                 :aria-label="t('dashboard.chartSourceAriaLabel')"
               >
@@ -658,7 +658,7 @@ import PaginationNav from '../components/PaginationNav.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { IconAlertTriangle, IconPlus, IconListCheck, IconChevronRight, IconChevronDown, IconCircleCheck } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconPlus, IconListCheck, IconChevronRight, IconChevronDown, IconChevronUp, IconCircleCheck } from '@tabler/icons-vue'
 import BulkActionBar from '../components/BulkActionBar.vue'
 import { formatHostStatus, hostStatusClass } from '../utils/formatHostStatus'
 import { isNeverConnectedHost } from '../utils/hosts'
@@ -947,55 +947,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.chart-chevron {
-  flex-shrink: 0;
-  transition: transform 0.2s;
-}
-
-.chart-chevron.is-open {
-  transform: rotate(180deg);
-}
-
-.summary-source-switch {
-  display: inline-flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
+/* The chart takes its height from its container. */
 .summary-chart-body {
   height: 14rem;
-}
-
-.host-selection-col {
-  width: 1%;
-}
-
-.empty-state-icon {
-  opacity: 0.35;
-}
-
-/* text-decoration-none on these badge-as-link removes the only native hover
-   hint a link has; restore it on hover instead of leaving zero feedback. */
-.badge-link:hover {
-  text-decoration: underline;
-}
-
-.last-activity-col {
-  min-width: 13rem;
-  white-space: nowrap;
-}
-
-.status-col {
-  min-width: 110px;
-}
-
-.dashboard-search-input {
-  width: 14rem;
-  max-width: 100%;
-}
-
-.dashboard-filter-select {
-  width: auto;
-  min-width: 7.5rem;
 }
 </style>

@@ -96,7 +96,7 @@
         </h3>
       </div>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table capability-table">
+        <table class="table table-vcenter card-table table-mobile-md">
           <thead>
             <tr>
               <th scope="col">
@@ -121,8 +121,9 @@
               v-for="item in group.items"
               :key="item.key"
               :data-test="`capability-${item.key}`"
+              class="flex-row flex-wrap"
             >
-              <td style="width: 34%;">
+              <td class="col col-md-4 text-break">
                 <div class="fw-medium">
                   {{ t(item.labelKey) }}
                 </div>
@@ -131,8 +132,7 @@
                 </div>
               </td>
               <td
-                class="text-nowrap"
-                style="width: 18%;"
+                class="col-auto col-md-2 text-nowrap"
               >
                 <span
                   class="badge"
@@ -142,7 +142,7 @@
                   {{ t(statusLabelKey(item.status)) }}
                 </span>
               </td>
-              <td class="capability-details">
+              <td class="col-12 col-md-auto text-break">
                 <template v-if="item.diagnostics.length">
                   <div
                     v-for="(diag, idx) in item.diagnostics"
@@ -194,18 +194,21 @@
                   <span class="text-secondary small">{{ t('host.capabilitiesBuiltinLabel') }}</span>
                 </template>
               </td>
-              <td class="capability-actions text-end text-nowrap">
+              <td
+                class="col-12 col-md-auto text-end text-nowrap"
+                :class="{ 'd-none d-md-table-cell': !opensTab(item) && !opensScreen(item) }"
+              >
                 <button
-                  v-if="item.tabTarget && (isActiveStatus(item.status) || item.category === 'modules')"
+                  v-if="opensTab(item)"
                   type="button"
                   class="btn btn-sm"
                   :data-test="`capability-open-${item.key}`"
-                  @click="$emit('go-tab', item.tabTarget)"
+                  @click="$emit('go-tab', item.tabTarget!)"
                 >
                   {{ t('host.capabilitiesOpenTab') }}
                 </button>
                 <RouterLink
-                  v-else-if="item.link && isActiveStatus(item.status) && can(item.link.action)"
+                  v-else-if="item.link && opensScreen(item)"
                   class="btn btn-sm"
                   :data-test="`capability-link-${item.key}`"
                   :to="{ path: item.link.path, query: hostId ? { host_id: hostId } : {} }"
@@ -303,6 +306,14 @@ const issuesCount = computed(() =>
   items.value.filter((i) => i.status === 'warning' || i.status === 'error').length,
 )
 
+function opensTab(item: HostCapabilityItem): boolean {
+  return !!item.tabTarget && (isActiveStatus(item.status) || item.category === 'modules')
+}
+
+function opensScreen(item: HostCapabilityItem): boolean {
+  return !!item.link && isActiveStatus(item.status) && can(item.link.action)
+}
+
 function isActiveStatus(status: CapabilityStatus): boolean {
   return status === 'enabled' || status === 'warning' || status === 'error'
 }
@@ -343,47 +354,3 @@ function statusLabelKey(status: CapabilityStatus): string {
   }
 }
 </script>
-
-<style scoped>
-/* Narrow screens: one block per capability, so the line to copy is never cut. */
-@media (max-width: 767px) {
-  .capability-table,
-  .capability-table tbody {
-    display: block;
-  }
-
-  .capability-table thead {
-    display: none;
-  }
-
-  .capability-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 0.5rem 0.75rem;
-    padding: 0.75rem 1rem;
-    border-bottom: var(--tblr-border-width) solid var(--tblr-border-color);
-  }
-
-  .capability-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .capability-table tbody td {
-    display: block;
-    width: auto !important;
-    padding: 0 !important;
-    border: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .capability-table tbody .capability-details,
-  .capability-table tbody .capability-actions {
-    grid-column: 1 / -1;
-  }
-
-  .capability-table tbody .capability-actions:empty {
-    display: none;
-  }
-}
-</style>

@@ -152,7 +152,7 @@
             </td>
             <td
               role="cell"
-              class="text-secondary small text-truncate proxmox-service-desc col-12 col-md-auto"
+              class="text-secondary small text-break col-12 col-md-auto"
               :title="svc.desc"
             >
               {{ svc.desc || '—' }}
@@ -305,9 +305,3 @@ function svcStateClass(state?: string): string {
   return 'badge bg-secondary-lt text-secondary'
 }
 </script>
-
-<style scoped>
-.proxmox-service-desc {
-  max-width: 240px;
-}
-</style>

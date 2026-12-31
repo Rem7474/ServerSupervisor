@@ -1,13 +1,11 @@
 <template>
-  <Transition name="skeleton-fade">
     <LoadingSkeleton
       v-if="!chartReady || loading"
       variant="donut"
       class="position-absolute inset-0"
     />
-  </Transition>
   <div
-    class="apex-chart-wrap"
+    class="h-100"
     :style="{ opacity: (chartReady && !loading) ? 1 : 0, transition: 'opacity 0.3s' }"
   >
     <ApexChart
@@ -65,13 +63,3 @@ const chartOptions = computed((): ApexOptions => {
   }
 })
 </script>
-
-<style scoped>
-.apex-chart-wrap {
-  height: 100%;
-}
-
-:deep(.apexcharts-legend-series) {
-  cursor: pointer;
-}
-</style>

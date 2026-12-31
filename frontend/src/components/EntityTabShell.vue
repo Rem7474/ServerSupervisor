@@ -5,7 +5,7 @@
         <ul
           ref="stripRef"
           role="tablist"
-          class="nav nav-tabs flex-nowrap overflow-x-auto flex-fill min-w-0 ui-entity-tabs"
+          class="nav nav-tabs flex-nowrap overflow-x-auto overflow-y-hidden flex-fill min-w-0"
           :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
           @touchmove.passive="stripMoved = true"
           @wheel.passive="stripMoved = true"
@@ -261,11 +261,3 @@ onUnmounted(() => {
 })
 watch(() => props.tabs, () => { revealActive(); measure() }, { flush: 'post' })
 </script>
-
-<style scoped>
-.ui-entity-tabs {
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-</style>

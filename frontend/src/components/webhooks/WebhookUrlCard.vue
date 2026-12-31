@@ -108,7 +108,7 @@
       >
         <strong>{{ t('webhooks.providerConfigPrefix', { provider: providerLabel }) }}</strong>
         <div
-          class="mt-1 font-monospace provider-setup-box"
+          class="mt-1 font-monospace small p-2 border rounded bg-surface-secondary"
         >
           <template v-if="provider === 'gitlab'">
             {{ t('webhooks.gitlabHeaderLabel') }} <strong>X-Gitlab-Token</strong> = &lt;secret&gt;
@@ -213,13 +213,3 @@ async function doRegenerate(): Promise<void> {
   }
 }
 </script>
-
-<style scoped>
-.provider-setup-box {
-  background: var(--tblr-bg-surface-secondary);
-  border-radius: 4px;
-  padding: 8px;
-  font-size: 0.8rem;
-  border: 1px solid var(--tblr-border-color);
-}
-</style>

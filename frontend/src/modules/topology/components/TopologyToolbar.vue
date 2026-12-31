@@ -1,6 +1,6 @@
 <template>
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <div class="input-icon topology-search">
+    <div class="input-icon col-12 col-sm-4">
       <span class="input-icon-addon"><IconSearch :size="16" /></span>
       <input
         v-model="search"
@@ -50,10 +50,3 @@ const filter = defineModel<MachineFilter>('filter', { default: '' })
 const { t } = useI18n()
 const phone = useMediaQuery('(max-width: 575.98px)')
 </script>
-
-<style scoped>
-.topology-search {
-  flex: 0 1 22rem;
-  min-width: 12rem;
-}
-</style>

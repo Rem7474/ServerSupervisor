@@ -46,7 +46,8 @@
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <select
             v-model="filterHost"
-            class="form-select form-select-sm tasks-filter-select"
+            class="form-select form-select-sm w-auto flex-fill flex-sm-grow-0"
+            data-test="tasks-filter"
           >
             <option value="">
               {{ t('scheduledTasks.allHostsOption') }}
@@ -61,7 +62,8 @@
           </select>
           <select
             v-model="filterModule"
-            class="form-select form-select-sm tasks-filter-select"
+            class="form-select form-select-sm w-auto flex-fill flex-sm-grow-0"
+            data-test="tasks-filter"
           >
             <option value="">
               {{ t('scheduledTasks.allModulesOption') }}
@@ -90,7 +92,8 @@
           </select>
           <select
             v-model="filterStatus"
-            class="form-select form-select-sm tasks-filter-select"
+            class="form-select form-select-sm w-auto flex-fill flex-sm-grow-0"
+            data-test="tasks-filter"
           >
             <option value="">
               {{ t('scheduledTasks.allStatusesOption') }}
@@ -169,7 +172,8 @@
             <tr>
               <th
                 v-if="canManage"
-                class="tasks-select-col"
+                class="w-1"
+                data-test="tasks-select-col"
               >
                 <label class="form-check mb-0">
                   <input
@@ -979,21 +983,3 @@ watch(() => createForm.value.host_id, () => {
   createForm.value.target = ''
 })
 </script>
-
-<style scoped>
-.tasks-select-col {
-  width: 1%;
-}
-
-.tasks-filter-select {
-  width: auto;
-  min-width: 140px;
-}
-
-@media (max-width: 576px) {
-  .tasks-filter-select {
-    min-width: 0;
-    width: 100%;
-  }
-}
-</style>

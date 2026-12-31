@@ -128,7 +128,7 @@
                 <input
                   v-model="row.publicName"
                   type="text"
-                  class="form-control form-control-sm public-name-input"
+                  class="form-control form-control-sm"
                   maxlength="80"
                   :disabled="!row.published"
                   :required="row.published"
@@ -261,15 +261,3 @@ onMounted(() => {
   void load()
 })
 </script>
-
-<style scoped>
-.public-name-input {
-  max-width: 18rem;
-}
-
-@media (max-width: 575.98px) {
-  .public-name-input {
-    max-width: none;
-  }
-}
-</style>

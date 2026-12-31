@@ -21,7 +21,7 @@
       </div>
       <select
         v-model="sortKey"
-        class="form-select form-select-sm sort-select"
+        class="form-select form-select-sm w-auto"
       >
         <option value="name">
           {{ t('apt.sortByName') }}
@@ -180,7 +180,3 @@ const selectAllLabel = computed(() =>
     : t('apt.selectAllHosts')
 )
 </script>
-
-<style scoped>
-.sort-select { width: auto; }
-</style>

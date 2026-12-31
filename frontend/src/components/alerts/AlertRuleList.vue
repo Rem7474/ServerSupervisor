@@ -166,7 +166,7 @@
               >
                 <div
                   v-if="rule.metric === 'heartbeat_timeout'"
-                  class="condition-cell"
+                  class="lh-sm"
                 >
                   <code>{{ rule.operator }} {{ rule.threshold_crit }}s</code>
                 </div>
@@ -177,7 +177,7 @@
                 >{{ rule.threshold_crit === 1 ? t('alerts.warRoomCriticalColumn') : t('alerts.warRoomWarningColumn') }}</span>
                 <div
                   v-else
-                  class="condition-cell d-flex flex-wrap column-gap-2 d-md-block"
+                  class="lh-sm d-flex flex-wrap column-gap-2 d-md-block"
                 >
                   <div><code>{{ rule.operator }} {{ rule.threshold_warn }}{{ getMetricUnit(rule.metric) }} (warn)</code></div>
                   <div><code>{{ rule.operator }} {{ rule.threshold_crit }}{{ getMetricUnit(rule.metric) }} (crit)</code></div>
@@ -441,9 +441,3 @@ function dockerScopeLabel(rule: AlertRule): string {
   return t('alerts.dockerAllContainersLabel')
 }
 </script>
-
-<style scoped>
-.condition-cell {
-  line-height: 1.4;
-}
-</style>

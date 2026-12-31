@@ -52,7 +52,7 @@
           <div class="col-12 col-lg-4">
             <div class="card">
               <div class="card-body text-center py-4">
-                <div class="avatar avatar-xl mb-3 account-avatar">
+                <div class="avatar avatar-xl rounded-circle bg-azure-lt mx-auto mb-3">
                   {{ auth.username?.slice(0, 2).toUpperCase() }}
                 </div>
                 <div class="h3 mb-1">
@@ -194,7 +194,7 @@
                     >
                       <div class="progress progress-sm">
                         <div
-                          class="progress-bar account-pw-bar"
+                          class="progress-bar"
                           :class="pwStrengthMeta.cls"
                           :style="{ width: pwStrengthMeta.width }"
                         />
@@ -480,22 +480,3 @@ function onAccountTabChange(key: string): void {
   else activeTab.value = key
 }
 </script>
-
-<style scoped>
-.account-avatar {
-  width: 64px;
-  height: 64px;
-  font-size: 1.6rem;
-  background: var(--tblr-azure-lt);
-  color: var(--tblr-azure);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto;
-}
-
-.account-pw-bar {
-  transition: width 0.3s;
-}
-</style>

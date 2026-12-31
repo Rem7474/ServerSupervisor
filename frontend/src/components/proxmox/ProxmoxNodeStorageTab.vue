@@ -121,7 +121,7 @@
             role="cell"
           >
             <div class="d-flex align-items-center gap-2 flex-grow-1">
-              <div class="progress progress-sm flex-grow-1 proxmox-progress-min-80">
+              <div class="progress progress-sm flex-grow-1">
                 <div
                   class="progress-bar"
                   :class="storageColor(s.used, s.total)"
@@ -205,9 +205,3 @@ function storageColor(used: number, total: number): string {
   return getMetricColorClass((used / total) * 100, 'bg')
 }
 </script>
-
-<style scoped>
-.proxmox-progress-min-80 {
-  min-width: 80px;
-}
-</style>

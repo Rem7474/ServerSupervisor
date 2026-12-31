@@ -119,7 +119,7 @@
               <span class="small text-secondary">{{ t('security.humanVsBotLabel') }}</span>
             </div>
             <div
-              class="card-body chart-body"
+              class="card-body position-relative"
               style="height: 260px;"
             >
               <TrafficRequestsChart
@@ -139,7 +139,7 @@
               </h3>
             </div>
             <div
-              class="card-body chart-body"
+              class="card-body position-relative"
               style="height: 260px;"
             >
               <TrafficStatusChart
@@ -196,7 +196,7 @@
                       <span class="badge bg-blue-lt text-blue">{{ row.method }}</span>
                     </td>
                     <td
-                      class="font-monospace small endpoint-path col-9 col-md-auto"
+                      class="font-monospace small col-9 col-md-auto"
                       :title="row.path"
                       role="cell"
                     >
@@ -470,7 +470,7 @@
                   <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
                 </td>
                 <td
-                  class="font-monospace small live-path col-9 col-md-auto"
+                  class="font-monospace small col-9 col-md-auto"
                   :title="r.path"
                   role="cell"
                 >
@@ -604,27 +604,3 @@ const {
   handleSearch,
 } = useTraffic()
 </script>
-
-<style scoped>
-@media (max-width: 768px) {
-  .endpoint-path,
-  .live-path {
-    max-width: 12rem !important;
-  }
-}
-
-/* Chart placeholder positioning */
-.chart-body {
-  position: relative;
-}
-
-.skeleton-fade-enter-active,
-.skeleton-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.skeleton-fade-enter-from,
-.skeleton-fade-leave-to {
-  opacity: 0;
-}
-</style>

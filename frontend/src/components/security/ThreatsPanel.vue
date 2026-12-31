@@ -323,9 +323,13 @@
                 v-for="p in pagedTopPaths"
                 v-else
                 :key="`${p.path}-${p.category}`"
-                class="d-flex justify-content-between border-bottom px-3 py-2 top-path-row"
+                class="d-flex justify-content-between align-items-start gap-2 border-bottom px-3 py-2"
+                data-test="top-path-row"
               >
-                <div class="top-path-label">
+                <div
+                  class="min-w-0 text-break"
+                  data-test="top-path-label"
+                >
                   <div class="font-monospace small">
                     {{ p.path }}
                   </div>
@@ -869,18 +873,3 @@ const crowdSecSortOptions = computed(() => [
   { key: 'country' as const, label: t('security.countryColumn') },
 ])
 </script>
-
-<style scoped>
-.top-path-row {
-  gap: 0.5rem;
-  align-items: flex-start;
-}
-
-.top-path-label {
-  min-width: 0;
-}
-
-.top-path-row .font-monospace {
-  overflow-wrap: anywhere;
-}
-</style>

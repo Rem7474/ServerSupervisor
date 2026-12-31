@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- MFA card -->
-    <div class="card mb-4 security-card">
+    <div class="card mb-4">
       <div class="card-body">
         <div class="d-flex align-items-center justify-content-between mb-3">
           <div class="fw-semibold">
@@ -63,7 +63,7 @@
               </span>
               <div class="progress progress-sm flex-fill">
                 <div
-                  class="progress-bar mfa-countdown-bar"
+                  class="progress-bar"
                   :class="setupSecondsLeft < 120 ? 'bg-danger' : 'bg-azure'"
                   :style="{ width: setupProgressPct + '%' }"
                 />
@@ -85,7 +85,9 @@
               <img
                 :src="setup.qr_code"
                 :alt="t('account.qrCodeAlt')"
-                class="border rounded mfa-qr-code"
+                class="border rounded"
+                width="160"
+                height="160"
               >
               <div class="flex-fill">
                 <div class="text-secondary small mb-1">
@@ -209,7 +211,7 @@
     <!-- Passkeys / security keys -->
     <div
       v-if="webauthnSupported"
-      class="card mb-4 security-card"
+      class="card mb-4"
     >
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title mb-0">
@@ -342,7 +344,7 @@
     </div>
 
     <!-- Sessions actives -->
-    <div class="card security-card">
+    <div class="card">
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h3 class="card-title mb-0">
           <IconDeviceDesktop
@@ -459,18 +461,3 @@ const otpauthUrl = computed(() =>
   `otpauth://totp/ServerSupervisor:${encodeURIComponent(auth.username)}?secret=${setup.value.secret}&issuer=ServerSupervisor`
 )
 </script>
-
-<style scoped>
-.security-card {
-  max-width: 640px;
-}
-
-.mfa-countdown-bar {
-  transition: width 1s linear;
-}
-
-.mfa-qr-code {
-  width: 160px;
-  height: 160px;
-}
-</style>

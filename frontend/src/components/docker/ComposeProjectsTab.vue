@@ -10,7 +10,7 @@
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <select
           v-model="composeHostFilter"
-          class="form-select form-select-sm compose-filter-select"
+          class="form-select form-select-sm w-auto"
         >
           <option value="">
             {{ t('docker.allHosts') }}
@@ -25,7 +25,7 @@
         </select>
         <select
           v-model="composeStateFilter"
-          class="form-select form-select-sm compose-filter-select"
+          class="form-select form-select-sm w-auto"
         >
           <option value="">
             {{ t('docker.allStates') }}
@@ -384,7 +384,7 @@
               </div>
               <pre
                 v-if="selectedProject.raw_config"
-                class="m-0 p-3 small compose-raw-config"
+                class="m-0 small overflow-auto navbar-nav-scroll"
               >{{ selectedProject.raw_config }}</pre>
               <EmptyState
                 v-else
@@ -602,18 +602,3 @@ async function runTracker(vc: VersionComparison, project?: ComposeProject): Prom
   }
 }
 </script>
-
-<style scoped>
-.compose-filter-select {
-  width: auto;
-  min-width: 140px;
-}
-
-.compose-raw-config {
-  max-height: 60vh;
-  overflow-y: auto;
-  background: var(--ss-panel-solid-darker);
-  color: var(--ss-text-on-dark);
-  border-radius: 0 0 4px 0;
-}
-</style>

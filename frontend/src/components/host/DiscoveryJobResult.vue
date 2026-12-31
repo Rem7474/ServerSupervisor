@@ -131,7 +131,7 @@
 
   <!-- SNMP -->
   <template v-else-if="job.snmp">
-    <dl class="row mb-3 discovery-snmp-system">
+    <dl class="row mb-3 text-break">
       <template
         v-for="row in snmpRows"
         :key="row.label"
@@ -235,9 +235,3 @@ const snmpRows = computed(() => {
   ]
 })
 </script>
-
-<style scoped>
-.discovery-snmp-system dd {
-  overflow-wrap: anywhere;
-}
-</style>

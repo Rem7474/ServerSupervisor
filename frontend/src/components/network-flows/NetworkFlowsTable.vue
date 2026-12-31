@@ -241,7 +241,7 @@
                       >{{ labelFor(talker).text }}</span>
                       <span
                         v-else-if="labelFor(talker).source === 'port'"
-                        class="text-muted small heuristic-label"
+                        class="text-muted small cursor-help"
                         :title="portGuessHint()"
                       >≈ {{ labelFor(talker).text }}</span>
                     </div>
@@ -483,10 +483,3 @@ watch(() => props.active, (isActive) => {
   if (isActive && props.collectorAvailable !== false) void load()
 })
 </script>
-
-<style scoped>
-/* Signals "hover me for the caveat" on the port-derived guess. */
-.heuristic-label {
-  cursor: help;
-}
-</style>

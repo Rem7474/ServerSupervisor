@@ -175,7 +175,7 @@
           :id="`${uid}-4`"
           v-model="selectedCandidate"
           :aria-label="t('host.linkHostToGuestLabel')"
-          class="form-select form-select-sm candidate-select"
+          class="form-select form-select-sm w-auto mw-100"
         >
           <option value="">
             {{ t('host.chooseGuestOption') }}
@@ -258,9 +258,3 @@ const linkDiskPct = computed(() => {
   return (link.disk_usage / link.disk_alloc) * 100
 })
 </script>
-
-<style scoped>
-.candidate-select {
-  max-width: 320px;
-}
-</style>

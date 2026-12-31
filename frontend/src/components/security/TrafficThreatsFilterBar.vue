@@ -1,6 +1,6 @@
 <template>
   <div class="card mb-4">
-    <div class="card-body d-flex flex-wrap gap-2 align-items-end traffic-filters">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-stretch align-items-md-end">
       <div class="d-flex d-md-none gap-2 w-100">
         <button
           type="button"
@@ -42,7 +42,8 @@
       </div>
 
       <div
-        class="traffic-filter-field"
+        class="col-12 col-sm col-md-auto"
+        data-test="filter-field"
         :class="{ 'd-none d-md-block': !shown }"
       >
         <label
@@ -93,7 +94,8 @@
       </div>
 
       <div
-        class="traffic-filter-field"
+        class="col-12 col-sm col-md-auto"
+        data-test="filter-field"
         :class="{ 'd-none d-md-block': !shown }"
       >
         <label
@@ -134,7 +136,8 @@
       </button>
 
       <div
-        class="traffic-filter-field ms-auto"
+        class="col-12 col-sm col-md-auto ms-md-auto"
+        data-test="filter-field"
         :class="{ 'd-none d-md-block': !shown }"
       >
         <label
@@ -204,21 +207,3 @@ const hostsStore = useHostsStore()
 const shown = ref(false)
 const activeFilters = computed(() => [source.value, hostId.value, searchTerm.value.trim()].filter(Boolean).length)
 </script>
-
-<style scoped>
-@media (max-width: 992px) {
-  .traffic-filters {
-    align-items: stretch !important;
-  }
-
-  .traffic-filter-field {
-    flex: 1 1 220px;
-  }
-
-  .traffic-filter-field .form-select,
-  .traffic-filter-field .form-control {
-    min-width: 0 !important;
-    width: 100%;
-  }
-}
-</style>

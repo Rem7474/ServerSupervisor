@@ -48,7 +48,7 @@
           <tr>
             <th
               v-if="canRunDocker"
-              class="docker-select-col"
+              class="w-1"
             >
               <label class="form-check mb-0">
                 <input
@@ -318,11 +318,3 @@ function openTracker(trackerId: string | undefined): void {
   router.push(`/release-trackers/${trackerId}`)
 }
 </script>
-
-<style scoped>
-.docker-select-col {
-  width: 1%;
-}
-</style>
-
-

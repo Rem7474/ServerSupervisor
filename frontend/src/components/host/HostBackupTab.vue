@@ -145,7 +145,7 @@
         </div>
         <pre
           v-if="liveLogLines.length"
-          class="bg-dark text-white p-2 rounded small backup-log"
+          class="p-2 small mb-0 text-pre-wrap text-break dropdown-menu-scrollable overflow-y-auto"
         >{{ liveLogLines.join('\n') }}</pre>
       </div>
 
@@ -334,12 +334,3 @@ onUnmounted(() => {
   stopWatchingLiveBackup()
 })
 </script>
-
-<style scoped>
-.backup-log {
-  max-height: 240px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-</style>

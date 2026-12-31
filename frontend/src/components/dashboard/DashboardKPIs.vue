@@ -13,7 +13,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2 small mt-1">
             <button
               type="button"
-              class="btn btn-link btn-sm p-0 text-decoration-none kpi-filter-btn"
+              class="btn btn-link btn-sm p-0 text-decoration-none"
               :class="activeStatusFilter === 'online' ? 'text-success fw-semibold' : 'text-success'"
               :aria-pressed="activeStatusFilter === 'online'"
               @click="toggleStatusFilter('online')"
@@ -23,7 +23,7 @@
             <button
               v-if="offlineCount > 0"
               type="button"
-              class="btn btn-link btn-sm p-0 text-decoration-none kpi-filter-btn"
+              class="btn btn-link btn-sm p-0 text-decoration-none"
               :class="activeStatusFilter === 'offline' ? 'text-danger fw-semibold' : 'text-danger'"
               :aria-pressed="activeStatusFilter === 'offline'"
               @click="toggleStatusFilter('offline')"
@@ -222,14 +222,3 @@ function toggleStatusFilter(status: 'online' | 'offline'): void {
   emit('filter-status', props.activeStatusFilter === status ? 'all' : status)
 }
 </script>
-
-<style scoped>
-.kpi-filter-btn {
-  font-size: inherit;
-  line-height: inherit;
-}
-
-.kpi-filter-btn:hover {
-  text-decoration: underline !important;
-}
-</style>

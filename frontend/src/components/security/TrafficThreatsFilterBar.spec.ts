@@ -37,10 +37,10 @@ describe('TrafficThreatsFilterBar', () => {
     const wrapper = mountBar({ source: 'npm', searchTerm: 'example.com' })
     const toggle = wrapper.find('[data-test="filters-toggle"]')
     expect(toggle.find('.badge').text()).toBe('2')
-    expect(wrapper.findAll('.traffic-filter-field.d-none')).toHaveLength(3)
+    expect(wrapper.findAll('[data-test="filter-field"].d-none')).toHaveLength(3)
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.findAll('.traffic-filter-field.d-none')).toHaveLength(0)
+    expect(wrapper.findAll('[data-test="filter-field"].d-none')).toHaveLength(0)
   })
 
   it('keeps a refresh button reachable while the filters are folded', async () => {

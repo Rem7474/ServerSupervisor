@@ -76,7 +76,7 @@
         <EntityTabShell
           :model-value="topTab"
           :tabs="hostTabs"
-          nav-class="host-detail-tabs"
+          nav-class="flex-nowrap flex-lg-wrap overflow-x-auto overflow-y-hidden text-nowrap"
           @update:model-value="selectTopTab"
         >
           <template #overview>
@@ -901,30 +901,3 @@ const hostTabs = useHostTabs({
   capabilitiesAlertCount,
 })
 </script>
-
-<style scoped>
-:deep(.host-detail-tabs) {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-}
-
-:deep(.host-detail-tabs .nav-item) {
-  flex: 0 0 auto;
-}
-
-/* With a mouse, a tab beyond the edge goes unnoticed: a second row shows them
-   all. !important because the shell sets the opposite with utility classes. */
-@media (min-width: 992px) {
-  :deep(.host-detail-tabs) {
-    flex-wrap: wrap !important;
-    overflow-x: visible !important;
-  }
-
-  :deep(.host-detail-tabs .nav-link) {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-  }
-}
-</style>

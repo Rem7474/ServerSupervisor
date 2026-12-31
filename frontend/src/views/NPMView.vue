@@ -293,7 +293,7 @@
                     </router-link>
                     <span
                       v-else-if="!h.uptime_probe_id"
-                      class="text-muted npm-sub-label"
+                      class="text-muted small"
                     ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
                   </div>
                   <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
@@ -319,11 +319,11 @@
                     </router-link>
                     <span
                       v-else-if="!h.ssl_enabled"
-                      class="text-muted npm-sub-label"
+                      class="text-muted small"
                     >HTTP</span>
                     <span
                       v-else-if="!h.ssl_certificate_id"
-                      class="text-muted npm-sub-label"
+                      class="text-muted small"
                     ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
                   </div>
                 </div>
@@ -399,9 +399,3 @@ const expiringCerts = computed(() =>
 const uptimeBadge = (status: string): string => probeStatusClass(status)
 const sslBadge = (days: number): string => sslDaysClass(days)
 </script>
-
-<style scoped>
-.npm-sub-label {
-  font-size: 0.7rem;
-}
-</style>

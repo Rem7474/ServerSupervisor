@@ -29,7 +29,7 @@
         >
           <IconRefresh
             :size="16"
-            :class="{ 'rotate-spinner': loading }"
+            :class="{ 'icon-rotate': loading }"
           />
           {{ t('config.actions.refresh') }}
         </button>
@@ -825,15 +825,3 @@ onMounted(() => {
   void loadConfig()
 })
 </script>
-
-<style scoped>
-.rotate-spinner {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  100% {
-    transform: rotate(360deg);
-  }
-}
-</style>

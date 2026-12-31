@@ -3,7 +3,7 @@
     <div class="card-header d-flex align-items-center gap-2 flex-wrap">
       <select
         v-model="securityService"
-        class="form-select proxmox-security-service-select"
+        class="form-select w-auto flex-fill flex-lg-grow-0"
       >
         <option value="rotate">
           {{ t('proxmox.rotationOptionLabel') }}
@@ -24,7 +24,7 @@
       <input
         v-model="securitySearch"
         type="text"
-        class="form-control proxmox-security-search"
+        class="form-control w-auto flex-fill flex-lg-grow-0"
         :placeholder="t('proxmox.syslogFilterPlaceholder')"
         autocapitalize="none"
         autocorrect="off"
@@ -301,21 +301,3 @@ watch(
   { immediate: true }
 )
 </script>
-
-<style scoped>
-.proxmox-security-service-select {
-  max-width: 11rem;
-}
-
-.proxmox-security-search {
-  max-width: 18rem;
-}
-
-@media (max-width: 992px) {
-  .proxmox-security-service-select,
-  .proxmox-security-search {
-    max-width: 100%;
-    width: 100%;
-  }
-}
-</style>

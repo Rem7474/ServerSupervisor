@@ -115,7 +115,8 @@
             >{{ taskStatusLabel(task) }}</span>
             <div
               v-if="taskStatusDetail(task)"
-              class="d-none d-md-block text-secondary small task-status-detail"
+              class="d-none d-md-block text-secondary small text-break"
+              data-test="task-status-detail"
               :title="taskStatusDetail(task)"
             >
               {{ taskStatusDetail(task) }}
@@ -269,14 +270,3 @@ function taskStatusDetail(task: ProxmoxTask): string {
   return outcome === 'OK' ? '' : outcome
 }
 </script>
-
-<style scoped>
-/* The badge now holds a short state; the raw PVE outcome sits below it and is
-   what needs capping — it can be a full storage error. */
-.task-status-detail {
-  max-width: 22rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

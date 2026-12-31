@@ -132,7 +132,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    const [hostSelect, moduleSelect, statusSelect] = wrapper.findAll('select.tasks-filter-select')
+    const [hostSelect, moduleSelect, statusSelect] = wrapper.findAll('select[data-test="tasks-filter"]')
     await hostSelect.setValue('srv-web')
     expect(wrapper.text()).toContain('Update packages')
     expect(wrapper.text()).not.toContain('Restart docker')
@@ -155,7 +155,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, { ...mountOpts, attachTo: document.body })
     await flushPromises()
 
-    await wrapper.find('.tasks-select-col input[type="checkbox"]').setValue(true)
+    await wrapper.find('[data-test="tasks-select-col"] input[type="checkbox"]').setValue(true)
     await flushPromises()
     expect(document.body.textContent).toContain('Désactiver')
 

@@ -16,10 +16,10 @@
           v-if="outdatedCount > 0"
           class="badge bg-warning-lt text-warning"
         >{{ t('dashboard.outdatedBadge', outdatedCount) }}</span>
-        <IconChevronDown
+        <component
+          :is="isOpen ? IconChevronUp : IconChevronDown"
           :size="16"
-          class="ms-auto docker-chevron"
-          :class="{ 'is-open': isOpen }"
+          class="ms-auto flex-shrink-0"
         />
       </h3>
       <div
@@ -200,7 +200,7 @@
 <script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconChevronDown, IconPlayerPlay } from '@tabler/icons-vue'
+import { IconChevronDown, IconChevronUp, IconPlayerPlay } from '@tabler/icons-vue'
 import apiClient from '../../api'
 import EmptyState from '../EmptyState.vue'
 import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
@@ -300,14 +300,3 @@ async function runTracker(v: DockerVersion): Promise<void> {
   }
 }
 </script>
-
-<style scoped>
-.docker-chevron {
-  flex-shrink: 0;
-  transition: transform 0.2s;
-}
-
-.docker-chevron.is-open {
-  transform: rotate(180deg);
-}
-</style>

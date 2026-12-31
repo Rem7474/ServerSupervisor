@@ -53,7 +53,7 @@
                 @toggle="toggleSort('used_gb')"
               />
             </th>
-            <th class="disk-metrics-bar-col">
+            <th class="w-25">
               <SortableHeader
                 :label="t('monitoring.spaceUsage')"
                 :active="sortKey === 'used_percent'"
@@ -61,7 +61,7 @@
                 @toggle="toggleSort('used_percent')"
               />
             </th>
-            <th class="disk-metrics-bar-col">
+            <th class="w-25">
               <SortableHeader
                 :label="t('monitoring.inodes')"
                 :active="sortKey === 'inodes_percent'"
@@ -93,7 +93,7 @@
             </td>
             <td class="col-12 col-md-auto">
               <div class="d-flex align-items-center gap-2">
-                <div class="progress progress-sm flex-grow-1 disk-metrics-progress-min">
+                <div class="progress progress-sm flex-grow-1">
                   <div
                     class="progress-bar"
                     :class="getMetricColorClass(metric.used_percent, 'bg')"
@@ -120,7 +120,7 @@
                 v-if="metric.inodes_total > 0"
                 class="d-flex align-items-center gap-2"
               >
-                <div class="progress progress-sm flex-grow-1 disk-metrics-progress-min">
+                <div class="progress progress-sm flex-grow-1">
                   <div
                     class="progress-bar"
                     :class="getMetricColorClass(metric.inodes_percent, 'bg')"
@@ -200,18 +200,3 @@ function forecastClass(days: number): string {
   return 'text-muted'
 }
 </script>
-
-<style scoped>
-/* Same min-width convention as DiskHealthCard/ProxmoxNodeStorageTab's own
-   progress-bar columns — without it, "Utilisation espace" and "Inodes"
-   render at different widths depending on how much room the row's other
-   columns leave them, instead of lining up with each other. */
-.disk-metrics-progress-min {
-  min-width: 100px;
-}
-
-.disk-metrics-bar-col {
-  width: 220px;
-}
-</style>
-

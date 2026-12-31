@@ -152,8 +152,8 @@ describe('ThreatsPanel', () => {
     await flushPromises()
     await flushPromises()
 
-    const row = wrapper.findAll('.top-path-row').find((el) => el.text().includes('/.env'))
-    expect(row?.find('.top-path-label .text-secondary').text()).toBe(label)
+    const row = wrapper.findAll('[data-test="top-path-row"]').find((el) => el.text().includes('/.env'))
+    expect(row?.find('[data-test="top-path-label"] .text-secondary').text()).toBe(label)
   })
 
   it('translates to English when the locale is switched', async () => {

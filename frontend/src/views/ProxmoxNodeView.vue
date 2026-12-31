@@ -81,7 +81,7 @@
           <select
             v-if="can('proxmox.nodes')"
             v-model="sensorSourceHostId"
-            class="form-select form-select-sm proxmox-source-select"
+            class="form-select form-select-sm w-auto mw-100"
           >
             <option value="">
               {{ t('proxmox.noSensorSourceOption') }}
@@ -289,16 +289,16 @@
 
           <!-- Live refresh error + in-flight indicator (absolute, no added height) -->
           <!-- last-updated timestamp itself now lives in the page-level PageRefreshBar above -->
-          <div class="position-absolute bottom-0 end-0 pb-2 pe-3 d-flex align-items-center gap-2 node-live-meta">
+          <div class="position-md-absolute bottom-0 end-0 pb-md-2 pe-md-3 mt-3 mt-md-0 d-flex align-items-center justify-content-end gap-2">
             <span
               v-if="liveStatusError"
-              class="text-danger node-live-meta-text"
+              class="text-danger small"
             >{{ liveStatusError }}</span>
             <span
               v-if="liveStatus && liveStatusLoading"
-              class="text-muted node-live-meta-text"
+              class="text-muted small"
             >
-              <span class="spinner-border me-1 node-live-meta-spinner" />
+              <span class="spinner-border spinner-border-sm me-1" />
               {{ t('proxmox.refreshingLabel') }}
             </span>
           </div>
@@ -370,7 +370,7 @@
             <EntityTabShell
               :model-value="tab"
               :tabs="proxmoxTabs"
-              nav-class="proxmox-node-tabs"
+              nav-class="flex-nowrap flex-lg-wrap overflow-x-auto overflow-y-hidden text-nowrap"
               card-header
               @update:model-value="onTabClick"
             >
@@ -767,54 +767,3 @@ function formatDate(iso: string | undefined): string {
   return formatDateTime(iso, '—')
 }
 </script>
-
-<style scoped>
-/* .proxmox-node-tabs is applied via a prop to EntityTabShell's own <ul>, so
-   these selectors target markup owned by a child component's template —
-   :deep() is required for scoped CSS to reach it. */
-:deep(.proxmox-node-tabs) {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-}
-
-:deep(.proxmox-node-tabs .nav-item) {
-  flex: 0 0 auto;
-}
-
-.proxmox-source-select {
-  max-width: 22.5rem;
-}
-
-.proxmox-chart-body {
-  height: 11rem;
-}
-
-.node-live-meta-text {
-  font-size: 0.7rem;
-}
-
-.node-live-meta-spinner {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-width: 0.1em;
-}
-
-@media (max-width: 992px) {
-  .node-live-meta {
-    position: static !important;
-    margin-top: 0.75rem;
-    padding: 0;
-    justify-content: flex-end;
-    width: 100%;
-  }
-}
-
-@media (max-width: 768px) {
-  :deep(.proxmox-node-tabs .nav-link) {
-    white-space: nowrap;
-    padding-inline: 0.6rem;
-  }
-}
-</style>

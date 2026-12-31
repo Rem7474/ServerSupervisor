@@ -91,19 +91,19 @@ describe('ProxmoxNodeBackupsTab — status presentation', () => {
     const badge = wrapper.find('tbody .badge')
     expect(badge.text()).toBe('Échoué')
     expect(badge.classes()).toContain('bg-danger-lt')
-    expect(wrapper.find('.run-detail').text()).toContain("could not activate storage 'pbs-immich'")
+    expect(wrapper.find('[data-test="run-detail"]').text()).toContain("could not activate storage 'pbs-immich'")
   })
 
   it('exposes the full PVE outcome as a tooltip, since the line is clipped', () => {
     const wrapper = mountTab({ runs: [RUN_ERROR] })
-    expect(wrapper.find('.run-detail').attributes('title')).toBe(RUN_ERROR.exit_status)
+    expect(wrapper.find('[data-test="run-detail"]').attributes('title')).toBe(RUN_ERROR.exit_status)
   })
 
   it('shows no detail line for a successful run', () => {
     const wrapper = mountTab({ runs: [{ ...RUN_OK, status: 'OK', exit_status: 'OK' }] })
 
     expect(wrapper.find('tbody .badge').text()).toBe('OK')
-    expect(wrapper.find('.run-detail').exists()).toBe(false)
+    expect(wrapper.find('[data-test="run-detail"]').exists()).toBe(false)
   })
 
   it('shows no detail line for a storage-derived run, which has no PVE outcome', () => {
@@ -111,7 +111,7 @@ describe('ProxmoxNodeBackupsTab — status presentation', () => {
     const wrapper = mountTab({ runs: [{ ...RUN_OK, status: 'OK', exit_status: '', task_upid: '' }] })
 
     expect(wrapper.find('tbody .badge').text()).toBe('OK')
-    expect(wrapper.find('.run-detail').exists()).toBe(false)
+    expect(wrapper.find('[data-test="run-detail"]').exists()).toBe(false)
   })
 
   it('badges a run that ended with warnings as a warning', () => {

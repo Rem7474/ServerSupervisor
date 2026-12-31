@@ -203,7 +203,7 @@
                 />
               </th>
               <th>{{ t('account.mcpColumnLabel') }}</th>
-              <th class="users-actions-col" />
+              <th class="w-1" />
             </tr>
           </thead>
           <tbody>
@@ -362,9 +362,3 @@ const sortedUsers = computed(() => {
   return [...users.value].sort((a, b) => compareValues(a[key] ?? '', b[key] ?? '', dir))
 })
 </script>
-
-<style scoped>
-.users-actions-col {
-  width: 200px;
-}
-</style>

@@ -49,7 +49,7 @@
                   />
                   <select
                     v-model="cmdStatusFilter"
-                    class="form-select form-select-sm audit-filter-select"
+                    class="form-select form-select-sm w-auto"
                     @change="onFilterChange"
                   >
                     <option value="">
@@ -70,7 +70,7 @@
                   </select>
                   <select
                     v-model="cmdModuleFilter"
-                    class="form-select form-select-sm audit-filter-select"
+                    class="form-select form-select-sm w-auto"
                     @change="onFilterChange"
                   >
                     <option value="">
@@ -354,7 +354,7 @@
             <div class="d-flex flex-wrap gap-2 align-items-center">
               <select
                 v-model="journalCategoryFilter"
-                class="form-select form-select-sm audit-filter-select"
+                class="form-select form-select-sm w-auto"
               >
                 <option
                   v-for="opt in journalCategoryFilterOptions"
@@ -369,7 +369,7 @@
                 <input
                   v-model="journalFrom"
                   type="date"
-                  class="form-control form-control-sm audit-filter-date"
+                  class="form-control form-control-sm w-auto"
                 >
               </label>
               <label class="d-flex align-items-center gap-1 mb-0">
@@ -377,7 +377,7 @@
                 <input
                   v-model="journalTo"
                   type="date"
-                  class="form-control form-control-sm audit-filter-date"
+                  class="form-control form-control-sm w-auto"
                 >
               </label>
             </div>
@@ -631,11 +631,3 @@ function onAuditTabChange(key: string): void {
   else if (key === 'audit-log') void switchToJournal()
 }
 </script>
-
-<style scoped>
-.audit-filter-select,
-.audit-filter-date {
-  width: auto;
-  min-width: 150px;
-}
-</style>

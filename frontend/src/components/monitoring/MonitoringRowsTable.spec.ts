@@ -145,9 +145,9 @@ describe('MonitoringRowsTable', () => {
 
   it('marks only the active sort column with a direction arrow', () => {
     const w = mountTable([probeRow()], { sort: { col: 'uptime', dir: 'desc' } })
-    const headers = w.findAll('thead button').map(b => b.text())
-    expect(headers.filter(h => h.includes('↓'))).toHaveLength(1)
-    expect(headers[2]).toContain('↓')
+    const headers = w.findAll('thead button').map(b => b.classes())
+    expect(headers.filter(h => h.includes('desc') || h.includes('asc'))).toHaveLength(1)
+    expect(headers[2]).toContain('desc')
   })
 
   it('emits per-action events with the row payloads', async () => {

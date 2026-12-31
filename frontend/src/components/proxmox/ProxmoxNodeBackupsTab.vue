@@ -132,7 +132,8 @@
                        state: it is what tells the operator *why* it failed. -->
                   <div
                     v-if="showsDetail(r)"
-                    class="text-secondary small run-detail"
+                    class="text-secondary small text-break"
+                    data-test="run-detail"
                     :title="r.exit_status"
                   >
                     {{ r.exit_status }}
@@ -224,14 +225,3 @@ function formatDate(iso?: string): string {
   return formatDateTime(iso, '—')
 }
 </script>
-
-<style scoped>
-/* A PVE outcome can be a full storage error; without a cap it stretches the
-   table and forces horizontal scrolling. The full text stays in the title. */
-.run-detail {
-  max-width: 24rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

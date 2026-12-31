@@ -29,7 +29,7 @@
           <div class="modal-body">
             <label
               v-if="isPort"
-              class="form-check form-switch mb-3"
+              class="form-check py-1 form-switch mb-3"
             >
               <input
                 v-model="form.enabled"
@@ -89,7 +89,7 @@
               <label
                 v-for="choice in choices"
                 :key="choice.key"
-                class="form-check"
+                class="form-check py-1"
               >
                 <input
                   v-model="access"
@@ -142,7 +142,7 @@
               </div>
             </template>
             <template v-if="access !== 'auto' || served">
-              <label class="form-check">
+              <label class="form-check py-1">
                 <input
                   v-model="flags.internet"
                   type="checkbox"
@@ -158,7 +158,7 @@
               </label>
               <label
                 v-if="access !== 'direct'"
-                class="form-check"
+                class="form-check py-1"
               >
                 <input
                   v-model="flags.auth"
@@ -328,11 +328,3 @@ const open = ref(false)
 useModalChrome(dialog, open, { onClose: () => { emit('close') } })
 onMounted(() => { open.value = true })
 </script>
-
-<style scoped>
-/* A choice is a target for a finger too. */
-.form-check {
-  min-height: 2rem;
-  padding-block: 0.375rem;
-}
-</style>

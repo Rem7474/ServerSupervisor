@@ -143,7 +143,7 @@
           class="card card-sm h-100 border-danger cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.nodesDownLabel') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.nodesDownLabel') }"
           @click="toggleHealthFilter(summary.nodes_down_ids, t('proxmox.nodesDownLabel'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.nodes_down_ids, t('proxmox.nodesDownLabel'))"
         >
@@ -165,7 +165,7 @@
           class="card card-sm h-100 border-warning cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.storageOver80Label') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.storageOver80Label') }"
           @click="toggleHealthFilter(summary.storage_near_full_node_ids, t('proxmox.storageOver80Label'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.storage_near_full_node_ids, t('proxmox.storageOver80Label'))"
         >
@@ -187,7 +187,7 @@
           class="card card-sm h-100 border-danger cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.storageOfflineLabel') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.storageOfflineLabel') }"
           @click="toggleHealthFilter(summary.storage_offline_node_ids, t('proxmox.storageOfflineLabel'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.storage_offline_node_ids, t('proxmox.storageOfflineLabel'))"
         >
@@ -209,7 +209,7 @@
           class="card card-sm h-100 border-warning cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.failedTasks24hLabel') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.failedTasks24hLabel') }"
           @click="toggleHealthFilter(summary.failed_task_node_ids, t('proxmox.failedTasks24hLabel'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.failed_task_node_ids, t('proxmox.failedTasks24hLabel'))"
         >
@@ -255,10 +255,10 @@
             />
           </span>
         </div>
-        <div class="d-flex gap-2 proxmox-toolbar-controls">
+        <div class="d-flex gap-2 col-12 col-md-auto">
           <select
             v-model="filterConnection"
-            class="form-select form-select-sm proxmox-filter-select"
+            class="form-select form-select-sm w-auto flex-fill"
           >
             <option value="">
               {{ t('proxmox.allConnectionsOption') }}
@@ -330,7 +330,7 @@
                   @toggle="toggleNodeSort('lxc_count')"
                 />
               </th>
-              <th class="proxmox-metric-col">
+              <th class="w-25">
                 <SortableHeader
                   :label="t('proxmox.cpuColumn')"
                   :active="nodeSortKey === 'cpu_usage'"
@@ -338,7 +338,7 @@
                   @toggle="toggleNodeSort('cpu_usage')"
                 />
               </th>
-              <th class="proxmox-metric-col">
+              <th class="w-25">
                 <SortableHeader
                   :label="t('proxmox.ramColumn')"
                   :active="nodeSortKey === 'mem_used'"
@@ -473,7 +473,7 @@
                 :data-label="t('proxmox.cpuColumn')"
               >
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
-                  <div class="progress progress-sm flex-grow-1 proxmox-metric-bar">
+                  <div class="progress progress-sm flex-grow-1">
                     <div
                       class="progress-bar"
                       :class="cpuColor(node.cpu_usage ?? 0)"
@@ -489,7 +489,7 @@
                 :data-label="t('proxmox.ramColumn')"
               >
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
-                  <div class="progress progress-sm flex-grow-1 proxmox-metric-bar">
+                  <div class="progress progress-sm flex-grow-1">
                     <div
                       class="progress-bar"
                       :class="ramColor(node.mem_used ?? 0, node.mem_total ?? 0)"
@@ -630,49 +630,3 @@ function formatDate(iso: string | undefined): string {
   return formatDateTime(iso, '—')
 }
 </script>
-
-<style scoped>
-.cursor-pointer {
-  cursor: pointer;
-}
-
-/* These KPI cards are real click targets (role="button" + @click + keydown)
-   but had zero hover feedback beyond the cursor — same treatment as the
-   shared .clickable-row convention (style.css) so hovering any of the 3
-   inactive cards reads as interactive, not just the active one. */
-.cursor-pointer:hover {
-  background-color: var(--tblr-bg-surface-secondary);
-}
-
-.health-card-active {
-  box-shadow: 0 0 0 2px var(--tblr-primary);
-}
-
-.proxmox-filter-select {
-  width: auto;
-}
-
-.proxmox-metric-col {
-  width: 200px;
-}
-
-.proxmox-metric-bar {
-  min-width: 60px;
-}
-
-@media (max-width: 768px) {
-  .proxmox-toolbar-controls {
-    width: 100%;
-  }
-
-  .proxmox-filter-select {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: auto !important;
-  }
-
-  .proxmox-refresh-btn {
-    flex: 0 0 auto;
-  }
-}
-</style>
