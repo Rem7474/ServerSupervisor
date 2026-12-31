@@ -133,7 +133,7 @@
 
             <details
               class="timeline-controls-collapsible"
-              open
+              :open="statsOpen"
             >
               <summary class="timeline-controls-toggle">
                 <span>{{ t('security.statisticsLabel') }}</span>
@@ -298,6 +298,7 @@ import { useI18n } from 'vue-i18n'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { useIpTimeline } from '../../composables/useIpTimeline'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { isNarrowScreen } from '../../composables/useReveal'
 import { logsLink } from '../../utils/logs'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import type { WebLogIPTimelineRow } from '../../types/security'
@@ -318,6 +319,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'ban'])
 
 const { t } = useI18n()
+// Unfolded, the statistics leave no room for the requests on a small screen.
+const statsOpen = !isNarrowScreen() && !window.matchMedia('(max-height: 600px)').matches
 
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => props.show, { onClose: () => emit('close') })
@@ -631,7 +634,7 @@ async function handleBanClick() {
 .timeline-status-group-grid {
   display: grid;
   gap: 0.55rem;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
 }
 
 .timeline-event-card {
@@ -747,24 +750,6 @@ async function handleBanClick() {
     font-size: 0.85rem;
   }
 
-  .timeline-controls-collapsible > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.3rem 0;
-    margin-bottom: 0.4rem;
-    cursor: pointer;
-    font-size: 0.78rem;
-    color: var(--tblr-secondary);
-    border-bottom: 1px solid var(--tblr-border-color);
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .timeline-controls-collapsible:not([open]) .timeline-controls-toggle-arrow {
-    transform: rotate(-90deg);
-  }
-
   .timeline-frieze {
     padding: 0.5rem 0.75rem;
   }
@@ -816,6 +801,34 @@ async function handleBanClick() {
 
   .timeline-event-meta {
     gap: 0.15rem;
+  }
+}
+/* The frieze scrolls away with the requests, and the statistics fold. */
+@media (max-width: 991.98px), (max-height: 600px) {
+  .timeline-drawer-backdrop {
+    padding: 0;
+  }
+
+  .timeline-frieze {
+    position: static;
+  }
+
+  .timeline-controls-collapsible > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.3rem 0;
+    margin-bottom: 0.4rem;
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: var(--tblr-secondary);
+    border-bottom: 1px solid var(--tblr-border-color);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .timeline-controls-collapsible:not([open]) .timeline-controls-toggle-arrow {
+    transform: rotate(-90deg);
   }
 }
 </style>

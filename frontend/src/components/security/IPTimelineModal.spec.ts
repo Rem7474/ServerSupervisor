@@ -82,4 +82,15 @@ describe('IPTimelineModal', () => {
     expect(wrapper.text()).toContain('Block (CrowdSec)')
     expect(wrapper.text()).toContain('Close')
   })
+
+  it('opens with the statistics folded on a narrow screen', () => {
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia
+
+    const stats = mountModal().find('details.timeline-controls-collapsible')
+
+    expect(stats.exists()).toBe(true)
+    expect(stats.attributes('open')).toBeUndefined()
+    window.matchMedia = realMatchMedia
+  })
 })
