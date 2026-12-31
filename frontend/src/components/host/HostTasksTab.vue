@@ -359,26 +359,6 @@
       </div>
       <div class="modal-backdrop fade show" />
     </template>
-
-    <div
-      v-if="taskRunResult"
-      class="position-fixed bottom-0 end-0 p-3"
-      style="z-index: var(--tblr-zindex-toast, 1090);"
-    >
-      <div class="toast show align-items-center text-bg-success border-0">
-        <div class="d-flex">
-          <div class="toast-body">
-            <strong>{{ taskRunResult.name }}</strong> {{ t('host.taskTriggeredPrefix') }} <code>{{ taskRunResult.id }}</code>
-          </div>
-          <button
-            type="button"
-            :aria-label="t('common.close')"
-            class="btn-close me-2 m-auto"
-            @click="taskRunResult = null"
-          />
-        </div>
-      </div>
-    </div>
   </Teleport>
 </template>
 
@@ -395,7 +375,7 @@ import LoadingSkeleton from '../LoadingSkeleton.vue'
 import apiClient from '../../api'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { useDateFormatter } from '../../composables/useDateFormatter'
-import { useToast } from '../../composables/useToast'
+import { addToast } from '../../composables/useGlobalToast'
 import { useModalChrome } from '../../composables/useModalChrome'
 import { usePendingCommand } from '../../composables/usePendingCommand'
 import { MANUAL_SENTINEL, isManualOnly, describeCron } from '../../utils/cron'
@@ -427,11 +407,6 @@ interface TaskForm {
   target: string
   cron_expression: string
   enabled: boolean
-}
-
-interface TaskRunResult {
-  id: string | number
-  name: string
 }
 
 const emit = defineEmits<{
@@ -489,7 +464,6 @@ const sortedTasks = computed(() => {
 const tasksLoading = ref(false)
 const tasksError = ref('')
 const taskRunningId = ref<string | number | null>(null)
-const { value: taskRunResult, showToast: showTaskRunResult } = useToast<TaskRunResult | null>(null)
 const showTaskModal = ref(false)
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => showTaskModal.value, { onClose: closeTaskModal })
@@ -617,7 +591,7 @@ async function runTaskNow(task: Task): Promise<void> {
   taskRunningId.value = task.id
   try {
     const { data } = await apiClient.runScheduledTask(String(task.id))
-    showTaskRunResult({ id: data.command_id, name: task.name }, 5000)
+    addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name }), 'success')
     emit('open-command', {
       id: data.command_id,
       module: task.module,

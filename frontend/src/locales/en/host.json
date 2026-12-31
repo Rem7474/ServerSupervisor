@@ -19,7 +19,6 @@
   "nameColumn": "Name",
   "executeTooltip": "Run",
   "executeTaskAriaLabel": "Run the task now",
-  "taskTriggeredPrefix": "triggered — command",
   "loadError": "Loading error",
   "timelineFilterAll": "All",
   "timelineFilterAudit": "Audit",

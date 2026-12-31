@@ -34,6 +34,7 @@ vi.mock('../../composables/usePendingCommand', () => ({
 
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import HostTasksTab from './HostTasksTab.vue'
+import { useGlobalToast } from '../../composables/useGlobalToast'
 
 const baseTask = {
   id: 'task-1',
@@ -295,7 +296,7 @@ describe('HostTasksTab', () => {
     expect(wrapper.emitted('open-command')?.[0]?.[0]).toMatchObject({ id: 'cmd-old' })
   })
 
-  it('closes the run-triggered toast when its close button is clicked', async () => {
+  it('says which task was started, without the command id', async () => {
     runScheduledTask.mockResolvedValue({ data: { command_id: 'cmd-1' } })
     const wrapper = mount(HostTasksTab, {
       props: { hostId: 'host-1', canRunApt: true, active: true },
@@ -305,11 +306,9 @@ describe('HostTasksTab', () => {
     await wrapper.find('button[aria-label="Exécuter la tâche maintenant"]').trigger('click')
     await flushPromises()
 
-    expect(document.body.textContent).toContain('cmd-1')
-    const closeButton = document.querySelector('.toast .btn-close') as HTMLElement
-    closeButton.dispatchEvent(new Event('click', { bubbles: true }))
-    await flushPromises()
-    expect(document.querySelector('.toast')).toBeFalsy()
+    const message = useGlobalToast().toasts.slice(-1)[0]?.message
+    expect(message).toContain(baseTask.name)
+    expect(message).not.toContain('cmd-1')
   })
 
   it('creates a manual-only task, clearing enabled/cron via the taskManualOnly watcher', async () => {

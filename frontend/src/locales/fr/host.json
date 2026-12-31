@@ -19,7 +19,6 @@
   "nameColumn": "Nom",
   "executeTooltip": "Exécuter",
   "executeTaskAriaLabel": "Exécuter la tâche maintenant",
-  "taskTriggeredPrefix": "déclenchée — commande",
   "loadError": "Erreur de chargement",
   "timelineFilterAll": "Tout",
   "timelineFilterAudit": "Audit",

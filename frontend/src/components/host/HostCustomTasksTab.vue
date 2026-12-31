@@ -85,28 +85,6 @@
       </div>
     </div>
   </div>
-
-  <Teleport to="body">
-    <div
-      v-if="taskRunResult"
-      class="position-fixed bottom-0 end-0 p-3"
-      style="z-index: var(--tblr-zindex-toast, 1090);"
-    >
-      <div class="toast show align-items-center text-bg-success border-0">
-        <div class="d-flex">
-          <div class="toast-body">
-            <strong>{{ taskRunResult.name }}</strong> {{ t('host.taskTriggeredPrefix') }} <code>{{ taskRunResult.id }}</code>
-          </div>
-          <button
-            type="button"
-            :aria-label="t('common.close')"
-            class="btn-close me-2 m-auto"
-            @click="taskRunResult = null"
-          />
-        </div>
-      </div>
-    </div>
-  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -118,15 +96,10 @@ import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import apiClient from '../../api'
-import { useToast } from '../../composables/useToast'
+import { addToast } from '../../composables/useGlobalToast'
 import { usePendingCommand } from '../../composables/usePendingCommand'
 import { getApiErrorMessage } from '../../api/client'
 import type { CustomTaskSummary } from '../../types/task'
-
-interface TaskRunResult {
-  id: string | number
-  name: string
-}
 
 const emit = defineEmits<{
   (e: 'open-command', payload: Record<string, unknown>): void
@@ -157,7 +130,6 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedTasks } = useTableSort(
 const tasksLoading = ref(false)
 const tasksError = ref('')
 const runningId = ref<string | null>(null)
-const { value: taskRunResult, showToast: showTaskRunResult } = useToast<TaskRunResult | null>(null)
 
 watch(
   tasks,
@@ -194,7 +166,7 @@ async function runTaskNow(task: CustomTaskSummary): Promise<void> {
   runningId.value = task.id
   try {
     const { data } = await apiClient.runCustomTask(String(props.hostId), task.id)
-    showTaskRunResult({ id: data.command_id, name: task.name }, 5000)
+    addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name }), 'success')
     emit('open-command', {
       id: data.command_id,
       module: 'custom',
