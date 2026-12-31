@@ -301,7 +301,7 @@
                 >{{ myCommands.length }}</span>
               </div>
               <div class="table-responsive">
-                <table class="table table-vcenter card-table">
+                <table class="table table-vcenter card-table table-cards">
                   <thead>
                     <tr>
                       <th>{{ t('account.dateColumn') }}</th>
@@ -346,22 +346,29 @@
                           {{ cmd.host_name || cmd.host_id }}
                         </router-link>
                       </td>
-                      <td><span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span></td>
-                      <td><code class="small">{{ cmdLabel(cmd) }}</code></td>
-                      <td><span :class="statusClass(cmd.status)">{{ commandStatusLabel(cmd.status) }}</span></td>
-                      <td class="text-secondary small">
+                      <td class="tc-hide">
+                        <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
+                      </td>
+                      <td class="tc-title text-break">
+                        <code class="small">{{ cmdLabel(cmd) }}</code>
+                      </td>
+                      <td class="tc-status">
+                        <span :class="statusClass(cmd.status)">{{ commandStatusLabel(cmd.status) }}</span>
+                      </td>
+                      <td class="text-secondary small tc-hide">
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
-                      <td>
+                      <td class="tc-actions">
                         <button
                           type="button"
-                          class="btn btn-icon btn-sm btn-ghost-secondary"
+                          class="btn btn-sm btn-ghost-secondary"
                           :disabled="!cmd.output && cmd.status === 'pending'"
                           :title="t('account.viewLogsTooltip')"
                           :aria-label="t('account.viewLogsTooltip')"
                           @click="openLogViewer(cmd)"
                         >
                           <IconFileText :size="14" />
+                          <span class="d-md-none ms-1">{{ t('account.viewLogsTooltip') }}</span>
                         </button>
                       </td>
                     </tr>

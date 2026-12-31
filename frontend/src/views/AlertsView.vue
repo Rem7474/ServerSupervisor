@@ -130,7 +130,6 @@
           :loading="templatesLoading"
           :fetched="templatesFetched"
           :is-admin="can('alerts.manage')"
-          @add="startAddTemplate"
           @edit="startEditTemplate"
           @delete="deleteTemplate"
           @apply="startApplyTemplate"

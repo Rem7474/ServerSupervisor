@@ -33,8 +33,21 @@
         <h3 class="card-title">
           {{ t('account.addUserTitle') }}
         </h3>
+        <button
+          type="button"
+          class="btn btn-primary ms-auto d-md-none users-add-toggle"
+          :aria-expanded="showCreateForm"
+          :aria-controls="`${uid}-create`"
+          @click="showCreateForm = !showCreateForm"
+        >
+          {{ showCreateForm ? t('common.close') : t('account.addButtonLabel') }}
+        </button>
       </div>
-      <div class="card-body">
+      <div
+        :id="`${uid}-create`"
+        class="card-body"
+        :class="{ 'd-none d-md-block': !showCreateForm }"
+      >
         <form
           autocomplete="off"
           @submit.prevent="createUser"
@@ -90,13 +103,13 @@
                 autocomplete="off"
               >
                 <option value="viewer">
-                  viewer
+                  {{ t('account.roleViewer') }}
                 </option>
                 <option value="operator">
-                  operator
+                  {{ t('account.roleOperator') }}
                 </option>
                 <option value="admin">
-                  admin
+                  {{ t('account.roleAdmin') }}
                 </option>
               </select>
             </div>
@@ -147,7 +160,13 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter table-striped card-table">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="sortOptions"
+          class="m-2"
+        />
+        <table class="table table-vcenter table-striped card-table table-cards">
           <thead>
             <tr>
               <th>
@@ -183,7 +202,7 @@
               v-for="user in sortedUsers"
               :key="user.id"
             >
-              <td class="fw-semibold">
+              <td class="fw-semibold tc-title text-break">
                 <div>
                   {{ user.username }}
                   <span
@@ -202,7 +221,7 @@
                   {{ user.email }}
                 </div>
               </td>
-              <td>
+              <td class="tc-full">
                 <select
                   v-model="user.role"
                   class="form-select form-select-sm"
@@ -211,21 +230,21 @@
                   @change="saveRole(user)"
                 >
                   <option value="viewer">
-                    viewer
+                    {{ t('account.roleViewer') }}
                   </option>
                   <option value="operator">
-                    operator
+                    {{ t('account.roleOperator') }}
                   </option>
                   <option value="admin">
-                    admin
+                    {{ t('account.roleAdmin') }}
                   </option>
                 </select>
               </td>
-              <td class="text-secondary small">
+              <td class="text-secondary small tc-hide">
                 {{ formatDate(user.created_at) }}
               </td>
-              <td>
-                <label class="form-check form-switch mb-0">
+              <td class="tc-full">
+                <label class="form-check form-switch mb-0 users-mcp">
                   <input
                     type="checkbox"
                     class="form-check-input"
@@ -234,13 +253,13 @@
                     :aria-label="t('account.mcpSwitchAria', { username: user.username })"
                     @click.prevent="toggleMCPAccess(user)"
                   >
-                  <span class="form-check-label text-secondary small">{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
+                  <span class="form-check-label text-secondary small"><span class="d-md-none">{{ t('account.mcpColumnLabel') }} : </span>{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
                 </label>
               </td>
-              <td class="text-end">
+              <td class="text-end tc-actions">
                 <button
                   type="button"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
+                  class="btn btn-sm btn-ghost-danger"
                   :disabled="saving || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin')"
                   :title="getDeleteButtonTitle(user)"
                   :aria-label="t('account.deleteUserAriaLabel')"
@@ -250,6 +269,7 @@
                     :size="14"
                     class="icon"
                   />
+                  <span class="d-md-none ms-1">{{ t('common.delete') }}</span>
                 </button>
               </td>
             </tr>
@@ -273,6 +293,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import { compareValues } from '../utils/sort'
 import { useUsers } from '../composables/useUsers'
 
@@ -291,6 +312,14 @@ function toggleSort(key: 'username' | 'role' | 'created_at'): void {
     sortDir.value = 'asc'
   }
 }
+
+const showCreateForm = ref(false)
+
+const sortOptions = computed(() => [
+  { key: 'username' as const, label: t('account.userColumnLabel') },
+  { key: 'role' as const, label: t('account.roleLabel') },
+  { key: 'created_at' as const, label: t('account.creationColumnLabel') },
+])
 
 const {
   auth,
@@ -325,5 +354,18 @@ const sortedUsers = computed(() => {
 <style scoped>
 .users-actions-col {
   width: 200px;
+}
+
+@media (width < 768px), (pointer: coarse) {
+  .users-add-toggle,
+  .users-mcp {
+    min-height: 44px;
+  }
+
+  .users-mcp {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+  }
 }
 </style>

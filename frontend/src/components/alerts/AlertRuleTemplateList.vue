@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header">
       <div>
         <h3 class="card-title mb-1">
           {{ t('alerts.templatesTitle') }}
@@ -9,18 +9,6 @@
           {{ t('alerts.templatesSubtitle') }}
         </div>
       </div>
-      <button
-        v-if="isAdmin"
-        type="button"
-        class="btn btn-primary btn-sm"
-        @click="$emit('add')"
-      >
-        <IconPlus
-          :size="14"
-          class="icon me-1"
-        />
-        {{ t('alerts.newTemplateButton') }}
-      </button>
     </div>
 
     <LoadingSkeleton
@@ -42,7 +30,13 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+        class="m-2"
+      />
+      <table class="table table-vcenter table-striped card-table table-cards">
         <thead>
           <tr>
             <th>
@@ -79,16 +73,19 @@
             v-for="tpl in sortedTemplates"
             :key="tpl.id"
           >
-            <td class="fw-semibold">
+            <td class="fw-semibold tc-title text-break">
               {{ tpl.name }}
             </td>
-            <td>
+            <td class="tc-full">
               <code class="small">{{ tpl.metric }} {{ tpl.operator }}</code>
             </td>
-            <td class="text-muted small">
+            <td class="text-muted small tc-full">
               {{ t('alerts.thresholdsSummary', { warn: tpl.threshold_warn, crit: tpl.threshold_crit }) }}
             </td>
-            <td class="text-end">
+            <td
+              class="text-end"
+              :class="isAdmin ? 'tc-actions' : 'tc-hide'"
+            >
               <button
                 v-if="isAdmin"
                 type="button"
@@ -102,22 +99,24 @@
               <button
                 v-if="isAdmin"
                 type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
+                class="btn btn-sm btn-ghost-secondary"
                 :title="t('alerts.editTooltip')"
                 :aria-label="t('alerts.editTemplateAriaLabel')"
                 @click="$emit('edit', tpl)"
               >
                 <IconPencil :size="14" />
+                <span class="d-md-none ms-1">{{ t('alerts.editTooltip') }}</span>
               </button>
               <button
                 v-if="isAdmin"
                 type="button"
-                class="btn btn-icon btn-sm btn-ghost-danger"
+                class="btn btn-sm btn-ghost-danger"
                 :title="t('alerts.deleteTooltip')"
                 :aria-label="t('alerts.deleteTemplateAriaLabel')"
                 @click="$emit('delete', tpl)"
               >
                 <IconTrash :size="14" />
+                <span class="d-md-none ms-1">{{ t('alerts.deleteTooltip') }}</span>
               </button>
             </td>
           </tr>
@@ -128,11 +127,13 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconPencil, IconPlus, IconTargetArrow, IconTrash } from '@tabler/icons-vue'
+import { IconPencil, IconTargetArrow, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import type { AlertRuleTemplate } from '../../types/generated'
 
@@ -160,8 +161,13 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedTemplates } = useTableS
   },
 )
 
+const sortOptions = computed(() => [
+  { key: 'name', label: t('alerts.nameColumn') },
+  { key: 'metric', label: t('alerts.metricColumn') },
+  { key: 'threshold_warn', label: t('alerts.thresholdsColumn') },
+])
+
 defineEmits<{
-  (e: 'add'): void
   (e: 'edit', template: AlertRuleTemplate): void
   (e: 'delete', template: AlertRuleTemplate): void
   (e: 'apply', template: AlertRuleTemplate): void

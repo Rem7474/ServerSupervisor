@@ -22,23 +22,37 @@
         </button>
       </div>
       <div class="card-body">
-        <p class="text-secondary mb-2">
-          {{ t('account.apiKeysExplanation') }}
-        </p>
-        <p class="text-secondary small mb-2">
-          {{ t('account.apiKeysRevocationHint') }}
-        </p>
-        <p class="text-secondary small mb-3">
-          {{ t('account.apiKeysUsageHint') }}
-          <code>Authorization: Bearer ssk_…</code>
-          ·
-          <a
-            href="/api/v1/openapi.json"
-            target="_blank"
-            rel="noopener"
-            class="text-decoration-none"
-          >{{ t('account.apiKeysSpecLink') }}</a>
-        </p>
+        <button
+          type="button"
+          class="btn btn-link px-0 d-md-none api-keys-help-toggle"
+          :aria-expanded="showHelp"
+          :aria-controls="`${uid}-help`"
+          @click="showHelp = !showHelp"
+        >
+          {{ showHelp ? t('account.apiKeyHelpHide') : t('account.apiKeyHelpShow') }}
+        </button>
+        <div
+          :id="`${uid}-help`"
+          :class="{ 'd-none d-md-block': !showHelp }"
+        >
+          <p class="text-secondary mb-2">
+            {{ t('account.apiKeysExplanation') }}
+          </p>
+          <p class="text-secondary small mb-2">
+            {{ t('account.apiKeysRevocationHint') }}
+          </p>
+          <p class="text-secondary small mb-3">
+            {{ t('account.apiKeysUsageHint') }}
+            <code>Authorization: Bearer ssk_…</code>
+            ·
+            <a
+              href="/api/v1/openapi.json"
+              target="_blank"
+              rel="noopener"
+              class="text-decoration-none"
+            >{{ t('account.apiKeysSpecLink') }}</a>
+          </p>
+        </div>
 
         <div
           v-if="error"
@@ -68,7 +82,13 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter table-striped card-table">
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            :options="sortOptions"
+            class="my-2"
+          />
+          <table class="table table-vcenter table-striped card-table table-cards">
             <thead>
               <tr>
                 <th>
@@ -130,7 +150,7 @@
                 :key="key.id"
                 :class="{ 'text-secondary': apiKeyStatus(key) !== 'active' }"
               >
-                <td>
+                <td class="tc-title text-break">
                   <div class="fw-medium">
                     {{ key.name }}
                   </div>
@@ -138,35 +158,44 @@
                     {{ t('account.addedOnLabel', { date: formatExactDate(key.created_at) }) }}
                   </div>
                 </td>
-                <td><code>{{ key.prefix }}</code></td>
+                <td class="tc-hide">
+                  <code>{{ key.prefix }}</code>
+                </td>
                 <td>
                   <span
                     class="badge"
                     :class="key.scope === 'write' ? 'bg-warning-lt text-warning' : 'bg-secondary-lt text-secondary'"
                   >{{ key.scope === 'write' ? t('account.apiKeyScopeWrite') : t('account.apiKeyScopeRead') }}</span>
                 </td>
-                <td class="small">
+                <td class="small tc-hide">
                   {{ key.last_used_at ? formatRelativeTime(key.last_used_at) : t('account.apiKeyNeverUsed') }}
                 </td>
-                <td class="small">
+                <td
+                  class="small"
+                  :data-label="t('account.apiKeyColumnExpires')"
+                >
                   {{ key.expires_at ? formatExactDate(key.expires_at) : t('account.apiKeyNoExpiry') }}
                 </td>
-                <td>
+                <td class="tc-status">
                   <span
                     class="badge"
                     :class="statusClass[apiKeyStatus(key)]"
                   >{{ t(statusLabel[apiKeyStatus(key)]) }}</span>
                 </td>
-                <td class="text-end">
+                <td
+                  class="text-end"
+                  :class="key.revoked_at ? 'tc-hide' : 'tc-actions'"
+                >
                   <button
                     v-if="!key.revoked_at"
                     type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
+                    class="btn btn-sm btn-ghost-danger"
                     :title="t('account.apiKeyRevokeButton')"
                     :aria-label="t('account.apiKeyRevokeAriaLabel', { name: key.name })"
                     @click="revoke(key)"
                   >
                     <IconTrash :size="16" />
+                    <span class="d-md-none ms-1">{{ t('account.apiKeyRevokeButton') }}</span>
                   </button>
                 </td>
               </tr>
@@ -382,6 +411,7 @@ import { useI18n } from 'vue-i18n'
 import { IconCheck, IconCopy, IconKey, IconPlus, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { API_KEY_EXPIRY_OPTIONS, apiKeyStatus, useApiKeys } from '../../composables/useApiKeys'
@@ -428,6 +458,17 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedKeys } = useTableSort(
   },
 )
 
+const showHelp = ref(false)
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('account.apiKeyColumnName') },
+  { key: 'prefix' as const, label: t('account.apiKeyColumnPrefix') },
+  { key: 'scope' as const, label: t('account.apiKeyColumnScope') },
+  { key: 'last_used_at' as const, label: t('account.apiKeyColumnLastUsed') },
+  { key: 'expires_at' as const, label: t('account.apiKeyColumnExpires') },
+  { key: 'status' as const, label: t('account.apiKeyColumnStatus') },
+])
+
 // A write key inherits every action the owner's role allows: for an admin
 // that is the whole fleet, hence the explicit warning.
 const adminWrite = computed(() => can('users.manage') && scope.value === 'write')
@@ -468,6 +509,12 @@ onMounted(() => {
 @media (max-width: 991.98px), (pointer: coarse) {
   .api-key-copy {
     min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767.98px), (pointer: coarse) {
+  .api-keys-help-toggle {
     min-height: 44px;
   }
 }

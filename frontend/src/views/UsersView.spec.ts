@@ -52,6 +52,17 @@ describe('UsersView', () => {
     expect(wrapper.text()).toContain('Aucun utilisateur')
   })
 
+  it('keeps the creation form folded on a phone until asked for, with translated roles', async () => {
+    const wrapper = mount(UsersView, mountOpts)
+    await flushPromises()
+    const body = wrapper.find('form').element.parentElement!
+    expect(body.classList.contains('d-none')).toBe(true)
+    expect(wrapper.find('form select').text()).toContain('Opérateur')
+
+    await wrapper.find('.users-add-toggle').trigger('click')
+    expect(body.classList.contains('d-none')).toBe(false)
+  })
+
   it('renders the "you" badge and the disabled-role tooltip for the current user', async () => {
     getUsers.mockResolvedValue({ data: [user({ username: 'admin', role: 'admin' })] })
     const wrapper = mount(UsersView, mountOpts)

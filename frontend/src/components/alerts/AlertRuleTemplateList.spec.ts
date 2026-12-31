@@ -46,13 +46,13 @@ describe('AlertRuleTemplateList', () => {
     expect(wrapper.find('tbody button, .card-header button').exists()).toBe(false)
   })
 
-  it('emits add/apply/edit/delete for an admin', async () => {
+  it('emits apply/edit/delete for an admin', async () => {
     const wrapper = mount(AlertRuleTemplateList, {
       props: { templates: [template({ id: 42 })], fetched: true, isAdmin: true },
     })
 
-    await wrapper.find('button.btn-primary').trigger('click')
-    expect(wrapper.emitted('add')).toBeTruthy()
+    // Creation is the page header's button, not a second one in the card.
+    expect(wrapper.find('.card-header button').exists()).toBe(false)
 
     await wrapper.find('button[title="Appliquer à des hôtes"]').trigger('click')
     expect(wrapper.emitted('apply')?.[0]?.[0]).toMatchObject({ id: 42 })

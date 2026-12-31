@@ -38,7 +38,7 @@
 
     <!-- Overview Metrics Cards -->
     <div class="row row-cards mb-4">
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
             <div class="row align-items-center">
@@ -60,7 +60,7 @@
         </div>
       </div>
 
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
             <div class="row align-items-center">
@@ -82,7 +82,7 @@
         </div>
       </div>
 
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
             <div class="row align-items-center">
@@ -104,7 +104,7 @@
         </div>
       </div>
 
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div
           class="card card-sm"
           :class="{ 'border-danger': localMetrics.conflict > 0 }"
@@ -288,7 +288,7 @@
         </div>
 
         <div class="table-responsive">
-          <table class="table table-vcenter card-table table-striped">
+          <table class="table table-vcenter card-table table-striped table-cards">
             <thead>
               <tr>
                 <th style="width: 38%;">
@@ -315,7 +315,7 @@
                 :class="{ 'table-danger-subtle': entry.has_conflict }"
               >
                 <!-- Parameter Info -->
-                <td>
+                <td class="tc-full text-break">
                   <div class="d-flex align-items-baseline gap-2 flex-wrap mb-1">
                     <span class="fw-bold">{{ paramLabel(entry) }}</span>
                     <code class="text-muted small">{{ entry.key }}</code>
@@ -355,8 +355,8 @@
                 </td>
 
                 <!-- Source Badge -->
-                <td>
-                  <div class="d-flex flex-column gap-1 align-items-start">
+                <td class="tc-full">
+                  <div class="d-flex flex-md-column gap-1 align-items-start">
                     <span
                       v-if="entry.source === 'env'"
                       class="badge bg-azure text-white d-inline-flex align-items-center gap-1"
@@ -390,7 +390,7 @@
                 </td>
 
                 <!-- Value Edit Field -->
-                <td>
+                <td class="tc-full config-value">
                   <!-- Boolean Switch -->
                   <div
                     v-if="entry.type === 'bool'"
@@ -486,6 +486,7 @@
                   <div
                     v-else-if="entry.has_env_override"
                     class="text-muted small mt-1"
+                    :class="{ 'd-none d-md-block': !entry.is_editable }"
                   >
                     <IconInfoCircle
                       :size="14"
@@ -496,7 +497,10 @@
                 </td>
 
                 <!-- Actions Column -->
-                <td class="text-end">
+                <td
+                  class="text-end"
+                  :class="entry.is_editable ? 'tc-actions' : 'tc-hide'"
+                >
                   <div class="d-inline-flex align-items-center gap-1">
                     <button
                       type="button"
@@ -529,6 +533,7 @@
                         v-else
                         :size="14"
                       />
+                      <span class="d-md-none ms-1">{{ t('config.actions.reset') }}</span>
                     </button>
                   </div>
                 </td>
@@ -815,6 +820,12 @@ onMounted(() => {
 <style scoped>
 .rotate-spinner {
   animation: spin 1s linear infinite;
+}
+
+@media (width < 768px) {
+  .config-value > * {
+    width: 100%;
+  }
 }
 
 @keyframes spin {
