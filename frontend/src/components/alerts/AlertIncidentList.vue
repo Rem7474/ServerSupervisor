@@ -112,7 +112,7 @@
                 {{ t(opt.labelKey) }}
               </button>
             </div>
-            <div class="vr opacity-50 incident-filter-divider d-none d-xl-block" />
+            <div class="vr opacity-50 d-none d-xl-block" />
             <div class="d-flex flex-wrap align-items-center gap-2">
               <span class="text-muted small me-1 fw-semibold">{{ t('alerts.statusFilterLabel') }}</span>
               <button
@@ -226,7 +226,7 @@
         >
           <thead class="sticky-md-top">
             <tr>
-              <th class="incident-col-compact">
+              <th class="w-1">
                 {{ t('alerts.stateColumn') }}
               </th>
               <th>{{ t('alerts.typeColumn') }}</th>
@@ -249,7 +249,7 @@
                   @toggle="toggleSort('resolved_at')"
                 />
               </th>
-              <th class="incident-col-compact" />
+              <th class="w-1" />
             </tr>
           </thead>
           <tbody role="rowgroup">
@@ -271,10 +271,10 @@
                     class="btn btn-link btn-sm text-decoration-none d-flex align-items-center gap-2 p-0 w-100 text-start"
                     @click="toggleHostGroup(row.hostKey)"
                   >
-                    <IconChevronRight
+                    <component
+                      :is="isHostCollapsed(row.hostKey) ? IconChevronRight : IconChevronDown"
                       :size="16"
-                      class="icon transition-transform"
-                      :class="{ 'rotate-90': !isHostCollapsed(row.hostKey) }"
+                      class="icon"
                     />
                     <span class="fw-medium text-body">{{ row.hostName }}</span>
                     <BadgePill
@@ -340,7 +340,7 @@
                     role="cell"
                   >
                     <div
-                      class="fw-semibold text-truncate incident-title-cell"
+                      class="fw-semibold text-break"
                       :title="row.item.rule_name"
                     >
                       {{ notificationTitle(row.item) }}
@@ -366,7 +366,7 @@
                     <span v-else>{{ row.item.host_name || t('alerts.warRoomUnknownSource') }}</span>
                     <div
                       v-if="row.item.source_label && row.item.source_label !== row.item.host_name"
-                      class="text-muted small text-truncate incident-source-cell d-none d-md-block"
+                      class="text-muted small text-break d-none d-md-block"
                       :title="row.item.source_label"
                     >
                       {{ row.item.source_label }}
@@ -512,7 +512,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconBell, IconCheck, IconFileText, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
+import { IconBell, IconCheck, IconFileText, IconChevronDown, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
 import BadgePill from '../common/BadgePill.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
@@ -810,28 +810,3 @@ function formatDate(dateStr: string | undefined | null): string {
   return formatDateTimeSeconds(dateStr, '')
 }
 </script>
-
-<style scoped>
-.transition-transform {
-  transition: transform 0.15s ease;
-}
-.rotate-90 {
-  transform: rotate(90deg);
-}
-
-.incident-filter-divider {
-  height: 24px;
-}
-
-.incident-col-compact {
-  width: 90px;
-}
-
-.incident-title-cell {
-  max-width: 220px;
-}
-
-.incident-source-cell {
-  max-width: 260px;
-}
-</style>

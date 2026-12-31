@@ -221,18 +221,24 @@
     >
       {{ t('alerts.sourceHostMetricsCountInfo', { n: hostMetrics?.metrics?.length ?? 0 }, hostMetrics?.metrics?.length ?? 0) }}
     </div>
-    <div class="metric-grid">
-      <button
+    <div class="row row-cols-2 row-cols-md-3 g-2">
+      <div
         v-for="metric in metricCards"
         :key="metric.value"
-        type="button"
-        class="metric-card"
-        :class="{ selected: form.metric === metric.value }"
-        @click="emit('select-metric', metric.value)"
+        class="col"
       >
-        <span class="metric-icon">{{ metric.icon }}</span>
-        <span class="metric-label">{{ metric.label }}</span>
-      </button>
+        <button
+          type="button"
+          class="btn w-100 h-100 flex-column gap-1 py-3 text-wrap"
+          :class="{ 'btn-primary': form.metric === metric.value }"
+          :aria-pressed="form.metric === metric.value"
+          data-test="metric-card"
+          @click="emit('select-metric', metric.value)"
+        >
+          <span class="fs-2 lh-1">{{ metric.icon }}</span>
+          <span>{{ metric.label }}</span>
+        </button>
+      </div>
     </div>
     <div
       v-if="isProxmoxMetric(form.metric)"
@@ -488,7 +494,8 @@
         </div>
         <div
           v-else
-          class="border rounded p-2 d-flex flex-wrap gap-2 docker-container-checklist"
+          class="border rounded p-2 d-flex flex-wrap gap-2 dropdown-menu-scrollable overflow-y-auto"
+          data-test="docker-containers"
         >
           <label
             v-for="c in selectedDockerHost?.containers || []"
@@ -810,65 +817,3 @@ function toggleContainer(containerId: string, checked: boolean): void {
   updateDockerScope('container_ids', next)
 }
 </script>
-
-<style scoped>
-.metric-grid {
-  display: grid;
-  gap: 0.8rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* This app is dark-only (data-bs-theme="dark" fixed in index.html), so a
-   single un-scoped rule set is the actual styling — no [data-bs-theme='dark']
-   selector needed (a light/dark split here left the two states out of sync:
-   the "light" values below were dead, always shadowed by a
-   higher-specificity dark override with different colors — same pattern
-   already cleaned up in AlertRuleModal's step chips). */
-.metric-card {
-  align-items: center;
-  background: var(--ss-chip-idle-bg);
-  border: 1px solid var(--ss-chip-idle-border);
-  border-radius: 0.8rem;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  justify-content: center;
-  min-height: 90px;
-  padding: 0.8rem;
-  transition: all 0.15s ease;
-}
-
-.metric-card:hover {
-  border-color: var(--ss-accent-blue-soft);
-  box-shadow: 0 2px 10px rgba(66, 132, 245, 0.18);
-}
-
-.metric-card.selected {
-  background: linear-gradient(160deg, rgba(33, 118, 210, 0.34) 0%, rgba(18, 79, 150, 0.2) 100%);
-  border-color: var(--ss-accent-blue);
-  box-shadow: inset 0 0 0 1px var(--ss-accent-blue);
-}
-
-.metric-icon {
-  font-size: 1.2rem;
-  line-height: 1;
-}
-
-.docker-container-checklist {
-  max-height: 12rem;
-  overflow-y: auto;
-}
-
-.metric-label {
-  color: var(--tblr-body-color);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-@media (max-width: 768px) {
-  .metric-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-</style>

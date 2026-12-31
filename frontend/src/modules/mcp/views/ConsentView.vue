@@ -62,8 +62,8 @@
               :disabled="busy"
             />
 
-            <ul class="list-unstyled consent-list mb-4">
-              <li>
+            <ul class="list-unstyled mb-4">
+              <li class="d-flex gap-3 py-1">
                 <IconServer
                   :size="20"
                   class="text-success flex-shrink-0"
@@ -76,7 +76,7 @@
                   </template>
                 </span>
               </li>
-              <li>
+              <li class="d-flex gap-3 py-1">
                 <IconLock
                   :size="20"
                   class="text-secondary flex-shrink-0"
@@ -85,7 +85,7 @@
               </li>
             </ul>
 
-            <dl class="datagrid consent-details mb-4">
+            <dl class="d-flex flex-column gap-3 mb-4">
               <div class="datagrid-item">
                 <dt class="datagrid-title">
                   {{ t('mcp.client') }}
@@ -239,15 +239,3 @@ const warning = computed(() => {
 
 onMounted(() => void load())
 </script>
-
-<style scoped>
-.consent-list li {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.375rem 0;
-}
-
-.consent-details {
-  --tblr-datagrid-item-width: 100%;
-}
-</style>

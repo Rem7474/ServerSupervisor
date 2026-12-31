@@ -87,7 +87,7 @@ describe('MCPAccessCard', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     const w = await render()
-    const button = w.get('.connector-url button')
+    const button = w.get('[data-test=connector-url-group] button')
     expect(button.text()).toBe('')
     expect(button.attributes('aria-label')).toBeTruthy()
     await button.trigger('click')

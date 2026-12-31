@@ -66,7 +66,7 @@ describe('AlertRuleModal (characterization)', () => {
     expect(wrapper.find('input[placeholder="Ex: CPU élevé sur serveur web"]').exists()).toBe(true)
 
     // Metric cards rendered from capabilities.
-    const cards = wrapper.findAll('.metric-card')
+    const cards = wrapper.findAll('[data-test="metric-card"]')
     expect(cards.length).toBeGreaterThanOrEqual(2)
     expect(wrapper.text()).toContain('CPU')
     expect(wrapper.text()).toContain('Mémoire')
@@ -93,7 +93,7 @@ describe('AlertRuleModal (characterization)', () => {
     await nextTick()
 
     await wrapper.find('input[placeholder="Ex: CPU élevé sur serveur web"]').setValue('CPU rule')
-    await wrapper.findAll('.metric-card')[0].trigger('click')
+    await wrapper.findAll('[data-test="metric-card"]')[0].trigger('click')
     await nextTick()
 
     // Click "Suivant" (goNextStep) — the footer next button.

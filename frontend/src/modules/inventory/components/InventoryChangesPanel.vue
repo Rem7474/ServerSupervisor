@@ -80,9 +80,9 @@
       </h3>
       <div class="card">
         <div
-          v-for="g in d.groups"
+          v-for="(g, i) in d.groups"
           :key="g.targetId"
-          class="inventory-change-group"
+          :class="{ 'border-top': i > 0 }"
         >
           <div class="card-body py-3">
             <div class="d-flex justify-content-between gap-2 mb-2">
@@ -196,9 +196,3 @@ function changeKey(c: InventoryChange): string {
   return changeValues(c).imageOnly ? 'rebuilt' : c.change
 }
 </script>
-
-<style scoped>
-.inventory-change-group + .inventory-change-group {
-  border-top: 1px solid var(--tblr-border-color);
-}
-</style>

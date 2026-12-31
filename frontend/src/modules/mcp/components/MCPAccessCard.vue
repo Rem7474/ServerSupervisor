@@ -44,7 +44,10 @@
           class="form-label"
           :for="`${uid}-url`"
         >{{ t('mcp.serverUrl') }}</label>
-        <div class="input-group connector-url">
+        <div
+          class="input-group"
+          data-test="connector-url-group"
+        >
           <input
             :id="`${uid}-url`"
             type="text"
@@ -204,9 +207,3 @@ const scope = useScopeText()
 const rights = (scopes: string[]): string => scopes.map(scope.name).join(', ')
 const endsSoon = (g: OAuthGrant): boolean => new Date(g.expires_at).getTime() - Date.now() < SOON_MS
 </script>
-
-<style scoped>
-.connector-url {
-  max-width: 36rem;
-}
-</style>
