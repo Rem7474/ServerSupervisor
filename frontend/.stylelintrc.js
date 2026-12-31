@@ -1,7 +1,7 @@
 export default {
   customSyntax: 'postcss-html',
   rules: {
-    // Forces reuse of the --tblr-*/--ss-* design tokens (frontend/CLAUDE.md's
+    // Forces reuse of the --tblr-* design tokens (frontend/CLAUDE.md's
     // "Design system" section) instead of a component quietly reintroducing
     // its own one-off palette. Deliberately just this one rule rather than
     // stylelint-config-standard — that preset's syntax-modernization rules
@@ -17,27 +17,4 @@ export default {
       '/.*/': ['/(?:rgba?|hsla?)\\(\\s*(?!var\\()/'],
     },
   },
-  overrides: [
-    {
-      // Components that predate the rgb()/hsl() rule. Each one is migrated to
-      // the --ss-*/--tblr-* tokens (or given a new token in style.css) and
-      // removed from this list; don't add to it.
-      files: [
-        '**/App.vue',
-        '**/components/BulkActionBar.vue',
-        '**/components/CommandPalette.vue',
-        '**/components/LoadingSkeleton.vue',
-        '**/components/NotificationBell.vue',
-        '**/components/alerts/AlertRuleModal.vue',
-        '**/components/alerts/AlertRuleStepSource.vue',
-        '**/components/host/CommandLogPanel.vue',
-        '**/components/security/DomainDetailsModal.vue',
-        '**/components/security/TrafficWorldMap.vue',
-        '**/views/AddHostView.vue',
-      ],
-      rules: {
-        'declaration-property-value-disallowed-list': null,
-      },
-    },
-  ],
 }
