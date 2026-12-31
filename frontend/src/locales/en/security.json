@@ -18,6 +18,7 @@
   "hostLabel": "Host",
   "allHostsOption": "All hosts",
   "refreshButton": "Refresh",
+  "filtersButton": "Filters",
   "searchDomainOrIpLabel": "Search a domain or IP",
   "searchPlaceholderExample": "example.com or 1.2.3.4",
   "viewRequestsButton": "View requests",

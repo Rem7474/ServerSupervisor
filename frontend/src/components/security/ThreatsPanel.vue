@@ -101,61 +101,64 @@
 
     <!-- Real content -->
     <template v-else>
-      <div class="row row-cards mb-4">
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.suspiciousRequestsLabel') }}
+      <div class="d-flex flex-column">
+        <div class="row row-cards mb-4 order-2 order-md-1">
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.suspiciousRequestsLabel') }}
+                </div>
+                <div class="h2 mb-0 text-warning">
+                  {{ formatNumber(threats.suspicious_requests || 0) }}
+                </div>
               </div>
-              <div class="h2 mb-0 text-warning">
-                {{ formatNumber(threats.suspicious_requests || 0) }}
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.suspiciousIpsLabel') }}
+                </div>
+                <div class="h2 mb-0 text-warning">
+                  {{ formatNumber(threats.suspicious_ips || 0) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.targetedDomainsLabel') }}
+                </div>
+                <div class="h2 mb-0 text-warning">
+                  {{ formatNumber(threats.targeted_hosts || 0) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.blockedIpsTitle') }}
+                </div>
+                <div class="h2 mb-0 text-success">
+                  {{ formatNumber(threats.blocked_ips || 0) }}
+                </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.suspiciousIpsLabel') }}
-              </div>
-              <div class="h2 mb-0 text-warning">
-                {{ formatNumber(threats.suspicious_ips || 0) }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.targetedDomainsLabel') }}
-              </div>
-              <div class="h2 mb-0 text-warning">
-                {{ formatNumber(threats.targeted_hosts || 0) }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.blockedIpsTitle') }}
-              </div>
-              <div class="h2 mb-0 text-success">
-                {{ formatNumber(threats.blocked_ips || 0) }}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <ThreatsTodoCard
-        :ips="topIPs"
-        @open-timeline="openTimeline"
-      />
+        <ThreatsTodoCard
+          class="order-1 order-md-2"
+          :ips="topIPs"
+          @open-timeline="openTimeline"
+        />
+      </div>
 
       <div class="row row-cards">
         <div class="col-lg-7">
