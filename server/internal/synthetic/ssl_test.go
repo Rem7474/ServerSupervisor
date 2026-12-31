@@ -333,3 +333,40 @@ func TestCheckCertificate_ExpiredWrongHostnameReportsBoth(t *testing.T) {
 		t.Fatalf("expected hostname mismatch in last_error, got %q", result.LastError)
 	}
 }
+
+type fakeSSLDB struct {
+	certs   []models.SSLCertificate
+	updated []string
+}
+
+func (f *fakeSSLDB) ListEnabledSSLCertificates(context.Context) ([]models.SSLCertificate, error) {
+	return f.certs, nil
+}
+func (f *fakeSSLDB) UpdateSSLCertificateCheckResult(_ context.Context, c models.SSLCertificate) error {
+	f.updated = append(f.updated, c.ID)
+	return nil
+}
+func (f *fakeSSLDB) InsertSSLCertificateEventIfNew(context.Context, models.SSLCertificateEvent) error {
+	return nil
+}
+
+func TestCheckDueCertificates(t *testing.T) {
+	port := listenTLS(t, selfSignedCert(t, time.Now().Add(24*time.Hour)))
+	now := time.Now()
+	recent := now.Add(-10 * time.Minute)
+	stale := now.Add(-7 * time.Hour)
+
+	db := &fakeSSLDB{
+		certs: []models.SSLCertificate{
+			{ID: "unchecked", Host: "127.0.0.1", Port: port, Enabled: true, LastCheckedAt: nil},
+			{ID: "recent", Host: "127.0.0.1", Port: port, Enabled: true, LastCheckedAt: &recent},
+			{ID: "stale", Host: "127.0.0.1", Port: port, Enabled: true, LastCheckedAt: &stale},
+		},
+	}
+
+	checkDueCertificates(context.Background(), db, now)
+
+	if len(db.updated) != 2 || db.updated[0] != "unchecked" || db.updated[1] != "stale" {
+		t.Fatalf("updated certs = %v, want [unchecked stale]", db.updated)
+	}
+}

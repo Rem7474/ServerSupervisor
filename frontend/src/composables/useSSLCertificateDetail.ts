@@ -27,6 +27,7 @@ export function useSSLCertificateDetail(certIdOverride?: string, autoRefreshOver
   const events = ref<SSLCertificateEvent[]>([])
   const loading = ref(false)
   const loadingEvents = ref(false)
+  const checking = ref(false)
   const error = ref('')
   const REFRESH_SEC = 60
   const { autoRefresh, lastUpdatedAt } = useAutoRefresh(() => fetchAll(), { intervalSec: REFRESH_SEC, enabled: autoRefreshOverride })
@@ -109,6 +110,23 @@ export function useSSLCertificateDetail(certIdOverride?: string, autoRefreshOver
     await Promise.all([fetchCert(), fetchEvents()])
   }
 
+  async function checkNow(): Promise<void> {
+    if (checking.value) return
+    checking.value = true
+    error.value = ''
+    try {
+      const { data } = await api.checkSSLCertificateNow(certId)
+      cert.value = data
+      lastUpdatedAt.value = new Date()
+      await fetchEvents()
+    } catch (e: unknown) {
+      if (isApiAbort(e)) return
+      error.value = getApiErrorMessage(e, t('monitoring.checkFailedError'))
+    } finally {
+      checking.value = false
+    }
+  }
+
   onMounted(() => { void fetchAll() })
 
   return {
@@ -116,6 +134,7 @@ export function useSSLCertificateDetail(certIdOverride?: string, autoRefreshOver
     events,
     loading,
     loadingEvents,
+    checking,
     error,
     autoRefresh,
     lastUpdatedAt,
@@ -127,5 +146,6 @@ export function useSSLCertificateDetail(certIdOverride?: string, autoRefreshOver
     statusColor,
     daysColor,
     daysLabel,
+    checkNow,
   }
 }

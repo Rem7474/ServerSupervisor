@@ -94,10 +94,29 @@
       <div class="row row-cards mb-3">
         <div :class="detailColumn">
           <div class="card h-100">
-            <div class="card-header">
+            <div class="card-header d-flex align-items-center justify-content-between">
               <h3 class="card-title mb-0">
                 {{ t('monitoring.certDetailsTitle') }}
               </h3>
+              <button
+                v-if="can('monitoring.manage')"
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                :disabled="checking"
+                @click="checkNow"
+              >
+                <span
+                  v-if="checking"
+                  class="spinner-border spinner-border-sm me-1"
+                  aria-hidden="true"
+                />
+                <IconRefresh
+                  v-else
+                  :size="14"
+                  class="icon me-1"
+                />
+                {{ t('monitoring.checkNowButton') }}
+              </button>
             </div>
             <div class="card-body">
               <div class="datagrid">
@@ -248,12 +267,14 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { IconRefresh } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import RelativeTime from '../RelativeTime.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import { useSSLCertificateDetail } from '../../composables/useSSLCertificateDetail'
+import { can } from '../../shared/auth'
 import type { SSLCertificate } from '../../types/ssl'
 
 // hideRefreshBar/autoRefresh: set together by MonitoringHostDetailView when
@@ -293,6 +314,7 @@ const {
   events,
   loading,
   loadingEvents,
+  checking,
   error,
   autoRefresh,
   lastUpdatedAt,
@@ -304,6 +326,7 @@ const {
   statusColor,
   daysColor,
   daysLabel,
+  checkNow,
 } = useSSLCertificateDetail(props.certId, autoRefreshOverride)
 
 watch(cert, (c) => emit('loaded', c), { immediate: true })

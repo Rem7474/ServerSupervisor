@@ -237,6 +237,11 @@ func (s *Service) UpdateProxyHostMonitoring(ctx context.Context, id string, req 
 	}
 	if host.SSLCertificateID != nil {
 		_ = s.repo.SetSSLCertificateEnabled(ctx, *host.SSLCertificateID, monitoring && ssl)
+		if monitoring && ssl && host.SSLEnabled {
+			if cert, err := s.repo.GetSSLCertificate(ctx, *host.SSLCertificateID); err == nil && cert.LastCheckedAt == nil {
+				s.checkAndPersistCert(ctx, *cert)
+			}
+		}
 	}
 
 	all, err := s.repo.ListAllNPMProxyHostsEnriched(ctx)
@@ -458,19 +463,8 @@ func (s *Service) syncLinkedMonitoring(ctx context.Context, host *models.NPMProx
 					cleared.LastError = ""
 					_ = s.repo.UpdateSSLCertificateCheckResult(ctx, cleared)
 
-					if cert.Enabled && host.SSLEnabled && s.checkCertFn != nil {
-						checked := s.checkCertFn(ctx, cleared)
-						_ = s.repo.UpdateSSLCertificateCheckResult(ctx, checked)
-						if checked.SerialNumber != "" {
-							_ = s.repo.InsertSSLCertificateEventIfNew(ctx, models.SSLCertificateEvent{
-								CertificateID: checked.ID,
-								SerialNumber:  checked.SerialNumber,
-								ValidFrom:     checked.ValidFrom,
-								ValidTo:       checked.ValidTo,
-								Issuer:        checked.Issuer,
-								Subject:       checked.Subject,
-							})
-						}
+					if cert.Enabled && host.SSLEnabled {
+						s.checkAndPersistCert(ctx, cleared)
 					}
 				}
 			}
@@ -490,6 +484,24 @@ func (s *Service) syncLinkedMonitoring(ctx context.Context, host *models.NPMProx
 				_ = s.repo.UpdateUptimeProbe(ctx, *probe)
 			}
 		}
+	}
+}
+
+func (s *Service) checkAndPersistCert(ctx context.Context, cert models.SSLCertificate) {
+	if s.checkCertFn == nil {
+		return
+	}
+	checked := s.checkCertFn(ctx, cert)
+	_ = s.repo.UpdateSSLCertificateCheckResult(ctx, checked)
+	if checked.SerialNumber != "" {
+		_ = s.repo.InsertSSLCertificateEventIfNew(ctx, models.SSLCertificateEvent{
+			CertificateID: checked.ID,
+			SerialNumber:  checked.SerialNumber,
+			ValidFrom:     checked.ValidFrom,
+			ValidTo:       checked.ValidTo,
+			Issuer:        checked.Issuer,
+			Subject:       checked.Subject,
+		})
 	}
 }
 

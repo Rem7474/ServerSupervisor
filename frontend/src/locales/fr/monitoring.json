@@ -113,6 +113,7 @@
   "probeStatusUnknown": "Inconnue",
   "probeLoadError": "Impossible de charger les sondes",
   "checkFailedError": "Échec de la vérification",
+  "checkNowButton": "Vérifier maintenant",
   "saveErrorGeneric": "Erreur lors de l'enregistrement",
   "deleteFailedError": "Suppression impossible",
   "deleteButton": "Supprimer",

@@ -30,6 +30,7 @@ vi.mock('../api', () => ({
 
 import MonitoringHostDetailView from './MonitoringHostDetailView.vue'
 import MonitoringSectionSkeleton from '../components/monitoring/MonitoringSectionSkeleton.vue'
+import { signIn } from '../shared/auth/testing'
 
 function makeHost(overrides: Partial<NPMProxyHostEnriched> = {}): NPMProxyHostEnriched {
   return {
@@ -54,6 +55,7 @@ function makeHost(overrides: Partial<NPMProxyHostEnriched> = {}): NPMProxyHostEn
 
 beforeEach(() => {
   setLocale('fr')
+  signIn('admin')
 })
 
 describe('MonitoringHostDetailView — auto-refresh when only uptime is configured', () => {
