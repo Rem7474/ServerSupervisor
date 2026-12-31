@@ -1,32 +1,38 @@
 <template>
-  <div
-    v-if="show"
-    ref="modalRef"
-    class="traffic-modal-backdrop"
-    role="dialog"
-    aria-modal="true"
-    @click.self="$emit('close')"
-  >
-    <div class="traffic-modal card shadow-lg">
-      <div class="card-header d-flex align-items-center justify-content-between">
-        <div class="min-w-0 text-break">
-          <h3 class="card-title mb-0">
-            {{ t('security.domainDetailsTitlePrefix') }} <span class="font-monospace">{{ domain }}</span>
-          </h3>
-          <div class="text-secondary small">
-            {{ t('security.detailedLogsWindowLabel', { period }) }}
+  <template v-if="show">
+    <div
+      ref="modalRef"
+      class="modal modal-blur show d-block"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="titleId"
+      @click.self="$emit('close')"
+    >
+      <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
+        <div class="modal-content">
+          <div class="modal-header gap-2">
+            <div class="min-w-0 text-break me-auto">
+              <h3
+                :id="titleId"
+                class="modal-title"
+              >
+                {{ t('security.domainDetailsTitlePrefix') }} <span class="font-monospace">{{ domain }}</span>
+              </h3>
+              <div class="text-secondary small">
+                {{ t('security.detailedLogsWindowLabel', { period }) }}
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm flex-shrink-0"
+              @click="$emit('close')"
+            >
+              {{ t('common.close') }}
+            </button>
           </div>
-        </div>
-        <button
-          type="button"
-          class="btn btn-sm flex-shrink-0 ms-2"
-          @click="$emit('close')"
-        >
-          {{ t('common.close') }}
-        </button>
-      </div>
 
-      <div class="card-body traffic-modal-body">
+      <div class="modal-body">
         <div
           v-if="error"
           class="alert alert-danger"
@@ -126,11 +132,7 @@
                     @keydown.enter="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
                     @keydown.space.prevent="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
                   >
-                    <span class="d-md-none font-monospace small me-2 user-select-all min-w-0 text-break">{{ p.path }}</span>
-                    <span
-                      class="d-none d-md-inline font-monospace small text-truncate me-2 user-select-all"
-                      style="max-width: 75%;"
-                    >{{ p.path }}</span>
+                    <span class="font-monospace small me-2 user-select-all min-w-0 text-break">{{ p.path }}</span>
                     <span class="badge bg-azure-lt text-azure">{{ p.hits }}</span>
                   </div>
                 </div>
@@ -288,7 +290,6 @@
                 <button
                   type="button"
                   class="btn-close ms-1"
-                  style="font-size: 0.55rem;"
                   :aria-label="t('security.removePathFilterAriaLabel')"
                   @click="$emit('update-filter', { key: 'path', value: '' })"
                 />
@@ -301,7 +302,6 @@
                 <button
                   type="button"
                   class="btn-close ms-1"
-                  style="font-size: 0.55rem;"
                   :aria-label="t('security.removeIpFilterAriaLabel')"
                   @click="$emit('update-filter', { key: 'ip', value: '' })"
                 />
@@ -309,7 +309,7 @@
             </div>
 
             <div
-              class="table-responsive scroll-table domain-logs"
+              class="table-responsive scroll-table"
             >
               <SortSelect
                 class="d-md-none px-3 py-2 border-bottom"
@@ -377,7 +377,7 @@
                       role="cell"
                     >
                       <span class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
-                        <span class="user-select-all min-w-0 text-break me-auto me-md-0">{{ r.ip }}</span>
+                        <span class="user-select-all text-nowrap me-auto me-md-0">{{ r.ip }}</span>
                         <button
                           type="button"
                           class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -422,19 +422,11 @@
                       <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
                     </td>
                     <td
-                      class="font-monospace small domain-path"
+                      class="font-monospace small text-break"
                       :title="r.path"
                       role="cell"
                     >
-                      <div class="d-md-none text-break">
-                        {{ r.path }}
-                      </div>
-                      <div
-                        class="d-none d-md-block text-truncate"
-                        style="max-width: 18rem;"
-                      >
-                        {{ r.path }}
-                      </div>
+                      {{ r.path }}
                     </td>
                     <td
                       role="cell"
@@ -461,8 +453,7 @@
                       {{ formatBytes(r.bytes || 0) }}
                     </td>
                     <td
-                      class="small text-truncate domain-ua d-none d-md-table-cell"
-                      style="max-width: 20rem;"
+                      class="small text-break d-none d-md-table-cell"
                       :title="r.user_agent || '-'"
                       role="cell"
                     >
@@ -488,12 +479,15 @@
           </div>
         </template>
       </div>
+        </div>
+      </div>
     </div>
-  </div>
+    <div class="modal-backdrop fade show" />
+  </template>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconBan, IconCheck, IconCopy } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
@@ -540,6 +534,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const titleId = useId()
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => props.show, { onClose: () => emit('close') })
 
@@ -583,51 +578,3 @@ function blockIpLabel(row: { ip: string; host_id?: string }): string {
   return t('security.blockIpTooltip', { ip: row.ip })
 }
 </script>
-
-<style scoped>
-.traffic-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-index-modal-overlay);
-  padding: 1rem;
-}
-
-.traffic-modal {
-  width: min(1200px, 96vw);
-  max-height: 92vh;
-  overflow: auto;
-}
-
-@media (max-width: 992px) {
-  .traffic-modal-backdrop {
-    padding: 0;
-  }
-
-  .traffic-modal {
-    width: 100vw;
-    max-height: 100dvh;
-    height: 100dvh;
-    border-radius: 0;
-  }
-
-  .traffic-modal-body {
-    padding: 0.75rem;
-  }
-
-  .domain-path,
-  .domain-ua {
-    max-width: 12rem !important;
-  }
-}
-
-/* The log list is its own scroll box on a desktop only: on a phone the dialog scrolls. */
-@media (min-width: 768px) {
-  .domain-logs {
-    max-height: 360px;
-  }
-}
-</style>

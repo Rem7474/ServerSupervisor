@@ -8,7 +8,8 @@
     aria-modal="true"
     :aria-labelledby="titleId"
   >
-    <div class="modal-dialog modal-fullscreen-lg-down vnc-dialog">
+    <div class="modal-backdrop fade show z-1" />
+    <div class="modal-dialog modal-xl modal-fullscreen-lg-down position-relative z-2">
       <div
         ref="contentEl"
         class="modal-content vnc-content"
@@ -126,10 +127,11 @@
             />
           </div>
         </div>
-        <div class="modal-body p-0 vnc-body">
+        <div class="modal-body p-0 position-relative flex-fill bg-dark vnc-body">
           <div
             ref="screenEl"
-            class="vnc-screen"
+            class="position-absolute top-0 start-0 w-100 h-100"
+            data-test="vnc-screen"
             role="application"
             :aria-label="t('proxmox.vncScreenLabel')"
           />
@@ -149,7 +151,8 @@
           />
           <div
             v-if="status !== 'connected'"
-            class="vnc-overlay"
+            class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3 text-light"
+            data-test="vnc-overlay"
             aria-live="polite"
           >
             <div
@@ -161,7 +164,7 @@
             </div>
             <div
               v-else-if="status === 'error'"
-              class="alert alert-danger mb-0 vnc-alert"
+              class="alert alert-danger mb-0 col-12 col-md-8"
               role="alert"
             >
               {{ errorMessage || t('proxmox.vncConnectionFailed') }}
@@ -376,54 +379,20 @@ watch(() => props.show, (visible) => {
 </script>
 
 <style scoped>
-.vnc-modal {
-  background: var(--ss-panel-medium);
-}
-
-/* A wider rule would also cap the full-screen dialog of a narrow screen. */
-@media (min-width: 992px) {
-  .vnc-dialog {
-    max-width: min(1280px, 96vw);
-  }
-}
-
+/* The VM screen sizes its canvas on its container, so the dialog needs a height. */
 .vnc-content {
   height: min(90vh, 900px);
 }
 
 .vnc-content:fullscreen {
   height: 100%;
-  border-radius: 0;
 }
 
 .vnc-body {
-  position: relative;
   min-height: 0;
-  flex: 1 1 auto;
-  background: var(--ss-panel-solid-darker);
 }
 
-.vnc-screen {
-  position: absolute;
-  inset: 0;
-}
-
-.vnc-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  color: var(--tblr-light);
-}
-
-.vnc-alert {
-  max-width: 36rem;
-}
-
-/* The screen follows what is visible: the canvas sizes itself on it, on-screen
-   keyboard included. */
+/* On a phone the screen follows what is visible, on-screen keyboard included. */
 @media (max-width: 991.98px) {
   .vnc-modal {
     height: var(--console-vh, 100%);

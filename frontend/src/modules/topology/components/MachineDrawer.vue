@@ -1,12 +1,13 @@
 <template>
   <aside
-    class="topology-drawer card"
+    tabindex="-1"
+    :class="['offcanvas show', isNarrow ? 'offcanvas-bottom h-75' : 'offcanvas-end']"
     :aria-label="t('topology.detailsOf', { name: machine.name })"
     data-test="drawer"
   >
-    <div class="card-header">
+    <div class="offcanvas-header border-bottom gap-2">
       <div class="overflow-hidden">
-        <h2 class="card-title text-truncate">
+        <h2 class="offcanvas-title text-truncate">
           {{ machine.name }}
         </h2>
         <MachineState
@@ -25,31 +26,31 @@
         <IconX :size="16" />
       </button>
     </div>
-    <div class="card-body overflow-auto">
-      <dl class="topology-facts mb-3">
+    <div class="offcanvas-body">
+      <dl class="row g-1 mb-3">
         <template
           v-for="fact in facts"
           :key="fact.label"
         >
-          <dt class="text-secondary fw-normal">
+          <dt class="col-5 text-secondary fw-normal">
             {{ fact.label }}
           </dt>
-          <dd class="mb-0 text-break">
+          <dd class="col-7 mb-0 text-break">
             {{ fact.value }}
           </dd>
         </template>
         <template v-if="machine.kind === 'host'">
-          <dt class="text-secondary fw-normal">
+          <dt class="col-5 text-secondary fw-normal">
             {{ t('topology.traffic') }}
           </dt>
-          <dd class="mb-0">
+          <dd class="col-7 mb-0">
             <TrafficRate :rate="traffic?.rate" />
           </dd>
           <template v-if="machine.lastSeen">
-            <dt class="text-secondary fw-normal">
+            <dt class="col-5 text-secondary fw-normal">
               {{ t('topology.lastSeen') }}
             </dt>
-            <dd class="mb-0">
+            <dd class="col-7 mb-0">
               <RelativeTime :date="machine.lastSeen" />
             </dd>
           </template>
@@ -104,12 +105,12 @@
       </p>
       <ul
         v-else
-        class="list-unstyled mb-4"
+        class="list-group list-group-flush mb-4"
       >
         <li
           v-for="route in machine.routes"
           :key="route.id"
-          class="topology-line"
+          class="list-group-item px-0"
         >
           <div class="d-flex align-items-center gap-2">
             <span class="fw-medium flex-fill text-break">{{ route.name || t('topology.portNumber', { port: route.port }) }}</span>
@@ -142,11 +143,11 @@
         <h3 class="h4">
           {{ t('topology.ports') }}
         </h3>
-        <ul class="list-unstyled mb-4">
+        <ul class="list-group list-group-flush mb-4">
           <li
             v-for="port in machine.ports"
             :key="port.key"
-            class="topology-line d-flex align-items-center gap-2"
+            class="list-group-item px-0 d-flex align-items-center gap-2"
             :data-test="`port-${port.key}`"
           >
             <span class="font-monospace text-nowrap">{{ port.port }}/{{ port.protocol }}{{ port.inside.length ? ` → ${port.inside.join(', ')}` : '' }}</span>
@@ -170,11 +171,11 @@
         <h3 class="h4">
           {{ t('topology.containers') }}
         </h3>
-        <ul class="list-unstyled mb-0">
+        <ul class="list-group list-group-flush mb-0">
           <li
             v-for="container in machine.containers"
             :key="container.id"
-            class="topology-line"
+            class="list-group-item px-0"
           >
             <div class="d-flex gap-2">
               <span class="fw-medium flex-fill text-break">{{ container.name }}</span>
@@ -211,6 +212,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '../../../composables/useMediaQuery'
 import { computed, onMounted, onUnmounted, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPencil, IconPlus, IconX } from '@tabler/icons-vue'
@@ -228,6 +230,8 @@ import RouteFlags from './RouteFlags.vue'
 import TrafficRate from './TrafficRate.vue'
 
 const props = defineProps<{ machine: TopologyMachine; editor: MapEditor; traffic?: TrafficSample }>()
+// Bottom sheet on a phone, side panel elsewhere.
+const isNarrow = useMediaQuery('(max-width: 767.98px)')
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { editing, error, edit, add, apply, remove, close, confirming } = useMachineEditing(toRef(props, 'machine'), props.editor)
@@ -263,39 +267,3 @@ onUnmounted(() => {
   if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
 })
 </script>
-
-<style scoped>
-.topology-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: calc(var(--z-index-modal-backdrop) - 1);
-  width: min(26rem, 100vw);
-  border-radius: 0;
-  box-shadow: var(--ss-shadow-floating);
-}
-
-.topology-facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.25rem 1rem;
-}
-
-.topology-line {
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--tblr-border-color-translucent);
-}
-
-.topology-line:last-child { border-bottom: 0; }
-
-@media (max-width: 767.98px) {
-  .topology-drawer {
-    top: auto;
-    left: 0;
-    width: 100%;
-    max-height: 75vh;
-    border-radius: var(--tblr-border-radius-lg) var(--tblr-border-radius-lg) 0 0;
-  }
-}
-</style>

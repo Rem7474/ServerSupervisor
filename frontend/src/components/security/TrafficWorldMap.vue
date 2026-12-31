@@ -1,17 +1,18 @@
 <template>
   <div
     ref="worldMapWrap"
-    class="world-map-wrap"
+    class="position-relative"
   >
     <svg
       ref="worldMapSvg"
-      class="world-map"
+      class="world-map d-block w-100"
       role="img"
       :aria-label="t('security.worldMapAriaLabel')"
     />
     <div
       v-if="tooltip"
-      class="world-map-tooltip"
+      class="card position-absolute z-3 pe-none px-2 py-1 shadow-sm text-nowrap"
+      data-test="map-tooltip"
       :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
     >
       <div class="fw-bold">
@@ -188,20 +189,14 @@ watch(
 </script>
 
 <style scoped>
-.world-map-wrap {
-  position: relative;
-}
-
+/* The map takes its height from the screen; D3 draws it and Tabler has no map. */
 .world-map {
-  width: 100%;
   height: 340px;
-  display: block;
 }
 
 .world-map :deep(.country) {
-  fill: var(--ss-panel-solid);
-  stroke: var(--ss-border-default);
-  transition: filter 0.1s ease-in-out, stroke-width 0.1s ease-in-out;
+  fill: var(--tblr-bg-surface-secondary);
+  stroke: var(--tblr-border-color);
 }
 
 .world-map :deep(.country-hover) {
@@ -211,25 +206,13 @@ watch(
   stroke-width: 1.4;
 }
 
-.world-map-tooltip {
-  position: absolute;
-  z-index: 5;
-  pointer-events: none;
-  background: var(--tblr-bg-surface);
-  border: 1px solid var(--tblr-border-color);
-  border-radius: 0.35rem;
-  padding: 0.35rem 0.6rem;
-  box-shadow: var(--tblr-box-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.2));
-  white-space: nowrap;
-}
-
-@media (max-width: 992px) {
+@media (max-width: 991.98px) {
   .world-map {
     height: 260px;
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .world-map {
     height: 220px;
   }

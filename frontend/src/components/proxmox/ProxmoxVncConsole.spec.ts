@@ -48,8 +48,8 @@ describe('ProxmoxVncConsole', () => {
     expect(dialog.attributes('aria-modal')).toBe('true')
     const title = wrapper.find(`#${dialog.attributes('aria-labelledby')}`)
     expect(title.text()).toContain('Console VNC — win11')
-    expect(rfb.target).toBe(wrapper.find('.vnc-screen').element)
-    expect(wrapper.find('.vnc-screen').attributes('aria-label')).toBe('Écran de la VM')
+    expect(rfb.target).toBe(wrapper.find('[data-test="vnc-screen"]').element)
+    expect(wrapper.find('[data-test="vnc-screen"]').attributes('aria-label')).toBe('Écran de la VM')
     // The page behind must not scroll while the dialog is open.
     expect(document.body.style.overflow).toBe('hidden')
   })
@@ -61,7 +61,7 @@ describe('ProxmoxVncConsole', () => {
 
     rfb.emit('connect')
     await flushPromises()
-    expect(wrapper.find('.vnc-overlay').exists()).toBe(false)
+    expect(wrapper.find('[data-test="vnc-overlay"]').exists()).toBe(false)
     expect(wrapper.find('.badge').text()).toBe('Connecté')
     const cad = buttonByText(wrapper, 'Ctrl+Alt+Suppr')!
     expect(cad.attributes('disabled')).toBeUndefined()

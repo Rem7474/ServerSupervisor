@@ -12,11 +12,11 @@ describe('TrafficWorldMap', () => {
     })
     await vi.waitFor(() => expect(wrapper.find('path[aria-label^="Chine:"]').exists()).toBe(true))
     await wrapper.find('path[aria-label^="Chine:"]').trigger('mouseenter')
-    expect(wrapper.find('.world-map-tooltip').text()).toContain('Chine')
+    expect(wrapper.find('[data-test="map-tooltip"]').text()).toContain('Chine')
 
     window.dispatchEvent(new Event('scroll'))
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.world-map-tooltip').exists()).toBe(false)
+    expect(wrapper.find('[data-test="map-tooltip"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

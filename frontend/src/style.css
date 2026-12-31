@@ -38,7 +38,6 @@ body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
   --z-index-modal-backdrop: 1040;
   --z-index-modal: 1050;
   /* DomainDetailsModal/IPTimelineModal: a Tabler .card in a flex overlay, above the page. */
-  --z-index-modal-overlay: 1060;
   --z-index-sticky: 20;
 }
 

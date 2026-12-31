@@ -65,7 +65,7 @@ describe('CVEList', () => {
       },
     })
     // One group row, two impacted packages.
-    expect(wrapper.findAll('.cve-group-row').length).toBe(1)
+    expect(wrapper.findAll('[data-test="cve-group"]').length).toBe(1)
     expect(wrapper.text()).toContain('2 paquets impactés')
     expect(wrapper.text()).toContain('openssl')
     expect(wrapper.text()).toContain('libssl')
@@ -92,18 +92,18 @@ describe('CVEList', () => {
   it('truncates to the limit and expands on click, showing the See-all count', async () => {
     const cves = Array.from({ length: 8 }, (_, i) => ({ id: `CVE-${i}`, severity: 'LOW', package: `pkg-${i}` }))
     const wrapper = mount(CVEList, { props: { cveList: cves, limit: 5 } })
-    expect(wrapper.findAll('.cve-group-row').length).toBe(5)
+    expect(wrapper.findAll('[data-test="cve-group"]').length).toBe(5)
     expect(wrapper.text()).toContain('Voir tout (8)')
 
     await wrapper.find('button').trigger('click')
-    expect(wrapper.findAll('.cve-group-row').length).toBe(8)
+    expect(wrapper.findAll('[data-test="cve-group"]').length).toBe(8)
     expect(wrapper.text()).toContain('Réduire')
   })
 
   it('hides the toggle button when alwaysExpanded is true, even past the limit', () => {
     const cves = Array.from({ length: 8 }, (_, i) => ({ id: `CVE-${i}`, severity: 'LOW', package: `pkg-${i}` }))
     const wrapper = mount(CVEList, { props: { cveList: cves, limit: 5, alwaysExpanded: true } })
-    expect(wrapper.findAll('.cve-group-row').length).toBe(8)
+    expect(wrapper.findAll('[data-test="cve-group"]').length).toBe(8)
     expect(wrapper.find('button').exists()).toBe(false)
   })
 
@@ -117,7 +117,7 @@ describe('CVEList', () => {
         ],
       },
     })
-    const ids = wrapper.findAll('.cve-group-package .fw-semibold').map((el) => el.text())
+    const ids = wrapper.findAll('[data-test="cve-group-id"]').map((el) => el.text())
     expect(ids).toEqual(['CVE-CRIT', 'CVE-MED', 'CVE-LOW'])
   })
 })
