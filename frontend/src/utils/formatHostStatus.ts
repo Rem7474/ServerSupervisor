@@ -4,7 +4,7 @@ import { i18n } from '../i18n'
 export function formatHostStatus(status: string): string {
   switch (status) {
     case 'online':  return i18n.global.t('common.statusOnline')
-    case 'warning': return 'Warning'
+    case 'warning': return i18n.global.t('common.statusWarning')
     case 'offline': return i18n.global.t('common.statusOffline')
     default:        return i18n.global.t('common.statusUnknown')
   }

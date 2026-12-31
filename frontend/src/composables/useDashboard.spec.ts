@@ -344,3 +344,40 @@ describe('useDashboard — REST hydration', () => {
     expect(getMetricsSummary).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('useDashboard — hosts list', () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    getAptCVESummary.mockResolvedValue({ data: null })
+    getProxmoxSummary.mockResolvedValue({ data: {} })
+    getSettings.mockResolvedValue({ data: { settings: {} } })
+    getMetricsSummary.mockResolvedValue({ data: [] })
+  })
+  afterEach(() => { window.matchMedia = realMatchMedia })
+
+  it('is ready once a snapshot is in, even when no host has recent metrics', async () => {
+    getDashboardInit.mockResolvedValueOnce({ data: { hosts: [{ id: 'h1', status: 'offline' }], host_metrics: {} } })
+    const { wrapper, api } = mountUseDashboard()
+    expect(api.metricsReady.value).toBe(false)
+    await flushPromises()
+    expect(api.metricsReady.value).toBe(true)
+    expect(api.sortedHosts.value).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('lists offline hosts first on a narrow screen until another order is chosen', async () => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('max-width'), media: query })) as never
+    getDashboardInit.mockResolvedValueOnce({ data: { hosts: [{ id: 'a', name: 'a', status: 'online' }, { id: 'b', name: 'b', status: 'offline' }] } })
+    const { wrapper, api } = mountUseDashboard()
+    await flushPromises()
+    expect(api.sortedHosts.value.map((h) => h.id)).toEqual(['b', 'a'])
+    wrapper.unmount()
+
+    localStorage.setItem('dashboard.sortKey', 'name')
+    const chosen = mountUseDashboard()
+    expect(chosen.api.sortKey.value).toBe('name')
+    chosen.wrapper.unmount()
+  })
+})

@@ -266,6 +266,7 @@ import { useDockerContainerPorts } from '../../composables/useDockerContainerPor
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { addToast } from '../../composables/useGlobalToast'
 import apiClient, { getApiErrorMessage } from '../../api'
+import { offlineCommandNotice } from '../../utils/offlineNotice'
 import { findVersion, indexVersions, useImageVersionLabels } from '../../composables/useImageVersion'
 import type { VersionComparison } from '../../types/dockerContainersTab'
 import { getEntityStateClass, getEntityStateLabel } from '../../utils/statusClasses'
@@ -287,10 +288,13 @@ const props = withDefaults(defineProps<{
   containers?: Container[]
   versionComparisons?: VersionComparison[]
   canRun?: boolean
+  // Name of the host when it does not answer.
+  offlineHost?: string
 }>(), {
   containers: () => [],
   versionComparisons: () => [],
   canRun: false,
+  offlineHost: '',
 })
 
 const emit = defineEmits<{
@@ -340,16 +344,20 @@ async function runAction(container: Container, action: string): Promise<void> {
   const name = containerKey(container)
   if (actionLoading.value[name]) return
 
+  const notice = offlineCommandNotice(props.offlineHost ? [props.offlineHost] : [])
   if (action === 'stop' || action === 'restart') {
+    const message = t('host.dockerConfirmMessage', {
+      action: action === 'stop' ? t('host.dockerStopActionVerb') : t('host.dockerRestartActionVerb'),
+      name,
+    })
     const ok = await dialog.confirm({
       title: action === 'stop' ? t('host.dockerStopConfirmTitle') : t('host.dockerRestartConfirmTitle'),
-      message: t('host.dockerConfirmMessage', {
-        action: action === 'stop' ? t('host.dockerStopActionVerb') : t('host.dockerRestartActionVerb'),
-        name,
-      }),
+      message: notice ? `${message}\n\n${notice}` : message,
       variant: 'warning',
     })
     if (!ok) return
+  } else if (notice) {
+    if (!(await dialog.confirm({ title: name, message: notice, variant: 'warning' }))) return
   }
 
   actionLoading.value = { ...actionLoading.value, [name]: action }

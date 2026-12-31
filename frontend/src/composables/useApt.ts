@@ -311,7 +311,8 @@ export function useApt() {
   async function runAptCmdForHost(host: Host, command: string): Promise<void> {
     if (!canRunApt.value) return
 
-    const confirmed = await confirmAptCommand(command, host.name || host.hostname || host.id)
+    const label = host.name || host.hostname || host.id
+    const confirmed = await confirmAptCommand(command, label, 1, host.status === 'offline' ? [label] : [])
     if (!confirmed) return
 
     hostCmdLoading.value = { ...hostCmdLoading.value, [host.id]: command }
@@ -364,7 +365,10 @@ export function useApt() {
       .map((h: Host) => h.name || h.hostname)
       .join(', ')
 
-    const confirmed = await confirmAptCommand(command, hostnames || t('apt.selectedHostsFallback'), selectedHosts.value.length)
+    const offline = hosts.value
+      .filter((h: Host) => selectedHosts.value.includes(h.id) && h.status === 'offline')
+      .map((h: Host) => h.name || h.hostname || h.id)
+    const confirmed = await confirmAptCommand(command, hostnames || t('apt.selectedHostsFallback'), selectedHosts.value.length, offline)
     if (!confirmed) return
 
     aptBulkLoading.value = command

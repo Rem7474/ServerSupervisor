@@ -281,7 +281,8 @@ export function useHostDetail() {
   )
 
   async function sendAptCmd(command: string) {
-    const confirmed = await confirmAptCommand(command, host.value?.hostname || hostId)
+    const label = host.value?.hostname || hostId
+    const confirmed = await confirmAptCommand(command, label, 1, host.value?.status === 'offline' ? [label] : [])
     if (!confirmed) return
 
     aptCmdLoading.value = command

@@ -44,4 +44,14 @@ describe('confirmAptCommand', () => {
     dialog.onConfirm()
     await promise
   })
+
+  it('asks even for update when the host does not answer, and says the command may be dropped', async () => {
+    const dialog = useConfirmDialog()
+    const promise = confirmAptCommand('update', 'web-01', 1, ['web-01'])
+    expect(dialog.isOpen.value).toBe(true)
+    expect(dialog.message.value).toContain('Hors ligne : web-01')
+    expect(dialog.message.value).toContain('10 minutes')
+    dialog.onCancel()
+    await expect(promise).resolves.toBe(false)
+  })
 })
