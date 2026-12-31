@@ -6,12 +6,13 @@
     @update:search="search = $event"
   >
     <template #right>
-      <div class="btn-group apt-filters">
+      <!-- One line that scrolls when the screen is narrower than the five filters. -->
+      <div class="btn-group mw-100 overflow-x-auto">
         <button
           v-for="f in filterOptions"
           :key="f.value"
           type="button"
-          class="btn btn-sm"
+          class="btn btn-sm flex-shrink-0"
           :class="quickFilter === f.value ? 'btn-primary' : ''"
           @click="quickFilter = f.value"
         >
@@ -125,7 +126,7 @@
           </component>
           <span
             v-if="selectedCount === 0"
-            class="text-secondary small align-self-center"
+            class="d-none d-md-inline text-secondary small align-self-center"
           >{{ t('apt.selectHostsForBulkActions') }}</span>
         </div>
       </div>
@@ -182,19 +183,4 @@ const selectAllLabel = computed(() =>
 
 <style scoped>
 .sort-select { width: auto; }
-
-/* Five joined buttons are wider than a phone; let them wrap as separate
-   pills instead of clipping the last one. */
-@media (max-width: 575px) {
-  .apt-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
-  .apt-filters > .btn {
-    flex: 0 0 auto;
-    border-radius: var(--tblr-btn-border-radius, var(--tblr-border-radius));
-  }
-}
 </style>

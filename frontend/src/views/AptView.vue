@@ -27,7 +27,7 @@
           {{ t('apt.commandHistory') }}
         </router-link>
       </div>
-      <div class="text-secondary">
+      <div class="text-secondary d-none d-md-block">
         {{ t('apt.pageDescription') }}
       </div>
     </div>
@@ -44,12 +44,12 @@
     <div class="row row-cards mb-3">
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiPendingPackages') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.pendingPackages > 0 ? 'text-primary' : ''"
             >
               {{ fleetSummary.pendingPackages }}
@@ -59,12 +59,12 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiSecurityUpdates') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.securityUpdates > 0 ? 'text-warning' : ''"
             >
               {{ fleetSummary.securityUpdates }}
@@ -74,12 +74,12 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiCriticalCves') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.criticalCves > 0 ? 'text-danger' : ''"
             >
               {{ fleetSummary.criticalCves }}
@@ -89,12 +89,12 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiRebootRequired') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.rebootRequired > 0 ? 'text-warning' : ''"
             >
               {{ fleetSummary.rebootRequired }}
