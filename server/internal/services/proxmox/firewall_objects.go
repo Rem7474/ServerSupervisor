@@ -487,7 +487,7 @@ func (s *Service) FirewallMacros(ctx context.Context, connID string) ([]proxmoxc
 		}
 	}
 	if conn.ID == "" || conn.TokenSecret == "" {
-		return nil, apperr.NotFound("connection not found or disabled")
+		return nil, apperr.NotFound("connection not found or disabled").I18n(apperr.CodeProxmoxConnectionGone, nil)
 	}
 	out, err := proxmoxclient.New(conn.APIURL, conn.TokenID, conn.TokenSecret, conn.InsecureSkipVerify).GetFirewallMacros()
 	if err != nil {

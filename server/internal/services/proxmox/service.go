@@ -461,7 +461,7 @@ func (s *Service) resolveSecret(ctx context.Context, connectionID string) (strin
 		}
 	}
 	if secret == "" {
-		return "", nil, apperr.BadGateway("connection not found or disabled")
+		return "", nil, apperr.BadGateway("connection not found or disabled").I18n(apperr.CodeProxmoxConnectionGone, nil)
 	}
 	conn, err := s.repo.GetProxmoxConnectionByID(ctx, connectionID)
 	if err != nil || conn == nil {
