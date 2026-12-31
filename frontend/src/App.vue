@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page min-vh-100">
     <!-- Skip navigation link for keyboard/screen reader users -->
     <a
       href="#main-content"

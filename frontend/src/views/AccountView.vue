@@ -47,7 +47,7 @@
     >
       <!-- ── Onglet Profil ── -->
       <template #profile>
-        <div class="row g-4">
+        <div class="row row-cards">
           <!-- Profile info card -->
           <div class="col-12 col-lg-4">
             <div class="card">

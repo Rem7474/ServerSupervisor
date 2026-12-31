@@ -12,7 +12,7 @@
       >
         <router-link
           :to="entry.href"
-          class="nav-link flex-column h-100 px-0 py-1"
+          class="nav-link flex-column h-100 px-0 pt-2 pb-1"
           :class="isActive(entry.to) && !menuOpen ? 'active text-primary' : 'text-secondary'"
           :aria-current="isActive(entry.to) && !menuOpen ? 'page' : undefined"
         >
@@ -34,7 +34,7 @@
       <li class="nav-item min-w-0">
         <button
           type="button"
-          class="nav-link flex-column w-100 h-100 px-0 py-1 border-0 bg-transparent"
+          class="nav-link flex-column w-100 h-100 px-0 pt-2 pb-1 border-0 bg-transparent"
           :class="menuOpen ? 'active text-primary' : 'text-secondary'"
           aria-controls="sidebar-menu"
           :aria-expanded="menuOpen"
