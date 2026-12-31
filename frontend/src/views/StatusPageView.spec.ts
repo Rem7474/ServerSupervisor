@@ -43,6 +43,18 @@ describe('StatusPageView', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it('lists the disrupted days and writes out the day tapped', async () => {
+    getPublicStatus.mockResolvedValue({ data: page })
+    const wrapper = mount(StatusPageView, { global: { stubs } })
+    await flushPromises()
+
+    const service = wrapper.find('[data-test="service"]')
+    expect(service.findAll('[data-test="degraded-days"] li')).toHaveLength(2)
+    const day = service.findAll('.uptime-day')[1]!
+    await day.trigger('click')
+    expect(service.find('[data-test="picked-day"]').text()).toBe(day.attributes('title'))
+  })
+
   it('renders the overall status, each published service and its 90-day bar', async () => {
     getPublicStatus.mockResolvedValue({ data: page })
     const wrapper = mount(StatusPageView, { global: { stubs } })

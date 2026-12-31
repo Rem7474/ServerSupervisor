@@ -132,6 +132,10 @@
                     v-else-if="vc.tracker_id"
                     class="small"
                   >{{ vc.docker_image }}</span>
+                  <span
+                    v-if="vc.tracker_id && vc.latest_version"
+                    class="small text-secondary align-self-center d-md-none"
+                  >→ {{ vc.latest_version }}</span>
                   <button
                     v-if="vc.tracker_id && canRunTracker(vc)"
                     type="button"

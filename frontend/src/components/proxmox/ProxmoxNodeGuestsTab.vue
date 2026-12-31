@@ -147,14 +147,16 @@
               class="text-decoration-none"
               :title="guestDomains(g).join(', ')"
             >
+              <!-- A phone has no hover for the rest: it lists them all. -->
               <span
-                v-for="name in guestDomains(g).slice(0, 2)"
+                v-for="(name, i) in guestDomains(g)"
                 :key="name"
-                class="badge bg-azure-lt text-azure me-1 font-monospace"
+                class="badge bg-azure-lt text-azure me-1 font-monospace text-break text-wrap"
+                :class="{ 'd-md-none': i >= 2 }"
               >{{ name }}</span>
               <span
                 v-if="guestDomains(g).length > 2"
-                class="badge bg-secondary-lt text-secondary"
+                class="badge bg-secondary-lt text-secondary d-none d-md-inline-block"
               >+{{ guestDomains(g).length - 2 }}</span>
             </router-link>
             <span

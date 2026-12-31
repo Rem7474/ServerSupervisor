@@ -111,6 +111,10 @@ describe('UptimeDetailSection — heartbeat bar and latency chart', () => {
     expect(buckets[0].attributes('title')).toContain('aucun check')
     // All checks succeeded -> success color.
     expect(buckets[1].classes()).toContain('bg-success')
+
+    // A finger has no hover: the tapped block is written out.
+    await buckets[1].trigger('click')
+    expect(wrapper.find('[data-test="picked-bucket"]').text()).toBe(buckets[1].attributes('title'))
     expect(buckets[1].attributes('title')).toContain('5 OK')
     // At least one failure in the bucket -> danger color, even though some succeeded.
     expect(buckets[2].classes()).toContain('bg-danger')

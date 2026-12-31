@@ -84,6 +84,10 @@
         >
           {{ t('apt.filterOutdatedAgent') }}
         </span>
+        <span
+          v-if="agentOutdated"
+          class="small text-secondary d-md-none"
+        >{{ t('apt.agentOutdatedTooltip', { version: host.agent_version || '?', latest: latestAgentVersion }) }}</span>
         <button
           v-if="activeCommand"
           type="button"

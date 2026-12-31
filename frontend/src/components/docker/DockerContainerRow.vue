@@ -226,6 +226,12 @@
             class="icon icon-sm"
           />
         </button>
+        <div
+          v-if="version?.tracker_id && trackerRunDisabled && moreOpen && can('releases.run', { hostId: container.host_id })"
+          class="w-100 small text-secondary text-wrap d-md-none"
+        >
+          {{ trackerRunTooltip }}
+        </div>
         <button
           v-if="can('releases.manage')"
           type="button"

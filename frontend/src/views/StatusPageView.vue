@@ -92,16 +92,19 @@
                   role="img"
                   :aria-label="t('monitoring.publicStatus.barLabel', { name: svc.name })"
                 >
+                  <!-- A phone has room for 30 days, not 90. -->
                   <span
-                    v-for="day in svc.days"
+                    v-for="(day, i) in svc.days"
                     :key="day.date"
                     class="uptime-day"
-                    :class="uptimeDayClass(day.uptime_percent)"
+                    :class="[uptimeDayClass(day.uptime_percent), { 'd-none d-sm-block': i < svc.days.length - PHONE_DAYS }]"
                     :title="dayTitle(day.date, day.uptime_percent)"
+                    @click="picked[svc.name] = dayTitle(day.date, day.uptime_percent)"
                   />
                 </div>
                 <div class="d-flex justify-content-between small text-secondary mt-1">
-                  <span>{{ t('monitoring.publicStatus.daysAgo') }}</span>
+                  <span class="d-none d-sm-inline">{{ t('monitoring.publicStatus.daysAgo') }}</span>
+                  <span class="d-sm-none">{{ t('monitoring.publicStatus.daysAgoPhone') }}</span>
                   <span>
                     {{ svc.uptime_percent_90d != null
                       ? t('monitoring.publicStatus.uptime90', { pct: formatPercent(svc.uptime_percent_90d, 2) })
@@ -109,6 +112,29 @@
                   </span>
                   <span>{{ t('monitoring.publicStatus.today') }}</span>
                 </div>
+                <div
+                  v-if="picked[svc.name]"
+                  class="small mt-1"
+                  data-test="picked-day"
+                  aria-live="polite"
+                >
+                  {{ picked[svc.name] }}
+                </div>
+                <ul
+                  v-if="degradedDays(svc).length"
+                  class="list-unstyled small text-secondary mt-2 mb-0 d-sm-none"
+                  data-test="degraded-days"
+                >
+                  <li class="fw-semibold">
+                    {{ t('monitoring.publicStatus.degradedDays') }}
+                  </li>
+                  <li
+                    v-for="day in degradedDays(svc)"
+                    :key="day.date"
+                  >
+                    {{ dayTitle(day.date, day.uptime_percent) }}
+                  </li>
+                </ul>
               </section>
             </div>
           </div>
@@ -185,6 +211,17 @@ const KNOWN_STATUSES = ['operational', 'partial_outage', 'major_outage', 'unknow
 const page = ref<PublicStatusPage | null>(null)
 const state = ref<'loading' | 'ready' | 'unavailable' | 'error'>('loading')
 let timer: ReturnType<typeof setInterval> | null = null
+
+const PHONE_DAYS = 30
+// The day last tapped on each service: a finger has no hover.
+const picked = ref<Record<string, string>>({})
+
+function degradedDays(service: PublicStatusPage['services'][number]) {
+  return service.days
+    .slice(-PHONE_DAYS)
+    .filter((day) => ['uptime-day-warn', 'uptime-day-down'].includes(uptimeDayClass(day.uptime_percent)))
+    .reverse()
+}
 
 function statusKey(status: string): string {
   return KNOWN_STATUSES.includes(status) ? status : 'unknown'

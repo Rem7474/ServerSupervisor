@@ -33,6 +33,11 @@ beforeEach(() => {
 })
 
 describe('TrackerConfigCard', () => {
+  it('writes under the buttons why it cannot be run', () => {
+    const card = mountCard({ canRunManually: false, runDisabledReason: 'Aucune version détectée' })
+    expect(card.find('[data-test="run-disabled-reason"]').text()).toBe('Aucune version détectée')
+  })
+
   it('renders the translated title and action buttons for a git tracker', () => {
     const wrapper = mountCard()
     expect(wrapper.text()).toContain('Configuration')

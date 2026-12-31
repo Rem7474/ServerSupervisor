@@ -142,10 +142,11 @@
             <div
               v-for="b in heartbeatBar"
               :key="b.bucket_start"
-              class="flex-fill rounded-1"
+              class="flex-fill rounded-1 cursor-pointer"
               :class="bucketColorClass(b)"
               style="height: 100%; min-width: 3px;"
               :title="bucketTitle(b)"
+              @click="pickedBucket = b"
             />
           </div>
           <div
@@ -157,6 +158,14 @@
           <div class="d-flex justify-content-between text-secondary small mt-1">
             <span>{{ heartbeatBar.length ? formatDateTime(heartbeatBar[0].bucket_start) : '' }}</span>
             <span>{{ t('monitoring.nowLabel') }}</span>
+          </div>
+          <div
+            v-if="pickedBucket"
+            class="small mt-1"
+            data-test="picked-bucket"
+            aria-live="polite"
+          >
+            {{ bucketTitle(pickedBucket) }}
           </div>
         </div>
       </div>
@@ -304,7 +313,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, watch, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApexOptions } from 'apexcharts'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -367,6 +376,9 @@ function bucketTitle(b: UptimeHistoryBucket): string {
   const latency = b.up_checks > 0 ? ` — ${Math.round(b.avg_latency_ms)} ms ${t('monitoring.avgSuffix')}` : ''
   return `${when} — ${outcome}${latency}`
 }
+
+// The block last tapped: a finger has no hover.
+const pickedBucket = ref<UptimeHistoryBucket | null>(null)
 
 const currentWindowLabel = computed(() => {
   const win = STATS_WINDOWS.find((w) => w.hours === statsWindow.value)

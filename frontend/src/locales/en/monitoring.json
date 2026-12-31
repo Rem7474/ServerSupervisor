@@ -233,6 +233,8 @@
     "dayTitle": "{date}: {pct} %",
     "dayNoData": "{date}: no data",
     "daysAgo": "90 days ago",
+    "daysAgoPhone": "30 days ago",
+    "degradedDays": "Disrupted days",
     "today": "today",
     "incidentsTitle": "Recent incidents (14 days)",
     "noIncidents": "No incident over the last 14 days.",

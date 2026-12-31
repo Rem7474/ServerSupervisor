@@ -37,6 +37,13 @@
         >
           {{ t('webhooks.editButton') }}
         </button>
+        <div
+          v-if="!canRunManually && runDisabledReason"
+          class="w-100 small text-secondary d-md-none"
+          data-test="run-disabled-reason"
+        >
+          {{ runDisabledReason }}
+        </div>
       </div>
     </div>
     <div class="card-body">
