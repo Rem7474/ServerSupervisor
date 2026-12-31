@@ -7,9 +7,26 @@
       :icon="IconTopologyStar3"
     />
     <template v-else>
+      <button
+        v-if="routed.length"
+        type="button"
+        class="btn btn-link px-0 mb-2 d-sm-none"
+        :aria-expanded="legendShown"
+        data-test="legend-toggle"
+        @click="legendShown = !legendShown"
+      >
+        {{ t('topology.legend') }}
+        <component
+          :is="legendShown ? IconChevronUp : IconChevronDown"
+          :size="16"
+          class="ms-1"
+          aria-hidden="true"
+        />
+      </button>
       <ul
         v-if="routed.length"
         class="list-inline small text-secondary mb-3"
+        :class="{ 'd-none d-sm-block': !legendShown }"
         :aria-label="t('topology.legend')"
       >
         <li
@@ -228,6 +245,8 @@ import MachineState from './MachineState.vue'
 import RouteFlags from './RouteFlags.vue'
 
 const props = defineProps<{ machines: TopologyMachine[]; entries: TopologyEntry[]; selectedId: string; /** Part of the routes was not read. */ incomplete?: boolean }>()
+/** Phones only: the legend folds behind its name. */
+const legendShown = ref(false)
 const emit = defineEmits<{ select: [id: string] }>()
 const { t } = useI18n()
 

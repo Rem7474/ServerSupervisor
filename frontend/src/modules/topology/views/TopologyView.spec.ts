@@ -56,6 +56,16 @@ beforeEach(() => {
 })
 
 describe('graph', () => {
+  it('folds the legend behind its name on phones', async () => {
+    const { w } = await open()
+    const toggle = w.get('[data-test="legend-toggle"]')
+    const legend = () => w.get('ul[aria-label="Légende"]')
+    expect(legend().classes()).toContain('d-none')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(legend().classes()).not.toContain('d-none')
+  })
+
   it('draws the machines the proxy leads to and lists the others below', async () => {
     const { w } = await open()
     expect(w.find('[data-test="node-web"]').text()).toContain('shop.test')

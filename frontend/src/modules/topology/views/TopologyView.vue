@@ -45,28 +45,32 @@
       </div>
 
       <dl
-        class="topology-stats card mb-3"
+        class="card row g-0 flex-row mb-3 p-2"
         data-test="stats"
       >
         <div
           v-for="stat in stats"
           :key="stat.label"
+          class="col-4 col-sm p-2"
         >
           <dt class="fw-normal text-secondary small">
             {{ stat.label }}
           </dt>
           <dd
-            class="mb-0 h3"
-            :class="stat.color"
+            class="mb-0"
+            :class="[figureClass, stat.color]"
           >
             {{ stat.value }}
           </dd>
         </div>
-        <div>
+        <div class="col-4 col-sm p-2">
           <dt class="fw-normal text-secondary small">
             {{ t('topology.traffic') }}
           </dt>
-          <dd class="mb-0 h3">
+          <dd
+            class="mb-0"
+            :class="figureClass"
+          >
             <TrafficRate :rate="totalRate" />
           </dd>
         </div>
@@ -173,6 +177,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
+import { useMediaQuery } from '../../../composables/useMediaQuery'
 import EntityTabShell, { type EntityTab } from '../../../components/EntityTabShell.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import WsStatusBar from '../../../components/WsStatusBar.vue'
@@ -196,6 +201,8 @@ const {
 } = useTopology()
 const editor = useMapEditor(storedConfig, reloadConfig)
 
+const phone = useMediaQuery('(max-width: 575.98px)')
+const figureClass = computed(() => (phone.value ? 'h4' : 'h3'))
 const tab = useQueryParam('tab', 'graph', ['graph', 'cards', 'domains', 'config'] as const)
 const tabs = computed<EntityTab[]>(() => [
   { key: 'graph', label: t('topology.tabGraph'), lazy: true },
@@ -234,12 +241,3 @@ function onBeforeUnload(event: BeforeUnloadEvent): void {
 onMounted(() => { window.addEventListener('beforeunload', onBeforeUnload) })
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnload) })
 </script>
-
-<style scoped>
-.topology-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 1rem;
-  padding: 1rem;
-}
-</style>

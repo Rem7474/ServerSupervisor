@@ -6,7 +6,7 @@
         v-model="search"
         type="search"
         class="form-control"
-        :placeholder="t('topology.searchPlaceholder')"
+        :placeholder="t(phone ? 'topology.searchShortPlaceholder' : 'topology.searchPlaceholder')"
         :aria-label="t('topology.searchPlaceholder')"
       >
     </div>
@@ -37,12 +37,14 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconSearch } from '@tabler/icons-vue'
+import { useMediaQuery } from '../../../composables/useMediaQuery'
 import { MACHINE_FILTERS, type MachineFilter } from '../lib/topology'
 
 defineProps<{ searchOnly?: boolean }>()
 const search = defineModel<string>('search', { required: true })
 const filter = defineModel<MachineFilter>('filter', { default: '' })
 const { t } = useI18n()
+const phone = useMediaQuery('(max-width: 575.98px)')
 </script>
 
 <style scoped>
