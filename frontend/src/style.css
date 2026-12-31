@@ -610,12 +610,17 @@ select:-webkit-autofill:focus {
     align-items: center;
     column-gap: 0.75rem;
     row-gap: 0.25rem;
-    padding: 0.75rem 1rem;
+    padding: 0.625rem 1rem;
     border-bottom: var(--tblr-border-width) solid var(--tblr-border-color);
   }
 
   .table.table-cards > tbody > tr:last-child {
     border-bottom: 0;
+  }
+
+  /* Cells are transparent in a card: a marked row is painted as a whole. */
+  .table.table-cards > tbody > tr.table-active {
+    background-color: var(--tblr-active-bg);
   }
 
   /* Line break between the heading of the card and its figures. */
@@ -645,6 +650,10 @@ select:-webkit-autofill:focus {
     font-size: 0.8125rem;
     text-align: start;
     overflow-wrap: anywhere;
+  }
+
+  .table.table-cards > tbody > tr > td.text-nowrap {
+    white-space: normal !important;
   }
 
   .table.table-cards > tbody > tr > td[data-label]::before {
@@ -687,10 +696,9 @@ select:-webkit-autofill:focus {
     flex-basis: 100%;
     flex-wrap: nowrap;
     justify-content: flex-end;
-    margin-top: 0.25rem;
   }
 
-  .table.table-cards > tbody > tr > td.tc-actions > * {
+  .table.table-cards > tbody > tr > td.tc-actions > div {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
@@ -701,9 +709,10 @@ select:-webkit-autofill:focus {
     min-height: 44px;
   }
 
-  /* A destructive action keeps its distance from the one before it. */
+  /* A destructive action comes last, away from its neighbour. */
   .table.table-cards > tbody > tr > td.tc-actions .btn.tc-danger,
-  .table.table-cards > tbody > tr > td.tc-actions .btn.btn-ghost-danger:not(:first-child) {
+  .table.table-cards > tbody > tr > td.tc-actions .btn.btn-ghost-danger {
+    order: 1;
     margin-inline-start: 1rem;
   }
 
@@ -727,6 +736,37 @@ select:-webkit-autofill:focus {
     margin: 0;
   }
 
+  /* Controls a hidden header leaves behind: select all, sort. */
+  .table-cards-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem 1rem;
+    border-bottom: var(--tblr-border-width) solid var(--tblr-border-color);
+  }
+
+  .table-cards-bar > .sort-select {
+    flex: 1 1 12rem;
+  }
+
+  .table-cards-bar > .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .table-cards-bar > .form-check .form-check-input {
+    float: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+  }
+
   /* The page scrolls, not a box inside it. */
   .scroll-table {
     max-height: none;
@@ -738,6 +778,12 @@ select:-webkit-autofill:focus {
     left: 0;
     z-index: 2;
     background-color: var(--tblr-bg-surface);
+  }
+}
+
+@media (min-width: 768px) {
+  .table-cards-bar {
+    display: none;
   }
 }
 
