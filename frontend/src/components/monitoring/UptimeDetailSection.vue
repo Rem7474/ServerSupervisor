@@ -254,7 +254,7 @@
                     v-if="g.count > 1"
                     class="d-inline d-md-block text-muted ms-1 ms-md-0"
                   >
-                    → {{ formatDateTime(g.to) }}
+                    → {{ periodEnd(g) }}
                   </div>
                 </td>
                 <td
@@ -322,7 +322,7 @@ import { useDownSince } from '../../modules/monitoring/public'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
-import { formatDateTime } from '../../utils/formatters'
+import { formatDate, formatDateTime, formatTime } from '../../utils/formatters'
 import { formatChartTimestamp } from '../../utils/chartTimeAxis'
 import { getApexChartPalette, AsyncApexChart as ApexChart } from '../../utils/apexChartTheme'
 import { useUptimeProbeDetail, STATS_WINDOWS } from '../../composables/useUptimeProbeDetail'
@@ -365,6 +365,11 @@ const autoRefreshOverride = props.hideRefreshBar ? computed({
 function bucketColorClass(b: UptimeHistoryBucket): string {
   if (b.total_checks === 0) return 'bg-secondary-lt'
   return b.down_checks > 0 ? 'bg-danger' : 'bg-success'
+}
+
+// The day is written once when the period does not leave it.
+function periodEnd(g: { from: string; to: string }): string {
+  return formatDate(g.from) === formatDate(g.to) ? formatTime(g.to) : formatDateTime(g.to)
 }
 
 function bucketTitle(b: UptimeHistoryBucket): string {

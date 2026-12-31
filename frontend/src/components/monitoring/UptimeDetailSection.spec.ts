@@ -231,3 +231,23 @@ describe('UptimeDetailSection — ongoing outage', () => {
     expect(wrapper.find('[data-test="down-since"]').exists()).toBe(false)
   })
 })
+
+describe('UptimeDetailSection — recent history', () => {
+  it('writes the day once for a period that does not leave it', async () => {
+    setLocale('fr')
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up', consecutive_failures: 0 } })
+    getUptimeStats.mockResolvedValue({ data: { uptime_percent: 100 } })
+    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
+    const check = (checked_at: string) => ({ checked_at, success: true, status_code: 200, latency_ms: 10, error: '' })
+    getUptimeHistory.mockResolvedValue({
+      data: { results: [check('2026-03-04T12:05:00'), check('2026-03-04T12:00:00')] },
+    })
+
+    const wrapper = mount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+
+    const period = wrapper.get('tbody td.tc-title').text()
+    expect(period.match(/04\/03\/2026/g)).toHaveLength(1)
+    wrapper.unmount()
+  })
+})

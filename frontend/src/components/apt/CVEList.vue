@@ -28,7 +28,8 @@
         class="cve-group-row"
       >
         <div class="cve-group-package">
-          <div class="fw-semibold">
+          <!-- The badge beside it says the id already, and a phone stacks the two. -->
+          <div class="fw-semibold d-none d-md-block">
             {{ group.id }}
           </div>
           <div class="text-secondary small">

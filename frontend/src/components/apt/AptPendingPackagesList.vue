@@ -19,7 +19,7 @@
         {{ showAll ? t('apt.collapse') : t('apt.seeAllWithCount', { count: packages.length }) }}
       </button>
     </div>
-    <div class="apt-packages-grid">
+    <div class="apt-packages-grid d-flex flex-wrap d-md-grid">
       <div
         v-for="pkg in visiblePackages"
         :key="pkg"
