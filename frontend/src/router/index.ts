@@ -1,4 +1,5 @@
 import { installScrollMemory } from './scroll'
+import { addToast } from '../composables/useGlobalToast'
 import { createRouter, createWebHistory, RouteRecordRaw, NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { can, ensureAccess, type Action } from '../shared/auth'
@@ -259,6 +260,16 @@ function emitChunkFatalError(error: unknown): void {
   )
 }
 
+// The service worker leaves HEAD alone: the answer is the server's own.
+async function serverReachable(): Promise<boolean> {
+  try {
+    await fetch('/', { method: 'HEAD', cache: 'no-store' })
+    return true
+  } catch {
+    return false
+  }
+}
+
 router.beforeEach(
   async (to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext) => {
     const auth = useAuthStore()
@@ -288,11 +299,18 @@ router.afterEach(() => {
 // Recover from chunk load failures (network hiccup during lazy route import).
 // The browser caches the old chunk references after a deployment; a hard
 // reload fetches the new manifest and resolves the mismatch.
-router.onError((error: unknown) => {
+router.onError(async (error: unknown) => {
+  // Purging the caches and reloading with the server away would leave nothing.
+  if (!(await serverReachable())) {
+    addToast(i18n.global.t('common.pageUnavailableOffline'), 'warning')
+    return
+  }
+
   const message = error instanceof Error ? error.message : ''
   const isChunkError =
     (error instanceof Error && error.name === 'ChunkLoadError') ||
     /loading chunk/i.test(message) ||
+    /unable to preload/i.test(message) ||
     /failed to fetch dynamically imported module/i.test(message)
   if (!isChunkError) {
     return

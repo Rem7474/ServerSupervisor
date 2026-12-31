@@ -151,6 +151,7 @@ function isBenignRejection(reason: unknown): boolean {
     msg.includes('aborted') ||
     msg.includes('abort') ||
     msg.includes('failed to fetch') ||
+    msg.includes('unable to preload') ||
     msg.includes('load failed') ||
     msg.includes('networkerror') ||
     msg.includes('network error') ||
