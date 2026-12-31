@@ -40,7 +40,7 @@ vi.mock('./composables/useAttentionCenter', () => ({
 import App from './App.vue'
 import { useAuthStore } from './stores/auth'
 import { useHostsStore } from './stores/hosts'
-import { emitHttpError, emitNetworkOk } from './utils/httpErrorBus'
+import { emitCachedData, emitHttpError, emitNetworkOk } from './utils/httpErrorBus'
 import { setLocale } from './i18n'
 import { signIn } from './shared/auth/testing'
 
@@ -128,6 +128,26 @@ describe('App.vue — connectivity/HTTP error banners', () => {
     emitNetworkOk()
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.app-network-alert').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('dates the saved data, until the page has been read again', async () => {
+    const { wrapper, router } = mountApp()
+
+    emitCachedData(new Date(2026, 11, 29, 13, 5))
+    await wrapper.vm.$nextTick()
+    const banner = () => wrapper.find('.app-network-alert')
+    expect(banner().text()).toContain('données du 29/12/2026')
+
+    // The server is back: what is on screen is still the old copy.
+    emitNetworkOk()
+    await wrapper.vm.$nextTick()
+    expect(banner().text()).toContain('Certaines données datent du 29/12/2026')
+    expect(banner().find('button').text()).toBe('Actualiser')
+
+    await router.push('/alerts')
+    await flushPromises()
+    expect(banner().exists()).toBe(false)
     wrapper.unmount()
   })
 

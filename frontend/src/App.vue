@@ -264,8 +264,8 @@
 
           <!-- Offline / server-unreachable banner -->
           <div
-            v-if="!isOnline || serverUnreachable"
-            class="alert alert-warning alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-network-alert"
+            v-if="!isOnline || serverUnreachable || staleSince"
+            class="alert alert-warning mb-0 rounded-0 border-0 border-bottom sticky-top app-network-alert"
             role="alert"
           >
             <div class="container-xl d-flex align-items-center gap-2">
@@ -273,9 +273,15 @@
                 :size="24"
                 class="icon flex-shrink-0"
               />
-              <span v-if="!isOnline">{{ t('common.offlineNetwork') }}</span>
-              <span v-else>{{ t('common.serverUnreachable') }}</span>
-            </div>
+              <span class="flex-fill">{{ networkMessage }}</span>
+              <button
+                v-if="isOnline && !serverUnreachable"
+                type="button"
+                class="btn flex-shrink-0"
+                @click="reloadPage"
+              >
+                {{ t('common.refresh') }}
+              </button>
           </div>
 
           <div
@@ -331,7 +337,16 @@
     </template>
 
     <!-- Login page and standalone pages (no sidebar) -->
-    <router-view v-else />
+    <template v-else>
+      <div
+        v-if="staleSince"
+        class="alert alert-warning mb-0 rounded-0 app-network-alert"
+        role="alert"
+      >
+        {{ networkMessage }}
+      </div>
+      <router-view />
+    </template>
   </div>
 </template>
 
@@ -353,13 +368,15 @@ import { useModalChrome } from './composables/useModalChrome'
 import { useMediaQuery } from './composables/useMediaQuery'
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import CommandPalette from './components/CommandPalette.vue'
-import { subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'
+import { subscribeCachedData, subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'
 import { useCommandPalette } from './composables/useCommandPalette'
 import { useAttentionCenter } from './composables/useAttentionCenter'
 import apiClient from './api'
 import { claimLoginRedirect } from './api/client'
 import { visibleSidebarNav } from './config/navigation'
 import { useFeatures } from './shared/data/features'
+import { queryClient } from './shared/data/queryClient'
+import { formatDateTime } from './utils/formatters'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -388,6 +405,10 @@ const httpError = ref('')
 const serverUnreachable = ref(false)
 let unsubscribeHttpErrors: () => void = () => {}
 let unsubscribeNetworkOk: () => void = () => {}
+let unsubscribeCachedData: () => void = () => {}
+// Date of the oldest saved answer on screen, kept after the server is back:
+// only a new read of the page replaces what is shown.
+const staleSince = ref<Date | null>(null)
 let resumeDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const offlineHosts = computed(() => hostsStore.hosts.filter((h) => h.status === 'offline'))
@@ -432,6 +453,17 @@ const suggestedProxmoxLinksCount = computed(
 const isOnline = ref(navigator.onLine)
 function handleOnline(): void { isOnline.value = true }
 function handleOffline(): void { isOnline.value = false }
+
+const networkMessage = computed(() => {
+  const date = staleSince.value && formatDateTime(staleSince.value)
+  if (!isOnline.value) return date ? t('common.offlineNetworkSince', { date }) : t('common.offlineNetwork')
+  if (serverUnreachable.value) return date ? t('common.serverUnreachableSince', { date }) : t('common.serverUnreachable')
+  return t('common.staleData', { date })
+})
+
+function reloadPage(): void {
+  window.location.reload()
+}
 
 function notifyAppResume(): void {
   if (resumeDebounceTimer) {
@@ -538,7 +570,12 @@ onMounted(() => {
     }
   })
   unsubscribeNetworkOk = subscribeNetworkOk(() => {
+    if (serverUnreachable.value && staleSince.value) void queryClient.invalidateQueries()
     serverUnreachable.value = false
+  })
+  unsubscribeCachedData = subscribeCachedData((at) => {
+    serverUnreachable.value = true
+    if (at && (!staleSince.value || at < staleSince.value)) staleSince.value = at
   })
   window.addEventListener('online', handleOnline)
   window.addEventListener('offline', handleOffline)
@@ -559,12 +596,17 @@ onMounted(() => {
     // subscribeNetworkOk signal), a past request's error has nothing to do
     // with the page navigated to next.
     httpError.value = ''
+    // The next page reads again; while the server is away it may not have to.
+    if (!serverUnreachable.value) staleSince.value = null
   })
+  // A navigation that fails must not leave the menu open over its message.
+  router.onError(() => { navbarOpen.value = false })
 })
 
 onUnmounted(() => {
   unsubscribeHttpErrors()
   unsubscribeNetworkOk()
+  unsubscribeCachedData()
   window.removeEventListener('online', handleOnline)
   window.removeEventListener('offline', handleOffline)
   document.removeEventListener('visibilitychange', handleVisibilityResume)

@@ -231,6 +231,7 @@ describe('service-worker.js fetch handling', () => {
     // the underlying connection failure.
     expect(response!.status).toBe(503)
     expect(await response!.json()).toEqual({ error: 'Offline - no cached data available' })
+    expect(response!.headers.get('x-ss-offline')).toBe('1')
   })
 
   it('serves a cached GET /api/ response instead of the 503 fallback when available', async () => {
@@ -244,6 +245,19 @@ describe('service-worker.js fetch handling', () => {
 
     expect(response!.status).toBe(200)
     expect(await response!.text()).toBe('["cached"]')
+  })
+
+  it('says that an answer comes from the copy, and when the server gave it', async () => {
+    const url = 'http://localhost:3000/api/v1/hosts'
+    const cache = await sw.caches.open('serversupervisor-runtime-test')
+    await cache.put(url, new Response('[]', { status: 200, headers: { date: 'Tue, 29 Dec 2026 12:05:00 GMT' } }))
+
+    sw.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const { event, getResponse } = makeFetchEvent({ url })
+    sw.dispatch('fetch', event)
+    const response = await getResponse()
+
+    expect(response!.headers.get('x-ss-cached')).toBe('Tue, 29 Dec 2026 12:05:00 GMT')
   })
 
   it('regression (#199): masks a failed page navigation (e.g. opening /alerts while the backend is down) as a generic 503', async () => {

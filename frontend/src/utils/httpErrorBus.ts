@@ -44,3 +44,20 @@ export function emitNetworkOk(): void {
     listener()
   }
 }
+// The service worker answered from its copy: `at` is when the server gave it,
+// null when that is unknown.
+type CachedDataListener = (at: Date | null) => void
+const cachedDataListeners = new Set<CachedDataListener>()
+
+export function subscribeCachedData(listener: CachedDataListener): () => void {
+  cachedDataListeners.add(listener)
+  return () => {
+    cachedDataListeners.delete(listener)
+  }
+}
+
+export function emitCachedData(at: Date | null): void {
+  for (const listener of cachedDataListeners) {
+    listener(at)
+  }
+}

@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../stores/auth'
-import { emitHttpError, emitNetworkOk } from '../utils/httpErrorBus'
+import { emitCachedData, emitHttpError, emitNetworkOk } from '../utils/httpErrorBus'
 import { i18n, localeTag } from '../i18n'
 import { keyedErrorMessage } from '../utils/translateError'
 import { returnQuery } from '../utils/loginReturn'
@@ -161,6 +161,14 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 let lastNetworkOkAt = 0
 api.interceptors.response.use(
   (response) => {
+    const cachedAt = response.headers?.['x-ss-cached']
+    if (cachedAt !== undefined) {
+      const at = new Date(String(cachedAt))
+      emitCachedData(Number.isNaN(at.getTime()) ? null : at)
+      // The next live answer must say so at once.
+      lastNetworkOkAt = 0
+      return response
+    }
     // Signal connectivity recovery (throttled) so the offline banner can clear.
     const now = Date.now()
     if (now - lastNetworkOkAt > 3000) {
@@ -173,7 +181,8 @@ api.interceptors.response.use(
     if (axios.isCancel(error)) {
       return Promise.reject(error)
     }
-    const status = error.response?.status ?? null
+    // The service worker's own "no network" answer is not an error of the server.
+    const status = error.response?.headers?.['x-ss-offline'] ? null : error.response?.status ?? null
     if (status === 401) {
       if (isSignInRequest(error.config?.url)) return Promise.reject(error)
       void useAuthStore().logout().then(hardRedirectToLogin)

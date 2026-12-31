@@ -127,7 +127,7 @@ self.addEventListener('fetch', (event) => {
               {
                 status: 503,
                 statusText: 'Service Unavailable',
-                headers: { 'Content-Type': 'application/json' }
+                headers: { 'Content-Type': 'application/json', 'X-SS-Offline': '1' }
               }
             )
           }
@@ -136,7 +136,14 @@ self.addEventListener('fetch', (event) => {
             .then((cachedResponse) => {
               if (cachedResponse) {
                 console.log('[ServiceWorker] Serving cached API response:', url.pathname)
-                return cachedResponse
+                // Told apart from a live answer, with the date the server gave it.
+                const headers = new Headers(cachedResponse.headers)
+                headers.set('X-SS-Cached', headers.get('date') || '')
+                return new Response(cachedResponse.body, {
+                  status: cachedResponse.status,
+                  statusText: cachedResponse.statusText,
+                  headers,
+                })
               }
               // If no cache and no network, return offline page
               return new Response(
@@ -144,7 +151,7 @@ self.addEventListener('fetch', (event) => {
                 {
                   status: 503,
                   statusText: 'Service Unavailable',
-                  headers: { 'Content-Type': 'application/json' }
+                  headers: { 'Content-Type': 'application/json', 'X-SS-Offline': '1' }
                 }
               )
             })
