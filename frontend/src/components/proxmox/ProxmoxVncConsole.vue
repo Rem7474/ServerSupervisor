@@ -28,8 +28,43 @@
           </h3>
           <div class="vnc-actions d-flex gap-1 gap-lg-2 flex-nowrap flex-lg-wrap">
             <button
+              v-if="status === 'connected'"
               type="button"
-              class="btn btn-sm"
+              :class="keyboardOpen ? 'btn btn-sm btn-primary vnc-touch-only' : 'btn btn-sm vnc-touch-only'"
+              :title="t('proxmox.vncKeyboard')"
+              :aria-label="t('proxmox.vncKeyboard')"
+              :aria-pressed="keyboardOpen"
+              @mousedown.prevent
+              @click="toggleKeyboard"
+            >
+              <IconKeyboard
+                :size="16"
+                class="icon"
+              />
+            </button>
+            <button
+              v-if="status === 'connected'"
+              type="button"
+              class="btn btn-sm vnc-touch-only"
+              :title="fit ? t('proxmox.vncActualSize') : t('proxmox.vncFitScreen')"
+              :aria-label="fit ? t('proxmox.vncActualSize') : t('proxmox.vncFitScreen')"
+              @mousedown.prevent
+              @click="toggleFit"
+            >
+              <IconZoomIn
+                v-if="fit"
+                :size="16"
+                class="icon"
+              />
+              <IconZoomOut
+                v-else
+                :size="16"
+                class="icon"
+              />
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm vnc-fine-only"
               :disabled="status !== 'connected'"
               :title="t('proxmox.vncCtrlAltDelTooltip')"
               :aria-label="t('proxmox.vncCtrlAltDelTooltip')"
@@ -90,6 +125,20 @@
             role="application"
             :aria-label="t('proxmox.vncScreenLabel')"
           />
+          <textarea
+            ref="keyboardEl"
+            class="vnc-keyboard-input"
+            tabindex="-1"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            :aria-label="t('proxmox.vncKeyboard')"
+            @focus="onKeyboardFocus"
+            @blur="onKeyboardBlur"
+            @keydown="onKeydown"
+            @input="onInput"
+          />
           <div
             v-if="status !== 'connected'"
             class="vnc-overlay"
@@ -117,6 +166,35 @@
             </div>
           </div>
         </div>
+        <TerminalKeyBar
+          class="vnc-keys"
+          :disabled="status !== 'connected'"
+          :ctrl-armed="ctrlArmed"
+          @press="pressKey"
+        >
+          <template #first-row-end>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost-secondary"
+              :disabled="status !== 'connected'"
+              :title="t('proxmox.vncDeleteKey')"
+              @click="pressSpecial('Delete')"
+            >
+              {{ t('proxmox.vncDeleteKey') }}
+            </button>
+          </template>
+          <template #second-row-end>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost-secondary text-wrap lh-1 vnc-cad"
+              :disabled="status !== 'connected'"
+              :title="t('proxmox.vncCtrlAltDelTooltip')"
+              @click="handleCtrlAltDel"
+            >
+              {{ t('proxmox.vncCtrlAltDelKey') }}
+            </button>
+          </template>
+        </TerminalKeyBar>
         <div class="modal-footer d-none d-lg-flex py-2 text-secondary small justify-content-start">
           {{ t('proxmox.vncKeyboardHint') }}
         </div>
@@ -128,7 +206,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconDeviceDesktop, IconKeyboard, IconMaximize, IconMinimize, IconRefresh } from '@tabler/icons-vue'
+import { IconDeviceDesktop, IconKeyboard, IconMaximize, IconMinimize, IconRefresh, IconZoomIn, IconZoomOut } from '@tabler/icons-vue'
+import TerminalKeyBar from './TerminalKeyBar.vue'
+import { useVncTouchKeyboard } from '../../composables/useVncTouchKeyboard'
 import { useProxmoxVnc } from '../../composables/useProxmoxVnc'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
@@ -155,7 +235,51 @@ useConsoleViewportHeight()
 const modalRef = ref<HTMLElement | null>(null)
 const contentEl = ref<HTMLElement | null>(null)
 const screenEl = ref<HTMLElement | null>(null)
-const { status, errorMessage, open, sendCtrlAltDel, focus, close: closeSession } = useProxmoxVnc()
+const {
+  status, errorMessage, open, sendCtrlAltDel, sendKey, setFit, setFocusOnClick, focus, close: closeSession,
+} = useProxmoxVnc()
+
+// A touch screen has no key for noVNC to read: a hidden field brings up the
+// on-screen keyboard and relays it.
+const keyboardEl = ref<HTMLTextAreaElement | null>(null)
+const keyboardOpen = ref(false)
+const { ctrlArmed, reset: resetKeyboard, pressKey, pressSpecial, onKeydown, onInput } = useVncTouchKeyboard(keyboardEl, sendKey)
+
+function toggleKeyboard(): void {
+  if (keyboardOpen.value) keyboardEl.value?.blur()
+  else keyboardEl.value?.focus()
+}
+
+function onKeyboardFocus(): void {
+  keyboardOpen.value = true
+  resetKeyboard()
+  setFocusOnClick(false)
+}
+
+function onKeyboardBlur(): void {
+  keyboardOpen.value = false
+  setFocusOnClick(true)
+}
+
+// Gives the keys back to whatever was reading them.
+function refocus(): void {
+  if (keyboardOpen.value) keyboardEl.value?.focus()
+  else focus()
+}
+
+const fit = ref(true)
+function toggleFit(): void {
+  fit.value = !fit.value
+  setFit(fit.value)
+}
+
+watch(status, (value) => {
+  if (value === 'connected') return
+  keyboardEl.value?.blur()
+  ctrlArmed.value = false
+  // A new session starts with the whole screen fitted.
+  fit.value = true
+})
 
 const { getStatusBadgeClass } = useStatusBadge({
   map: {
@@ -199,7 +323,7 @@ async function connect(): Promise<void> {
 
 function handleCtrlAltDel(): void {
   sendCtrlAltDel()
-  focus()
+  refocus()
 }
 
 // The close button ends the VNC session: the server-side proxy and the PVE
@@ -223,7 +347,7 @@ async function toggleFullscreen(): Promise<void> {
     // Fullscreen refused (iframe without allowfullscreen, user gesture
     // rules): the dialog simply stays as it is.
   }
-  focus()
+  refocus()
 }
 
 document.addEventListener('fullscreenchange', onFullscreenChange)
@@ -287,6 +411,43 @@ watch(() => props.show, (visible) => {
 
 .vnc-title {
   min-width: 0;
+}
+
+/* In the page so that it can take the focus, out of sight. 16px keeps iOS from
+   zooming in on it. */
+.vnc-keyboard-input {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+}
+
+.vnc-keys,
+.vnc-touch-only {
+  display: none;
+}
+
+.vnc-cad {
+  font-size: 0.6875rem;
+}
+
+@media (pointer: coarse) {
+  .vnc-keys {
+    display: grid;
+  }
+
+  .vnc-touch-only {
+    display: inline-flex;
+  }
+
+  .vnc-fine-only {
+    display: none;
+  }
 }
 
 @media (max-width: 991.98px) {

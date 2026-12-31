@@ -31,6 +31,10 @@ export class FakeRFB extends EventTarget {
   options: unknown
   scaleViewport = false
   resizeSession = true
+  clipViewport = false
+  dragViewport = false
+  focusOnClick = true
+  keys: [number, string, boolean | undefined][] = []
   disconnectCalls = 0
   ctrlAltDelCalls = 0
   focusCalls = 0
@@ -49,6 +53,10 @@ export class FakeRFB extends EventTarget {
 
   sendCtrlAltDel(): void {
     this.ctrlAltDelCalls++
+  }
+
+  sendKey(keysym: number, code: string, down?: boolean): void {
+    this.keys.push([keysym, code, down])
   }
 
   focus(): void {

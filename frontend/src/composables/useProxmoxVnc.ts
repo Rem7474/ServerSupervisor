@@ -9,6 +9,11 @@ interface UseProxmoxVncApi {
   errorMessage: Ref<string>
   open: (guestId: string, target: HTMLElement) => Promise<void>
   sendCtrlAltDel: () => void
+  sendKey: (keysym: number, code: string | null, down?: boolean) => void
+  /** Whole screen scaled to fit, or true size with a finger dragging the view. */
+  setFit: (fit: boolean) => void
+  /** False keeps the focus where it is when the VM screen is touched. */
+  setFocusOnClick: (value: boolean) => void
   focus: () => void
   close: () => void
 }
@@ -121,6 +126,29 @@ export function useProxmoxVnc(): UseProxmoxVncApi {
     rfb?.sendCtrlAltDel()
   }
 
+  function sendKey(keysym: number, code: string | null, down?: boolean): void {
+    if (status.value !== 'connected') return
+    rfb?.sendKey(keysym, code ?? '', down)
+  }
+
+  function setFit(fit: boolean): void {
+    if (!rfb) return
+    // noVNC refuses to scale and clip at once: leave one before the other.
+    if (fit) {
+      rfb.dragViewport = false
+      rfb.clipViewport = false
+      rfb.scaleViewport = true
+    } else {
+      rfb.scaleViewport = false
+      rfb.clipViewport = true
+      rfb.dragViewport = true
+    }
+  }
+
+  function setFocusOnClick(value: boolean): void {
+    if (rfb) rfb.focusOnClick = value
+  }
+
   function focus(): void {
     rfb?.focus()
   }
@@ -129,5 +157,5 @@ export function useProxmoxVnc(): UseProxmoxVncApi {
     onUnmounted(close)
   }
 
-  return { status, errorMessage, open, sendCtrlAltDel, focus, close }
+  return { status, errorMessage, open, sendCtrlAltDel, sendKey, setFit, setFocusOnClick, focus, close }
 }

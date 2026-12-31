@@ -155,4 +155,32 @@ describe('ProxmoxVncConsole', () => {
     await flushPromises()
     expect(buttonByText(wrapper, 'Plein écran')!.attributes('aria-pressed')).toBe('false')
   })
+
+  it('relays the on-screen keyboard to the VM and keeps it open while the screen is touched', async () => {
+    const { wrapper, rfb } = await mountOpen()
+    rfb.emit('connect')
+    await flushPromises()
+    const field = wrapper.find('textarea')
+
+    await wrapper.find('button[aria-label="Clavier"]').trigger('click')
+    expect(document.activeElement).toBe(field.element)
+    expect(rfb.focusOnClick).toBe(false)
+    await field.trigger('keydown', { key: 'Enter' })
+    expect(rfb.keys).toEqual([[0xff0d, 'Enter', undefined]])
+
+    await wrapper.find('button[aria-label="Clavier"]').trigger('click')
+    expect(rfb.focusOnClick).toBe(true)
+  })
+
+  it('switches between the fitted screen and its actual size, dragged with a finger', async () => {
+    const { wrapper, rfb } = await mountOpen()
+    rfb.emit('connect')
+    await flushPromises()
+
+    await wrapper.find('button[aria-label="Taille réelle"]').trigger('click')
+    expect([rfb.scaleViewport, rfb.clipViewport, rfb.dragViewport]).toEqual([false, true, true])
+
+    await wrapper.find('button[aria-label="Ajuster à l\'écran"]').trigger('click')
+    expect([rfb.scaleViewport, rfb.clipViewport, rfb.dragViewport]).toEqual([true, false, false])
+  })
 })
