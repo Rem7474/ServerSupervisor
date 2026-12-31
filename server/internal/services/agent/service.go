@@ -755,7 +755,7 @@ func (s *Service) pushUUNotification(hostname, hostID string, run models.UURun) 
 	}
 	if s.cfg.NotifyURL != "" {
 		n := notify.New()
-		if err := n.SendNtfy(s.cfg, s.cfg.NotifyURL, title, msg); err != nil {
+		if err := n.SendNtfy(s.cfg, s.cfg.NotifyURL, title, msg, ""); err != nil {
 			slog.Error("UU ntfy notification failed", slog.String("host_id", logging.Sanitize(hostID)), slog.Any("err", err))
 		}
 	}

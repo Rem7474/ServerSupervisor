@@ -126,6 +126,7 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 		NtfyTitle:   "ServerSupervisor Alert",
 		NtfyBody:    msg,
 		NtfyURL:     ntfyURL,
+		NtfyClick:   clickURL(cfg, incID),
 		Chat:        &notify.ChatMessage{Title: "ServerSupervisor Alert", Text: msg, Color: chatSeverityColor(DetermineSeverity(rule, host, value))},
 		LegacyWebhook: map[string]interface{}{
 			"title":          "ServerSupervisor Alert",
@@ -153,6 +154,15 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 // activeIncidentPath opens the active view on the incident a notification is about.
 func activeIncidentPath(incID int64) string {
 	return fmt.Sprintf("/alerts?tab=warroom&incident=%d", incID)
+}
+
+// clickURL is the incident as a phone outside the application opens it: none
+// without a configured base address.
+func clickURL(cfg *config.Config, incID int64) string {
+	if cfg.BaseURL == "" {
+		return ""
+	}
+	return strings.TrimRight(cfg.BaseURL, "/") + activeIncidentPath(incID)
 }
 
 // alertEmailData formats a fired incident into the plain-string fields

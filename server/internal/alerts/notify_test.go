@@ -160,3 +160,16 @@ func TestPVEFirewallSeverityRank(t *testing.T) {
 		}
 	}
 }
+
+func TestFiredEventNtfyClickOpensTheIncident(t *testing.T) {
+	rule := models.AlertRule{ID: 1, Metric: "cpu", Operator: ">"}
+	host := models.Host{ID: "h1", Name: "web-01"}
+
+	ev := firedEvent(&config.Config{BaseURL: "https://ss.example/"}, rule, host, 95, 12)
+	if ev.NtfyClick != "https://ss.example/alerts?tab=warroom&incident=12" {
+		t.Errorf("NtfyClick = %q", ev.NtfyClick)
+	}
+	if ev = firedEvent(&config.Config{}, rule, host, 95, 12); ev.NtfyClick != "" {
+		t.Errorf("without a base address, NtfyClick = %q", ev.NtfyClick)
+	}
+}

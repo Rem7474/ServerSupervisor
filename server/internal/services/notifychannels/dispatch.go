@@ -43,6 +43,8 @@ type Event struct {
 	NtfyBody  string
 	// NtfyURL is the already-resolved target URL, same reasoning as SMTPTo.
 	NtfyURL string
+	// NtfyClick is the address tapping the notification opens, when there is one.
+	NtfyClick string
 
 	// Chat is the message posted on the slack/teams/discord channels, each
 	// formatted for its provider by the notifier. The webhook URL comes from
@@ -110,7 +112,7 @@ func (d *Dispatcher) Send(ctx context.Context, ev Event) {
 				slog.WarnContext(ctx, "notifychannels: ntfy URL not configured", slog.String("source", logging.Sanitize(ev.LogID)))
 				continue
 			}
-			err := d.notifier.SendNtfy(d.cfg, ev.NtfyURL, ev.NtfyTitle, ev.NtfyBody)
+			err := d.notifier.SendNtfy(d.cfg, ev.NtfyURL, ev.NtfyTitle, ev.NtfyBody, ev.NtfyClick)
 			metrics.NotificationSent("ntfy", err)
 			if err != nil {
 				slog.ErrorContext(ctx, "notifychannels: ntfy send failed", slog.String("source", logging.Sanitize(ev.LogID)), slog.Any("err", err))
