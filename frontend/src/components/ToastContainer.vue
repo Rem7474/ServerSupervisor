@@ -35,7 +35,15 @@
               :size="16"
               class="ss-toast-icon flex-shrink-0"
             />
-            <span class="flex-fill ss-toast-message">{{ toast.message }}</span>
+            <span class="flex-fill ss-toast-message">
+              {{ toast.message }}
+              <router-link
+                v-if="toast.link"
+                :to="toast.link.to"
+                class="d-block fw-medium text-decoration-none py-1"
+                @click="removeToast(toast.id)"
+              >{{ toast.link.label }}</router-link>
+            </span>
             <button
               type="button"
               class="ss-toast-close flex-shrink-0"

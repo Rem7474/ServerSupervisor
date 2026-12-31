@@ -3,12 +3,13 @@ import { mount } from '@vue/test-utils'
 import { setLocale } from '../i18n'
 import { useConfirmDialog } from './useConfirmDialog'
 
-const { proxmoxGuestAction } = vi.hoisted(() => ({
+const { proxmoxGuestAction, getProxmoxTaskLog } = vi.hoisted(() => ({
   proxmoxGuestAction: vi.fn(),
+  getProxmoxTaskLog: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
-  default: { proxmoxGuestAction },
+  default: { proxmoxGuestAction, getProxmoxTaskLog },
 }))
 
 const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }))
@@ -45,7 +46,7 @@ describe('useProxmoxGuestActions', () => {
     await actionPromise
 
     expect(proxmoxGuestAction).toHaveBeenCalledWith('g1', 'shutdown')
-    expect(addToast).toHaveBeenCalledWith('Arrêter envoyé.', 'success')
+    expect(addToast).toHaveBeenCalledWith('Arrêt demandé.', 'info')
   })
 
   it('falls back to "#<vmid>" in the dialog title when the guest has no name', async () => {
@@ -72,5 +73,23 @@ describe('useProxmoxGuestActions', () => {
     await actionPromise
 
     expect(addToast).toHaveBeenCalledWith('boom', 'error')
+  })
+
+  it('reports how the Proxmox task ended, with a way to its log, then reloads', async () => {
+    proxmoxGuestAction.mockResolvedValue({ data: { upid: 'UPID:1' } })
+    getProxmoxTaskLog.mockResolvedValue({ data: { finished: true, exit_status: 'timeout' } })
+    const { api } = mountHost()
+    const onDone = vi.fn()
+    const onTask = vi.fn()
+
+    await api.performGuestAction({ id: 'g1', name: 'web-01' }, 'start', onDone, { nodeId: 'n1', onTask })
+
+    expect(onTask).toHaveBeenCalledWith('UPID:1')
+    expect(getProxmoxTaskLog).toHaveBeenCalledWith('n1', 'UPID:1')
+    expect(addToast).toHaveBeenLastCalledWith(
+      'Démarrage de web-01 : échec.', 'error', 10000,
+      { to: '/proxmox/nodes/n1?tab=tasks', label: 'Voir le journal' },
+    )
+    expect(onDone).toHaveBeenCalled()
   })
 })

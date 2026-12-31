@@ -64,6 +64,11 @@
               @go="goToHostLink"
             />
             <span
+              v-if="actionLoading"
+              class="badge bg-warning-lt text-warning"
+              role="status"
+            >{{ t(actionProgressKey[actionLoading]) }}</span>
+            <span
               v-if="linkMsg"
               :class="['small', linkMsgOk ? 'text-success' : 'text-danger']"
             >{{ linkMsg }}</span>
@@ -393,6 +398,11 @@ import { can } from '../shared/auth'
 
 const router = useRouter()
 const { t } = useI18n()
+const actionProgressKey = {
+  start: 'proxmox.guestProgressStart',
+  shutdown: 'proxmox.guestProgressShutdown',
+  reboot: 'proxmox.guestProgressReboot',
+} as const
 
 const {
   guest,
