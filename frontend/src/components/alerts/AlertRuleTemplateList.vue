@@ -89,7 +89,7 @@
               <button
                 v-if="isAdmin"
                 type="button"
-                class="btn btn-sm btn-ghost-secondary"
+                class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
                 :title="t('alerts.applyToHostsTooltip')"
                 @click="$emit('apply', tpl)"
               >
@@ -99,24 +99,24 @@
               <button
                 v-if="isAdmin"
                 type="button"
-                class="btn btn-sm btn-ghost-secondary"
+                class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
                 :title="t('alerts.editTooltip')"
                 :aria-label="t('alerts.editTemplateAriaLabel')"
                 @click="$emit('edit', tpl)"
               >
                 <IconPencil :size="14" />
-                <span class="d-md-none ms-1">{{ t('alerts.editTooltip') }}</span>
+                <span class="d-md-none">{{ t('alerts.editTooltip') }}</span>
               </button>
               <button
                 v-if="isAdmin"
                 type="button"
-                class="btn btn-sm btn-ghost-danger"
+                class="btn btn-sm btn-ghost-danger d-inline-flex align-items-center justify-content-center gap-1"
                 :title="t('alerts.deleteTooltip')"
                 :aria-label="t('alerts.deleteTemplateAriaLabel')"
                 @click="$emit('delete', tpl)"
               >
                 <IconTrash :size="14" />
-                <span class="d-md-none ms-1">{{ t('alerts.deleteTooltip') }}</span>
+                <span class="d-md-none">{{ t('alerts.deleteTooltip') }}</span>
               </button>
             </td>
           </tr>

@@ -485,8 +485,7 @@
                   </div>
                   <div
                     v-else-if="entry.has_env_override"
-                    class="text-muted small mt-1"
-                    :class="{ 'd-none d-md-block': !entry.is_editable }"
+                    class="text-muted small mt-1 d-none d-md-block"
                   >
                     <IconInfoCircle
                       :size="14"

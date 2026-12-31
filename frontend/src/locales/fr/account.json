@@ -1,7 +1,7 @@
 {
   "dashboardBreadcrumb": "Dashboard",
   "usersPageLabel": "Utilisateurs",
-  "rolesManagementSubtitle": "Gestion des rôles (admin / operator / viewer)",
+  "rolesManagementSubtitle": "Gestion des rôles (administrateur / opérateur / lecteur)",
   "addUserTitle": "Ajouter un utilisateur",
   "usernameLabel": "Nom d'utilisateur",
   "passwordLabel": "Mot de passe",
