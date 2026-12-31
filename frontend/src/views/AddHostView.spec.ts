@@ -20,6 +20,7 @@ vi.mock('vue-router', () => ({
 }))
 
 import AddHostView from './AddHostView.vue'
+import { useConfirmDialog } from '../composables/useConfirmDialog'
 
 const mountOpts = {
   global: {
@@ -232,5 +233,40 @@ describe('AddHostView — submission', () => {
 
     expect(wrapper.text()).toContain('Hôte enregistré')
     expect(wrapper.text()).not.toContain('Copiée dans le presse-papiers')
+  })
+})
+
+describe('AddHostView — leaving the key behind', () => {
+  async function register() {
+    registerHost.mockResolvedValue({ data: { id: 'h1', api_key: 'secret-key' } })
+    const wrapper = mount(AddHostView, mountOpts)
+    await wrapper.get('#host-name').setValue('web-01')
+    await wrapper.get('#host-ip').setValue('10.0.0.5')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    return wrapper
+  }
+  const done = (w: Awaited<ReturnType<typeof register>>) => w.findAll('button').find((b) => b.text() === 'Terminé')!
+
+  it('asks before leaving when nothing was copied', async () => {
+    const wrapper = await register()
+    await done(wrapper).trigger('click')
+    expect(useConfirmDialog().title.value).toBe('Quitter sans copier ?')
+    expect(push).not.toHaveBeenCalled()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith('/hosts/h1')
+    wrapper.unmount()
+  })
+
+  it('says that no news came instead of waiting forever', async () => {
+    vi.useFakeTimers()
+    getHost.mockResolvedValue({ data: { status: 'offline' } })
+    const wrapper = await register()
+    await vi.advanceTimersByTimeAsync(125_000)
+    expect(wrapper.text()).toContain('Pas encore de nouvelles')
+    expect(wrapper.find('.spinner-border').exists()).toBe(false)
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 })

@@ -240,13 +240,6 @@
                     {{ t('host.keyNotShownAgain') }}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="btn btn-success"
-                  @click="finishAdd"
-                >
-                  {{ t('host.doneLabel') }}
-                </button>
               </div>
 
               <!-- Agent connection status -->
@@ -260,6 +253,16 @@
                     :stroke-width="2.5"
                   />
                   {{ t('host.agentConnectedMsg') }}
+                </template>
+                <template v-else-if="waitExpired">
+                  <span class="flex-fill">{{ t('host.noReportYetMsg') }}</span>
+                  <button
+                    type="button"
+                    class="btn flex-shrink-0"
+                    @click="checkAgain"
+                  >
+                    {{ t('host.checkAgainButton') }}
+                  </button>
                 </template>
                 <template v-else>
                   <span
@@ -354,6 +357,13 @@
                 </div>
                 <pre class="host-success-config">{{ agentConfig }}</pre>
               </div>
+              <button
+                type="button"
+                class="btn btn-success w-100 mt-3"
+                @click="finishAdd"
+              >
+                {{ t('host.doneLabel') }}
+              </button>
             </div>
           </div>
         </div>
@@ -396,6 +406,8 @@ const {
   copiedInstall,
   installAutoCopied,
   agentConnected,
+  waitExpired,
+  checkAgain,
   installCmd,
   agentConfig,
   handleSubmit,
