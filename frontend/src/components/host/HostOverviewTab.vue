@@ -102,7 +102,8 @@
             >{{ t('apt.repositories.incomplete') }}</span>
             <a
               href="#"
-              class="ms-1 text-decoration-none kpi-link"
+              class="ms-1 text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-tab', 'apt')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -125,7 +126,8 @@
             {{ t('host.runningLabel') }}
             <a
               href="#"
-              class="ms-1 text-decoration-none kpi-link"
+              class="ms-1 text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-tab', 'docker')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -144,7 +146,8 @@
           <div class="text-secondary small">
             <a
               href="#"
-              class="text-decoration-none kpi-link"
+              class="text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-tab', 'planifiees')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -163,7 +166,8 @@
           <div class="text-secondary small">
             <a
               href="#"
-              class="text-decoration-none kpi-link"
+              class="text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-commands')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -227,6 +231,7 @@ import { repositoryProblems } from '../../utils/aptRepositories'
 import { computed } from 'vue'
 import { IconAlertTriangle } from '@tabler/icons-vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import RelativeTime from '../RelativeTime.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
@@ -262,6 +267,10 @@ defineEmits<{
 
 const { t } = useI18n()
 
+// Under 992 px the whole card opens its tab, not the small word alone.
+const isCompact = useMediaQuery('(max-width: 991.98px)')
+const cardLink = computed(() => ({ 'stretched-link': isCompact.value }))
+
 const cpuPct = computed<number | null>(() => {
   const val = props.effectiveMetrics?.cpu_usage_percent
   return typeof val === 'number' && Number.isFinite(val) ? val : null
@@ -285,13 +294,3 @@ const primaryDiskPct = computed<number | null>(() => {
 })
 </script>
 
-<style scoped>
-/* Under 992 px the whole card opens its tab, not the small word alone. */
-@media (max-width: 991.98px) {
-  .kpi-link::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-  }
-}
-</style>

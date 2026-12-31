@@ -29,11 +29,9 @@ describe('EntityTabShell — a strip wider than the screen', () => {
     expect((await mountShell()).find('[aria-label="Tous les onglets"]').exists()).toBe(false)
   })
 
-  it('fades the edge and opens the list of all tabs, which selects one', async () => {
+  it('opens the list of all tabs, which selects one', async () => {
     widths(900, 374)
     const wrapper = await mountShell()
-    expect(wrapper.find('ul').classes()).toContain('has-more')
-
     await wrapper.find('[aria-label="Tous les onglets"]').trigger('click')
     const items = wrapper.findAll('[role="menuitem"]')
     expect(items.map((i) => i.text())).toEqual(['Métriques', 'Capacités3'])

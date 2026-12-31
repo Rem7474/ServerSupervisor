@@ -85,46 +85,6 @@ html {
   }
 }
 
-/* An open command output is a full-screen overlay on a narrow screen
-   (CommandLogPanel.vue): in the page flow it opens below the whole content. */
-@media (max-width: 991.98px) {
-  .console-overlay,
-  .side-panel.console-overlay {
-    position: fixed !important;
-    inset: 0;
-    width: 100%;
-    height: 100vh !important;
-    height: 100dvh !important;
-    max-height: none;
-    overflow: hidden !important;
-    z-index: var(--z-index-modal);
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background: var(--ss-panel-solid);
-  }
-
-  .console-overlay > .card {
-    border: 0;
-    border-radius: 0;
-    min-height: 0;
-  }
-
-  .console-overlay .card-header {
-    gap: 0.5rem;
-  }
-
-  .console-overlay .card-header .btn-icon {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .console-overlay pre.console-output {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    overscroll-behavior: contain;
-  }
-}
-
 /* The shared `.side-panel` rule above (unconditional, not media-scoped)
    hardcodes `height: calc(100vh - 160px)` as the sticky sidebar's height —
    an assumed margin that has room to spare on some desktop setups but not
@@ -150,7 +110,7 @@ html {
    viewport bottom-left corner; leave room under the footer so the last row
    and the footer line can scroll clear of it. */
 body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
-  padding-bottom: calc(4.5rem + var(--app-bottom-nav-h));
+  padding-bottom: 4.5rem;
 }
 
 /* ── App shell dark-mode spacing ── */
@@ -162,49 +122,11 @@ body:has(.console-fab:not([style*="display: none"])) .page-wrapper {
   min-width: 0;
 }
 
-/* ── Fixed bars of the small-screen shell ──
- * --app-header-h: what a sticky element must clear at the top.
- * --app-bottom-nav-h: height taken by the bottom bar, safe area included; 0
- * while it is not shown. Anything fixed to the bottom edge sits above it. */
-:root {
-  --app-header-h: 0px;
-  --app-bottom-nav-h: 0px;
-}
-
+/* An element brought into view stops under the header, sticky on small screens. */
 @media (max-width: 991.98px) {
-  :root {
-    --app-header-h: calc(3.5rem + env(safe-area-inset-top));
+  body {
+    scroll-padding-top: 3.5rem;
   }
-
-  .page {
-    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  }
-}
-
-@media (max-width: 767.98px) {
-  body:has(.app-bottom-nav) {
-    --app-bottom-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
-  }
-}
-
-.page-wrapper {
-  padding-bottom: var(--app-bottom-nav-h);
-}
-
-/* `<body>` scrolls: an element brought into view stops under the header. */
-body {
-  scroll-padding-top: var(--app-header-h);
-}
-
-/* Room to scroll the last rows clear of the bulk action bar. */
-@media (max-width: 767.98px) {
-  body:has(.bulk-action-bar) .page-wrapper {
-    padding-bottom: calc(var(--app-bottom-nav-h) + 10rem);
-  }
-}
-
-.toast-container.bottom-0 {
-  bottom: var(--app-bottom-nav-h) !important;
 }
 
 body {
@@ -1158,46 +1080,5 @@ code {
     max-height: 100dvh;
     overflow-y: auto;
     border-radius: var(--tblr-border-radius-lg, 8px) var(--tblr-border-radius-lg, 8px) 0 0;
-  }
-}
-
-/* ── Touch targets ──
- * 44 px for the shared small controls, on a narrow window or a coarse pointer. */
-@media (max-width: 991.98px), (pointer: coarse) {
-  .btn-sm,
-  .btn-group-sm > .btn,
-  .btn-icon,
-  .form-select-sm,
-  .form-control-sm,
-  .pagination .page-link,
-  .page-refresh-bar button.badge,
-  .card-header > .btn-close,
-  .ss-toast-close {
-    min-height: 44px;
-  }
-
-  .btn-icon,
-  .pagination .page-link,
-  .card-header > .btn-close,
-  .ss-toast-close {
-    min-width: 44px;
-  }
-
-  .pagination .page-link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  /* The notification's host name: a taller tap area, same text. */
-  a.notification-host-link {
-    padding-block: 0.75rem;
-    margin-block: -0.75rem;
-  }
-
-  /* The action hardest to undo stands apart from the other two. */
-  .btn-group > .btn.btn-apart {
-    margin-left: 0.75rem !important;
-    border-radius: var(--tblr-border-radius) !important;
   }
 }

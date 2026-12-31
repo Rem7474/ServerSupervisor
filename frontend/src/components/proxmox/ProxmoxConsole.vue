@@ -49,7 +49,7 @@
         <template #first-row-end>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
+            class="btn btn-icon"
             :disabled="!inputEnabled"
             :title="t('proxmox.pasteTooltip')"
             :aria-label="t('proxmox.pasteTooltip')"
@@ -64,7 +64,7 @@
         <template #second-row-end>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
+            class="btn btn-icon"
             :title="t('proxmox.copyScreenTooltip')"
             :aria-label="t('proxmox.copyScreenTooltip')"
             @click="copyScreen"
@@ -414,25 +414,3 @@ onBeforeUnmount(() => {
 }
 </style>
 
-<!-- Not scoped: the header belongs to CommandLogPanel, which has two root
-     nodes and so takes no scoped style from here. -->
-<style>
-@media (max-width: 991.98px) {
-  .side-panel-terminal .card-header {
-    min-height: 0;
-    padding-block: 0.5rem;
-  }
-
-  .side-panel-terminal .card-header .btn {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-}
-
-/* A phone held sideways has little height to give to a title. */
-@media (max-width: 991.98px) and (max-height: 500px) {
-  .side-panel-terminal .card-header {
-    padding-block: 0.125rem;
-  }
-}
-</style>

@@ -8,16 +8,15 @@
 
     <!-- Authenticated app shell: dark vertical sidebar + page-wrapper -->
     <template v-if="auth.isAuthenticated && !isStandalone">
+      <!-- Under 992 px the sidebar is only its drawer, opened from the header. -->
       <aside
-        ref="sidebarRef"
-        class="navbar navbar-vertical navbar-expand-lg app-sidebar"
-        :class="{ 'is-open': navbarOpen }"
+        class="navbar navbar-vertical navbar-expand-lg app-sidebar d-contents d-lg-flex"
         data-bs-theme="dark"
       >
         <div class="container-fluid">
           <router-link
             to="/"
-            class="navbar-brand navbar-brand-autodark text-truncate"
+            class="navbar-brand navbar-brand-autodark text-truncate d-none d-lg-inline-flex"
           >
             <IconServer
               :size="24"
@@ -28,10 +27,23 @@
 
           <nav
             id="sidebar-menu"
+            ref="sidebarRef"
+            tabindex="-1"
             :aria-label="t('common.mainNavigation')"
-            :class="['collapse navbar-collapse', { show: navbarOpen }]"
+            :class="['navbar-collapse offcanvas-lg offcanvas-start offcanvas-narrow overflow-y-auto align-items-stretch', { show: navbarOpen }]"
             @click="closeMenuOnLink"
           >
+            <div class="offcanvas-header">
+              <h2 class="offcanvas-title">
+                ServerSupervisor
+              </h2>
+              <button
+                type="button"
+                class="btn-close"
+                :aria-label="t('common.close')"
+                @click="navbarOpen = false"
+              />
+            </div>
             <ul class="navbar-nav pt-lg-2 pb-3">
               <!-- Promoted 1-click top-level links (Dashboard, Alerts) -->
               <li
@@ -98,182 +110,188 @@
               </template>
             </ul>
           </nav>
+          <div
+            v-if="navbarOpen && isCompact"
+            class="offcanvas-backdrop show"
+            @click="navbarOpen = false"
+          />
         </div>
       </aside>
 
       <div class="page-wrapper">
-        <!-- Slim top utility header -->
-        <header class="navbar d-print-none app-topbar">
-          <div class="container-xl flex-nowrap gap-2">
-            <!-- Left: menu and mark (small screens), search, offline hosts pill -->
-            <div class="d-flex align-items-center gap-2 min-w-0">
-              <button
-                type="button"
-                class="btn btn-icon topbar-icon-btn app-menu-toggle d-lg-none"
-                :aria-label="t('common.openNavMenu')"
-                aria-controls="sidebar-menu"
-                :aria-expanded="navbarOpen"
-                @click="toggleMenu"
-              >
-                <component
-                  :is="navbarOpen ? IconX : IconMenu2"
-                  :size="24"
-                  class="icon"
-                />
-              </button>
-              <router-link
-                to="/"
-                class="app-mark d-inline-flex d-lg-none align-items-center gap-2 text-decoration-none"
-                aria-label="ServerSupervisor"
-              >
-                <IconServer
-                  :size="24"
-                  class="icon"
-                />
-                <span class="app-mark__name text-truncate">ServerSupervisor</span>
-              </router-link>
-              <button
-                type="button"
-                class="topbar-search-btn d-none d-lg-inline-flex align-items-center gap-2"
-                :title="t('common.searchShortcut')"
-                @click="paletteToggle"
-              >
-                <IconSearch
-                  :size="16"
-                  class="icon flex-shrink-0 topbar-search-icon"
-                />
-                <span class="topbar-search-placeholder text-truncate">{{ t('common.search') }}</span>
-                <kbd class="ms-auto topbar-kbd">Ctrl K</kbd>
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon topbar-icon-btn d-lg-none"
-                :aria-label="t('common.searchAriaLabel')"
-                @click="paletteToggle"
-              >
-                <IconSearch
-                  :size="16"
-                  class="icon"
-                />
-              </button>
-              <router-link
-                v-if="offlineHosts.length > 0"
-                :to="offlineTarget"
-                class="badge bg-danger-lt text-danger hosts-down-badge d-inline-flex align-items-center text-decoration-none"
-                :aria-label="`${offlineHosts.length} ${t('common.offlineBadge')}`"
-              >
-                <IconAlertTriangle
-                  :size="14"
-                  class="icon icon-sm me-1"
-                />
-                <span>{{ offlineHosts.length }}<span class="d-none d-lg-inline">{{ ` ${t('common.offlineBadge')}` }}</span></span>
-              </router-link>
-            </div>
-
-            <!-- Right: notifications + user account -->
-            <div class="navbar-nav flex-row order-last ms-auto">
-              <div class="nav-item d-flex flex-row align-items-center gap-2">
-                <NotificationBell />
-                <div
-                  ref="userMenuRef"
-                  class="position-relative user-menu"
+        <!-- Under 992 px the header and its banners stay visible together. -->
+        <div :class="isCompact ? 'sticky-top' : 'd-contents'">
+          <header class="navbar d-print-none app-topbar">
+            <div class="container-xl flex-nowrap gap-2">
+              <!-- Left: menu and mark (small screens), search, offline hosts pill -->
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  class="btn btn-icon topbar-icon-btn d-lg-none"
+                  :aria-label="t('common.openNavMenu')"
+                  aria-controls="sidebar-menu"
+                  :aria-expanded="navbarOpen"
+                  @click="toggleMenu"
                 >
-                  <button
-                    type="button"
-                    class="btn topbar-user-btn d-inline-flex align-items-center gap-2"
-                    :aria-expanded="userMenuOpen"
-                    aria-haspopup="menu"
-                    @click="toggleUserMenu"
-                  >
-                    <span class="avatar avatar-xs rounded-circle bg-primary-lt text-primary fw-semibold topbar-user-avatar">
-                      {{ auth.username?.slice(0, 2).toUpperCase() }}
-                    </span>
-                    <span class="d-none d-md-inline topbar-user-name">{{ auth.username }}</span>
-                    <IconChevronDown
-                      :size="14"
-                      class="icon d-none d-sm-inline topbar-user-chevron"
-                      :class="{ 'is-open': userMenuOpen }"
-                    />
-                  </button>
+                  <IconMenu2
+                    :size="24"
+                    class="icon"
+                  />
+                </button>
+                <router-link
+                  to="/"
+                  class="navbar-brand d-lg-none m-0 p-0 gap-2"
+                  aria-label="ServerSupervisor"
+                >
+                  <IconServer
+                    :size="24"
+                    class="icon"
+                  />
+                  <span class="d-none d-sm-inline">ServerSupervisor</span>
+                </router-link>
+                <button
+                  type="button"
+                  class="topbar-search-btn d-none d-lg-inline-flex align-items-center gap-2"
+                  :title="t('common.searchShortcut')"
+                  @click="paletteToggle"
+                >
+                  <IconSearch
+                    :size="16"
+                    class="icon flex-shrink-0 topbar-search-icon"
+                  />
+                  <span class="topbar-search-placeholder text-truncate">{{ t('common.search') }}</span>
+                  <kbd class="ms-auto topbar-kbd">Ctrl K</kbd>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-icon topbar-icon-btn d-lg-none"
+                  :aria-label="t('common.searchAriaLabel')"
+                  @click="paletteToggle"
+                >
+                  <IconSearch
+                    :size="16"
+                    class="icon"
+                  />
+                </button>
+                <router-link
+                  v-if="offlineHosts.length > 0"
+                  :to="offlineTarget"
+                  class="badge bg-danger-lt text-danger hosts-down-badge d-inline-flex align-items-center text-decoration-none"
+                  :aria-label="`${offlineHosts.length} ${t('common.offlineBadge')}`"
+                >
+                  <IconAlertTriangle
+                    :size="14"
+                    class="icon icon-sm me-1"
+                  />
+                  <span>{{ offlineHosts.length }}<span class="d-none d-lg-inline">{{ ` ${t('common.offlineBadge')}` }}</span></span>
+                </router-link>
+              </div>
 
+              <!-- Right: notifications + user account -->
+              <div class="navbar-nav flex-row order-last ms-auto">
+                <div class="nav-item d-flex flex-row align-items-center gap-2">
+                  <NotificationBell />
                   <div
-                    v-if="userMenuOpen"
-                    class="dropdown-menu dropdown-menu-end show user-dropdown"
-                    role="menu"
+                    ref="userMenuRef"
+                    class="position-relative user-menu"
                   >
-                    <div class="px-3 py-2 border-bottom">
-                      <div class="fw-semibold text-body small">
-                        {{ auth.username }}
-                      </div>
-                      <div class="text-secondary small">
-                        {{ t('common.role', { role: auth.role || t('common.roleUnknown') }) }}
-                      </div>
-                    </div>
-                    <div class="px-3 py-2 d-flex align-items-center justify-content-between border-bottom">
-                      <span class="text-secondary small">{{ t('common.language') }}</span>
-                      <LocaleSwitcher />
-                    </div>
-                    <router-link
-                      to="/account"
-                      class="dropdown-item d-flex align-items-center gap-2"
-                      role="menuitem"
-                      @click="userMenuOpen = false"
-                    >
-                      <IconUser
-                        :size="16"
-                        class="icon text-secondary"
-                      />
-                      {{ t('common.myAccount') }}
-                    </router-link>
-                    <div class="dropdown-divider my-1" />
                     <button
                       type="button"
-                      class="dropdown-item text-danger d-flex align-items-center gap-2"
-                      role="menuitem"
-                      @click="handleLogout"
+                      class="btn topbar-user-btn d-inline-flex align-items-center gap-2"
+                      :aria-expanded="userMenuOpen"
+                      aria-haspopup="menu"
+                      @click="toggleUserMenu"
                     >
-                      <IconLogout
-                        :size="16"
-                        class="icon"
+                      <span class="avatar avatar-xs rounded-circle bg-primary-lt text-primary fw-semibold topbar-user-avatar">
+                        {{ auth.username?.slice(0, 2).toUpperCase() }}
+                      </span>
+                      <span class="d-none d-md-inline topbar-user-name">{{ auth.username }}</span>
+                      <IconChevronDown
+                        :size="14"
+                        class="icon d-none d-sm-inline topbar-user-chevron"
+                        :class="{ 'is-open': userMenuOpen }"
                       />
-                      {{ t('common.logout') }}
                     </button>
+
+                    <div
+                      v-if="userMenuOpen"
+                      class="dropdown-menu dropdown-menu-end show user-dropdown"
+                      role="menu"
+                    >
+                      <div class="px-3 py-2 border-bottom">
+                        <div class="fw-semibold text-body small">
+                          {{ auth.username }}
+                        </div>
+                        <div class="text-secondary small">
+                          {{ t('common.role', { role: auth.role || t('common.roleUnknown') }) }}
+                        </div>
+                      </div>
+                      <div class="px-3 py-2 d-flex align-items-center justify-content-between border-bottom">
+                        <span class="text-secondary small">{{ t('common.language') }}</span>
+                        <LocaleSwitcher />
+                      </div>
+                      <router-link
+                        to="/account"
+                        class="dropdown-item d-flex align-items-center gap-2"
+                        role="menuitem"
+                        @click="userMenuOpen = false"
+                      >
+                        <IconUser
+                          :size="16"
+                          class="icon text-secondary"
+                        />
+                        {{ t('common.myAccount') }}
+                      </router-link>
+                      <div class="dropdown-divider my-1" />
+                      <button
+                        type="button"
+                        class="dropdown-item text-danger d-flex align-items-center gap-2"
+                        role="menuitem"
+                        @click="handleLogout"
+                      >
+                        <IconLogout
+                          :size="16"
+                          class="icon"
+                        />
+                        {{ t('common.logout') }}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <!-- Offline / server-unreachable banner -->
-        <div
-          v-if="!isOnline || serverUnreachable"
-          class="alert alert-warning alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-network-alert"
-          role="alert"
-        >
-          <div class="container-xl d-flex align-items-center gap-2">
-            <IconAlertTriangle
-              :size="24"
-              class="icon flex-shrink-0"
-            />
-            <span v-if="!isOnline">{{ t('common.offlineNetwork') }}</span>
-            <span v-else>{{ t('common.serverUnreachable') }}</span>
+          <!-- Offline / server-unreachable banner -->
+          <div
+            v-if="!isOnline || serverUnreachable"
+            class="alert alert-warning alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-network-alert"
+            role="alert"
+          >
+            <div class="container-xl d-flex align-items-center gap-2">
+              <IconAlertTriangle
+                :size="24"
+                class="icon flex-shrink-0"
+              />
+              <span v-if="!isOnline">{{ t('common.offlineNetwork') }}</span>
+              <span v-else>{{ t('common.serverUnreachable') }}</span>
+            </div>
           </div>
-        </div>
 
-        <div
-          v-if="httpError"
-          class="alert alert-danger alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-http-alert"
-          role="alert"
-        >
-          <div class="container-xl d-flex align-items-center justify-content-between gap-3">
-            <span>{{ httpError }}</span>
-            <button
-              type="button"
-              class="btn-close"
-              :aria-label="t('common.close')"
-              @click="httpError = ''"
-            />
+          <div
+            v-if="httpError"
+            class="alert alert-danger alert-dismissible mb-0 rounded-0 border-0 border-bottom sticky-top app-http-alert"
+            role="alert"
+          >
+            <div class="container-xl d-flex align-items-center justify-content-between gap-3">
+              <span>{{ httpError }}</span>
+              <button
+                type="button"
+                class="btn-close"
+                :aria-label="t('common.close')"
+                @click="httpError = ''"
+              />
+            </div>
           </div>
         </div>
 
@@ -329,7 +347,7 @@ import ToastContainer from './components/ToastContainer.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import AppFooter from './components/AppFooter.vue'
 import LocaleSwitcher from './components/LocaleSwitcher.vue'
-import { IconAlertTriangle, IconChevronDown, IconLogout, IconMenu2, IconServer, IconSearch, IconUser, IconX } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconChevronDown, IconLogout, IconMenu2, IconServer, IconSearch, IconUser } from '@tabler/icons-vue'
 import AppBottomNav from './components/AppBottomNav.vue'
 import { useModalChrome } from './composables/useModalChrome'
 import { useMediaQuery } from './composables/useMediaQuery'
@@ -577,10 +595,8 @@ onUnmounted(() => {
   top: 0;
 }
 
-@media (min-width: 992px) {
-  .app-sidebar {
-    z-index: 1030;
-  }
+.app-sidebar {
+  z-index: 1030;
 }
 
 .app-sidebar .navbar-brand {
@@ -758,103 +774,6 @@ onUnmounted(() => {
 
 .user-menu {
   z-index: 1035;
-}
-
-.app-mark {
-  color: var(--ss-text-strong);
-  font-weight: 600;
-  min-height: 44px;
-  min-width: 44px;
-}
-
-/* ── Small screens: one sticky header row, the menu as a drawer under it ── */
-@media (max-width: 991.98px) {
-  .navbar.app-sidebar {
-    display: none;
-    position: fixed;
-    top: var(--app-header-h);
-    right: 0;
-    bottom: var(--app-bottom-nav-h);
-    left: 0;
-    /* Under the header's own dropdowns, over the page and its banners. */
-    z-index: 1015;
-    margin: 0;
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .navbar.app-sidebar.is-open {
-    display: block;
-  }
-
-  .app-sidebar > .container-fluid {
-    display: block;
-  }
-
-  .app-sidebar .navbar-brand {
-    display: none;
-  }
-
-  .navbar-vertical.app-sidebar .navbar-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-  }
-
-  .navbar-vertical.app-sidebar .navbar-nav .nav-section-title {
-    grid-column: 1 / -1;
-    padding-block: 0.35rem 0;
-  }
-
-  .app-sidebar .nav-link-title {
-    white-space: normal;
-  }
-
-  .navbar-vertical.app-sidebar .navbar-nav .nav-link {
-    min-height: 44px;
-    margin: 0 0.25rem;
-  }
-
-  .app-topbar {
-    position: sticky;
-    top: 0;
-    min-height: var(--app-header-h);
-    padding-block: env(safe-area-inset-top) 0;
-  }
-
-  .app-network-alert,
-  .app-http-alert {
-    top: var(--app-header-h);
-  }
-
-  .app-topbar .topbar-icon-btn,
-  .app-topbar .btn.topbar-user-btn,
-  .app-topbar .hosts-down-badge,
-  .app-topbar :deep(.notification-bell-btn) {
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
-  }
-
-  .app-topbar .hosts-down-badge {
-    justify-content: center;
-    padding: 0 0.5rem;
-  }
-}
-
-@media (max-width: 575.98px) {
-  .app-mark__name {
-    display: none;
-  }
-
-  .app-topbar .container-xl {
-    padding-inline: 0.5rem;
-  }
-
-  .app-topbar .gap-2 {
-    gap: 0.25rem !important;
-  }
 }
 
 /* Aligned with Tabler's native .dropdown-menu and NotificationBell's dropdown */

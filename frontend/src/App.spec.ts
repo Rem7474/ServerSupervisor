@@ -183,7 +183,7 @@ describe('App.vue — vertical sidebar structure & active state', () => {
     expect(sectionTitles).toEqual(['Parc', 'Observer', 'Sécurité', 'Réseau', 'Automatisation', 'Administration'])
 
     // The header's burger toggles #sidebar-menu visibility
-    const toggler = wrapper.find('header button.app-menu-toggle')
+    const toggler = wrapper.find('header button[aria-controls="sidebar-menu"]')
     expect(toggler.attributes('aria-expanded')).toBe('false')
     expect(sidebar.find('#sidebar-menu').classes()).not.toContain('show')
     await toggler.trigger('click')
@@ -219,7 +219,7 @@ describe('App.vue — small screens', () => {
     await flushPromises()
     expect(wrapper.findAllComponents({ name: 'NotificationBell' })).toHaveLength(1)
 
-    const toggler = wrapper.find('header button.app-menu-toggle')
+    const toggler = wrapper.find('header button[aria-controls="sidebar-menu"]')
     await toggler.trigger('click')
     await flushPromises()
     expect(document.body.style.overflow).toBe('hidden')

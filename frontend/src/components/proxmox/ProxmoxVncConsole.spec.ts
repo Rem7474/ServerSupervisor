@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
+import { stubTouchScreen } from '../../test/touchScreen'
 import { FakeRFB, FakeVncSocket, resetFakeNoVnc } from '../../test/fakeNoVnc'
 
 vi.mock('@novnc/novnc', () => ({ default: FakeRFB }))
@@ -157,6 +158,7 @@ describe('ProxmoxVncConsole', () => {
   })
 
   it('relays the on-screen keyboard to the VM and keeps it open while the screen is touched', async () => {
+    stubTouchScreen()
     const { wrapper, rfb } = await mountOpen()
     rfb.emit('connect')
     await flushPromises()
@@ -173,6 +175,7 @@ describe('ProxmoxVncConsole', () => {
   })
 
   it('switches between the fitted screen and its actual size, dragged with a finger', async () => {
+    stubTouchScreen()
     const { wrapper, rfb } = await mountOpen()
     rfb.emit('connect')
     await flushPromises()
@@ -182,5 +185,15 @@ describe('ProxmoxVncConsole', () => {
 
     await wrapper.find('button[aria-label="Ajuster à l\'écran"]').trigger('click')
     expect([rfb.scaleViewport, rfb.clipViewport, rfb.dragViewport]).toEqual([true, false, false])
+  })
+
+  it('offers the on-screen keys to a touch screen only', async () => {
+    const desktop = await mountOpen()
+    expect(desktop.wrapper.find('button[aria-label="Gauche"]').exists()).toBe(false)
+    desktop.wrapper.unmount()
+
+    stubTouchScreen()
+    const touch = await mountOpen()
+    expect(touch.wrapper.find('button[aria-label="Gauche"]').exists()).toBe(true)
   })
 })

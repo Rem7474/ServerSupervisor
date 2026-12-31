@@ -13,10 +13,13 @@
         ref="contentEl"
         class="modal-content vnc-content"
       >
-        <div class="modal-header gap-2 flex-nowrap flex-lg-wrap">
+        <div
+          class="modal-header gap-2 flex-nowrap flex-lg-wrap"
+          :class="{ 'py-2 px-2': isCompact }"
+        >
           <h3
             :id="titleId"
-            class="modal-title vnc-title d-flex flex-column flex-lg-row align-items-start align-items-lg-center gap-1 gap-lg-2 me-auto"
+            class="modal-title min-w-0 d-flex flex-column flex-lg-row align-items-start align-items-lg-center gap-1 gap-lg-2 me-auto"
           >
             <IconDeviceDesktop
               :size="16"
@@ -26,11 +29,11 @@
             <span class="d-lg-none text-truncate mw-100">{{ guestName || guestId }}</span>
             <span :class="statusBadgeClass">{{ statusLabel }}</span>
           </h3>
-          <div class="vnc-actions d-flex gap-1 gap-lg-2 flex-nowrap flex-lg-wrap">
+          <div class="d-flex gap-1 gap-lg-2 flex-nowrap flex-lg-wrap">
             <button
-              v-if="status === 'connected'"
+              v-if="isTouch && status === 'connected'"
               type="button"
-              :class="keyboardOpen ? 'btn btn-sm btn-primary vnc-touch-only' : 'btn btn-sm vnc-touch-only'"
+              :class="['btn', { 'btn-primary': keyboardOpen, 'btn-icon': isCompact, 'btn-sm': !isCompact }]"
               :title="t('proxmox.vncKeyboard')"
               :aria-label="t('proxmox.vncKeyboard')"
               :aria-pressed="keyboardOpen"
@@ -43,9 +46,9 @@
               />
             </button>
             <button
-              v-if="status === 'connected'"
+              v-if="isTouch && status === 'connected'"
               type="button"
-              class="btn btn-sm vnc-touch-only"
+              :class="headerButton"
               :title="fit ? t('proxmox.vncActualSize') : t('proxmox.vncFitScreen')"
               :aria-label="fit ? t('proxmox.vncActualSize') : t('proxmox.vncFitScreen')"
               @mousedown.prevent
@@ -63,8 +66,9 @@
               />
             </button>
             <button
+              v-if="!isTouch"
               type="button"
-              class="btn btn-sm vnc-fine-only"
+              :class="headerButton"
               :disabled="status !== 'connected'"
               :title="t('proxmox.vncCtrlAltDelTooltip')"
               :aria-label="t('proxmox.vncCtrlAltDelTooltip')"
@@ -72,13 +76,14 @@
             >
               <IconKeyboard
                 :size="16"
-                class="icon me-lg-1"
+                class="icon"
+                :class="{ 'me-1': !isCompact }"
               />
               <span class="d-none d-lg-inline">{{ t('proxmox.vncCtrlAltDel') }}</span>
             </button>
             <button
               type="button"
-              class="btn btn-sm"
+              :class="headerButton"
               :aria-pressed="isFullscreen"
               :title="isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen')"
               :aria-label="isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen')"
@@ -87,32 +92,35 @@
               <IconMinimize
                 v-if="isFullscreen"
                 :size="16"
-                class="icon me-lg-1"
+                class="icon"
+                :class="{ 'me-1': !isCompact }"
               />
               <IconMaximize
                 v-else
                 :size="16"
-                class="icon me-lg-1"
+                class="icon"
+                :class="{ 'me-1': !isCompact }"
               />
               <span class="d-none d-lg-inline">{{ isFullscreen ? t('proxmox.vncExitFullscreen') : t('proxmox.vncFullscreen') }}</span>
             </button>
             <button
               v-if="status === 'disconnected' || status === 'error'"
               type="button"
-              class="btn btn-sm btn-primary"
+              :class="[headerButton, 'btn-primary']"
               :title="t('proxmox.vncReconnect')"
               :aria-label="t('proxmox.vncReconnect')"
               @click="connect"
             >
               <IconRefresh
                 :size="16"
-                class="icon me-lg-1"
+                class="icon"
+                :class="{ 'me-1': !isCompact }"
               />
               <span class="d-none d-lg-inline">{{ t('proxmox.vncReconnect') }}</span>
             </button>
             <button
               type="button"
-              class="btn-close ms-lg-1"
+              :class="['btn-close ms-lg-1', { 'm-0': isCompact }]"
               :aria-label="t('common.close')"
               @click="handleClose"
             />
@@ -127,7 +135,7 @@
           />
           <textarea
             ref="keyboardEl"
-            class="vnc-keyboard-input"
+            class="visually-hidden opacity-0 fs-3"
             tabindex="-1"
             autocomplete="off"
             autocorrect="off"
@@ -167,7 +175,7 @@
           </div>
         </div>
         <TerminalKeyBar
-          class="vnc-keys"
+          v-if="isTouch"
           :disabled="status !== 'connected'"
           :ctrl-armed="ctrlArmed"
           @press="pressKey"
@@ -175,7 +183,7 @@
           <template #first-row-end>
             <button
               type="button"
-              class="btn btn-sm btn-ghost-secondary"
+              class="btn px-1"
               :disabled="status !== 'connected'"
               :title="t('proxmox.vncDeleteKey')"
               @click="pressSpecial('Delete')"
@@ -186,7 +194,7 @@
           <template #second-row-end>
             <button
               type="button"
-              class="btn btn-sm btn-ghost-secondary text-wrap lh-1 vnc-cad"
+              class="btn px-1"
               :disabled="status !== 'connected'"
               :title="t('proxmox.vncCtrlAltDelTooltip')"
               @click="handleCtrlAltDel"
@@ -212,6 +220,7 @@ import { useVncTouchKeyboard } from '../../composables/useVncTouchKeyboard'
 import { useProxmoxVnc } from '../../composables/useProxmoxVnc'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useConsoleViewportHeight } from '../../composables/useConsoleViewportHeight'
 
 const props = withDefaults(defineProps<{
@@ -238,6 +247,10 @@ const screenEl = ref<HTMLElement | null>(null)
 const {
   status, errorMessage, open, sendCtrlAltDel, sendKey, setFit, setFocusOnClick, focus, close: closeSession,
 } = useProxmoxVnc()
+
+const isCompact = useMediaQuery('(max-width: 991.98px)')
+const isTouch = useMediaQuery('(pointer: coarse)')
+const headerButton = computed(() => ['btn', isCompact.value ? 'btn-icon' : 'btn-sm'])
 
 // A touch screen has no key for noVNC to read: a hidden field brings up the
 // on-screen keyboard and relays it.
@@ -409,47 +422,8 @@ watch(() => props.show, (visible) => {
   max-width: 36rem;
 }
 
-.vnc-title {
-  min-width: 0;
-}
-
-/* In the page so that it can take the focus, out of sight. 16px keeps iOS from
-   zooming in on it. */
-.vnc-keyboard-input {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  font-size: 16px;
-}
-
-.vnc-keys,
-.vnc-touch-only {
-  display: none;
-}
-
-.vnc-cad {
-  font-size: 0.6875rem;
-}
-
-@media (pointer: coarse) {
-  .vnc-keys {
-    display: grid;
-  }
-
-  .vnc-touch-only {
-    display: inline-flex;
-  }
-
-  .vnc-fine-only {
-    display: none;
-  }
-}
-
+/* The screen follows what is visible: the canvas sizes itself on it, on-screen
+   keyboard included. */
 @media (max-width: 991.98px) {
   .vnc-modal {
     height: var(--console-vh, 100%);
@@ -457,27 +431,6 @@ watch(() => props.show, (visible) => {
 
   .vnc-content {
     height: 100%;
-  }
-
-  .modal-header {
-    min-height: 0;
-    padding: 0.375rem 0.5rem;
-  }
-
-  /* The header centres its own close button absolutely. */
-  .modal-header .btn-close {
-    position: relative;
-    inset: auto;
-  }
-
-  .vnc-actions > button {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    margin: 0;
-  }
-
-  .vnc-actions .icon {
-    margin: 0;
   }
 }
 </style>

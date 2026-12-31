@@ -154,7 +154,7 @@ describe('GlobalScheduledTasksView', () => {
     await flushPromises()
     expect(document.body.textContent).toContain('Désactiver')
 
-    const bulkBar = document.querySelector('.bulk-action-bar') as HTMLElement
+    const bulkBar = document.querySelector('[role="toolbar"]') as HTMLElement
     const disableBtn = Array.from(bulkBar.querySelectorAll('button')).find((b) => b.textContent?.includes('Désactiver'))!
     disableBtn.click()
     await flushPromises()

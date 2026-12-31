@@ -3,15 +3,18 @@
   <div
     v-show="show"
     ref="rootEl"
-    :class="[wrapperClass, { 'console-overlay': overlay }]"
+    :class="overlay ? 'offcanvas offcanvas-bottom show h-100' : wrapperClass"
     :role="overlay ? 'dialog' : undefined"
     :aria-modal="overlay ? 'true' : undefined"
   >
-    <div class="card d-flex flex-column h-100">
+    <div
+      class="card d-flex flex-column h-100"
+      :class="{ 'border-0 rounded-0': overlay }"
+    >
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3
           v-if="overlay && command"
-          class="card-title console-overlay-title min-w-0"
+          class="card-title min-w-0"
         >
           <div class="text-truncate">
             {{ cmdLabel(command) || displayTitle }}
@@ -36,7 +39,7 @@
             <!-- Copy -->
             <button
               type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
+              :class="buttonClass"
               :title="copied ? t('common.commandLogCopiedTooltip') : t('common.commandLogCopyTooltip')"
               :aria-label="copied ? t('common.commandLogCopiedTooltip') : t('common.commandLogCopyTooltip')"
               :disabled="!command"
@@ -56,7 +59,7 @@
             <!-- Download -->
             <button
               type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
+              :class="buttonClass"
               :title="t('common.commandLogDownloadTooltip')"
               :aria-label="t('common.commandLogDownloadTooltip')"
               :disabled="!command"
@@ -71,7 +74,7 @@
             <button
               v-if="clearable"
               type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
+              :class="buttonClass"
               :title="t('common.commandLogClearTooltip')"
               :aria-label="t('common.commandLogClearTooltip')"
               :disabled="!command"
@@ -87,7 +90,7 @@
           <!-- Close -->
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
+            :class="buttonClass"
             data-console-close
             :title="t('common.close')"
             :aria-label="t('common.close')"
@@ -206,7 +209,7 @@
   <button
     v-show="!show && (mode === 'custom' || !!command)"
     type="button"
-    class="btn btn-primary console-fab"
+    class="btn btn-primary console-fab mb-6 mb-md-0"
     :title="openLabel"
     :aria-label="openLabel"
     @click="$emit('open')"
@@ -298,6 +301,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 const overlay = computed(() => narrow.value && !props.inline && props.mode === 'log')
 const rootEl = ref<HTMLElement | null>(null)
 
+// Full screen, the buttons keep their normal size for the thumb.
+const buttonClass = computed(() => ['btn btn-icon btn-ghost-secondary', { 'btn-sm': !overlay.value }])
 const openLabel = computed(() => props.mode === 'custom' ? displayTitle.value : t('common.commandLogOpenLabel'))
 const displayTitle = computed(() => props.title || t('common.commandLogTitle'))
 const displayEmptyText = computed(() => props.emptyText || t('common.commandLogEmptyText'))
@@ -452,7 +457,7 @@ function download(): void {
 
 .console-fab {
   position: fixed;
-  bottom: calc(1rem + var(--app-bottom-nav-h, 0px));
+  bottom: 1rem;
   left: 1.5rem;
   right: auto;
   z-index: 100;

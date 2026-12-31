@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div
-      class="toast-container position-fixed bottom-0 end-0 p-3"
+      class="toast-container position-fixed bottom-0 end-0 p-3 mb-6 mb-md-0"
       aria-live="polite"
       :aria-label="t('common.notificationsRegionLabel')"
     >

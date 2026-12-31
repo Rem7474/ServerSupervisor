@@ -198,9 +198,9 @@ describe('CommandLogPanel on a narrow screen', () => {
     const wrapper = mount(CommandLogPanel, { props: { show: true, command }, attachTo: document.body })
     await flushPromises()
 
-    expect(wrapper.find('.console-overlay').attributes('role')).toBe('dialog')
-    expect(wrapper.find('.console-overlay-title').text()).toContain('upgrade')
-    expect(wrapper.find('.console-overlay-title').text()).toContain('web-01')
+    expect(wrapper.find('.offcanvas').attributes('role')).toBe('dialog')
+    expect(wrapper.find('.offcanvas .card-title').text()).toContain('upgrade')
+    expect(wrapper.find('.offcanvas .card-title').text()).toContain('web-01')
     expect(document.body.style.overflow).toBe('hidden')
     expect(document.activeElement?.hasAttribute('data-console-close')).toBe(true)
 
@@ -216,7 +216,7 @@ describe('CommandLogPanel on a narrow screen', () => {
     const wrapper = mount(CommandLogPanel, { props: { show: true, command, inline: true } })
     await flushPromises()
 
-    expect(wrapper.find('.console-overlay').exists()).toBe(false)
+    expect(wrapper.find('.offcanvas').exists()).toBe(false)
     expect(document.body.style.overflow).not.toBe('hidden')
   })
 })

@@ -45,7 +45,7 @@
           v-for="s in list.scopes.value"
           :key="s"
           type="button"
-          class="btn"
+          class="btn text-wrap"
           :class="{ active: list.scope.value === s }"
           :aria-pressed="list.scope.value === s"
           @click="list.scope.value = s"
@@ -166,18 +166,13 @@ const lastRead = computed(() => props.overview.repositories
 
 /* Phone: scope, read time and refresh on the first line, then one select per line. */
 @media (max-width: 575.98px) {
-  /* Wraps onto a second line rather than clipping the last choice at 320 px. */
   .scopes {
     width: 100%;
-    flex-wrap: wrap;
-    gap: 0.25rem;
   }
 
   .scopes .btn {
     flex: 1 1 auto;
-    min-height: 2.75rem;
     padding-inline: 0.5rem;
-    border-radius: var(--tblr-border-radius) !important;
   }
 
   .filter {

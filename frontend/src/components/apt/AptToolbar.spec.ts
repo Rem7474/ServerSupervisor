@@ -107,9 +107,9 @@ describe('AptToolbar on a small screen', () => {
     window.matchMedia = vi.fn(() => ({ matches: true })) as never
     const wrapper = mountToolbar({ selectedCount: 2 })
 
-    const bar = document.querySelector('.bulk-action-bar')!
-    expect([...bar.querySelectorAll('.bulk-action-bar__actions button')]).toHaveLength(3)
-    ;(bar.querySelector('.bulk-action-bar__close') as HTMLButtonElement).click()
+    const bar = document.querySelector('[role="toolbar"]')!
+    expect([...bar.querySelectorAll('.btn-list button')]).toHaveLength(3)
+    ;(bar.querySelector('.btn-close') as HTMLButtonElement).click()
     expect(wrapper.emitted('clear-selection')).toHaveLength(1)
     wrapper.unmount()
   })

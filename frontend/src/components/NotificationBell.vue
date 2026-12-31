@@ -96,7 +96,7 @@
               <!-- Stretched over the row: touching anywhere opens the subject. -->
               <router-link
                 :to="notificationRoute(item)"
-                class="fw-semibold small text-reset text-decoration-none stretched-link notification-rule"
+                class="fw-semibold small text-reset text-decoration-none text-break min-w-0 stretched-link"
                 :title="item.rule_name"
                 @click="isOpen = false"
               >
@@ -172,7 +172,7 @@
       <div class="px-3 py-2 text-center border-top">
         <router-link
           to="/alerts?tab=incidents"
-          class="text-secondary small text-decoration-none notification-view-all"
+          class="text-secondary small text-decoration-none"
           @click="isOpen = false"
         >
           {{ t('alerts.notificationBellViewAllLink') }}
@@ -336,34 +336,6 @@ onUnmounted(() => {
 
 .notification-content {
   min-width: 0;
-}
-
-.notification-rule {
-  min-width: 0;
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-@media (max-width: 991.98px), (pointer: coarse) {
-  .notification-list-scroll {
-    max-height: min(60dvh, 30rem);
-  }
-
-  .notification-resolve-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .notification-view-all {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-  }
 }
 
 .notification-meta {

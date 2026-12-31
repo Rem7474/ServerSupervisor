@@ -104,7 +104,7 @@ defineEmits<{
 <style scoped>
 .ws-status-bar {
   position: sticky;
-  top: var(--app-header-h, 0px);
+  top: 0;
   z-index: var(--z-index-sticky);
 }
 

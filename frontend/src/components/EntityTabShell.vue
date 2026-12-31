@@ -1,13 +1,12 @@
 <template>
   <div>
     <div :class="{ 'card-header': cardHeader }">
-      <div class="ui-tabs-row">
+      <div class="d-flex d-lg-contents align-items-start w-100 min-w-0">
         <ul
           ref="stripRef"
           role="tablist"
-          class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
-          :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass, { 'has-more': moreToRight }]"
-          @scroll.passive="measure"
+          class="nav nav-tabs flex-nowrap overflow-x-auto flex-fill min-w-0 ui-entity-tabs"
+          :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
           @touchmove.passive="stripMoved = true"
           @wheel.passive="stripMoved = true"
         >
@@ -42,7 +41,7 @@
         <div
           v-if="overflowing"
           ref="listRef"
-          class="ui-tabs-all d-lg-none"
+          class="dropdown d-lg-none flex-shrink-0"
         >
           <button
             type="button"
@@ -60,7 +59,8 @@
           </button>
           <div
             v-if="listOpen"
-            class="dropdown-menu dropdown-menu-end show ui-tabs-menu"
+            class="dropdown-menu dropdown-menu-end show"
+            data-bs-popper="static"
             role="menu"
           >
             <button
@@ -68,7 +68,7 @@
               :key="tab.key"
               type="button"
               role="menuitem"
-              class="dropdown-item d-flex justify-content-between gap-3"
+              class="dropdown-item d-flex justify-content-between align-items-center gap-3"
               :class="{ active: modelValue === tab.key }"
               :aria-current="modelValue === tab.key ? 'true' : undefined"
               @click="choose(tab.key)"
@@ -218,15 +218,13 @@ function revealActive(): void {
   if (tab.right > view.right) strip.scrollLeft += tab.right - view.right
 }
 
-// A strip wider than the screen gets a faded edge and the list of every tab.
+// A strip wider than the screen also gets the list of every tab.
 const stripRef = ref<HTMLElement | null>(null)
 const overflowing = ref(false)
-const moreToRight = ref(false)
 function measure(): void {
   const strip = stripRef.value
   if (!strip) return
   overflowing.value = strip.scrollWidth > strip.clientWidth + 1
-  moreToRight.value = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1
 }
 let resizes: ResizeObserver | null = null
 
@@ -269,48 +267,5 @@ watch(() => props.tabs, () => { revealActive(); measure() }, { flush: 'post' })
   overflow-y: hidden;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
-}
-
-/* The row only exists under 992 px: the desktop layout is the strip's own. */
-.ui-tabs-row {
-  display: contents;
-}
-
-@media (max-width: 991.98px) {
-  .ui-tabs-row {
-    display: flex;
-    align-items: flex-start;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .ui-entity-tabs {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .ui-entity-tabs.has-more {
-    mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
-  }
-
-  .ui-tabs-all {
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .ui-tabs-menu {
-    top: 100%;
-    right: 0;
-    left: auto;
-    z-index: 1010;
-    max-height: 60vh;
-    min-width: 15rem;
-    overflow-y: auto;
-  }
-
-  .ui-tabs-menu .dropdown-item {
-    min-height: 44px;
-    align-items: center;
-  }
 }
 </style>

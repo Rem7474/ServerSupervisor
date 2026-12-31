@@ -47,7 +47,7 @@ describe('AppBottomNav', () => {
       { type: 'alert_incident', resolved_at: '2026-01-01' },
       { type: 'release_tracker_detection' },
     ]
-    expect(mountNav(['/', '/alerts']).find('.app-bottom-nav__badge').text()).toBe('1')
+    expect(mountNav(['/', '/alerts']).find('.badge-notification').text()).toBe('1')
   })
 
   it('gets out of the way of the on-screen keyboard', () => {

@@ -34,7 +34,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline-danger btn-apart"
+          class="btn btn-outline-danger"
           :disabled="!!aptCmdLoading"
           @click="$emit('run-apt-command', 'dist-upgrade')"
         >

@@ -1,47 +1,53 @@
 <template>
   <nav
     v-if="!keyboardOpen"
-    class="app-bottom-nav d-print-none"
+    class="navbar sticky-bottom border-top p-0 d-md-none d-print-none"
     :aria-label="t('nav.bottom.ariaLabel')"
   >
-    <router-link
-      v-for="entry in entries"
-      :key="entry.to"
-      :to="entry.href"
-      class="app-bottom-nav__item"
-      :class="{ active: isActive(entry.to) && !menuOpen }"
-      :aria-current="isActive(entry.to) && !menuOpen ? 'page' : undefined"
-    >
-      <span class="app-bottom-nav__icon">
-        <component
-          :is="entry.icon"
-          :size="24"
-          class="icon"
-        />
-        <span
-          v-if="entry.to === '/alerts' && activeIncidents > 0"
-          class="app-bottom-nav__badge"
-          :aria-label="t('nav.bottom.activeIncidents', { count: activeIncidents }, activeIncidents)"
-        >{{ activeIncidents > 9 ? '9+' : activeIncidents }}</span>
-      </span>
-      <span class="app-bottom-nav__label">{{ entry.label }}</span>
-    </router-link>
-    <button
-      type="button"
-      class="app-bottom-nav__item"
-      :class="{ active: menuOpen }"
-      aria-controls="sidebar-menu"
-      :aria-expanded="menuOpen"
-      @click="emit('toggle-menu')"
-    >
-      <span class="app-bottom-nav__icon">
-        <IconMenu2
-          :size="24"
-          class="icon"
-        />
-      </span>
-      <span class="app-bottom-nav__label">{{ t('nav.bottom.menu') }}</span>
-    </button>
+    <ul class="nav nav-justified flex-nowrap w-100">
+      <li
+        v-for="entry in entries"
+        :key="entry.to"
+        class="nav-item min-w-0"
+      >
+        <router-link
+          :to="entry.href"
+          class="nav-link flex-column h-100 px-0 py-1"
+          :class="isActive(entry.to) && !menuOpen ? 'active text-primary' : 'text-secondary'"
+          :aria-current="isActive(entry.to) && !menuOpen ? 'page' : undefined"
+        >
+          <span class="position-relative">
+            <component
+              :is="entry.icon"
+              :size="24"
+              class="icon"
+            />
+            <span
+              v-if="entry.to === '/alerts' && activeIncidents > 0"
+              class="badge badge-sm badge-notification bg-red text-red-fg"
+              :aria-label="t('nav.bottom.activeIncidents', { count: activeIncidents }, activeIncidents)"
+            >{{ activeIncidents > 9 ? '9+' : activeIncidents }}</span>
+          </span>
+          <span class="fs-6 text-truncate mw-100">{{ entry.label }}</span>
+        </router-link>
+      </li>
+      <li class="nav-item min-w-0">
+        <button
+          type="button"
+          class="nav-link flex-column w-100 h-100 px-0 py-1 border-0 bg-transparent"
+          :class="menuOpen ? 'active text-primary' : 'text-secondary'"
+          aria-controls="sidebar-menu"
+          :aria-expanded="menuOpen"
+          @click="emit('toggle-menu')"
+        >
+          <IconMenu2
+            :size="24"
+            class="icon"
+          />
+          <span class="fs-6">{{ t('nav.bottom.menu') }}</span>
+        </button>
+      </li>
+    </ul>
   </nav>
 </template>
 
@@ -89,68 +95,3 @@ const entries = computed(() => {
     }))
 })
 </script>
-
-<style scoped>
-.app-bottom-nav {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  /* Under modals, drawers and the bulk action bar, which cover it. */
-  z-index: 1030;
-  display: flex;
-  height: var(--app-bottom-nav-h);
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: var(--tblr-bg-surface);
-  border-top: 1px solid var(--tblr-border-color);
-}
-
-.app-bottom-nav__item {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--ss-text-muted-on-dark);
-  /* "Mises à jour" stays whole on a 320 px screen. */
-  font-size: clamp(0.625rem, 3vw, 0.6875rem);
-  line-height: 1.2;
-  text-decoration: none;
-}
-
-.app-bottom-nav__item.active {
-  color: var(--tblr-primary);
-}
-
-.app-bottom-nav__icon {
-  position: relative;
-  display: inline-flex;
-}
-
-.app-bottom-nav__badge {
-  position: absolute;
-  top: -4px;
-  left: 14px;
-  min-width: 1rem;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--tblr-danger);
-  color: var(--tblr-white);
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 1rem;
-  text-align: center;
-}
-
-.app-bottom-nav__label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>
