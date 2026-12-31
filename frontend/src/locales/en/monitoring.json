@@ -113,6 +113,7 @@
   "probeStatusUnknown": "Unknown",
   "probeLoadError": "Failed to load the probes",
   "checkFailedError": "Check failed",
+  "checkNowButton": "Check now",
   "saveErrorGeneric": "Error while saving",
   "deleteFailedError": "Deletion failed",
   "deleteButton": "Delete",

@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 
-const { getSSLCertificate, getSSLCertificateHistory } = vi.hoisted(() => ({
+const { getSSLCertificate, getSSLCertificateHistory, checkSSLCertificateNow } = vi.hoisted(() => ({
   getSSLCertificate: vi.fn(),
   getSSLCertificateHistory: vi.fn(),
+  checkSSLCertificateNow: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
@@ -12,16 +13,18 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('../../api', () => ({
-  default: { getSSLCertificate, getSSLCertificateHistory },
+  default: { getSSLCertificate, getSSLCertificateHistory, checkSSLCertificateNow },
   isApiAbort: () => false,
 }))
 
 import SslDetailSection from './SslDetailSection.vue'
+import { signIn } from '../../shared/auth/testing'
 
 describe('SslDetailSection', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     setLocale('fr')
+    signIn('admin')
   })
 
   afterEach(() => {
@@ -178,5 +181,57 @@ describe('SslDetailSection', () => {
     // parent (MonitoringHostDetailView) renders a single merged one instead.
     expect(wrapper.find('.page-refresh-bar').exists()).toBe(false)
     expect((wrapper.vm as unknown as { lastUpdatedAt: Date | null }).lastUpdatedAt).toBeInstanceOf(Date)
+  })
+
+  it('triggers an immediate check when admin clicks Check now, and hides the button for viewers', async () => {
+    signIn('viewer')
+    getSSLCertificate.mockResolvedValue({
+      data: { id: 'cert-1', subject: '', issuer: '', dns_names: [], days_remaining: null },
+    })
+    getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
+
+    const viewerWrapper = mount(SslDetailSection, { props: { certId: 'cert-1' } })
+    await flushPromises()
+    expect(viewerWrapper.text()).not.toContain('Vérifier maintenant')
+
+    signIn('admin')
+    checkSSLCertificateNow.mockResolvedValue({
+      data: {
+        id: 'cert-1',
+        subject: 'CN=plumea.remcorp.fr',
+        issuer: 'CN=E7',
+        dns_names: ['plumea.remcorp.fr'],
+        days_remaining: 80,
+      },
+    })
+
+    const adminWrapper = mount(SslDetailSection, { props: { certId: 'cert-1' } })
+    await flushPromises()
+    const btn = adminWrapper.findAll('button').find((b) => b.text().includes('Vérifier maintenant'))
+    expect(btn).toBeDefined()
+    await btn!.trigger('click')
+    await flushPromises()
+
+    expect(checkSSLCertificateNow).toHaveBeenCalledWith('cert-1')
+    expect(adminWrapper.text()).toContain('plumea.remcorp.fr')
+    expect(adminWrapper.text()).toContain('Valide')
+  })
+
+  it('surfaces an error when Check now fails', async () => {
+    getSSLCertificate.mockResolvedValue({
+      data: { id: 'cert-1', subject: '', issuer: '', dns_names: [], days_remaining: null },
+    })
+    getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
+    checkSSLCertificateNow.mockRejectedValue({ response: { data: { error: 'timeout TLS' } } })
+
+    const wrapper = mount(SslDetailSection, { props: { certId: 'cert-1' } })
+    await flushPromises()
+
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('Vérifier maintenant'))
+    await btn!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.alert-danger').exists()).toBe(true)
+    expect(wrapper.text()).toContain('timeout TLS')
   })
 })

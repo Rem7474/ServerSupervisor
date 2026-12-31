@@ -25,23 +25,35 @@ type SSLDB interface {
 
 const (
 	sslCheckInterval = 6 * time.Hour
+	sslPollInterval  = 1 * time.Minute
 	sslDialTimeout   = 15 * time.Second
 )
 
 // RunSSLWorker runs the SSL/TLS expiration checker until ctx is cancelled.
-// First check happens shortly after startup, then every sslCheckInterval.
+// First check happens shortly after startup; afterwards the worker wakes up
+// every sslPollInterval so newly created or re-enabled unchecked certificates
+// (last_checked_at == nil) are checked promptly while already-checked certs
+// wait for sslCheckInterval.
 func RunSSLWorker(ctx context.Context, db SSLDB) {
 	// Initial run after a short delay so the database / network are ready.
 	initial := time.NewTimer(30 * time.Second)
 	defer initial.Stop()
 
+	select {
+	case <-ctx.Done():
+		return
+	case <-initial.C:
+		checkAllCertificates(ctx, db)
+	}
+
+	ticker := time.NewTicker(sslPollInterval)
+	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-initial.C:
-			checkAllCertificates(ctx, db)
-			initial.Reset(sslCheckInterval)
+		case <-ticker.C:
+			checkDueCertificates(ctx, db, time.Now())
 		}
 	}
 }
@@ -52,6 +64,27 @@ func checkAllCertificates(ctx context.Context, db SSLDB) {
 		slog.WarnContext(ctx, "ssl: failed to list enabled certificates", slog.Any("err", err))
 		return
 	}
+	checkCertificates(ctx, db, certs)
+}
+
+func checkDueCertificates(ctx context.Context, db SSLDB, now time.Time) {
+	certs, err := db.ListEnabledSSLCertificates(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "ssl: failed to list enabled certificates", slog.Any("err", err))
+		return
+	}
+	var due []models.SSLCertificate
+	for _, c := range certs {
+		if c.LastCheckedAt == nil || now.Sub(*c.LastCheckedAt) >= sslCheckInterval {
+			due = append(due, c)
+		}
+	}
+	if len(due) > 0 {
+		checkCertificates(ctx, db, due)
+	}
+}
+
+func checkCertificates(ctx context.Context, db SSLDB, certs []models.SSLCertificate) {
 	for _, c := range certs {
 		select {
 		case <-ctx.Done():

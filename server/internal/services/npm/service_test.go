@@ -517,3 +517,45 @@ func TestRefreshSync_DisablesSSLMonitoringWhenSSLRemovedInNPM(t *testing.T) {
 		t.Errorf("probe target = %q, want http://plumea.remcorp.fr", got)
 	}
 }
+
+// TestUpdateProxyHostMonitoring_ChecksUncheckedCertImmediately verifies that
+// activating SSL monitoring for a host whose certificate has never been checked
+// runs an immediate TLS check instead of leaving the cert in "Unknown" state
+// until the next periodic worker cycle.
+func TestUpdateProxyHostMonitoring_ChecksUncheckedCertImmediately(t *testing.T) {
+	repo := newFakeRepo()
+	repo.hosts["host1"] = models.NPMProxyHost{
+		ID: "host1", ConnectionID: "conn1", NPMID: 9,
+		DomainNames: []string{"plumea.remcorp.fr"},
+		SSLEnabled:  true,
+		NPMEnabled:  true,
+	}
+
+	svc := NewService(repo)
+	expiry := time.Now().Add(45 * 24 * time.Hour)
+	now := time.Now()
+	called := 0
+	svc.checkCertFn = func(_ context.Context, c models.SSLCertificate) models.SSLCertificate {
+		called++
+		c.LastCheckedAt = &now
+		c.ValidTo = &expiry
+		c.Subject = "CN=plumea.remcorp.fr"
+		c.SerialNumber = "ser-1"
+		return c
+	}
+
+	trueVal := true
+	if _, err := svc.UpdateProxyHostMonitoring(context.Background(), "host1", models.NPMProxyHostUpdateRequest{
+		SSLMonitoringEnabled: &trueVal,
+	}); err != nil {
+		t.Fatalf("UpdateProxyHostMonitoring: %v", err)
+	}
+
+	if called != 1 {
+		t.Fatalf("checkCertFn called %d times, want 1", called)
+	}
+	cert := repo.certRows["cert-plumea.remcorp.fr"]
+	if cert.Subject != "CN=plumea.remcorp.fr" || cert.LastCheckedAt == nil {
+		t.Errorf("expected immediate check result persisted, got %+v", cert)
+	}
+}
