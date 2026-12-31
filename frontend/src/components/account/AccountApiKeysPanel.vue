@@ -86,7 +86,7 @@
             v-model:sort-key="sortKey"
             v-model:direction="sortDir"
             :options="sortOptions"
-            class="my-2"
+            class="d-md-none my-2"
           />
           <table class="table table-vcenter table-striped card-table table-cards">
             <thead>
