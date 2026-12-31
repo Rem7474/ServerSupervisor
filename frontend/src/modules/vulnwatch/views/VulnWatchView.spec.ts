@@ -84,8 +84,8 @@ describe('list', () => {
     ] })
     const rows = (await mountView()).findAll('[data-test=item]')
     expect(rows.map((r) => r.find('.fw-medium').text())).toEqual(['urgent', 'retard', 'plus-tard', 'sans-echeance'])
-    expect(rows.map((r) => r.get('.cell-due').text())).toEqual(['dans 14 h', 'En retard de 2 j', 'dans 2 j', 'Aucune'])
-    expect(rows[1]!.get('.cell-due span').classes()).toContain('text-danger')
+    expect(rows.map((r) => r.get('[data-test="cell-due"]').text())).toEqual(['dans 14 h', 'En retard de 2 j', 'dans 2 j', 'Aucune'])
+    expect(rows[1]!.get('[data-test="cell-due"] span').classes()).toContain('text-danger')
   })
 
   it('shows what the watch wrote as text and links only https sources', async () => {
@@ -140,7 +140,7 @@ describe('list', () => {
     const machines = w.findAll('[data-test=machine]')
     expect(machines.map((m) => m.find('a').exists() && m.get('a').attributes('href')))
       .toEqual(['/hosts/h1', '/inventory/pve%3An1', false])
-    expect(w.get('.cell-versions').text()).toContain('inconnue → 4.2')
+    expect(w.get('[data-test="cell-versions"]').text()).toContain('inconnue → 4.2')
     expect(w.text()).toContain('À vérifier')
   })
 
@@ -150,7 +150,7 @@ describe('list', () => {
       vuln({ id: 1, machines: [on('a', '1.0'), on('b', '2.0')], fixed_version: '3.0' }),
       vuln({ id: 2, machines: [on('a', '1.0'), on('b', '1.0')], fixed_version: '3.0' }),
     ] })
-    const cells = (await mountView()).findAll('.cell-versions').map((c) => c.text())
+    const cells = (await mountView()).findAll('[data-test="cell-versions"]').map((c) => c.text())
     expect(cells[0]).toContain('selon la machine → 3.0')
     expect(cells[1]).toContain('1.0 → 3.0')
   })

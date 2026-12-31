@@ -79,7 +79,7 @@
             user: item.decision.accepted_by,
           }) }}
         </div>
-        <div class="vuln-text text-break">
+        <div class="text-pre-wrap text-break">
           {{ item.decision.reason }}
         </div>
         <div
@@ -180,7 +180,7 @@
       <div class="form-label">
         {{ t('vulnwatch.comment') }}
       </div>
-      <div class="vuln-text text-break">
+      <div class="text-pre-wrap text-break">
         {{ item.owner_comment }}
       </div>
     </div>
@@ -212,8 +212,3 @@ revealOnOpen(() => !!form.value, () => formRef.value)
 defineExpose({ open, editing: computed(() => !!form.value) })
 </script>
 
-<style scoped>
-.vuln-text {
-  white-space: pre-wrap;
-}
-</style>

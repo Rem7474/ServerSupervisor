@@ -4,7 +4,7 @@
     class="mt-2"
     data-test="not-verified"
   >
-    <summary class="not-verified-toggle">
+    <summary class="cursor-pointer py-1">
       {{ t('vulnwatch.notVerified', entries.length) }}
     </summary>
     <ul class="mb-0 mt-1 ps-3">
@@ -26,10 +26,3 @@ defineProps<{ entries: string[] }>()
 const { t } = useI18n()
 </script>
 
-<style scoped>
-.not-verified-toggle {
-  cursor: pointer;
-  min-height: 2rem;
-  line-height: 2rem;
-}
-</style>

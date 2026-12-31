@@ -2,7 +2,7 @@
   <router-link
     v-if="total"
     :to="machineWatchRoute(name)"
-    class="d-inline-flex align-items-center gap-2 text-reset vuln-machine-badge"
+    class="d-inline-flex align-items-center gap-2 text-reset py-1"
     :aria-label="label"
     :title="label"
     data-test="vuln-badge"
@@ -30,8 +30,3 @@ const highest = computed(() => PRIORITIES.find((p) => counts.value?.[COUNT_KEYS[
 const label = computed(() => t('vulnwatch.machineBadgeLabel', { count: total.value, priority: highest.value }, total.value))
 </script>
 
-<style scoped>
-.vuln-machine-badge {
-  min-height: 2rem;
-}
-</style>
