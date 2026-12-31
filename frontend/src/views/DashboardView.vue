@@ -188,8 +188,27 @@
           </select>
         </div>
       </div>
+      <div class="table-cards-bar">
+        <label class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            :checked="allVisibleHostsSelected"
+            @change="toggleSelectAllVisibleHosts(($event.target as HTMLInputElement).checked)"
+          >
+          {{ t('dashboard.selectAllVisible') }}
+        </label>
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="hostSortOptions"
+        />
+      </div>
       <div class="table-responsive">
-        <table class="table table-vcenter table-striped card-table">
+        <table
+          class="table table-vcenter table-striped card-table table-cards"
+          role="table"
+        >
           <thead>
             <tr>
               <th class="host-selection-col">
@@ -277,32 +296,43 @@
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <template v-if="metricsReady">
               <tr
                 v-for="host in paginatedHosts"
                 :key="host.id"
                 :class="{ 'table-active': selectedHostIds.includes(host.id) }"
+                role="row"
               >
-                <td>
-                  <label class="form-check">
+                <td
+                  class="tc-select"
+                  role="cell"
+                >
+                  <label class="form-check tc-check">
                     <input
                       v-model="selectedHostIds"
                       class="form-check-input"
                       type="checkbox"
                       :value="host.id"
+                      :aria-label="host.name || host.hostname || t('dashboard.unnamed')"
                     >
                     <span class="form-check-label" />
                   </label>
                 </td>
-                <td>
+                <td
+                  class="tc-title"
+                  role="cell"
+                >
                   <router-link
                     :to="`/hosts/${host.id}`"
                     class="fw-semibold text-decoration-none"
                   >
                     {{ host.name || host.hostname || t('dashboard.unnamed') }}
                   </router-link>
-                  <div class="text-secondary small">
+                  <div
+                    class="text-secondary small"
+                    :class="{ 'd-none d-md-block': repeatsName(host) }"
+                  >
                     {{ host.hostname || t('dashboard.notConnected') }}
                   </div>
                   <div
@@ -331,13 +361,19 @@
                     >{{ tag }}</span>
                   </div>
                 </td>
-                <td class="status-col">
+                <td
+                  class="status-col tc-status"
+                  role="cell"
+                >
                   <span :class="hostStatusClass(host.status || '')">
                     <span :class="['status-dot', host.status === 'online' ? 'status-dot-animated' : '']" />
                     {{ formatHostStatus(host.status || '') }}
                   </span>
                 </td>
-                <td>
+                <td
+                  class="tc-hide"
+                  role="cell"
+                >
                   <div class="text-body">
                     {{ host.ip_address }}
                   </div>
@@ -345,7 +381,10 @@
                     {{ host.os || 'N/A' }}
                   </div>
                 </td>
-                <td>
+                <td
+                  data-label="CPU"
+                  role="cell"
+                >
                   <span
                     :class="cpuColor(effectiveMetricsByHost[host.id]?.cpu)"
                     :title="effectiveMetricsByHost[host.id]?.source === 'proxmox' ? 'proxmox' : ''"
@@ -353,7 +392,10 @@
                     {{ effectiveMetricsByHost[host.id]?.cpu != null ? effectiveMetricsByHost[host.id]!.cpu!.toFixed(1) + '%' : '-' }}
                   </span>
                 </td>
-                <td>
+                <td
+                  data-label="RAM"
+                  role="cell"
+                >
                   <span
                     :class="memColor(effectiveMetricsByHost[host.id]?.memPct)"
                     :title="effectiveMetricsByHost[host.id]?.source === 'proxmox' ? 'proxmox' : ''"
@@ -361,12 +403,19 @@
                     {{ effectiveMetricsByHost[host.id]?.memPct != null ? effectiveMetricsByHost[host.id]!.memPct!.toFixed(1) + '%' : '-' }}
                   </span>
                 </td>
-                <td>
+                <td
+                  :data-label="t('dashboard.diskColumn')"
+                  role="cell"
+                >
                   <span :class="diskColor(diskUsage[host.id])">
                     {{ diskUsage[host.id] != null ? diskUsage[host.id].toFixed(1) + '%' : '-' }}
                   </span>
                 </td>
-                <td>
+                <td
+                  data-label="APT"
+                  role="cell"
+                  :class="{ 'tc-hide': !aptPendingHosts[host.id] }"
+                >
                   <span
                     v-if="aptPendingHosts[host.id]"
                     class="badge bg-warning-lt text-warning"
@@ -376,8 +425,18 @@
                     class="text-secondary"
                   >—</span>
                 </td>
-                <td>{{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}</td>
-                <td class="last-activity-col">
+                <td
+                  class="tc-hide"
+                  role="cell"
+                >
+                  {{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}
+                </td>
+                <td
+                  class="last-activity-col"
+                  :class="{ 'tc-hide': host.status === 'online' }"
+                  :data-label="isNeverConnectedHost(host) ? undefined : t('dashboard.lastActivityColumn')"
+                  role="cell"
+                >
                   <span
                     v-if="isNeverConnectedHost(host)"
                     class="text-secondary small"
@@ -388,8 +447,14 @@
                   />
                 </td>
               </tr>
-              <tr v-if="hosts.length > 0 && sortedHosts.length === 0">
-                <td colspan="10">
+              <tr
+                v-if="hosts.length > 0 && sortedHosts.length === 0"
+                role="row"
+              >
+                <td
+                  colspan="10"
+                  role="cell"
+                >
                   <EmptyState :title="t('dashboard.noHostsMatchSearch')" />
                 </td>
               </tr>
@@ -575,6 +640,7 @@ import DashboardPosture from '../components/dashboard/DashboardPosture.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { IconAlertTriangle, IconPlus, IconListCheck, IconChevronRight, IconChevronDown, IconCircleCheck } from '@tabler/icons-vue'
 import BulkActionBar from '../components/BulkActionBar.vue'
@@ -805,6 +871,23 @@ function toggleSelectAllVisibleHosts(checked: boolean): void {
   }
   selectedHostIds.value = Array.from(next)
 }
+
+/** On a phone the hostname is left out when it only repeats the name above it. */
+function repeatsName(host: { name?: string; hostname?: string }): boolean {
+  return !host.name || !host.hostname || host.hostname === host.name || host.hostname.startsWith(`${host.name}.`)
+}
+
+const hostSortOptions = computed(() => [
+  { key: 'name', label: t('dashboard.nameColumn') },
+  { key: 'status', label: t('dashboard.stateColumn') },
+  { key: 'ip_os', label: 'IP / OS' },
+  { key: 'cpu', label: 'CPU' },
+  { key: 'ram', label: 'RAM' },
+  { key: 'disk', label: t('dashboard.diskColumn') },
+  { key: 'apt', label: 'APT' },
+  { key: 'uptime', label: t('common.uptime') },
+  { key: 'last_seen', label: t('dashboard.lastActivityColumn') },
+])
 
 function toggleSort(key: string): void {
   if (sortKey.value === key) {
