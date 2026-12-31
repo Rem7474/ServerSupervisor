@@ -302,7 +302,7 @@
               <textarea
                 :id="`${uid}-secret`"
                 :value="secret"
-                rows="2"
+                rows="4"
                 class="form-control font-monospace api-key-secret"
                 autocomplete="off"
                 spellcheck="false"
