@@ -1,10 +1,13 @@
 <template>
   <div>
     <div :class="{ 'card-header': cardHeader }">
+      <div class="ui-tabs-row">
       <ul
+        ref="stripRef"
         role="tablist"
         class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
-        :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
+        :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass, { 'has-more': moreToRight }]"
+        @scroll.passive="measure"
         @touchmove.passive="stripMoved = true"
         @wheel.passive="stripMoved = true"
       >
@@ -36,6 +39,52 @@
           </button>
         </li>
       </ul>
+      <div
+        v-if="overflowing"
+        ref="listRef"
+        class="ui-tabs-all d-lg-none"
+      >
+        <button
+          type="button"
+          class="btn btn-icon btn-ghost-secondary"
+          :aria-label="t('common.allTabs')"
+          :title="t('common.allTabs')"
+          aria-haspopup="menu"
+          :aria-expanded="listOpen"
+          @click="listOpen = !listOpen"
+        >
+          <IconLayoutList
+            :size="16"
+            class="icon"
+          />
+        </button>
+        <div
+          v-if="listOpen"
+          class="dropdown-menu dropdown-menu-end show ui-tabs-menu"
+          role="menu"
+        >
+          <button
+            v-for="tab in tabs"
+            :key="tab.key"
+            type="button"
+            role="menuitem"
+            class="dropdown-item d-flex justify-content-between gap-3"
+            :class="{ active: modelValue === tab.key }"
+            :aria-current="modelValue === tab.key ? 'true' : undefined"
+            @click="choose(tab.key)"
+          >
+            <span>{{ tab.label }}</span>
+            <span class="d-flex gap-1">
+              <span
+                v-for="(b, i) in tab.badges"
+                :key="i"
+                :class="b.badgeClass || 'badge bg-secondary-lt text-secondary'"
+              >{{ b.value }}</span>
+            </span>
+          </button>
+        </div>
+      </div>
+      </div>
     </div>
     <div
       v-for="t in tabs"
@@ -55,7 +104,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { onMounted, onUnmounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { IconLayoutList } from '@tabler/icons-vue'
+import { useModalChrome } from '../composables/useModalChrome'
 
 export interface EntityTabBadge {
   value: number | string
@@ -100,6 +152,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+const { t } = useI18n()
 const shellId = useId()
 const tabButtonRefs = new Map<string, HTMLButtonElement>()
 
@@ -165,10 +218,50 @@ function revealActive(): void {
   if (tab.right > view.right) strip.scrollLeft += tab.right - view.right
 }
 
+// A strip wider than the screen gets a faded edge and the list of every tab.
+const stripRef = ref<HTMLElement | null>(null)
+const overflowing = ref(false)
+const moreToRight = ref(false)
+function measure(): void {
+  const strip = stripRef.value
+  if (!strip) return
+  overflowing.value = strip.scrollWidth > strip.clientWidth + 1
+  moreToRight.value = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1
+}
+let resizes: ResizeObserver | null = null
+
+const listRef = ref<HTMLElement | null>(null)
+const listOpen = ref(false)
+useModalChrome(listRef, listOpen, {
+  onClose: () => { listOpen.value = false },
+  lockScroll: false,
+  trapFocus: false,
+  autoFocus: 'none',
+})
+function choose(key: string): void {
+  listOpen.value = false
+  emit('update:modelValue', key)
+}
+function closeOnOutsideClick(event: MouseEvent): void {
+  if (listOpen.value && !listRef.value?.contains(event.target as Node)) listOpen.value = false
+}
+
 // Badges and optional tabs come with the data and push the active tab away, so
 // it is followed until the reader moves the strip.
-onMounted(revealActive)
-watch(() => props.tabs, revealActive, { flush: 'post' })
+onMounted(() => {
+  revealActive()
+  measure()
+  if (typeof ResizeObserver !== 'undefined' && stripRef.value) {
+    resizes = new ResizeObserver(measure)
+    resizes.observe(stripRef.value)
+  }
+  document.addEventListener('click', closeOnOutsideClick, true)
+})
+onUnmounted(() => {
+  resizes?.disconnect()
+  document.removeEventListener('click', closeOnOutsideClick, true)
+})
+watch(() => props.tabs, () => { revealActive(); measure() }, { flush: 'post' })
 </script>
 
 <style scoped>
@@ -176,5 +269,48 @@ watch(() => props.tabs, revealActive, { flush: 'post' })
   overflow-y: hidden;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
+}
+
+/* The row only exists under 992 px: the desktop layout is the strip's own. */
+.ui-tabs-row {
+  display: contents;
+}
+
+@media (max-width: 991.98px) {
+  .ui-tabs-row {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ui-entity-tabs {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ui-entity-tabs.has-more {
+    mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
+  }
+
+  .ui-tabs-all {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .ui-tabs-menu {
+    top: 100%;
+    right: 0;
+    left: auto;
+    z-index: 1010;
+    max-height: 60vh;
+    min-width: 15rem;
+    overflow-y: auto;
+  }
+
+  .ui-tabs-menu .dropdown-item {
+    min-height: 44px;
+    align-items: center;
+  }
 }
 </style>
