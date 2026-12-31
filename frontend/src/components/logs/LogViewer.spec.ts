@@ -55,6 +55,20 @@ describe('LogViewer', () => {
     expect(api.searchLogs).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 3 }))
   })
 
+  it('unfolds a message on tap, with its full date', async () => {
+    const w = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    const time = () => w.findAll('[data-test="log-time-short"]')[1].text()
+    const message = w.findAll('[data-test="log-message"]')[1]
+    expect(time()).not.toContain('/')
+    await message.trigger('click')
+    expect(message.attributes('aria-expanded')).toBe('true')
+    expect(message.classes()).toContain('is-open')
+    expect(time()).toContain('/')
+    await message.trigger('click')
+    expect(message.classes()).not.toContain('is-open')
+  })
+
   it('draws one bar per histogram bucket', async () => {
     const w = mountViewer({ hostId: 'h1' })
     await flushPromises()

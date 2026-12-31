@@ -169,7 +169,10 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table table-sm">
+          <table
+            class="table table-vcenter card-table table-sm table-cards"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('logs.colTime') }}</th>
@@ -181,29 +184,59 @@
                 <th>{{ t('logs.colMessage') }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="(e, i) in entries"
                 :key="i"
                 data-test="log-row"
+                role="row"
               >
-                <td class="text-nowrap text-secondary">
-                  {{ formatDateTimeSeconds(e.time) }}
+                <td
+                  class="text-nowrap text-secondary"
+                  role="cell"
+                >
+                  <span class="d-none d-md-inline">{{ formatDateTimeSeconds(e.time) }}</span>
+                  <span
+                    class="d-md-none"
+                    data-test="log-time-short"
+                  >{{ shortTime(i) }}</span>
                 </td>
-                <td>
+                <td role="cell">
                   <span
                     class="badge"
                     :class="priorityBadgeClass(logPriority(e))"
                   >{{ t(`logs.priority.${PRIORITY_KEYS[logPriority(e)] ?? 'info'}`) }}</span>
                 </td>
-                <td v-if="!hostId">
+                <td
+                  v-if="!hostId"
+                  role="cell"
+                >
                   {{ e.fields.hostname || e.fields.host_id }}
                 </td>
-                <td class="text-nowrap">
-                  {{ e.fields.unit }}
+                <td
+                  class="text-nowrap log-unit"
+                  :class="{ 'is-open': opened.has(e) }"
+                  role="cell"
+                >
+                  <span>{{ e.fields.unit }}</span>
                 </td>
-                <td class="text-break font-monospace small">
-                  {{ e.message }}
+                <td
+                  class="text-break font-monospace small tc-full"
+                  role="cell"
+                >
+                  <div
+                    class="log-message"
+                    :class="{ 'is-open': opened.has(e) }"
+                    role="button"
+                    tabindex="0"
+                    :aria-expanded="opened.has(e)"
+                    data-test="log-message"
+                    @click="toggle(e)"
+                    @keydown.enter="toggle(e)"
+                    @keydown.space.prevent="toggle(e)"
+                  >
+                    {{ e.message }}
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -215,13 +248,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { useLogs, type LogFilters } from '../../composables/useLogs'
 import { useHostsStore } from '../../stores/hosts'
-import { formatDateTimeSeconds } from '../../utils/formatters'
+import { formatDate, formatDateTimeSeconds, formatTime } from '../../utils/formatters'
 import { LOG_RANGES, PRIORITY_KEYS, logPriority, priorityBadgeClass, type LogRange } from '../../utils/logs'
 
 const props = defineProps<{
@@ -249,6 +282,23 @@ const bars = computed(() => {
   return hits.value.map((b) => ({ ...b, pct: Math.round((b.count / max) * 100) }))
 })
 
+// Entries unfolded on a phone, where a message is cut to four lines.
+const opened = ref(new Set<object>())
+
+function toggle(entry: object): void {
+  if (opened.value.has(entry)) opened.value.delete(entry)
+  else opened.value.add(entry)
+}
+
+/** Time only, with the date when the day changes or the entry is unfolded. */
+function shortTime(i: number): string {
+  const entry = entries.value[i]
+  const newDay = i === 0 || formatDate(entries.value[i - 1].time) !== formatDate(entry.time)
+  return newDay || opened.value.has(entry)
+    ? formatDateTimeSeconds(entry.time)
+    : formatTime(entry.time, true)
+}
+
 function submit(): void {
   void load()
 }
@@ -265,3 +315,30 @@ onMounted(() => {
   void load()
 })
 </script>
+
+<style scoped>
+@media (max-width: 767.98px) {
+  .log-unit:not(.is-open) > span {
+    display: inline-block;
+    white-space: nowrap;
+    max-width: 11rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+
+  .log-message {
+    width: 100%;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  .log-message:not(.is-open) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+}
+</style>
