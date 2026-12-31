@@ -479,3 +479,17 @@ describe('DockerContainersTab filters and sorting', () => {
     expect(wrapper.text()).toContain('b')
   })
 })
+
+describe('DockerContainersTab on a phone', () => {
+  it('keeps the secondary row actions behind "more"', async () => {
+    const wrapper = mount(DockerContainersTab, {
+      props: { containers: makeContainers(1), versionComparisons: [], canRunDocker: true, actionLoading: {} },
+    })
+    const track = () => wrapper.get('[aria-label="Créer un tracker de mise à jour"]')
+    expect(track().classes()).toContain('d-none')
+    await wrapper.get('.tc-more').trigger('click')
+    expect(track().classes()).not.toContain('d-none')
+    expect(wrapper.get('.tc-more').attributes('aria-expanded')).toBe('true')
+    wrapper.unmount()
+  })
+})

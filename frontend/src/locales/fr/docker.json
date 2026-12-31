@@ -71,6 +71,7 @@
   "createTrackerAriaLabel": "Créer un tracker de mise à jour",
   "composeInfoLabelsTooltip": "Infos Compose + Labels",
   "labelsOnlyTooltip": "Labels",
+  "moreActions": "Autres actions",
   "paginationSummary": "{from}–{to} sur {total} conteneur | {from}–{to} sur {total} conteneurs",
   "noContainersFoundTitle": "Aucun conteneur trouvé",
   "noContainersSubtitle": "Connectez un hôte avec l'agent Docker activé pour voir vos conteneurs ici",

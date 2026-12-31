@@ -5,8 +5,21 @@
         {{ t('host.dockerContainersTitle') }} <span v-if="containers.length">({{ containers.length }})</span>
       </h3>
     </div>
+    <div
+      v-if="containers.length"
+      class="table-cards-bar"
+    >
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+      />
+    </div>
     <div class="table-responsive scroll-table">
-      <table class="table table-vcenter table-striped card-table">
+      <table
+        class="table table-vcenter table-striped card-table table-cards"
+        role="table"
+      >
         <thead>
           <tr>
             <th>
@@ -56,31 +69,45 @@
             <th v-if="canRun" />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="c in sortedContainers"
             :key="c.id"
+            role="row"
           >
-            <td class="fw-semibold">
+            <td
+              class="fw-semibold tc-title"
+              role="cell"
+            >
               {{ c.name }}
             </td>
-            <td>
+            <td
+              class="tc-hide"
+              role="cell"
+            >
               <DockerComposeBadge :labels="c.labels" />
             </td>
-            <td class="text-secondary">
+            <td
+              class="text-secondary"
+              role="cell"
+            >
               {{ c.image }}
             </td>
-            <td>
+            <td role="cell">
               <code>{{ c.image_tag }}</code>
               <template v-if="containerVersion(c)">
-                <br>
+                <br class="d-none d-md-inline">
                 <DockerVersionBadge
                   :version="containerVersion(c)!"
                   class="mt-1"
                 />
               </template>
             </td>
-            <td>
+            <td
+              :class="{ 'tc-hide': !containerVersion(c)?.running_version && !containerVersion(c)?.running_built_at }"
+              :data-label="containerVersion(c)?.running_version ? t('host.dockerRunningVersionColumn') : undefined"
+              role="cell"
+            >
               <code v-if="containerVersion(c)?.running_version">{{ containerVersion(c)?.running_version }}</code>
               <span
                 v-else-if="containerVersion(c)?.running_built_at"
@@ -91,21 +118,33 @@
                 class="text-muted"
               >—</span>
             </td>
-            <td>
+            <td
+              class="tc-status"
+              role="cell"
+            >
               <span :class="getEntityStateClass(c.state)">
                 {{ getEntityStateLabel(c.state) }}
               </span>
             </td>
-            <td class="text-secondary small">
+            <td
+              class="text-secondary small"
+              role="cell"
+            >
               {{ c.status }}
             </td>
-            <td>
+            <td
+              class="tc-hide"
+              role="cell"
+            >
               <DockerPortBadges
                 :ports="normalizedPortsForContainer(c)"
                 kind="internal"
               />
             </td>
-            <td>
+            <td
+              class="tc-hide"
+              role="cell"
+            >
               <DockerPortBadges
                 :ports="normalizedPortsForContainer(c)"
                 kind="exposed"
@@ -113,7 +152,8 @@
             </td>
             <td
               v-if="canRun"
-              class="text-end text-nowrap"
+              class="text-end text-nowrap tc-actions"
+              role="cell"
             >
               <div class="d-flex align-items-center justify-content-end gap-1">
                 <button
@@ -194,8 +234,14 @@
               </div>
             </td>
           </tr>
-          <tr v-if="!containers.length">
-            <td :colspan="canRun ? 10 : 9">
+          <tr
+            v-if="!containers.length"
+            role="row"
+          >
+            <td
+              :colspan="canRun ? 10 : 9"
+              role="cell"
+            >
               <EmptyState :title="t('host.dockerNoContainersTitle')" />
             </td>
           </tr>
@@ -214,6 +260,7 @@ import DockerComposeBadge from '../docker/DockerComposeBadge.vue'
 import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useDockerContainerPorts } from '../../composables/useDockerContainerPorts'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
@@ -269,6 +316,14 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedContainers } = useTable
     status: (c) => c.status ?? '',
   },
 )
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('host.nameColumn') },
+  { key: 'image' as const, label: t('host.dockerImageColumn') },
+  { key: 'image_tag' as const, label: t('host.dockerTagColumn') },
+  { key: 'state' as const, label: t('host.dockerStateColumn') },
+  { key: 'status' as const, label: t('host.dockerRawStatusColumn') },
+])
 
 // This tab already shows a single host.
 const versionMap = computed(() => indexVersions(props.versionComparisons, true))

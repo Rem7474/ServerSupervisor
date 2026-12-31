@@ -46,7 +46,10 @@
     class="card"
   >
     <div class="table-responsive scroll-table">
-      <table class="table table-vcenter card-table">
+      <table
+        class="table table-vcenter card-table table-cards"
+        role="table"
+      >
         <thead>
           <tr>
             <th>{{ t('docker.projectColumn') }}</th>
@@ -57,15 +60,25 @@
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="p in filteredComposeProjects"
             :key="p.id"
+            role="row"
           >
-            <td class="fw-semibold">
-              {{ p.name }}
+            <td
+              class="fw-semibold tc-title"
+              role="cell"
+            >
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <span class="text-break">{{ p.name }}</span>
+                <span
+                  class="d-md-none flex-shrink-0"
+                  :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'"
+                >{{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}</span>
+              </div>
             </td>
-            <td>
+            <td role="cell">
               <router-link
                 :to="`/hosts/${p.host_id}`"
                 class="text-decoration-none"
@@ -73,9 +86,15 @@
                 {{ p.hostname }}
               </router-link>
             </td>
-            <td>
+            <td
+              :class="{ 'tc-hide': !getComposeUpdates(p).length && !getComposeRebuilt(p).length }"
+              role="cell"
+            >
               <div class="d-flex flex-wrap gap-1">
-                <span :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'">
+                <span
+                  class="d-none d-md-inline-block"
+                  :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'"
+                >
                   {{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}
                 </span>
                 <span
@@ -135,7 +154,10 @@
                 </template>
               </div>
             </td>
-            <td>
+            <td
+              :data-label="t('docker.servicesColumn')"
+              role="cell"
+            >
               <div class="d-flex flex-wrap gap-1">
                 <span
                   v-for="svc in p.services"
@@ -148,10 +170,16 @@
                 >-</span>
               </div>
             </td>
-            <td class="font-monospace small text-secondary">
+            <td
+              class="font-monospace small text-secondary tc-hide"
+              role="cell"
+            >
               {{ p.config_file || p.working_dir || '-' }}
             </td>
-            <td class="text-end">
+            <td
+              class="text-end tc-actions"
+              role="cell"
+            >
               <div class="d-flex align-items-center justify-content-end gap-1">
                 <template v-if="canRunDocker">
                   <button

@@ -1,9 +1,14 @@
 <template>
   <tr
     :class="{ 'table-active': selected }"
+    role="row"
   >
-    <td v-if="canRunDocker">
-      <label class="form-check mb-0">
+    <td
+      v-if="canRunDocker"
+      class="tc-select"
+      role="cell"
+    >
+      <label class="form-check mb-0 tc-check">
         <input
           class="form-check-input"
           type="checkbox"
@@ -13,10 +18,13 @@
         >
       </label>
     </td>
-    <td class="fw-semibold text-nowrap">
+    <td
+      class="fw-semibold text-nowrap tc-title"
+      role="cell"
+    >
       {{ container.name }}
     </td>
-    <td>
+    <td role="cell">
       <router-link
         :to="`/hosts/${container.host_id}`"
         class="text-decoration-none"
@@ -24,10 +32,17 @@
         {{ container.hostname }}
       </router-link>
     </td>
-    <td v-if="showCompose">
+    <td
+      v-if="showCompose"
+      class="tc-hide"
+      role="cell"
+    >
       <DockerComposeBadge :labels="container.labels" />
     </td>
-    <td class="small">
+    <td
+      class="small"
+      role="cell"
+    >
       <div>{{ container.image }}</div>
       <div class="mt-1 d-flex align-items-center gap-1 flex-wrap">
         <code>{{ version?.running_version || container.image_tag }}</code>
@@ -41,10 +56,16 @@
         />
       </div>
     </td>
-    <td>
+    <td
+      class="tc-status"
+      role="cell"
+    >
       <span :class="getEntityStateClass(container.state)">{{ getEntityStateLabel(container.state) }}</span>
     </td>
-    <td class="small">
+    <td
+      class="small tc-hide"
+      role="cell"
+    >
       <div
         v-if="hasExposedPorts || hasInternalPorts"
         class="d-flex flex-column gap-1"
@@ -65,7 +86,10 @@
         class="text-muted"
       >—</span>
     </td>
-    <td class="text-secondary small font-monospace">
+    <td
+      class="text-secondary small font-monospace tc-hide"
+      role="cell"
+    >
       <template v-if="container.state === 'running' && ((container.net_rx_bytes ?? 0) > 0 || (container.net_tx_bytes ?? 0) > 0)">
         ↓ {{ formatBytes(container.net_rx_bytes) }} / ↑ {{ formatBytes(container.net_tx_bytes) }}
       </template>
@@ -74,7 +98,10 @@
         class="text-muted"
       >—</span>
     </td>
-    <td class="text-end">
+    <td
+      class="text-end tc-actions"
+      role="cell"
+    >
       <div class="d-flex align-items-center justify-content-end gap-1">
         <template v-if="canRunDocker">
           <button
@@ -169,6 +196,7 @@
           v-if="version?.tracker_id && can('releases.manage')"
           type="button"
           class="btn btn-icon btn-sm btn-ghost-secondary"
+          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
           :title="t('docker.viewVersionTrackingTooltip')"
           :aria-label="t('docker.viewVersionTrackingTooltip')"
           @click="emit('open-tracker')"
@@ -183,6 +211,7 @@
           type="button"
           :disabled="trackerRunDisabled"
           class="btn btn-icon btn-sm btn-ghost-success"
+          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
           :title="trackerRunTooltip"
           :aria-label="t('docker.triggerTracker')"
           @click="emit('run-tracker')"
@@ -201,6 +230,7 @@
           v-if="can('releases.manage')"
           type="button"
           class="btn btn-icon btn-sm btn-ghost-secondary"
+          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
           :title="t('docker.trackUpdatesTooltip')"
           :aria-label="t('docker.createTrackerAriaLabel')"
           @click="emit('track-image')"
@@ -214,10 +244,25 @@
           v-if="composeInfo.project || Object.keys(container.labels || {}).length > 0"
           type="button"
           class="btn btn-sm btn-ghost-secondary"
+          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
           :title="composeInfo.project ? t('docker.composeInfoLabelsTooltip') : t('docker.labelsOnlyTooltip')"
           @click="emit('show-info')"
         >
           <IconClipboard
+            :size="16"
+            class="icon icon-sm"
+          />
+        </button>
+        <button
+          v-if="hasMoreActions"
+          type="button"
+          class="btn btn-icon btn-sm btn-ghost-secondary d-md-none tc-more"
+          :title="t('docker.moreActions')"
+          :aria-label="t('docker.moreActions')"
+          :aria-expanded="moreOpen"
+          @click="moreOpen = !moreOpen"
+        >
+          <IconDots
             :size="16"
             class="icon icon-sm"
           />
@@ -228,9 +273,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconActivity, IconChevronRight, IconClipboard, IconList, IconPlayerPlay, IconRefresh, IconSearch, IconPlayerStop } from '@tabler/icons-vue'
+import { IconActivity, IconChevronRight, IconClipboard, IconDots, IconList, IconPlayerPlay, IconRefresh, IconSearch, IconPlayerStop } from '@tabler/icons-vue'
 import DockerPortBadges from '../common/DockerPortBadges.vue'
 import DockerComposeBadge from './DockerComposeBadge.vue'
 import DockerVersionBadge from './DockerVersionBadge.vue'
@@ -272,6 +317,14 @@ const { builtOn } = useImageVersionLabels()
 const composeInfo = computed(() => getComposeInfo(props.container.labels))
 const hasExposedPorts = computed(() => props.ports.some((p) => Boolean(p.hostPort)))
 const hasInternalPorts = computed(() => props.ports.some((p) => Boolean(p.internalPort)))
+
+// On a phone the secondary actions stay behind a button, so the row keeps to one line.
+const moreOpen = ref(false)
+const hasMoreActions = computed(() =>
+  can('releases.manage')
+  || Boolean(props.version?.tracker_id && can('releases.run', { hostId: props.container.host_id }))
+  || Object.keys(props.container.labels || {}).length > 0,
+)
 
 function formatBytes(bytes: number | undefined): string {
   return formatBytesShared(bytes || 0)

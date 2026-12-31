@@ -20,8 +20,30 @@
     >
       {{ trackerFeedback }}
     </div>
+    <div class="table-cards-bar">
+      <label
+        v-if="canRunDocker"
+        class="form-check"
+      >
+        <input
+          class="form-check-input"
+          type="checkbox"
+          :checked="allVisibleSelected"
+          @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
+        >
+        {{ t('docker.selectAllVisibleAriaLabel') }}
+      </label>
+      <SortSelect
+        v-model:sort-key="sortBy"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+      />
+    </div>
     <div class="table-responsive">
-      <table class="table table-vcenter card-table">
+      <table
+        class="table table-vcenter card-table table-cards"
+        role="table"
+      >
         <thead>
           <tr>
             <th
@@ -78,7 +100,7 @@
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <DockerContainerRow
             v-for="c in pagedContainers"
             :key="c.id"
@@ -185,6 +207,7 @@ import { useI18n } from 'vue-i18n'
 import { IconBox } from '@tabler/icons-vue'
 import { useRouter } from 'vue-router'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import EmptyState from '../EmptyState.vue'
 import PaginationNav from '../PaginationNav.vue'
 import BulkActionBar from '../BulkActionBar.vue'
@@ -254,6 +277,13 @@ const {
   clearSelection,
   selectedContainers,
 } = useDockerContainerList(toRef(props, 'containers'))
+
+const sortOptions = computed(() => [
+  { key: 'name' as keyof Container, label: t('docker.nameColumn') },
+  { key: 'hostname' as keyof Container, label: t('docker.hostColumn') },
+  { key: 'image' as keyof Container, label: 'Image' },
+  { key: 'state' as keyof Container, label: t('docker.stateColumn') },
+])
 
 const inspectTarget = ref<Container | null>(null)
 const selectedContainer = ref<Container | null>(null)
