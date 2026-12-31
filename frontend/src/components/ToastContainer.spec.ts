@@ -13,39 +13,33 @@ describe('ToastContainer', () => {
     for (const t of [...toasts]) removeToast(t.id)
   })
 
-  it('renders one toast per type with its own accent class and icon, and dismisses it on close', async () => {
+  it('shows the tone with the icon, and dismisses the toast on close', async () => {
     const wrapper = mount(ToastContainer, { attachTo: document.body })
     addToast('Saved successfully', 'success', 0)
     await nextTick()
 
-    const toastEl = document.querySelector('.ss-toast')
-    expect(toastEl).toBeTruthy()
-    expect(toastEl?.classList.contains('toast')).toBe(true)
+    const toastEl = document.querySelector('.toast')
     expect(toastEl?.classList.contains('show')).toBe(true)
-    expect(toastEl?.classList.contains('ss-toast--success')).toBe(true)
     expect(toastEl?.getAttribute('aria-atomic')).toBe('true')
+    expect(toastEl?.querySelector('svg')?.classList.contains('text-success')).toBe(true)
     expect(document.body.textContent).toContain('Saved successfully')
 
-    const closeButton = document.querySelector('.ss-toast-close') as HTMLButtonElement
-    closeButton.click()
+    ;(document.querySelector('.btn-close') as HTMLButtonElement).click()
     await nextTick()
 
-    expect(document.querySelector('.ss-toast')).toBeNull()
+    expect(document.querySelector('.toast')).toBeNull()
     wrapper.unmount()
   })
 
-  it('picks the correct icon/accent class per toast type', async () => {
+  it('colours the icon per toast type', async () => {
     const wrapper = mount(ToastContainer, { attachTo: document.body })
     addToast('warn message', 'warning', 0)
     addToast('err message', 'error', 0)
     addToast('info message', 'info', 0)
     await nextTick()
 
-    const toastEls = document.querySelectorAll('.ss-toast')
-    expect(toastEls).toHaveLength(3)
-    expect(toastEls[0].classList.contains('ss-toast--warning')).toBe(true)
-    expect(toastEls[1].classList.contains('ss-toast--error')).toBe(true)
-    expect(toastEls[2].classList.contains('ss-toast--info')).toBe(true)
+    const icons = [...document.querySelectorAll('.toast svg')]
+    expect(icons.map((i) => [...i.classList].find((c) => c.startsWith('text-')))).toEqual(['text-warning', 'text-danger', 'text-info'])
     wrapper.unmount()
   })
 })
