@@ -213,8 +213,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'ServerSupervisor'
   const options = {
     body: data.body || 'Nouvelle notification disponible',
-    icon: '/favicon.ico',
-    badge: '/favicon.ico',
+    icon: '/assets/pwa/icon-192.png',
+    badge: '/assets/pwa/badge-96.png',
     tag: data.tag || 'ss-alert',
     data: { url: data.url || '/alerts?tab=warroom' },
     requireInteraction: false,
