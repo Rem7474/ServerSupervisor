@@ -19,7 +19,26 @@
     <div class="row">
       <!-- Sidebar navigation -->
       <div class="col-12 col-md-3 mb-4 mb-md-0">
-        <div class="list-group mb-3">
+        <!-- A phone has no room for the list above the content. -->
+        <select
+          v-model="tab"
+          class="form-select form-select-lg d-md-none"
+          :aria-label="t('settings.pageTitle')"
+        >
+          <option
+            v-for="tabItem in SETTINGS_TABS"
+            :key="tabItem.key"
+            :value="tabItem.key"
+          >
+            {{ tabItem.label }}
+          </option>
+          <optgroup :label="t('settings.dangerZone')">
+            <option value="maintenance">
+              {{ t('settings.tabs.maintenance') }}
+            </option>
+          </optgroup>
+        </select>
+        <div class="list-group mb-3 d-none d-md-flex">
           <button
             v-for="tabItem in SETTINGS_TABS"
             :key="tabItem.key"
@@ -39,10 +58,10 @@
 
         <!-- Danger zone: visually isolated so destructive maintenance actions
              aren't one indistinguishable tab among six equally-weighted ones. -->
-        <div class="text-danger small fw-medium mb-1 px-1">
+        <div class="text-danger small fw-medium mb-1 px-1 d-none d-md-block">
           {{ t('settings.dangerZone') }}
         </div>
-        <div class="list-group border-danger">
+        <div class="list-group border-danger d-none d-md-flex">
           <button
             type="button"
             class="list-group-item list-group-item-action d-flex align-items-center gap-2 text-danger"

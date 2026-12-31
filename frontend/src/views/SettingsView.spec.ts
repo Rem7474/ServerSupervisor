@@ -63,6 +63,13 @@ describe('SettingsView', () => {
     expect(notifTab.classes()).toContain('active')
   })
 
+  it('switches the section from the select of small screens, maintenance included', async () => {
+    const wrapper = mountView()
+    const select = wrapper.find('select.form-select-lg')
+    await select.setValue('maintenance')
+    expect(wrapper.find('.list-group-item.text-danger').classes()).toContain('active')
+  })
+
   it('translates the tabs in English', () => {
     setLocale('en')
     const wrapper = mountView()
