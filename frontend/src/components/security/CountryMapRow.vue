@@ -56,7 +56,7 @@ const located = computed(() => props.countryDistribution.some((row) => row.count
         </div>
         <div class="table-responsive scroll-table">
           <table class="table table-vcenter card-table">
-            <thead>
+            <thead class="sticky-md-top">
               <tr>
                 <th>{{ t('security.countryColumn') }}</th>
                 <th>{{ t('security.codeColumn') }}</th>

@@ -32,7 +32,7 @@
           class="table-responsive scroll-table"
         >
           <table class="table table-sm table-vcenter card-table">
-            <thead>
+            <thead class="sticky-md-top">
               <tr>
                 <th>{{ t('proxmox.jobColumn') }}</th>
                 <th>{{ t('proxmox.scheduleColumn') }}</th>
@@ -87,7 +87,7 @@
           class="table-responsive scroll-table"
         >
           <table class="table table-sm table-vcenter card-table">
-            <thead>
+            <thead class="sticky-md-top">
               <tr>
                 <th>
                   <SortableHeader

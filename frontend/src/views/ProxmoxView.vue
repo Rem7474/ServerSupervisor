@@ -296,7 +296,7 @@
           class="table table-vcenter card-table table-mobile-md"
           role="table"
         >
-          <thead>
+          <thead class="sticky-md-top">
             <tr>
               <th>
                 <SortableHeader
@@ -473,7 +473,7 @@
                 :data-label="t('proxmox.cpuColumn')"
               >
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
-                  <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
+                  <div class="progress progress-sm flex-grow-1 proxmox-metric-bar">
                     <div
                       class="progress-bar"
                       :class="cpuColor(node.cpu_usage ?? 0)"
@@ -489,7 +489,7 @@
                 :data-label="t('proxmox.ramColumn')"
               >
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
-                  <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
+                  <div class="progress progress-sm flex-grow-1 proxmox-metric-bar">
                     <div
                       class="progress-bar"
                       :class="ramColor(node.mem_used ?? 0, node.mem_total ?? 0)"

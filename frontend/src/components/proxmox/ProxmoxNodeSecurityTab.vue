@@ -63,7 +63,7 @@
       class="table-responsive scroll-table"
     >
       <table class="table table-vcenter card-table">
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>{{ t('proxmox.dateColumn') }}</th>
             <th>{{ t('proxmox.levelColumn') }}</th>

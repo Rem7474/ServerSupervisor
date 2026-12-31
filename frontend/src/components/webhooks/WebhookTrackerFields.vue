@@ -4,41 +4,41 @@
     <div class="form-label required">
       {{ t('webhooks.trackingTypeLabel') }}
     </div>
-    <div class="row g-2">
-      <div class="col-6">
-        <label
-          class="tracker-type-card"
-          :class="form.tracker_type === 'git' ? 'tracker-type-card--active' : 'tracker-type-card--idle'"
-        >
-          <input
+    <div class="form-selectgroup form-selectgroup-boxes row g-2 m-0">
+      <label class="form-selectgroup-item col-6 m-0 mt-2">
+        <input
             v-model="trackerTypeModel"
-            class="tracker-type-input"
+            class="form-selectgroup-input"
             type="radio"
             value="git"
-          >
+        >
+        <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
+          <span class="me-2">
+            <span class="form-selectgroup-check" />
+          </span>
           <span>
             <span class="fw-semibold d-block">{{ t('webhooks.gitReleaseBadge') }}</span>
-            <span class="text-muted small">{{ t('webhooks.gitReleaseDescription') }}</span>
+            <span class="text-secondary small">{{ t('webhooks.gitReleaseDescription') }}</span>
           </span>
-        </label>
-      </div>
-      <div class="col-6">
-        <label
-          class="tracker-type-card"
-          :class="form.tracker_type === 'docker' ? 'tracker-type-card--active' : 'tracker-type-card--idle'"
-        >
-          <input
+        </span>
+      </label>
+      <label class="form-selectgroup-item col-6 m-0 mt-2">
+        <input
             v-model="trackerTypeModel"
-            class="tracker-type-input"
+            class="form-selectgroup-input"
             type="radio"
             value="docker"
-          >
+        >
+        <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
+          <span class="me-2">
+            <span class="form-selectgroup-check" />
+          </span>
           <span>
             <span class="fw-semibold d-block">{{ t('webhooks.dockerImageBadge') }}</span>
-            <span class="text-muted small">{{ t('webhooks.dockerImageDescription') }}</span>
+            <span class="text-secondary small">{{ t('webhooks.dockerImageDescription') }}</span>
           </span>
-        </label>
-      </div>
+        </span>
+      </label>
     </div>
   </div>
 

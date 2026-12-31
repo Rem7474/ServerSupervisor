@@ -197,10 +197,9 @@
 
       <div
         v-else
-        class="host-success"
         role="alert"
       >
-        <div class="host-success-header">
+        <div class="d-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between gap-2 mb-2">
           <div class="fw-semibold">
             {{ t('host.discoveryHostsAddedCount', { count: createdCount }, createdCount) }}
           </div>
@@ -220,8 +219,9 @@
           <div
             v-for="item in bulkResults"
             :key="item.ip_address"
-            class="host-success-card"
+            class="card card-sm"
           >
+            <div class="card-body">
             <template v-if="item.created">
               <div class="d-flex align-items-center justify-content-between mb-2">
                 <div>
@@ -229,8 +229,8 @@
                   <span class="text-secondary small ms-2 font-monospace">{{ item.ip_address }}</span>
                 </div>
               </div>
-              <div class="host-success-key">
-                <code>{{ item.api_key }}</code>
+              <div class="d-flex align-items-center gap-2">
+                <code class="flex-fill text-break">{{ item.api_key }}</code>
                 <button
                   type="button"
                   class="btn btn-sm"
@@ -245,6 +245,7 @@
               class="text-danger small"
             >
               <span class="font-monospace">{{ item.ip_address }}</span> — {{ item.error }}
+            </div>
             </div>
           </div>
         </div>
@@ -325,10 +326,3 @@ function finish(): void {
   emit('done')
 }
 </script>
-
-<style scoped>
-/* Tighter than the shared .host-success-header (style.css): the panel sits in a list. */
-.host-success-header {
-  margin-bottom: 8px;
-}
-</style>

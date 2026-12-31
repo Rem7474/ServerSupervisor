@@ -14,7 +14,7 @@
     />
     <table
       v-else
-      class="table table-vcenter card-table pull-table"
+      class="table table-hover table-vcenter card-table pull-table"
       :class="{ 'with-exam': exam }"
     >
       <thead>
@@ -47,7 +47,7 @@
         <tr
           v-for="p in pulls"
           :key="p.id"
-          class="pull-row clickable-row"
+          class="pull-row cursor-pointer"
           data-test="pull"
           @click="emit('open', p.id)"
         >

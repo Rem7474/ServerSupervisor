@@ -227,7 +227,7 @@
             class="table table-vcenter card-table table-mobile-md"
             role="table"
           >
-            <thead>
+            <thead class="sticky-md-top">
               <tr>
                 <th>{{ t('monitoring.periodColumn') }}</th>
                 <th>{{ t('monitoring.resultColumn') }}</th>

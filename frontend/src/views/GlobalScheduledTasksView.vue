@@ -165,7 +165,7 @@
           class="table table-vcenter table-hover card-table table-mobile-md"
           role="table"
         >
-          <thead>
+          <thead class="sticky-md-top">
             <tr>
               <th
                 v-if="canManage"

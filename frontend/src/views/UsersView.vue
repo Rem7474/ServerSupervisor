@@ -176,7 +176,7 @@
           class="d-md-none m-2"
         />
         <table class="table table-vcenter table-striped card-table table-mobile-md">
-          <thead>
+          <thead class="sticky-md-top">
             <tr>
               <th>
                 <SortableHeader

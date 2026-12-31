@@ -79,7 +79,7 @@
           class="table table-vcenter table-striped card-table table-mobile-md"
           role="table"
         >
-          <thead>
+          <thead class="sticky-md-top">
             <tr>
               <th>
                 <SortableHeader
@@ -376,10 +376,10 @@
               class="table-responsive scroll-table"
             >
               <table
-                class="table table-sm table-vcenter table-mobile-md"
+                class="table table-hover table-sm table-vcenter table-mobile-md"
                 role="table"
               >
-                <thead>
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('runbooks.stateColumn') }}</th>
                     <th>{{ t('runbooks.triggeredByColumn') }}</th>
@@ -393,7 +393,7 @@
                     :key="exec.id"
                   >
                     <tr
-                      class="clickable-row flex-row flex-wrap"
+                      class="cursor-pointer flex-row flex-wrap"
                       role="button"
                       tabindex="0"
                       @click="selectExecution(exec)"

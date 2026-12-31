@@ -189,7 +189,7 @@ describe('AuditLogsView', () => {
     await flushPromises()
     await wrapper.findAll('button.nav-link')[2].trigger('click')
     await flushPromises()
-    const row = wrapper.find('tr.clickable-row')
+    const row = wrapper.find('tr[role="button"]')
     expect(row.text()).toContain('Veille sécurité')
 
     await row.find('a').trigger('click')

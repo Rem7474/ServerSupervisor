@@ -162,7 +162,7 @@
             </div>
             <div class="table-responsive">
               <table
-                class="table table-vcenter card-table table-mobile-md"
+                class="table table-hover table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -250,7 +250,7 @@
                 v-else
                 :key="ip.ip"
                 type="button"
-                class="btn clickable-row d-flex justify-content-between align-items-center px-3 py-2 border-bottom w-100 rounded-0 text-start"
+                class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
                 @click="openIP(ip.ip)"
               >
                 <div>
@@ -293,7 +293,7 @@
                   v-for="h in topProxyHosts.slice(0, 8)"
                   :key="h.vhost || h.host_id || h.host_name"
                   class="mb-2 rounded p-1"
-                  :class="{ 'clickable-row': h.vhost }"
+                  :class="{ 'cursor-pointer': h.vhost }"
                   :tabindex="h.vhost ? 0 : undefined"
                   :role="h.vhost ? 'button' : undefined"
                   @click="h.vhost && openDomain(h.vhost)"
@@ -328,7 +328,7 @@
             </div>
             <div class="table-responsive">
               <table
-                class="table table-vcenter card-table table-mobile-md"
+                class="table table-hover table-vcenter card-table table-mobile-md"
                 role="table"
               >
                 <thead>
@@ -355,7 +355,7 @@
                     v-for="item in topDomains.slice(0, 10)"
                     :key="item.domain"
                     class="flex-row flex-wrap"
-                    :class="{ 'clickable-row': item.domain }"
+                    :class="{ 'cursor-pointer': item.domain }"
                     :tabindex="item.domain ? 0 : undefined"
                     :role="item.domain ? 'button' : undefined"
                     @click="item.domain && openDomain(item.domain)"

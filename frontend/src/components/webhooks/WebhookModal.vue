@@ -194,41 +194,41 @@
               <div class="form-label">
                 {{ t('webhooks.updateModeLabel') }}
               </div>
-              <div class="row g-2">
-                <div class="col-6">
-                  <label
-                    class="tracker-type-card"
-                    :class="form.update_action === 'compose' ? 'tracker-type-card--active' : 'tracker-type-card--idle'"
-                  >
-                    <input
+              <div class="form-selectgroup form-selectgroup-boxes row g-2 m-0">
+                <label class="form-selectgroup-item col-6 m-0 mt-2">
+                  <input
                       v-model="form.update_action"
-                      class="tracker-type-input"
+                      class="form-selectgroup-input"
                       type="radio"
                       value="compose"
-                    >
+                  >
+                  <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
+                    <span class="me-2">
+                      <span class="form-selectgroup-check" />
+                    </span>
                     <span>
                       <span class="fw-semibold d-block">{{ t('webhooks.composeNativeLabel') }}</span>
-                      <span class="text-muted small">{{ t('webhooks.composeNativeDescription') }}</span>
+                      <span class="text-secondary small">{{ t('webhooks.composeNativeDescription') }}</span>
                     </span>
-                  </label>
-                </div>
-                <div class="col-6">
-                  <label
-                    class="tracker-type-card"
-                    :class="form.update_action !== 'compose' ? 'tracker-type-card--active' : 'tracker-type-card--idle'"
-                  >
-                    <input
+                  </span>
+                </label>
+                <label class="form-selectgroup-item col-6 m-0 mt-2">
+                  <input
                       v-model="form.update_action"
-                      class="tracker-type-input"
+                      class="form-selectgroup-input"
                       type="radio"
                       value="custom"
-                    >
+                  >
+                  <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
+                    <span class="me-2">
+                      <span class="form-selectgroup-check" />
+                    </span>
                     <span>
                       <span class="fw-semibold d-block">{{ t('webhooks.customTaskModeLabel') }}</span>
-                      <span class="text-muted small">{{ t('webhooks.customTaskModeDescription') }}</span>
+                      <span class="text-secondary small">{{ t('webhooks.customTaskModeDescription') }}</span>
                     </span>
-                  </label>
-                </div>
+                  </span>
+                </label>
               </div>
             </div>
 

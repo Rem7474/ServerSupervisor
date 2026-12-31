@@ -4,7 +4,7 @@
     class="table-responsive scroll-table"
   >
     <table class="table table-vcenter table-striped card-table">
-      <thead>
+      <thead class="sticky-md-top">
         <tr>
           <th>
             <SortableHeader

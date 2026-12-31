@@ -33,7 +33,7 @@ export function publicStatusClass(status: string): string {
     case 'operational': return 'bg-success text-white'
     case 'partial_outage': return 'bg-warning text-white'
     case 'major_outage': return 'bg-danger text-white'
-    default: return 'bg-secondary text-white'
+    default: return 'bg-secondary-lt'
   }
 }
 

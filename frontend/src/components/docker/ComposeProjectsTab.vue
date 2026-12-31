@@ -50,7 +50,7 @@
         class="table table-vcenter card-table table-mobile-md"
         role="table"
       >
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>{{ t('docker.projectColumn') }}</th>
             <th>{{ t('docker.hostColumn') }}</th>

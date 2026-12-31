@@ -113,7 +113,7 @@
             <div class="row align-items-center">
               <div class="col-auto">
                 <span
-                  :class="localMetrics.conflict > 0 ? 'bg-danger text-white' : 'bg-secondary text-white'"
+                  :class="localMetrics.conflict > 0 ? 'bg-danger text-white' : 'bg-secondary-lt'"
                   class="avatar"
                 >
                   <IconAlertTriangle :size="24" />

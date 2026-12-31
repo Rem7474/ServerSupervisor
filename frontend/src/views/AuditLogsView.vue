@@ -94,7 +94,7 @@
                   class="table table-vcenter card-table table-mobile-md"
                   role="table"
                 >
-                  <thead>
+                  <thead class="sticky-md-top">
                     <tr>
                       <th>
                         <SortableHeader
@@ -384,10 +384,10 @@
           </div>
           <div class="table-responsive scroll-table">
             <table
-              class="table table-vcenter card-table table-mobile-md"
+              class="table table-hover table-vcenter card-table table-mobile-md"
               role="table"
             >
-              <thead>
+              <thead class="sticky-md-top">
                 <tr>
                   <th>{{ t('account.dateColumn') }}</th>
                   <th>{{ t('account.categoryColumn') }}</th>
@@ -417,7 +417,7 @@
                 <tr
                   v-for="log in journalLogs"
                   :key="log.id"
-                  class="clickable-row flex-row flex-wrap"
+                  class="cursor-pointer flex-row flex-wrap"
                   role="button"
                   tabindex="0"
                   @click="detailLog = log"

@@ -173,7 +173,7 @@
                 class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
-                <thead>
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('security.ipColumn') }}</th>
                     <th class="text-end">
@@ -376,8 +376,8 @@
                 class="d-md-none px-3 py-2 border-bottom"
                 :options="ipSortOptions"
               />
-              <table class="table table-vcenter card-table">
-                <thead>
+              <table class="table table-hover table-vcenter card-table">
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('security.targetDomainColumn') }}</th>
                     <th class="text-end">
@@ -399,7 +399,7 @@
                   <tr
                     v-for="h in sortedMostTargetedHosts"
                     :key="h.host_id"
-                    :class="{ 'clickable-row': h.host_id }"
+                    :class="{ 'cursor-pointer': h.host_id }"
                     :tabindex="h.host_id ? 0 : undefined"
                     :role="h.host_id ? 'button' : undefined"
                     @click="h.host_id && openDomain(h.host_id)"
@@ -436,7 +436,7 @@
                 class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
-                <thead>
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('security.ipColumn') }}</th>
                     <th class="text-end">
@@ -536,7 +536,7 @@
                 class="table table-vcenter card-table table-mobile-md"
                 role="table"
               >
-                <thead>
+                <thead class="sticky-md-top">
                   <tr>
                     <th>
                       <SortableHeader

@@ -93,7 +93,7 @@
             </td>
             <td class="col-12 col-md-auto">
               <div class="d-flex align-items-center gap-2">
-                <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
+                <div class="progress progress-sm flex-grow-1 disk-metrics-progress-min">
                   <div
                     class="progress-bar"
                     :class="getMetricColorClass(metric.used_percent, 'bg')"
@@ -120,7 +120,7 @@
                 v-if="metric.inodes_total > 0"
                 class="d-flex align-items-center gap-2"
               >
-                <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
+                <div class="progress progress-sm flex-grow-1 disk-metrics-progress-min">
                   <div
                     class="progress-bar"
                     :class="getMetricColorClass(metric.inodes_percent, 'bg')"

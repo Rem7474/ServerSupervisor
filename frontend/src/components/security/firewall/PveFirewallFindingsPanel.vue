@@ -31,7 +31,7 @@
     <div class="card mb-3">
       <div class="table-responsive">
         <table
-          class="table table-vcenter card-table table-mobile-md"
+          class="table table-hover table-vcenter card-table table-mobile-md"
           role="table"
         >
           <thead>
@@ -51,7 +51,7 @@
             <tr
               v-for="f in findings"
               :key="`${f.connectionId}:${f.code}:${f.scope_kind}:${f.scope_ref}`"
-              class="clickable-row flex-row flex-wrap"
+              class="cursor-pointer flex-row flex-wrap"
               role="button"
               tabindex="0"
               data-test="finding-row"

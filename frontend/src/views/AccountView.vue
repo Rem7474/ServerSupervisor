@@ -192,7 +192,7 @@
                       v-if="pwStrengthMeta"
                       class="mt-2"
                     >
-                      <div class="progress progress-thin">
+                      <div class="progress progress-sm">
                         <div
                           class="progress-bar account-pw-bar"
                           :class="pwStrengthMeta.cls"

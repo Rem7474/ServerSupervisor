@@ -329,7 +329,7 @@
           </div>
           <div class="table-responsive scroll-table">
             <table class="table table-sm table-vcenter">
-              <thead>
+              <thead class="sticky-md-top">
                 <tr>
                   <th>{{ t('host.dateColumn') }}</th>
                   <th>{{ t('host.uuPackagesColumn') }}</th>

@@ -130,7 +130,7 @@
               <div class="h3 mb-1">
                 {{ (node.cpu_usage * 100).toFixed(1) }}%
               </div>
-              <div class="progress progress-xs mb-1">
+              <div class="progress progress-sm mb-1">
                 <div
                   class="progress-bar"
                   :class="cpuColor(node.cpu_usage)"
@@ -179,7 +179,7 @@
               <div class="h3 mb-1">
                 {{ formatBytes(node.mem_used) }}
               </div>
-              <div class="progress progress-xs mb-1">
+              <div class="progress progress-sm mb-1">
                 <div
                   class="progress-bar"
                   :class="ramColor(node.mem_used, node.mem_total)"
@@ -244,7 +244,7 @@
                 </div>
                 <div
                   v-if="liveStatus.swap.total"
-                  class="progress progress-xs mb-1"
+                  class="progress progress-sm mb-1"
                 >
                   <div
                     class="progress-bar"
@@ -265,7 +265,7 @@
                 <div class="h3 mb-1">
                   {{ formatBytes(liveStatus.rootfs.used) }}
                 </div>
-                <div class="progress progress-xs mb-1">
+                <div class="progress progress-sm mb-1">
                   <div
                     class="progress-bar"
                     :class="storageColor(liveStatus.rootfs.used, liveStatus.rootfs.total)"

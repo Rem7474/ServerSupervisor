@@ -44,7 +44,7 @@
             <div class="col-6 col-lg-3">
               <button
                 type="button"
-                class="kpi-btn clickable-row border rounded p-2 text-center w-100"
+                class="btn d-block w-100 h-100"
                 :class="{ active: filters.status === '' }"
                 @click="$emit('update-filter', { key: 'status', value: '' })"
               >
@@ -69,7 +69,7 @@
             <div class="col-6 col-lg-3">
               <button
                 type="button"
-                class="kpi-btn clickable-row border rounded p-2 text-center w-100"
+                class="btn d-block w-100 h-100"
                 :class="{ active: filters.status === '4xx' }"
                 :title="t('security.filter4xxTooltip')"
                 @click="$emit('update-filter', { key: 'status', value: filters.status === '4xx' ? '' : '4xx' })"
@@ -85,7 +85,7 @@
             <div class="col-6 col-lg-3">
               <button
                 type="button"
-                class="kpi-btn clickable-row border rounded p-2 text-center w-100"
+                class="btn d-block w-100 h-100"
                 :class="{ active: filters.status === '5xx' }"
                 :title="t('security.filter5xxTooltip')"
                 @click="$emit('update-filter', { key: 'status', value: filters.status === '5xx' ? '' : '5xx' })"
@@ -119,7 +119,7 @@
                     :key="p.path"
                     role="button"
                     tabindex="0"
-                    class="row-btn clickable-row d-flex justify-content-between align-items-center border-bottom px-3 py-2"
+                    class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-3 py-2"
                     :class="{ active: filters.path === p.path }"
                     :title="t('security.filterOnValueTooltip', { value: p.path })"
                     @click="$emit('update-filter', { key: 'path', value: filters.path === p.path ? '' : p.path })"
@@ -154,7 +154,7 @@
                     :key="c.ip"
                     role="button"
                     tabindex="0"
-                    class="row-btn clickable-row d-flex justify-content-between align-items-center gap-2 border-bottom px-3 py-2"
+                    class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2 px-3 py-2"
                     :class="{ active: filters.ip === c.ip }"
                     :title="t('security.filterOnValueTooltip', { value: c.ip })"
                     @click="$emit('update-filter', { key: 'ip', value: filters.ip === c.ip ? '' : c.ip })"
@@ -323,7 +323,7 @@
                 class="table table-sm table-vcenter mb-0 table-mobile-md"
                 role="table"
               >
-                <thead>
+                <thead class="sticky-md-top">
                   <tr>
                     <th>
                       <SortableHeader
@@ -600,31 +600,6 @@ function blockIpLabel(row: { ip: string; host_id?: string }): string {
   width: min(1200px, 96vw);
   max-height: 92vh;
   overflow: auto;
-}
-
-.kpi-btn,
-.row-btn {
-  background: transparent;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-/* Hover fill comes from the shared .clickable-row utility (style.css) —
-   same color used for every clickable row/card across Threats/Traffic, so
-   this modal's filter affordances read the same way. .active stays a
-   distinct, persistent "currently filtered on this" indicator (border +
-   tint), not a hover state. */
-.kpi-btn.active,
-.row-btn.active {
-  border-color: var(--tblr-primary) !important;
-  background: rgba(var(--tblr-primary-rgb), 0.08);
-}
-
-.row-btn {
-  border-left: none !important;
-  border-right: none !important;
-  border-top: none !important;
-  border-radius: 0;
-  text-align: left;
 }
 
 @media (max-width: 992px) {

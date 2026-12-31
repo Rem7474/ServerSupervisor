@@ -52,5 +52,5 @@ export function notificationIconTone(item: TypeFields): string {
   if (isTrackerType(item)) return 'bg-primary text-white'
   if ((item.severity || '').toLowerCase() === 'crit') return 'bg-danger text-white'
   if ((item.severity || '').toLowerCase() === 'warn') return 'bg-warning text-white'
-  return 'bg-secondary text-white'
+  return 'bg-secondary-lt'
 }

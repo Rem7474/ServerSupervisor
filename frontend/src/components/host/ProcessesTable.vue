@@ -26,7 +26,7 @@
         class="table table-vcenter card-table mb-0"
         style="font-size: 0.82rem;"
       >
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>
               <SortableHeader

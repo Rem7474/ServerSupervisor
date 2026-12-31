@@ -29,7 +29,7 @@
       class="table-responsive scroll-table"
     >
       <table class="table table-vcenter table-striped card-table table-sm">
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>
               <SortableHeader
@@ -144,7 +144,7 @@
             <td>
               <template v-if="(disk.percentage_used ?? 0) > 0">
                 <div class="d-flex align-items-center gap-2">
-                  <div class="progress progress-xs flex-grow-1 disk-wear-progress-min-60">
+                  <div class="progress progress-sm flex-grow-1 disk-wear-progress-min-60">
                     <div
                       class="progress-bar"
                       :class="wearColor(disk.percentage_used ?? 0)"

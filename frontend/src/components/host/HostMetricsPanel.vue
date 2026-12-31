@@ -31,7 +31,7 @@
             class="mt-2 pt-2 border-top d-flex align-items-center gap-2"
           >
             <span class="text-muted small">Temp:</span>
-            <span :class="['text-sm fw-semibold', getTemperatureColorClass(metrics.cpu_temperature)]">
+            <span :class="['fs-4 fw-semibold', getTemperatureColorClass(metrics.cpu_temperature)]">
               {{ `${(metrics.cpu_temperature ?? 0).toFixed(1)}°C` }}
             </span>
           </div>

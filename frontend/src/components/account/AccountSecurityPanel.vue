@@ -61,7 +61,7 @@
               >
                 {{ t('account.expiresInLabel', { countdown: formatCountdown(setupSecondsLeft) }) }}
               </span>
-              <div class="progress progress-thin flex-fill">
+              <div class="progress progress-sm flex-fill">
                 <div
                   class="progress-bar mfa-countdown-bar"
                   :class="setupSecondsLeft < 120 ? 'bg-danger' : 'bg-azure'"

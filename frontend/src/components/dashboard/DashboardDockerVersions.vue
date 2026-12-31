@@ -1,7 +1,7 @@
 <template>
   <div class="card">
     <div
-      class="card-header dashboard-docker-header clickable-row"
+      class="card-header dashboard-docker-header cursor-pointer"
       role="button"
       tabindex="0"
       :aria-expanded="isOpen"
@@ -41,7 +41,7 @@
       class="table-responsive scroll-table"
     >
       <table class="table table-vcenter card-table table-mobile-md">
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>Image</th>
             <th>{{ t('dashboard.hostColumn') }}</th>

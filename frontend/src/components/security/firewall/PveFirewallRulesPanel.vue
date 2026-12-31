@@ -6,7 +6,7 @@
       </h3>
     </div>
     <div class="table-responsive">
-      <table class="table table-vcenter card-table">
+      <table class="table table-hover table-vcenter card-table">
         <thead>
           <tr>
             <th>{{ t('firewall.colScope') }}</th>
@@ -24,7 +24,7 @@
           <tr
             v-for="s in scopes"
             :key="key(s)"
-            class="clickable-row"
+            class="cursor-pointer"
             :class="{ 'table-active': key(s) === selectedKey }"
             role="button"
             tabindex="0"

@@ -91,7 +91,7 @@ Some of these rules are enforced mechanically, not just by review — `npm run l
 | **Lifecycle action (start/stop/restart/…), in a table row** | `btn btn-icon btn-sm btn-ghost-<success\|danger\|warning>` (`btn-ghost-secondary` for logs/status/reload) | Icon only + `title` + `aria-label`, French |
 | **Lifecycle action, in a page header** | `btn btn-sm btn-outline-<success\|danger\|warning>` | Icon + French text |
 
-`btn-xs` **does not exist in Tabler** (no definition ships in `@tabler/core`) — using it silently falls back to the browser default button size. Use `btn-sm`, or add a real `.btn-xs` rule to `style.css` if a 4th size tier is genuinely needed. Labels: French, sentence case, infinitive verb form (`Supprimer`, not `SUPPRIMER` or `Delete`).
+`btn-xs` **does not exist in Tabler** (no definition ships in `@tabler/core`) — using it silently falls back to the browser default button size. Use `btn-sm`. Labels: French, sentence case, infinitive verb form (`Supprimer`, not `SUPPRIMER` or `Delete`).
 
 The lifecycle-action rule above is deliberately a class convention, not a shared `LifecycleActions.vue` component — Docker containers, PVE guests and systemd units have genuinely different action vocabularies, payload shapes, permission gates and pending-state sources; a component parameterizing all of that would have a larger API than the markup it replaces. Where two sites share not just the look but the actual domain identity (e.g. `ProxmoxNodeGuestsTab.vue` and `ProxmoxGuestView.vue`, both guest power actions), share the *logic* via a composable (see `composables/useProxmoxGuestActions.ts`) and let each site keep its own markup.
 
@@ -128,7 +128,8 @@ Don't use `red`/`green`/`yellow` for a state (they duplicate `danger`/`success`/
 - Base classes: `table table-vcenter card-table`. Add `table-sm` only for dense secondary tables (side panels); never add `mb-0` by hand (`card-table` already sets it).
 - Sorting: `SortableHeader.vue` — don't hand-roll a `sortKey`/chevron toggle.
 - Pagination: `PaginationNav.vue`, in the card footer — there is no other pagination component in the app, keep it that way.
-- Clickable row: `.clickable-row` (global utility in `style.css`, shared hover/focus color) + `role="button"` + `tabindex="0"` + `@keydown.enter` + `@keydown.space.prevent`. Reference implementation: `ThreatsPanel.vue`. Reserve `table-hover` for tables whose rows are *not* individually clickable — using both on the same table sends two competing hover signals.
+- Clickable row: `.cursor-pointer` on the row + `table-hover` on the table + `role="button"` + `tabindex="0"` + `@keydown.enter` + `@keydown.space.prevent`. Reference implementation: `ThreatsPanel.vue`. A clickable list row is a `list-group-item list-group-item-action`.
+- A table that scrolls in its own box takes `table-responsive scroll-table` (height capped from 768 px up) and `sticky-md-top` on its `<thead>`.
 - Empty state: `<EmptyState>` (wrapped in `<tr><td :colspan="N">` when inside a `<tbody>`), never an ad-hoc `<div class="text-center text-muted">`.
 - Loading: `<LoadingSkeleton>` for a first-load of a zone whose shape is known (table, KPI strip, chart); `spinner-border` only for a punctual action (button in flight, per-row action) — never both in the same view for the same zone.
 - Actions column: `text-end`, last column, `btn-icon btn-sm` buttons.

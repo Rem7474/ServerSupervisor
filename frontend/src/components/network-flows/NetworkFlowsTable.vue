@@ -108,7 +108,7 @@
             :options="sortOptions"
           />
           <table
-            class="table table-vcenter card-table table-mobile-md"
+            class="table table-hover table-vcenter card-table table-mobile-md"
             role="table"
           >
             <thead>
@@ -184,7 +184,7 @@
                 v-for="talker in sortedTalkers"
                 :key="`${talker.is_others}-${talker.remote_ip}-${talker.remote_port}-${talker.protocol}-${talker.direction}`"
                 class="flex-row flex-wrap"
-                :class="talker.is_others ? 'text-muted fst-italic' : 'clickable-row'"
+                :class="talker.is_others ? 'text-muted fst-italic' : 'cursor-pointer'"
                 :role="talker.is_others ? undefined : 'button'"
                 :tabindex="talker.is_others ? undefined : 0"
                 @click="!talker.is_others && openDrilldown(talker)"

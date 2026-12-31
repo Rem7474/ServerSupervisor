@@ -512,7 +512,7 @@
     <!-- ─── Trend chart (collapsible, collapsed by default) ──────────── -->
     <div class="card mb-4 order-4">
       <div
-        class="card-header dashboard-chart-header clickable-row"
+        class="card-header dashboard-chart-header cursor-pointer"
         role="button"
         tabindex="0"
         :aria-expanded="chartOpen"

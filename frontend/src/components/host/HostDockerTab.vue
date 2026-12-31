@@ -20,7 +20,7 @@
         class="table table-vcenter table-striped card-table table-mobile-md"
         role="table"
       >
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>
               <SortableHeader

@@ -119,7 +119,7 @@
           >
             <template v-if="d.wearout >= 0">
               <div class="d-flex align-items-center gap-2">
-                <div class="progress progress-xs flex-grow-1 proxmox-progress-min-60">
+                <div class="progress progress-sm flex-grow-1 proxmox-progress-min-60">
                   <div
                     class="progress-bar"
                     :class="getWearoutColorClass(d.wearout)"
