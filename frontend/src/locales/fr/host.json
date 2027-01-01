@@ -435,5 +435,10 @@
   "capabilitiesConfigHowTo": "Pour activer une option : mettez la ligne indiquée dans /etc/serversupervisor/agent.yaml sur l'hôte (remplacez-la si elle existe déjà), puis redémarrez l'agent.",
   "collectorDockerLogs": "Logs des conteneurs",
   "collectorNetworkFlowsL7": "Noms de domaine des flux",
-  "capabilitiesOpenScreen": "Voir"
+  "capabilitiesOpenScreen": "Voir",
+  "tasksCount": "{count} tâche | {count} tâches",
+  "tasksStateEnabled": "Activée",
+  "tasksStateDisabled": "Désactivée",
+  "tasksLastRunShort": "Dernière",
+  "tasksNextRunShort": "Prochaine"
 }

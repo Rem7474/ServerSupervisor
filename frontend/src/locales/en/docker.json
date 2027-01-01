@@ -121,5 +121,7 @@
       "rate_limited": "Too many checks for now. It will be retried automatically"
     }
   },
-  "containerCount": "{count} container | {count} containers"
+  "containerCount": "{count} container | {count} containers",
+  "serviceCount": "{count} service | {count} services",
+  "projectCount": "{count} project | {count} projects"
 }

@@ -2,19 +2,23 @@
   <div class="card mb-4">
     <div class="card-header">
       <h3 class="card-title">
-        {{ t('host.dockerContainersTitle') }} <span v-if="containers.length">({{ containers.length }})</span>
+        {{ t('host.dockerContainersTitle') }} <span
+          v-if="containers.length"
+          class="d-none d-md-inline"
+        >({{ containers.length }})</span>
       </h3>
     </div>
-    <div
+    <PhoneListHeader
       v-if="containers.length"
-      class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom"
+      :label="t('docker.containerCount', { count: containers.length }, containers.length)"
     >
       <SortSelect
         v-model:sort-key="sortKey"
         v-model:direction="sortDir"
+        class="btn-sm"
         :options="sortOptions"
       />
-    </div>
+    </PhoneListHeader>
     <div class="table-responsive scroll-table">
       <table
         class="table table-vcenter table-striped card-table table-mobile-md"
@@ -73,14 +77,32 @@
           <tr
             v-for="c in sortedContainers"
             :key="c.id"
-            class="flex-row flex-wrap"
+            class="flex-row"
             role="row"
           >
             <td
-              class="fw-semibold flex-fill order-first"
+              class="fw-semibold flex-fill overflow-hidden"
               role="cell"
             >
-              {{ c.name }}
+              <div class="d-flex align-items-center gap-2">
+                <span
+                  class="me-auto"
+                  :class="{ 'text-break': isPhone }"
+                >{{ c.name }}</span>
+                <span
+                  class="d-md-none flex-shrink-0"
+                  :class="getEntityStateClass(c.state)"
+                >{{ getEntityStateLabel(c.state) }}</span>
+              </div>
+              <div class="d-md-none small fw-normal text-secondary text-truncate">
+                {{ c.image }}
+              </div>
+              <div class="d-md-none mt-1 fw-normal">
+                <DockerContainerVersion
+                  :tag="c.image_tag"
+                  :version="containerVersion(c)"
+                />
+              </div>
             </td>
             <td
               class="d-none d-md-table-cell"
@@ -89,13 +111,13 @@
               <DockerComposeBadge :labels="c.labels" />
             </td>
             <td
-              class="text-secondary col-12 col-md-auto"
+              class="text-secondary d-none d-md-table-cell"
               role="cell"
             >
               {{ c.image }}
             </td>
             <td
-              class="flex-fill"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <code>{{ c.image_tag }}</code>
@@ -108,9 +130,7 @@
               </template>
             </td>
             <td
-              class="flex-fill"
-              :class="{ 'd-none d-md-table-cell': !containerVersion(c)?.running_version && !containerVersion(c)?.running_built_at }"
-              :data-label="containerVersion(c)?.running_version ? t('host.dockerRunningVersionColumn') : undefined"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <code v-if="containerVersion(c)?.running_version">{{ containerVersion(c)?.running_version }}</code>
@@ -124,7 +144,7 @@
               >—</span>
             </td>
             <td
-              class="flex-fill text-end text-md-start order-first"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <span :class="getEntityStateClass(c.state)">
@@ -157,86 +177,12 @@
             </td>
             <td
               v-if="canRun"
-              class="text-md-end text-nowrap col-12 col-md-auto"
               role="cell"
             >
-              <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
-                <button
-                  v-if="['exited', 'dead', 'created', 'paused'].includes(c.state || '')"
-                  type="button"
-                  :disabled="!!actionLoading[containerKey(c)]"
-                  class="btn btn-icon btn-sm btn-ghost-success"
-                  :title="t('host.dockerStartTooltip')"
-                  :aria-label="t('host.dockerStartAriaLabel')"
-                  @click="runAction(c, 'start')"
-                >
-                  <span
-                    v-if="actionLoading[containerKey(c)] === 'start'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconPlayerPlay
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  v-if="c.state === 'running'"
-                  type="button"
-                  :disabled="!!actionLoading[containerKey(c)]"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :title="t('host.dockerStopTooltip')"
-                  :aria-label="t('host.dockerStopAriaLabel')"
-                  @click="runAction(c, 'stop')"
-                >
-                  <span
-                    v-if="actionLoading[containerKey(c)] === 'stop'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconPlayerStop
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  v-if="c.state === 'running'"
-                  type="button"
-                  :disabled="!!actionLoading[containerKey(c)]"
-                  class="btn btn-icon btn-sm btn-ghost-warning"
-                  :title="t('host.dockerRestartTooltip')"
-                  :aria-label="t('host.dockerRestartAriaLabel')"
-                  @click="runAction(c, 'restart')"
-                >
-                  <span
-                    v-if="actionLoading[containerKey(c)] === 'restart'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconRefresh
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  :disabled="!!actionLoading[containerKey(c)]"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('host.viewLogsTooltip')"
-                  :aria-label="t('host.dockerViewLogsAriaLabel')"
-                  @click="runAction(c, 'logs')"
-                >
-                  <span
-                    v-if="actionLoading[containerKey(c)] === 'logs'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconList
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-              </div>
+              <RowActions
+                :actions="actions(c)"
+                :name="containerKey(c)"
+              />
             </td>
           </tr>
           <tr
@@ -257,12 +203,16 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconList } from '@tabler/icons-vue'
 import DockerPortBadges from '../common/DockerPortBadges.vue'
 import DockerComposeBadge from '../docker/DockerComposeBadge.vue'
 import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
+import DockerContainerVersion from '../docker/DockerContainerVersion.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
@@ -308,6 +258,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+// Break anywhere on a phone only: on a desktop it would squeeze the column.
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const { builtOn } = useImageVersionLabels()
 const dialog = useConfirmDialog()
 const actionLoading = ref<Record<string, string | null>>({})
@@ -343,6 +295,27 @@ function containerVersion(container: Container): VersionComparison | null {
 
 function containerKey(container: Container): string {
   return container.name || container.id
+}
+
+function actions(c: Container): RowAction[] {
+  const busy = actionLoading.value[containerKey(c)]
+  // One command at a time on a container: the others wait for the running one.
+  const command = (key: 'start' | 'stop' | 'restart' | 'logs') => ({
+    key,
+    disabled: Boolean(busy),
+    loading: busy === key,
+    run: () => { void runAction(c, key) },
+  })
+  const list: (RowAction | false)[] = [
+    ['exited', 'dead', 'created', 'paused'].includes(c.state || '')
+      && { ...command('start'), label: t('docker.verbStart'), title: t('host.dockerStartTooltip'), ariaLabel: t('host.dockerStartAriaLabel'), icon: IconPlayerPlay, tone: 'success' },
+    c.state === 'running'
+      && { ...command('stop'), label: t('docker.verbStop'), title: t('host.dockerStopTooltip'), ariaLabel: t('host.dockerStopAriaLabel'), icon: IconPlayerStop, tone: 'danger' },
+    c.state === 'running'
+      && { ...command('restart'), label: t('docker.verbRestart'), title: t('host.dockerRestartTooltip'), ariaLabel: t('host.dockerRestartAriaLabel'), icon: IconRefresh, tone: 'warning' },
+    { ...command('logs'), label: t('host.viewLogsTooltip'), ariaLabel: t('host.dockerViewLogsAriaLabel'), icon: IconList },
+  ]
+  return list.filter((action): action is RowAction => Boolean(action))
 }
 
 async function runAction(container: Container, action: string): Promise<void> {

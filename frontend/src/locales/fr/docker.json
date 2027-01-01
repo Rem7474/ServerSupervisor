@@ -121,5 +121,7 @@
       "rate_limited": "Trop de vérifications pour le moment. Nouvel essai automatique"
     }
   },
-  "containerCount": "{count} conteneur | {count} conteneurs"
+  "containerCount": "{count} conteneur | {count} conteneurs",
+  "serviceCount": "{count} service | {count} services",
+  "projectCount": "{count} projet | {count} projets"
 }
