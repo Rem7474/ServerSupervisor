@@ -14,7 +14,9 @@ vi.mock('../api/npm', () => ({
 }))
 
 import NPMView from './NPMView.vue'
+import { npmApi } from '../api/npm'
 import { signIn } from '../shared/auth/testing'
+import { onPhone, openRowMenu } from '../shared/ui/testing'
 
 beforeEach(() => { signIn('admin') })
 
@@ -133,6 +135,35 @@ describe('NPMView', () => {
     await flushPromises()
     expect(w.findAll('tbody .badge').filter((b) => b.text() === 'Sans sonde')).toHaveLength(2)
     expect(w.text().split('une panne ne serait pas détectée')).toHaveLength(2)
+    vi.unstubAllGlobals()
+  })
+
+  it('puts the switches of a proxy host in its phone menu, and what they read on the row', async () => {
+    onPhone()
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [
+      host({ uptime_monitoring_enabled: false, ssl_certificate_id: 's1', ssl_days_remaining: 12 }),
+      host({ id: 'h2', domain_names: ['off.example.com'], npm_enabled: false }),
+      host({ id: 'h3', domain_names: ['plain.example.com'], ssl_enabled: false, ssl_monitoring_enabled: false }),
+    ] } })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+    expect(w.get('tbody a[href="/monitoring/ssl/s1"]').text()).toBe('SSL 12 j')
+    expect(w.text()).toContain('Désactivé dans NPM')
+
+    const menu = await openRowMenu(w, 'a.example.com')
+    expect([...menu.keys()]).toEqual(['Surveiller la disponibilité', 'Ne plus surveiller le certificat', 'Désactiver dans NPM'])
+    menu.get('Surveiller la disponibilité')!.click()
+    await flushPromises()
+    expect(npmApi.updateProxyHost).toHaveBeenCalledWith('h1', expect.objectContaining({ uptime_monitoring_enabled: true }))
+
+    const off = [...(await openRowMenu(w, 'off.example.com')).values()]
+    expect(off.map((e) => e.disabled)).toEqual([true, true, false])
+    off[2]!.click()
+    await flushPromises()
+    expect(npmApi.setNPMEnabled).toHaveBeenCalledWith('h2', true)
+
+    expect([...(await openRowMenu(w, 'plain.example.com')).values()].map((e) => e.disabled)).toEqual([false, true, false])
+    w.unmount()
     vi.unstubAllGlobals()
   })
 

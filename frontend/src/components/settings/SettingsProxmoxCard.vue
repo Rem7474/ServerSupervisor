@@ -207,10 +207,10 @@
       <div
         v-for="inst in instances"
         :key="inst.id"
-        class="list-group-item d-flex flex-wrap align-items-center gap-2"
+        class="list-group-item d-flex align-items-center gap-2"
         data-test="connection"
       >
-        <div class="me-auto text-break">
+        <div class="me-auto text-break overflow-hidden">
           <div>
             <span class="fw-medium me-2">{{ inst.name }}</span>
             <span
@@ -240,49 +240,11 @@
             {{ inst.last_error }}
           </div>
         </div>
-        <div
+        <RowActions
           v-if="authIsAdmin"
-          class="d-flex gap-2 gap-md-0"
-        >
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
-            :title="t('settings.edit')"
-            :aria-label="t('settings.edit')"
-            @click="openEditForm(inst)"
-          >
-            <IconPencil :size="16" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm px-2 px-md-0 btn-ghost-secondary"
-            :title="t('settings.testTooltip')"
-            :aria-label="t('settings.testTooltip')"
-            @click="testById(inst)"
-          >
-            <IconClock :size="16" />
-            <span class="d-md-none ms-1">{{ t('settings.testShort') }}</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm px-2 px-md-0 btn-ghost-primary"
-            :title="t('settings.pollNowTooltip')"
-            :aria-label="t('settings.pollNowTooltip')"
-            @click="pollNow(inst)"
-          >
-            <IconRefresh :size="16" />
-            <span class="d-md-none ms-1">{{ t('settings.pollShort') }}</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
-            :title="t('settings.delete')"
-            :aria-label="t('settings.delete')"
-            @click="remove(inst)"
-          >
-            <IconTrash :size="16" />
-          </button>
-        </div>
+          :actions="rowActions(inst)"
+          :name="inst.name"
+        />
       </div>
     </div>
 
@@ -304,6 +266,7 @@ import type { ProxmoxConnection, ProxmoxTestResult } from '../../types/proxmox'
 import { getApiErrorMessage } from '../../api/client'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
 import { revealOnOpen } from '../../composables/useReveal'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { connectionStatus } from '../../utils/connectionStatus'
@@ -312,6 +275,15 @@ import { formatDateTime } from '../../utils/formatters'
 const uid = useId()
 
 const { t } = useI18n()
+
+function rowActions(inst: ProxmoxConnection): RowAction[] {
+  return [
+    { key: 'edit', label: t('settings.edit'), icon: IconPencil, run: () => { openEditForm(inst) } },
+    { key: 'test', label: t('settings.testTooltip'), icon: IconClock, run: () => { void testById(inst) } },
+    { key: 'poll', label: t('settings.pollNowTooltip'), icon: IconRefresh, run: () => { void pollNow(inst) } },
+    { key: 'delete', label: t('settings.delete'), icon: IconTrash, tone: 'danger', run: () => { void remove(inst) } },
+  ]
+}
 
 // Use the shared domain type (the settings card only reads a subset of fields).
 type ProxmoxInstance = ProxmoxConnection

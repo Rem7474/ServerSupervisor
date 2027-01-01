@@ -42,7 +42,10 @@
           <div class="text-secondary small mb-1">
             {{ t('security.ratio5xxLabel') }}
           </div>
-          <div class="h2 mb-0 text-danger">
+          <div
+            class="h2 mb-0"
+            :class="{ 'text-danger': Number(traffic.ratio_5xx) > 0 }"
+          >
             {{ percent(traffic.ratio_5xx) }}
           </div>
           <div

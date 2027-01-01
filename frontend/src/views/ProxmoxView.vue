@@ -18,7 +18,7 @@
 
     <!-- Summary cards -->
     <div class="row row-cards mb-4">
-      <div class="col-4 col-xl-2">
+      <div class="col-6 col-sm-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="d-flex align-items-center">
@@ -32,7 +32,7 @@
           </div>
         </div>
       </div>
-      <div class="col-4 col-xl-2">
+      <div class="col-6 col-sm-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -50,7 +50,7 @@
           </div>
         </div>
       </div>
-      <div class="col-4 col-xl-2">
+      <div class="col-6 col-sm-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -63,7 +63,7 @@
           </div>
         </div>
       </div>
-      <div class="col-4 col-xl-2">
+      <div class="col-6 col-sm-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -78,7 +78,7 @@
           </div>
         </div>
       </div>
-      <div class="col-4 col-xl-2">
+      <div class="col-6 col-sm-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -96,7 +96,7 @@
           </div>
         </div>
       </div>
-      <div class="col-4 col-xl-2">
+      <div class="col-6 col-sm-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">

@@ -33,7 +33,7 @@
               v-for="p in PRIORITIES"
               :key="p"
               class="badge"
-              :class="priorityClass(p)"
+              :class="run.counts[KEYS[p]] ? priorityClass(p) : NO_ITEM_CLASS"
             >{{ p }} : {{ run.counts[KEYS[p]] }}</span>
           </span>
         </div>
@@ -51,7 +51,7 @@ import { useI18n } from 'vue-i18n'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { useVulnRuns } from '../lib/useVulnRuns'
-import { COUNT_KEYS as KEYS, PRIORITIES, priorityClass, runDayLabel } from '../lib/vulnwatch'
+import { COUNT_KEYS as KEYS, NO_ITEM_CLASS, PRIORITIES, priorityClass, runDayLabel } from '../lib/vulnwatch'
 import VulnNotVerified from './VulnNotVerified.vue'
 
 const { t } = useI18n()

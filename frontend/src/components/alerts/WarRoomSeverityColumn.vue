@@ -117,7 +117,7 @@
           <button
             v-if="!notificationAcknowledged(item)"
             type="button"
-            class="btn btn-warning flex-fill"
+            class="btn flex-fill"
             :disabled="acknowledgingId === item.id"
             @click="$emit('acknowledge', item)"
           >

@@ -13,6 +13,20 @@
           :interval-sec="USERS_REFRESH_SEC"
           :last-updated-at="lastUpdatedAt"
         />
+        <button
+          type="button"
+          class="btn btn-primary btn-icon d-md-none users-add-toggle"
+          :aria-label="showCreateForm ? t('common.close') : t('account.addUserTitle')"
+          :aria-expanded="showCreateForm"
+          :aria-controls="`${uid}-create`"
+          @click="showCreateForm = !showCreateForm"
+        >
+          <component
+            :is="showCreateForm ? IconX : IconPlus"
+            :size="20"
+            class="icon"
+          />
+        </button>
       </template>
       <div class="text-secondary small">
         {{ t('account.hostRightsHint') }}
@@ -26,26 +40,17 @@
     </PageHeader>
 
     <!-- Create User Form -->
-    <div class="card mb-4">
+    <div
+      :id="`${uid}-create`"
+      class="card mb-4"
+      :class="{ 'd-none d-md-flex': !showCreateForm }"
+    >
       <div class="card-header">
         <h3 class="card-title">
           {{ t('account.addUserTitle') }}
         </h3>
-        <button
-          type="button"
-          class="btn btn-primary ms-auto d-md-none users-add-toggle"
-          :aria-expanded="showCreateForm"
-          :aria-controls="`${uid}-create`"
-          @click="showCreateForm = !showCreateForm"
-        >
-          {{ showCreateForm ? t('common.close') : t('account.addButtonLabel') }}
-        </button>
       </div>
-      <div
-        :id="`${uid}-create`"
-        class="card-body"
-        :class="{ 'd-none d-md-block': !showCreateForm }"
-      >
+      <div class="card-body">
         <form
           autocomplete="off"
           @submit.prevent="createUser"
@@ -227,37 +232,15 @@
                   >
                     {{ user.email }}
                   </div>
-                  <template v-if="isPhone">
-                    <select
-                      v-model="user.role"
-                      class="form-select form-select-sm mt-2"
-                      :aria-label="t('account.roleLabel')"
-                      :disabled="saving || user.username === auth.username"
-                      :title="user.username === auth.username ? t('account.cannotEditOwnRoleTooltip') : ''"
-                      @change="saveRole(user)"
-                    >
-                      <option value="viewer">
-                        {{ t('account.roleViewer') }}
-                      </option>
-                      <option value="operator">
-                        {{ t('account.roleOperator') }}
-                      </option>
-                      <option value="admin">
-                        {{ t('account.roleAdmin') }}
-                      </option>
-                    </select>
-                    <label class="form-check form-switch mb-0 py-1 mt-2">
-                      <input
-                        type="checkbox"
-                        class="form-check-input"
-                        :checked="user.can_authorize_mcp"
-                        :disabled="saving"
-                        :aria-label="t('account.mcpSwitchAria', { username: user.username })"
-                        @click.prevent="toggleMCPAccess(user)"
-                      >
-                      <span class="form-check-label text-secondary small fw-normal">{{ t('account.mcpColumnLabel') }} : {{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
-                    </label>
-                  </template>
+                  <div
+                    v-if="isPhone"
+                    class="text-secondary small fw-normal"
+                    data-test="user-rights"
+                  >
+                    {{ roleLabel(user.role) }}<template v-if="user.can_authorize_mcp">
+                      · {{ t('account.mcpPhoneRight') }}
+                    </template>
+                  </div>
                 </td>
                 <td
                   class="d-none d-md-table-cell"
@@ -329,7 +312,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconTrash } from '@tabler/icons-vue'
+import { IconKey, IconPlus, IconTrash, IconUserCog, IconX } from '@tabler/icons-vue'
 import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
@@ -390,9 +373,40 @@ const {
   deleteUser,
 } = useUsers()
 
+type User = (typeof users.value)[number]
+const ROLES = ['viewer', 'operator', 'admin'] as const
+
+function roleLabel(role: string): string {
+  if (role === 'admin') return t('account.roleAdmin')
+  return role === 'operator' ? t('account.roleOperator') : t('account.roleViewer')
+}
+
+// From 768 px the role and the MCP right have their own column.
+function phoneActions(user: User): RowAction[] {
+  if (!isPhone.value) return []
+  const own = user.username === auth.username
+  return [
+    ...ROLES.filter((role) => role !== user.role).map((role): RowAction => ({
+      key: role,
+      label: t('account.setRoleAction', { role: roleLabel(role) }),
+      icon: IconUserCog,
+      disabled: saving.value || own,
+      hint: own ? t('account.cannotEditOwnRoleTooltip') : undefined,
+      run: () => { void saveRole(Object.assign(user, { role })) },
+    })),
+    {
+      key: 'mcp',
+      label: t(user.can_authorize_mcp ? 'account.mcpRemoveAction' : 'account.mcpAllowAction'),
+      icon: IconKey,
+      disabled: saving.value,
+      run: () => { void toggleMCPAccess(user) },
+    },
+  ]
+}
+
 // One's own account and the last administrator cannot be deleted.
-function rowActions(user: (typeof users.value)[number]): RowAction[] {
-  return [{
+function rowActions(user: User): RowAction[] {
+  return [...phoneActions(user), {
     key: 'delete',
     label: t('common.delete'),
     ariaLabel: t('account.deleteUserAriaLabel'),

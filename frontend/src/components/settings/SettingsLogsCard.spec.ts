@@ -31,11 +31,11 @@ beforeEach(() => {
 })
 
 describe('SettingsLogsCard', () => {
-  it('explains how to enable logs when the server has them disabled', async () => {
+  it('says who can enable logs when the server has them disabled', async () => {
     mocked.getLogsStatus.mockRejectedValue({ response: { status: 404 } })
     const w = mountCard()
     await flushPromises()
-    expect(w.text()).toContain('LOGS_ENABLED')
+    expect(w.text()).toContain('Ask the person who runs it')
     expect(w.find('table').exists()).toBe(false)
   })
 

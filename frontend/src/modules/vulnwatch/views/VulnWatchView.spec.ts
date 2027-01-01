@@ -75,6 +75,12 @@ beforeEach(() => {
 })
 
 describe('list', () => {
+  it('keeps the colour of a priority for when something has it', async () => {
+    const w = await mountView()
+    expect(w.get('[data-test="count-P0"] .badge').classes()).toContain('text-secondary')
+    expect(w.get('[data-test="count-P1"] .badge').classes()).toContain('text-danger')
+  })
+
   it('puts the most urgent first and words each due date', async () => {
     api.getItems.mockResolvedValue({ data: [
       vuln({ id: 1, product: 'sans-echeance', priority: 'P3' }),

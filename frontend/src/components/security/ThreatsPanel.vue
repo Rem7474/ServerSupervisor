@@ -121,7 +121,10 @@
                 <div class="text-secondary small mb-1">
                   {{ t('security.suspiciousRequestsLabel') }}
                 </div>
-                <div class="h2 mb-0 text-warning">
+                <div
+                  class="h2 mb-0"
+                  :class="{ 'text-warning': threats.suspicious_requests > 0 }"
+                >
                   {{ formatNumber(threats.suspicious_requests || 0) }}
                 </div>
               </div>
@@ -133,7 +136,10 @@
                 <div class="text-secondary small mb-1">
                   {{ t('security.suspiciousIpsLabel') }}
                 </div>
-                <div class="h2 mb-0 text-warning">
+                <div
+                  class="h2 mb-0"
+                  :class="{ 'text-warning': threats.suspicious_ips > 0 }"
+                >
                   {{ formatNumber(threats.suspicious_ips || 0) }}
                 </div>
               </div>
@@ -145,7 +151,10 @@
                 <div class="text-secondary small mb-1">
                   {{ t('security.targetedDomainsLabel') }}
                 </div>
-                <div class="h2 mb-0 text-warning">
+                <div
+                  class="h2 mb-0"
+                  :class="{ 'text-warning': threats.targeted_hosts > 0 }"
+                >
                   {{ formatNumber(threats.targeted_hosts || 0) }}
                 </div>
               </div>
@@ -157,7 +166,10 @@
                 <div class="text-secondary small mb-1">
                   {{ t('security.blockedIpsTitle') }}
                 </div>
-                <div class="h2 mb-0 text-success">
+                <div
+                  class="h2 mb-0"
+                  :class="{ 'text-success': threats.blocked_ips > 0 }"
+                >
                   {{ formatNumber(threats.blocked_ips || 0) }}
                 </div>
               </div>

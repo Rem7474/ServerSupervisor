@@ -408,7 +408,7 @@
             <h3 class="card-title mb-0">
               {{ t('security.realtimeFeedTitle') }}
             </h3>
-            <span class="small text-secondary">{{ t('security.autoRefreshStatusLabel', { status: autoRefresh ? 'ON' : 'OFF' }) }}</span>
+            <span class="small text-secondary">{{ t(autoRefresh ? 'security.autoRefreshOn' : 'security.autoRefreshOff') }}</span>
           </div>
           <div class="table-responsive">
             <table

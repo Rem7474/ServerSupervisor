@@ -114,6 +114,17 @@ describe('AlertIncidentList', () => {
 describe('AlertIncidentList — phone', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('says the current value on a phone only when it moved', () => {
+    const note = (o: Partial<NotificationItem>) => {
+      const w = mount(AlertIncidentList, { props: { incidents: [incident(o)] }, ...mountOpts })
+      const found = w.find('[data-test="value-note"]')
+      return found.exists() ? found.text() : ''
+    }
+    expect(note({ current_value: 95 })).not.toContain('Actuel')
+    expect(note({ current_value: 97 })).toContain('97')
+    expect(note({ current_value: 97, resolved_at: '2026-01-01T01:00:00Z' })).toBe('')
+  })
+
   it('keeps "acknowledge" on the row and names logs and closing in the menu', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const wrapper = mount(AlertIncidentList, {
