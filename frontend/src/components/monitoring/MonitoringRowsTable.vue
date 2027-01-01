@@ -224,19 +224,13 @@
         </tbody>
       </table>
     </div>
-    <div
-      v-if="totalPages > 1"
-      class="card-footer d-flex align-items-center justify-content-between"
-    >
-      <div class="text-secondary small">
-        {{ t('monitoring.paginationRangeLabel', { start: (page - 1) * pageSize + 1, end: Math.min(page * pageSize, filteredCount), total: filteredCount }) }}
-      </div>
-      <PaginationNav
-        :current-page="page"
-        :total-pages="totalPages"
-        @select="emit('selectPage', $event)"
-      />
-    </div>
+    <!-- The availability figures come below: a phone asks before loading more. -->
+    <ListFooter
+      v-bind="footer"
+      manual
+      @select="emit('selectPage', $event)"
+      @more="emit('more')"
+    />
   </div>
 </template>
 
@@ -244,12 +238,13 @@
 import { useI18n } from 'vue-i18n'
 import { IconRefresh, IconPencil, IconTrash } from '@tabler/icons-vue'
 import RelativeTime from '../RelativeTime.vue'
-import PaginationNav from '../PaginationNav.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { formatDateTime } from '../../utils/formatters'
 import { monitoringRowLink, type MonitoringRow } from '../../utils/monitoringRows'
+import type { ListFooterState } from '../../composables/usePagination'
 import type { SSLCertificate } from '../../types/ssl'
 import type { UptimeProbe } from '../../types/uptime'
 
@@ -265,9 +260,7 @@ const props = withDefaults(defineProps<{
   // Start of the ongoing outage of each probe that is down.
   downSince?: Record<string, string>
   isAdmin: boolean
-  page: number
-  totalPages: number
-  pageSize: number
+  footer: ListFooterState
   filteredCount: number
   probeBadge: (p: UptimeProbe) => string
   probeStatusLabel: (p: UptimeProbe) => string
@@ -281,6 +274,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   (e: 'toggleSort', col: SortCol): void
   (e: 'selectPage', page: number): void
+  (e: 'more'): void
   (e: 'check', row: MonitoringRow): void
   (e: 'editProbe', probe: UptimeProbe): void
   (e: 'deleteProbe', probe: UptimeProbe): void

@@ -125,20 +125,11 @@
         </tbody>
       </table>
     </div>
-    <div
-      v-if="totalPages > 1"
-      class="card-footer d-flex align-items-center"
-    >
-      <p class="m-0 text-muted small">
-        {{ t('docker.paginationSummary', { from: (currentPage - 1) * PAGE_SIZE + 1, to: Math.min(currentPage * PAGE_SIZE, sortedContainers.length), total: sortedContainers.length }, sortedContainers.length) }}
-      </p>
-      <PaginationNav
-        class="ms-auto"
-        :current-page="currentPage"
-        :total-pages="totalPages"
-        @select="setPage"
-      />
-    </div>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 
   <BulkActionBar
@@ -211,7 +202,7 @@ import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import EmptyState from '../EmptyState.vue'
-import PaginationNav from '../PaginationNav.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
 import BulkActionBar from '../BulkActionBar.vue'
 import DockerContainersToolbar from './DockerContainersToolbar.vue'
 import DockerContainerRow from './DockerContainerRow.vue'
@@ -219,7 +210,7 @@ import DockerContainerComposeModal from './DockerContainerComposeModal.vue'
 import DockerContainerInspectModal from './DockerContainerInspectModal.vue'
 import { useDockerContainerPorts } from '../../composables/useDockerContainerPorts'
 import { useDockerContainerVersions } from '../../composables/useDockerContainerVersions'
-import { useDockerContainerList, PAGE_SIZE } from '../../composables/useDockerContainerList'
+import { useDockerContainerList } from '../../composables/useDockerContainerList'
 import type { Container, VersionComparison } from '../../types/dockerContainersTab'
 import { can } from '../../shared/auth'
 
@@ -268,10 +259,10 @@ const {
   toggleSort,
   sortedContainers,
   uniqueHosts,
-  currentPage,
-  totalPages,
   pagedContainers,
+  footer,
   setPage,
+  nextPage,
   selectedIds,
   toggleSelected,
   allVisibleSelected,

@@ -207,3 +207,26 @@ describe('ThreatsPanel — phone', () => {
     wrapper.unmount()
   })
 })
+
+describe('ThreatsPanel — long lists', () => {
+  beforeEach(() => {
+    setLocale('fr')
+    setActivePinia(createPinia())
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('adds paths on a phone from the button', async () => {
+    onPhone()
+    const top_paths = Array.from({ length: 23 }, (_, i) => ({ path: `/p${i}`, category: 'CMS', hits: 23 - i }))
+    vi.mocked(apiClient.getWebLogsSummary).mockResolvedValueOnce(
+      { data: { threats: { ...threatsData.data.threats, top_paths } } } as never,
+    )
+    const wrapper = mount(ThreatsPanel, mountOpts)
+    await flushPromises()
+    const rows = () => wrapper.findAll('[data-test="top-path-row"]')
+    expect(rows()).toHaveLength(10)
+    await wrapper.get('[data-test="list-more"]').trigger('click')
+    expect(rows()).toHaveLength(20)
+    expect(wrapper.text()).toContain('20 sur 23')
+  })
+})

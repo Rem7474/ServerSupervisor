@@ -22,7 +22,7 @@
   "alertsTriggeredTooltip": "{n} alert triggered on the host within 15 min of this deployment | {n} alerts triggered on the host within 15 min of this deployment",
   "viewReceivedPayloadTooltip": "View received payload",
   "payloadButton": "Payload",
-  "paginationRangeLabel": "{from}–{to} of {total}",
+  "lastExecutionsNote": "The last {count} executions",
   "availableVarsInScriptTitle": "Variables available in the script",
   "exampleTasksYamlTitle": "Example tasks.yaml script",
   "detectedPathTooltip": "Path detected from the host's Compose projects",

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useDockerContainerList, stateRank, PAGE_SIZE } from './useDockerContainerList'
 import type { Container } from '../types/dockerContainersTab'
+import { onPhone } from '../shared/ui/testing'
 
 const address = vi.hoisted(() => ({} as Record<string, string>))
 vi.mock('vue-router', () => ({
@@ -9,7 +10,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }))
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 function c(over: Partial<Container> & { id: string }): Container {
   return { name: over.id, hostname: 'h1', host_id: 'h1', image: 'nginx', state: 'running', ...over }
@@ -63,6 +67,18 @@ describe('useDockerContainerList', () => {
     expect(list.sortedContainers.value).toHaveLength(2)
     vi.advanceTimersByTime(300)
     expect(list.sortedContainers.value.map((x) => x.id)).toEqual(['a'])
+  })
+
+  it('on a phone selects all the rows loaded so far, and starts over on a new sort', async () => {
+    onPhone()
+    const many = Array.from({ length: PAGE_SIZE * 2 + 5 }, (_, i) => c({ id: `c${i}` }))
+    const list = useDockerContainerList(ref(many))
+    list.nextPage()
+    list.toggleSelectAll(true)
+    expect(list.selectedIds.value.size).toBe(PAGE_SIZE * 2)
+    list.toggleSort('name')
+    await nextTick()
+    expect(list.pagedContainers.value).toHaveLength(PAGE_SIZE)
   })
 
   it('selects all on the current page only and clears the selection when a filter changes', async () => {

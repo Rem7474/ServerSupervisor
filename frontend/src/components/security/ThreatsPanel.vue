@@ -351,19 +351,12 @@
                 </tbody>
               </table>
             </div>
-            <div
-              v-if="ipTotalPages > 1"
-              class="card-footer d-flex align-items-center justify-content-between"
-            >
-              <div class="text-secondary small">
-                {{ t('security.pageOfTotalIpsLabel', { page: ipPage, totalPages: ipTotalPages, total: topIPs.length }) }}
-              </div>
-              <PaginationNav
-                :current-page="ipPage"
-                :total-pages="ipTotalPages"
-                @select="setIPPage"
-              />
-            </div>
+            <ListFooter
+              v-bind="ipFooter"
+              manual
+              @select="setIPPage"
+              @more="nextIPPage"
+            />
           </div>
         </div>
 
@@ -400,19 +393,12 @@
                 <span class="badge bg-warning-lt text-warning flex-shrink-0">{{ formatNumber(p.hits || 0) }}</span>
               </div>
             </div>
-            <div
-              v-if="pathsTotalPages > 1"
-              class="card-footer d-flex align-items-center justify-content-between"
-            >
-              <div class="text-secondary small">
-                {{ t('security.pageOfTotalPathsLabel', { page: pathsPage, totalPages: pathsTotalPages, total: topPaths.length }) }}
-              </div>
-              <PaginationNav
-                :current-page="pathsPage"
-                :total-pages="pathsTotalPages"
-                @select="setPathsPage"
-              />
-            </div>
+            <ListFooter
+              v-bind="pathsFooter"
+              manual
+              @select="setPathsPage"
+              @more="nextPathsPage"
+            />
           </div>
         </div>
       </div>
@@ -828,7 +814,7 @@ import SortSelect from '../../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
-import PaginationNav from '../PaginationNav.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
 import { useBot } from '../../composables/useBot'
 import { useQueryParam } from '../../shared/lib/useQueryParam'
@@ -917,7 +903,7 @@ watch(showTimeline, (open) => { if (!open && linkedIP.value) linkedIP.value = ''
 // list here (topIPs, mostTargetedHosts, ipHostMatrix, crowdSecIPs) is server-
 // capped (25/30/… rows) rather than genuinely paginated server-side, so this
 // only reorders/chunks what's already in memory. crowdSecIPs specifically
-// stays sort-only (no PaginationNav): its own "showing the first N out of M"
+// stays sort-only (no pages): its own "showing the first N out of M"
 // footnote already says the rest isn't loaded, and a pager here would
 // wrongly imply you could page through to it.
 const nothingFound = computed(() =>
@@ -937,12 +923,13 @@ function toggleIPSort(key: typeof ipSortKey.value): void {
 const sortedTopIPs = computed(() =>
   [...topIPs.value].sort((a: AnyRecord, b: AnyRecord) => compareValues(a[ipSortKey.value], b[ipSortKey.value], ipSortDir.value))
 )
-const { currentPage: ipPage, totalPages: ipTotalPages, pagedItems: pagedTopIPs, setPage: setIPPage } =
-  usePagination({ items: sortedTopIPs, pageSize: 10 })
+// Other sections follow both lists: their footers are `manual`.
+const { pagedItems: pagedTopIPs, footer: ipFooter, setPage: setIPPage, nextPage: nextIPPage } =
+  usePagination({ items: sortedTopIPs, pageSize: 10, resetOn: [timeRange, source, hostId, ipSortKey, ipSortDir] })
 
 const topPathsArray = computed<AnyRecord[]>(() => [...topPaths.value])
-const { currentPage: pathsPage, totalPages: pathsTotalPages, pagedItems: pagedTopPaths, setPage: setPathsPage } =
-  usePagination({ items: topPathsArray, pageSize: 10 })
+const { pagedItems: pagedTopPaths, footer: pathsFooter, setPage: setPathsPage, nextPage: nextPathsPage } =
+  usePagination({ items: topPathsArray, pageSize: 10, resetOn: [timeRange, source, hostId] })
 
 const hostSortKey = ref<'hits'>('hits')
 const hostSortDir = ref<'asc' | 'desc'>('desc')

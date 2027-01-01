@@ -86,6 +86,15 @@ describe('useReleaseTrackerDetail', () => {
     expect(api.runDisabledReason.value).toBe('')
   })
 
+  it('lists every execution the server keeps, not only the few that come with the tracker', async () => {
+    const run = (id: string) => ({ id, status: 'completed' })
+    getReleaseTracker.mockResolvedValue({ data: { tracker: baseTracker(), executions: [run('a')] } })
+    getReleaseTrackerExecutions.mockResolvedValue({ data: { executions: [run('a'), run('b')] } })
+    const api = mountHost()
+    await flushPromises()
+    expect(api.executions.value.map((e) => e.id)).toEqual(['a', 'b'])
+  })
+
   it('loads compose/tasks-yaml snippet data when the tracker has a host', async () => {
     getReleaseTracker.mockResolvedValue({ data: { tracker: baseTracker({ host_id: 'h1' }), executions: [] } })
     getHostComposeProjects.mockResolvedValue({ data: [{ id: 'p1' }] })

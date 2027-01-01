@@ -501,16 +501,14 @@
         </table>
       </div>
 
-      <div
-        v-if="metricsReady && sortedHosts.length > 0"
-        class="card-footer d-flex justify-content-end"
-      >
-        <PaginationNav
-          :current-page="currentHostPage"
-          :total-pages="totalHostPages"
-          @select="setHostPage"
-        />
-      </div>
+      <!-- Other cards come below: a phone asks before loading more. -->
+      <ListFooter
+        v-if="metricsReady"
+        v-bind="hostsFooter"
+        manual
+        @select="setHostPage"
+        @more="showMoreHosts"
+      />
 
       <div
         v-if="!metricsReady"
@@ -671,8 +669,9 @@
 <script setup lang="ts">
 import PageHeader from '../shared/ui/PageHeader.vue'
 import FilterToggle from '../shared/ui/FilterToggle.vue'
+import { usePagination } from '../composables/usePagination'
 import { useMediaQuery } from '../composables/useMediaQuery'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isNarrowScreen, reveal } from '../composables/useReveal'
 import { useI18n } from 'vue-i18n'
@@ -683,7 +682,7 @@ import DashboardKPIs from '../components/dashboard/DashboardKPIs.vue'
 import DashboardDockerVersions from '../components/dashboard/DashboardDockerVersions.vue'
 import DashboardPosture from '../components/dashboard/DashboardPosture.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
-import PaginationNav from '../components/PaginationNav.vue'
+import ListFooter from '../shared/ui/ListFooter.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
@@ -863,6 +862,16 @@ function bannerIconClass(severity: BannerItem['severity']): string {
 
 const chartOpen = ref(false)
 
+// The cards shown below the hosts come before them in the markup (order-*): the
+// browser would hold those in place and push the new hosts above the screen.
+async function showMoreHosts(): Promise<void> {
+  const scroller = document.body.scrollTop ? document.body : document.documentElement
+  const top = scroller.scrollTop
+  nextHostPage()
+  await nextTick()
+  scroller.scrollTop = top
+}
+
 const proxmoxLinkByHostId = computed<Record<string, DashboardProxmoxLinkRecord>>(() => {
   const map: Record<string, DashboardProxmoxLinkRecord> = {}
   for (const link of proxmoxLinks.value || []) {
@@ -878,25 +887,15 @@ function proxmoxGuestPath(hostId: string): string {
   return `/proxmox/guests/${link.guest_id}`
 }
 
-const hostsPerPage = 15
-const currentHostPage = ref(1)
+const {
+  pagedItems: paginatedHosts,
+  footer: hostsFooter,
+  setPage: setHostPage,
+  nextPage: nextHostPage,
+} = usePagination({ items: sortedHosts, pageSize: 15, resetOn: [searchQuery, statusFilter, tagFilter, sortKey, sortDir] })
 
-const totalHostPages = computed(() => {
-  if (!sortedHosts.value.length) return 1
-  return Math.ceil(sortedHosts.value.length / hostsPerPage)
-})
-
-const paginatedHosts = computed(() => {
-  const start = (currentHostPage.value - 1) * hostsPerPage
-  return sortedHosts.value.slice(start, start + hostsPerPage)
-})
-
-function setHostPage(page: number): void {
-  currentHostPage.value = page
-}
-
-// Scoped to the current page, like Docker's equivalent header checkbox —
-// selecting "all" shouldn't silently span every page of the current filter.
+// Scoped to the rows on screen, like Docker's equivalent header checkbox —
+// selecting "all" shouldn't silently reach rows that are not shown.
 const allVisibleHostsSelected = computed(() =>
   paginatedHosts.value.length > 0 && paginatedHosts.value.every((h) => selectedHostIds.value.includes(h.id))
 )
@@ -943,16 +942,6 @@ function toggleSort(key: string): void {
   sortKey.value = key
   sortDir.value = 'asc'
 }
-
-watch([searchQuery, statusFilter, tagFilter, sortKey, sortDir], () => {
-  currentHostPage.value = 1
-})
-
-watch(totalHostPages, (pages) => {
-  if (currentHostPage.value > pages) {
-    currentHostPage.value = pages
-  }
-})
 
 // Lazy-mount the chart: defer loading vue3-apexcharts until the chart
 // card is actually scrolled into view. The card is above the fold for most

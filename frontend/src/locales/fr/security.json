@@ -137,8 +137,6 @@
   "noSuspiciousIpTitle": "Aucune IP suspecte sur la période.",
   "topScannedPathsTitle": "Top chemins scannés",
   "noSuspiciousPathTitle": "Aucun chemin suspect.",
-  "pageOfTotalIpsLabel": "Page {page} sur {totalPages} — {total} IPs",
-  "pageOfTotalPathsLabel": "Page {page} sur {totalPages} — {total} chemins",
   "worldThreatMapTitle": "Carte mondiale des menaces",
   "suspiciousIpCountriesTitle": "Pays des IPs suspectes",
   "countriesCountLabel": "{n} pays",

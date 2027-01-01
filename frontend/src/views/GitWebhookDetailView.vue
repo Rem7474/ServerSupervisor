@@ -166,6 +166,7 @@
           :empty-text="t('webhooks.noExecutionRecordedTitle')"
           :show-refresh="true"
           logs-mode="inline"
+          :server-limit="50"
           @refresh="loadExecutions"
           @open-logs="openExecutionLogs"
           @open-payload="selectedPayload = $event"

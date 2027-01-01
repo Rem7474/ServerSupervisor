@@ -72,6 +72,7 @@ vi.mock('vue-router', () => ({
 
 import DashboardView from './DashboardView.vue'
 import { setLocale } from '../i18n'
+import { onPhone } from '../shared/ui/testing'
 
 function mountView() {
   return mount(DashboardView, {
@@ -204,5 +205,25 @@ describe('DashboardView — host rows', () => {
     expect(db).not.toContain('Dernière activité')
     expect(db).toContain('CPU -')
     expect(db).not.toContain('APT')
+  })
+})
+
+describe('DashboardView — long host list', () => {
+  afterEach(() => {
+    hostRows.value = []
+    vi.unstubAllGlobals()
+  })
+
+  it('adds hosts on a phone from the button, and "select all" takes those on screen', async () => {
+    onPhone()
+    hostRows.value = Array.from({ length: 40 }, (_, i) => ({ id: `h${i}`, name: `srv-${i}`, status: 'online' }))
+    const wrapper = mountView()
+    const rows = () => wrapper.findAll('tbody tr')
+    expect(rows()).toHaveLength(15)
+    await wrapper.get('[data-test="list-more"]').trigger('click')
+    expect(rows()).toHaveLength(30)
+
+    await wrapper.get('thead input[type="checkbox"]').setValue(true)
+    expect(wrapper.findAll('tbody tr.table-active')).toHaveLength(30)
   })
 })

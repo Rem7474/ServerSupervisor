@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import AlertIncidentList from './AlertIncidentList.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { onPhone } from '../../shared/ui/testing'
 import type { NotificationItem } from '../../types/generated'
 
 beforeEach(() => {
@@ -75,10 +77,10 @@ describe('AlertIncidentList', () => {
     expect(wrapper.text()).toContain('échouée')
   })
 
-  it('shows the pagination label when there is more than one page', () => {
+  it('shows numbered pages when there is more than one page', () => {
     const many = Array.from({ length: 55 }, (_, i) => incident({ id: String(i), rule_name: `rule-${i}` }))
     const wrapper = mount(AlertIncidentList, { props: { incidents: many }, ...mountOpts })
-    expect(wrapper.text()).toContain('Page 1 / 2')
+    expect(wrapper.text()).toContain('1–50 sur 55')
   })
 
   it('links a real host incident to its logs ±10 min and skips synthetic sources', () => {
@@ -138,5 +140,66 @@ describe('AlertIncidentList — phone', () => {
     const entries = Array.from(document.body.querySelectorAll('[role="menuitem"]')).map((e) => e.textContent?.trim())
     expect(entries).toEqual(['Logs ±10 min', 'Clôturer manuellement'])
     wrapper.unmount()
+  })
+})
+
+describe('AlertIncidentList — long history', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // The newest first: 55 alerts of "web-01", then 10 of "db-01".
+  const history = (total = 65) => Array.from({ length: total }, (_, i) => incident({
+    id: String(i), host_name: i < 55 ? 'web-01' : 'db-01',
+    triggered_at: new Date(Date.UTC(2026, 0, 1) - i * 60_000).toISOString(),
+  }))
+  const rows = (w: ReturnType<typeof mount>) => w.findAll('tbody tr.flex-row')
+  const click = (w: ReturnType<typeof mount>, text: string) =>
+    w.findAll('button').find((b) => b.text().includes(text))!.trigger('click')
+
+  it('pages the grouped view and counts each host over the whole list', async () => {
+    const w = mount(AlertIncidentList, { props: { incidents: history() }, ...mountOpts })
+    await click(w, 'Regrouper par hôte')
+    expect(rows(w)).toHaveLength(50)
+    expect(w.text()).toContain('web-0155')
+    expect(w.text()).not.toContain('db-01')
+
+    await w.findAll('.page-link').find((a) => a.text() === '2')!.trigger('click')
+    expect(rows(w)).toHaveLength(15)
+    expect(w.text()).toContain('web-0155')
+    expect(w.text()).toContain('db-0110')
+
+    // Folded, a group takes no room: the next one moves up under its header.
+    await click(w, 'web-01')
+    expect(rows(w)).toHaveLength(10)
+    expect(w.text()).toContain('web-0155')
+    expect(w.text()).toContain('db-0110')
+
+    // Everything folded: every header stays.
+    await click(w, 'db-01')
+    expect(rows(w)).toHaveLength(0)
+    expect(w.text()).toContain('web-0155')
+    expect(w.text()).toContain('db-0110')
+  })
+
+  it('grows on a phone and starts over when a filter changes', async () => {
+    onPhone()
+    const w = mount(AlertIncidentList, { props: { incidents: history(130) }, ...mountOpts })
+    expect(rows(w)).toHaveLength(50)
+    await w.get('[data-test="list-more"]').trigger('click')
+    expect(rows(w)).toHaveLength(100)
+    await w.find('input[type="text"]').setValue('cpu')
+    expect(rows(w)).toHaveLength(50)
+  })
+
+  it('says where the history stops once the server limit is reached', async () => {
+    for (const [count, note] of [[199, false], [200, true]] as const) {
+      const w = mount(AlertIncidentList, { props: { incidents: history(count) }, ...mountOpts })
+      // Nothing to say while there are more rows to see.
+      expect(w.find('[data-test="list-note"]').exists()).toBe(false)
+      w.getComponent(ListFooter).vm.$emit('select', 4)
+      await w.vm.$nextTick()
+      expect(w.find('[data-test="list-note"]').exists()).toBe(note)
+      if (note) expect(w.get('[data-test="list-note"]').text()).toBe('Les 200 dernières alertes')
+      w.unmount()
+    }
   })
 })

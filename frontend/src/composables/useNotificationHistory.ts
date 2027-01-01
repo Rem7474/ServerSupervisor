@@ -13,9 +13,9 @@ import { i18n } from '../i18n'
 // sort/group-by-host view in AlertIncidentList.vue then slices client-side.
 // The previous incidents-slice of useAlertsPage.ts called getNotifications()
 // with no params at all, silently defaulting to the server's limit=30 — that
-// left AlertIncidentList's PaginationNav almost never rendering more than one
-// page. Fetching the server's actual max here fixes that.
-const FETCH_LIMIT = 200
+// left AlertIncidentList almost never with more than one page.
+// Fetching the server's actual max here fixes that.
+export const FETCH_LIMIT = 200
 
 interface UseNotificationHistoryApi {
   incidents: Ref<NotificationItem[]>

@@ -82,6 +82,16 @@ describe('WebhookExecutionList', () => {
     expect(wrapper.text()).toContain('1–20 sur 25')
   })
 
+  it('says where the history stops only when the server limit is reached', () => {
+    const runs = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), status: 'completed' }))
+    const note = (n: number, serverLimit?: number) => mount(WebhookExecutionList, { props: { executions: runs(n), serverLimit }, global: { stubs } })
+      .find('[data-test="list-note"]')
+    expect(note(5, 5).text()).toBe('Les 5 dernières exécutions')
+    expect(note(4, 5).exists()).toBe(false)
+    // A list gathered from several sources has no limit of its own.
+    expect(note(5).exists()).toBe(false)
+  })
+
   it('translates to English when the locale is switched', () => {
     setLocale('en')
     const wrapper = mount(WebhookExecutionList, { props: { executions: [] }, global: { stubs } })

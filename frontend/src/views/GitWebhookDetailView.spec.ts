@@ -91,6 +91,16 @@ describe('GitWebhookDetailView', () => {
     expect(wrapper.text()).toContain('succès')
   })
 
+  it('lists every execution the server keeps, not only the few that come with the webhook', async () => {
+    const runs = Array.from({ length: 50 }, (_, i) => ({ id: `e${i}`, status: 'completed', triggered_at: '2026-01-01T00:00:00Z' }))
+    getGitWebhook.mockResolvedValue({ data: { webhook: baseWebhook(), executions: runs.slice(0, 20) } })
+    getWebhookExecutions.mockResolvedValue({ data: { executions: runs } })
+    const wrapper = mount(GitWebhookDetailView, mountOpts)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('1–20 sur 50')
+  })
+
   it('translates to English when the locale is switched', async () => {
     setLocale('en')
     const wrapper = mount(GitWebhookDetailView, mountOpts)

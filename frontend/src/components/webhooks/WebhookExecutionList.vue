@@ -261,19 +261,12 @@
         </tbody>
       </table>
     </div>
-    <div
-      v-if="totalPages > 1"
-      class="card-footer d-flex align-items-center justify-content-between"
-    >
-      <div class="text-secondary small">
-        {{ t('webhooks.paginationRangeLabel', { from: (currentPage - 1) * PAGE_SIZE + 1, to: Math.min(currentPage * PAGE_SIZE, props.executions.length), total: props.executions.length }) }}
-      </div>
-      <PaginationNav
-        :current-page="currentPage"
-        :total-pages="totalPages"
-        @select="setPage"
-      />
-    </div>
+    <ListFooter
+      v-bind="footer"
+      :note="capNote"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
@@ -285,7 +278,7 @@ import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useI18n } from 'vue-i18n'
 import { IconBraces, IconFileText, IconRefresh } from '@tabler/icons-vue'
 import RelativeTime from '../RelativeTime.vue'
-import PaginationNav from '../PaginationNav.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import { usePagination } from '../../composables/usePagination'
@@ -322,6 +315,8 @@ const props = withDefaults(defineProps<{
   emptyText?: string
   showRefresh?: boolean
   logsMode?: string
+  /** Most executions the server sends for one source, to say so when reached. */
+  serverLimit?: number
 }>(), {
   executions: () => [],
   loading: false,
@@ -330,6 +325,7 @@ const props = withDefaults(defineProps<{
   emptyText: undefined,
   showRefresh: false,
   logsMode: 'link',
+  serverLimit: undefined,
 })
 
 const resolvedTitle = computed(() => props.title ?? t('webhooks.executionHistoryTitle'))
@@ -339,12 +335,13 @@ const PAGE_SIZE = 20
 
 const allExecutions = computed(() => props.executions)
 
-const {
-  currentPage,
-  totalPages,
-  pagedItems: pagedExecutions,
-  setPage,
-} = usePagination({ items: allExecutions, pageSize: PAGE_SIZE })
+const { pagedItems: pagedExecutions, footer, setPage, nextPage } =
+  usePagination({ items: allExecutions, pageSize: PAGE_SIZE })
+
+const capNote = computed(() =>
+  props.serverLimit && props.executions.length >= props.serverLimit
+    ? t('webhooks.lastExecutionsNote', { count: props.serverLimit })
+    : undefined)
 
 const emit = defineEmits<{
   (e: 'refresh'): void

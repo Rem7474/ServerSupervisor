@@ -63,7 +63,6 @@
   "deleteProbeTooltip": "Supprimer la sonde",
   "editCertTooltip": "Modifier le certificat",
   "deleteCertTooltip": "Supprimer le certificat",
-  "paginationRangeLabel": "{start}–{end} sur {total}",
   "editProbeModalTitle": "Modifier la sonde",
   "editCertModalTitle": "Modifier le certificat",
   "nameFieldLabel": "Nom",

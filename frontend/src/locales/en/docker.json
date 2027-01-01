@@ -72,7 +72,6 @@
   "composeInfoLabelsTooltip": "Compose info + Labels",
   "labelsOnlyTooltip": "Labels",
   "moreActions": "More actions",
-  "paginationSummary": "{from}–{to} of {total} container | {from}–{to} of {total} containers",
   "noContainersFoundTitle": "No container found",
   "noContainersSubtitle": "Connect a host with the Docker agent enabled to see your containers here",
   "addHostCta": "Add a host",

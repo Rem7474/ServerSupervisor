@@ -125,7 +125,8 @@ export function useReleaseTrackerDetail() {
       loading.value = false
     }
 
-    await loadVersionHistory()
+    // The detail only carries the very last executions.
+    await Promise.all([loadExecutions(), loadVersionHistory()])
 
     if (tracker.value?.host_id) {
       await loadSnippetData(tracker.value.host_id)
