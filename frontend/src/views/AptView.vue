@@ -1,20 +1,12 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div class="page-pretitle">
-        <router-link
-          to="/"
-          class="text-decoration-none"
-        >
-          {{ t('nav.sections.control.items.dashboard') }}
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>APT</span>
-      </div>
-      <div class="d-flex align-items-center justify-content-between gap-2">
-        <h1 class="page-title">
-          {{ t('apt.pageTitle') }}
-        </h1>
+    <PageHeader
+      class="mb-3"
+      :title="t('apt.pageTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: 'APT' }]"
+      :subtitle="t('apt.pageDescription')"
+    >
+      <template #actions>
         <router-link
           v-if="can('commands.read')"
           to="/audit?module=apt"
@@ -27,11 +19,8 @@
           />
           <span class="d-none d-md-inline">{{ t('apt.commandHistory') }}</span>
         </router-link>
-      </div>
-      <div class="text-secondary d-none d-md-block">
-        {{ t('apt.pageDescription') }}
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <WsStatusBar
       :status="wsStatus"
@@ -246,6 +235,7 @@
 import { computed, ref, unref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconList } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import WsStatusBar from '../components/WsStatusBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'

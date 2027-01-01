@@ -21,7 +21,7 @@
       <span
         v-if="unreadCount > 0"
         class="badge badge-sm badge-notification bg-red text-red-fg"
-      >{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+      ><template v-if="!hasBottomNav">{{ unreadCount > 99 ? '99+' : unreadCount }}</template></span>
     </button>
 
     <!-- Dropdown panel -->
@@ -208,6 +208,8 @@ import { can } from '../shared/auth'
 const { t } = useI18n()
 // On a phone the panel spans the header: anchored to the bell it would run off the screen.
 const isPhone = useMediaQuery('(max-width: 575.98px)')
+// The bottom bar counts the incidents: a second number here, of unread messages, would contradict it.
+const hasBottomNav = useMediaQuery('(max-width: 767.98px)')
 const bellRef = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
 

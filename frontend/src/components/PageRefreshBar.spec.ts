@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../i18n'
+import { onPhone } from '../shared/ui/testing'
 import PageRefreshBar from './PageRefreshBar.vue'
 
 describe('PageRefreshBar', () => {
@@ -68,5 +69,19 @@ describe('PageRefreshBar', () => {
       props: { modelValue: true, intervalSec: 30, lastUpdatedAt: null, compact: true },
     })
     expect(compact.get('[data-test="refresh-bar"]').classes()).toContain('mb-0')
+  })
+
+  it('is a single button on a phone, which names its state and pauses', async () => {
+    onPhone()
+    const wrapper = mount(PageRefreshBar, {
+      props: { modelValue: true, intervalSec: 30, lastUpdatedAt: new Date(2026, 0, 1, 14, 32, 5), label: 'Timeline' },
+    })
+    const button = wrapper.get('button')
+    expect(wrapper.text()).toBe('14:32')
+    expect(button.attributes('aria-label')).toBe('Auto (30s), dernière MAJ 14:32:05')
+    await button.trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    await wrapper.setProps({ modelValue: false })
+    expect(wrapper.text()).toBe('Pause')
   })
 })

@@ -15,28 +15,12 @@
       </div>
     </div>
 
-    <div class="page-header mb-4">
-      <div class="row align-items-center">
-        <div class="col-auto">
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('account.dashboardBreadcrumb') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('common.myAccount') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('common.myAccount') }}
-          </h1>
-          <div class="text-secondary">
-            {{ t('account.manageAccountSubtitle') }}
-          </div>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('common.myAccount')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('common.myAccount') }]"
+      :subtitle="t('account.manageAccountSubtitle')"
+    />
 
     <!-- Tabs nav -->
     <EntityTabShell
@@ -443,6 +427,7 @@
 import { computed, useId, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconClock, IconFileText, IconKey, IconLock } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import AccountApiKeysPanel from '../components/account/AccountApiKeysPanel.vue'
 import AccountSecurityPanel from '../components/account/AccountSecurityPanel.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'

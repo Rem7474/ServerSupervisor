@@ -1,25 +1,11 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <div class="row g-2 align-items-center">
-        <div class="col">
-          <div class="page-pretitle">
-            <router-link
-              to="/network"
-              class="text-decoration-none"
-            >
-              {{ t('netpolicy.breadcrumb') }}
-            </router-link>
-          </div>
-          <h1 class="page-title">
-            {{ t('netpolicy.title') }}
-          </h1>
-          <div class="text-muted small mt-1">
-            {{ t('netpolicy.subtitle') }}
-          </div>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('netpolicy.title')"
+      :crumbs="[{ label: t('netpolicy.breadcrumb'), to: '/network' }]"
+      :subtitle="t('netpolicy.subtitle')"
+    />
 
     <div
       v-if="error"
@@ -673,6 +659,7 @@
 import { onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconCheck, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'

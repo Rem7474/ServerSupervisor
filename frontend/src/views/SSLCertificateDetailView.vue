@@ -1,19 +1,10 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div class="page-pretitle">
-        <router-link
-          to="/monitoring"
-          class="text-decoration-none"
-        >
-          Monitoring
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>{{ cert?.name || 'Certificat' }}</span>
-      </div>
-      <h1 class="page-title">
-        {{ cert?.name || '...' }}
-      </h1>
+    <PageHeader
+      class="mb-3"
+      :title="cert?.name || '...'"
+      :crumbs="[{ label: 'Monitoring', to: '/monitoring' }, { label: cert?.name || 'Certificat' }]"
+    >
       <div
         v-if="cert"
         class="text-secondary"
@@ -24,7 +15,7 @@
           class="ms-2 text-muted small"
         >(SNI: {{ cert.server_name }})</span>
       </div>
-    </div>
+    </PageHeader>
 
     <SslDetailSection
       :cert-id="certId"
@@ -36,6 +27,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import SslDetailSection from '../components/monitoring/SslDetailSection.vue'
 import type { SSLCertificate } from '../types/ssl'
 

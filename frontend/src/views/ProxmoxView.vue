@@ -1,33 +1,20 @@
 <template>
   <div>
-    <div class="page-header mb-4">
-      <div class="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-2">
-        <div>
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('nav.sections.control.items.dashboard') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('proxmox.breadcrumbTitle') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('proxmox.breadcrumbTitle') }}
-          </h1>
-          <div class="text-secondary d-none d-md-block">
-            {{ t('proxmox.overviewPageDescription') }}
-          </div>
-        </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('proxmox.breadcrumbTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('proxmox.breadcrumbTitle') }]"
+      :subtitle="t('proxmox.overviewPageDescription')"
+    >
+      <template #actions>
         <PageRefreshBar
           v-model="autoRefresh"
+          compact
           :interval-sec="PROXMOX_REFRESH_SEC"
           :last-updated-at="lastUpdatedAt"
-          class="mb-0"
         />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- Summary cards -->
     <div class="row row-cards mb-4">
@@ -591,6 +578,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconRefresh } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'

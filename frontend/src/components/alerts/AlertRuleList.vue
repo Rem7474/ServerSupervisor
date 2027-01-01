@@ -94,7 +94,7 @@
                 role="cell"
               >
                 <label
-                  class="form-check form-switch m-0"
+                  class="form-check form-switch m-0 py-1"
                   :title="isAdmin ? '' : t('alerts.adminOnlyTitle')"
                 >
                   <input

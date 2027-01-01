@@ -1,10 +1,10 @@
 <template>
-  <div class="text-center py-5 text-muted">
+  <div class="text-center py-3 py-md-5 text-muted">
     <slot name="icon">
       <component
         :is="icon || IconInbox"
         :size="iconSize"
-        class="mb-3 opacity-50"
+        class="mb-3 opacity-50 d-none d-md-inline"
         :stroke-width="1.5"
       />
     </slot>

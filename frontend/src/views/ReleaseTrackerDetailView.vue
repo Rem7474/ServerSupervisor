@@ -1,42 +1,33 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div>
-        <div class="page-pretitle">
-          <router-link
-            to="/git-webhooks?tab=trackers"
-            class="text-decoration-none"
-          >
-            {{ t('webhooks.versionTrackingTab') }}
-          </router-link>
-          <span class="text-muted mx-1 d-none d-sm-inline">/</span>
-          <span class="d-none d-sm-inline">{{ tracker?.name || id }}</span>
-        </div>
-        <h1 class="page-title d-flex flex-wrap align-items-center gap-2 text-break">
-          {{ tracker?.name }}
-          <template v-if="tracker">
-            <span
-              v-if="tracker.tracker_type === 'docker'"
-              class="badge bg-cyan-lt text-cyan flex-shrink-0"
-            >docker</span>
-            <span
-              v-else
-              class="badge"
-              :class="providerBadge(tracker.provider)"
-            >{{ tracker.provider }}</span>
-          </template>
+    <PageHeader
+      class="mb-3"
+      :title="tracker?.name ?? ''"
+      :crumbs="[{ label: t('webhooks.versionTrackingTab'), to: '/git-webhooks?tab=trackers' }, { label: tracker?.name || id }]"
+    >
+      <template #badges>
+        <template v-if="tracker">
           <span
-            v-if="tracker && !tracker.enabled"
-            class="badge bg-secondary-lt text-secondary flex-shrink-0"
-          >{{ t('webhooks.disabledBadge') }}</span>
+            v-if="tracker.tracker_type === 'docker'"
+            class="badge bg-cyan-lt text-cyan flex-shrink-0"
+          >docker</span>
           <span
-            v-if="tracker && cooldownActive"
-            class="badge bg-warning-lt text-warning"
-            :title="t('webhooks.plannedDeploymentTooltip', { eta: cooldownEtaText })"
-          >{{ t('webhooks.cooldownActiveLabel', { remaining: cooldownRemainingText }) }}</span>
-        </h1>
-      </div>
-    </div>
+            v-else
+            class="badge"
+            :class="providerBadge(tracker.provider)"
+          >{{ tracker.provider }}</span>
+        </template>
+        <span
+          v-if="tracker && !tracker.enabled"
+          class="badge bg-secondary-lt text-secondary flex-shrink-0"
+        >{{ t('webhooks.disabledBadge') }}</span>
+        <span
+          v-if="tracker && cooldownActive"
+          class="badge bg-warning-lt text-warning"
+          :title="t('webhooks.plannedDeploymentTooltip', { eta: cooldownEtaText })"
+        >{{ t('webhooks.cooldownActiveLabel', { remaining: cooldownRemainingText }) }}</span>
+      </template>
+    </PageHeader>
 
     <div
       v-if="error"
@@ -190,6 +181,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import WebhookExecutionList from '../components/webhooks/WebhookExecutionList.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import WebhookModal from '../components/webhooks/WebhookModal.vue'

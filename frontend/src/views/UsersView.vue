@@ -1,40 +1,29 @@
 <template>
   <div>
-    <div class="page-header d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-2 mb-4">
-      <div>
-        <div class="page-pretitle">
-          <router-link
-            to="/"
-            class="text-decoration-none"
-          >
-            {{ t('account.dashboardBreadcrumb') }}
-          </router-link>
-          <span class="text-muted mx-1">/</span>
-          <span>{{ t('account.usersPageLabel') }}</span>
-        </div>
-        <h1 class="page-title">
-          {{ t('account.usersPageLabel') }}
-        </h1>
-        <div class="text-secondary">
-          {{ t('account.rolesManagementSubtitle') }}
-        </div>
-        <div class="text-secondary small">
-          {{ t('account.hostRightsHint') }}
-          <router-link
-            to="/"
-            class="text-decoration-none"
-          >
-            {{ t('account.hostRightsLink') }}
-          </router-link>
-        </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('account.usersPageLabel')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('account.usersPageLabel') }]"
+      :subtitle="t('account.rolesManagementSubtitle')"
+    >
+      <template #actions>
+        <PageRefreshBar
+          v-model="autoRefresh"
+          compact
+          :interval-sec="USERS_REFRESH_SEC"
+          :last-updated-at="lastUpdatedAt"
+        />
+      </template>
+      <div class="text-secondary small">
+        {{ t('account.hostRightsHint') }}
+        <router-link
+          to="/"
+          class="text-decoration-none"
+        >
+          {{ t('account.hostRightsLink') }}
+        </router-link>
       </div>
-      <PageRefreshBar
-        v-model="autoRefresh"
-        :interval-sec="USERS_REFRESH_SEC"
-        :last-updated-at="lastUpdatedAt"
-        class="mb-0"
-      />
-    </div>
+    </PageHeader>
 
     <!-- Create User Form -->
     <div class="card mb-4">
@@ -257,7 +246,7 @@
                         {{ t('account.roleAdmin') }}
                       </option>
                     </select>
-                    <label class="form-check form-switch mb-0 mt-2">
+                    <label class="form-check form-switch mb-0 py-1 mt-2">
                       <input
                         type="checkbox"
                         class="form-check-input"
@@ -341,6 +330,7 @@
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconTrash } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'

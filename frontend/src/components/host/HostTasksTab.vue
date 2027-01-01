@@ -101,7 +101,7 @@
                     >{{ t('host.tasksManualBadge') }}</span>
                     <label
                       v-else-if="canRunApt"
-                      class="d-md-none form-check form-switch m-0 flex-shrink-0"
+                      class="d-md-none form-check form-switch m-0 py-1 flex-shrink-0"
                     >
                       <input
                         type="checkbox"

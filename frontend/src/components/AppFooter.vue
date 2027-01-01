@@ -1,5 +1,5 @@
 <template>
-  <footer class="footer footer-transparent d-print-none">
+  <footer class="footer footer-transparent d-none d-md-block d-print-none">
     <div class="container-xl">
       <div class="row text-center align-items-center flex-row-reverse g-2">
         <div class="col-lg-auto ms-lg-auto">
@@ -52,10 +52,9 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconBrandGithub } from '@tabler/icons-vue'
+import { appVersion } from '../config/version'
 
 const { t } = useI18n()
 
-declare const __APP_VERSION__: string
-const appVersion = /^\d/.test(__APP_VERSION__) ? `v${__APP_VERSION__}` : __APP_VERSION__
 const year = new Date().getFullYear()
 </script>

@@ -1,25 +1,11 @@
 <template>
   <div>
-    <div class="page-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
-      <div>
-        <div class="page-pretitle">
-          <router-link
-            to="/"
-            class="text-decoration-none"
-          >
-            {{ t('account.dashboardBreadcrumb') }}
-          </router-link>
-          <span class="text-muted mx-1">/</span>
-          <span>{{ t('account.auditPageTitle') }}</span>
-        </div>
-        <h1 class="page-title">
-          {{ t('account.auditPageTitle') }}
-        </h1>
-        <div class="text-secondary">
-          {{ t('account.auditPageSubtitle') }}
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('account.auditPageTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('account.auditPageTitle') }]"
+      :subtitle="t('account.auditPageSubtitle')"
+    />
 
     <!-- Tab navigation -->
     <EntityTabShell
@@ -535,6 +521,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconDownload, IconList, IconX } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import { useDateFormatter } from '../composables/useDateFormatter'
 import { useAuditLogs } from '../composables/useAuditLogs'
 import { auditActionLabel } from '../utils/auditActions'

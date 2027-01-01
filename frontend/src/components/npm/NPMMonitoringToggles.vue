@@ -3,7 +3,7 @@
 <template>
   <div class="d-flex flex-column flex-md-row justify-content-center gap-2 gap-md-3">
     <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
-      <label class="form-check form-switch mb-0">
+      <label class="form-check form-switch mb-0 py-1 py-md-0">
         <input
           class="form-check-input"
           type="checkbox"
@@ -33,7 +33,7 @@
       ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
     </div>
     <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
-      <label class="form-check form-switch mb-0">
+      <label class="form-check form-switch mb-0 py-1 py-md-0">
         <input
           class="form-check-input"
           type="checkbox"

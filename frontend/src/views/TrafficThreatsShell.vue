@@ -1,45 +1,34 @@
 <template>
   <div>
-    <div class="page-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
-      <div>
-        <div class="page-pretitle">
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="mode === 'threats' ? t('security.threatsPageTitle') : t('security.trafficPageTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: mode === 'threats' ? t('security.threatsPageTitle') : t('security.trafficPageTitle') }]"
+      :subtitle="mode === 'threats' ? t('security.threatsPageDescription') : t('security.trafficPageDescription')"
+    >
+      <template #toolbar>
+        <div
+          class="btn-group"
+          role="group"
+          :aria-label="t('security.modeToggleAriaLabel')"
+        >
           <router-link
-            to="/"
-            class="text-decoration-none"
+            to="/traffic"
+            class="btn"
+            :class="mode === 'overview' ? 'btn-primary' : ''"
           >
-            {{ t('nav.sections.control.items.dashboard') }}
+            {{ t('security.overviewModeButton') }}
           </router-link>
-          <span class="text-muted mx-1">/</span>
-          <span>{{ mode === 'threats' ? t('security.threatsPageTitle') : t('security.trafficPageTitle') }}</span>
+          <router-link
+            to="/security/threats"
+            class="btn"
+            :class="mode === 'threats' ? 'btn-primary' : ''"
+          >
+            {{ t('security.threatsModeButton') }}
+          </router-link>
         </div>
-        <h1 class="page-title">
-          {{ mode === 'threats' ? t('security.threatsPageTitle') : t('security.trafficPageTitle') }}
-        </h1>
-        <div class="text-secondary">
-          {{ mode === 'threats' ? t('security.threatsPageDescription') : t('security.trafficPageDescription') }}
-        </div>
-      </div>
-      <div
-        class="btn-group"
-        role="group"
-        :aria-label="t('security.modeToggleAriaLabel')"
-      >
-        <router-link
-          to="/traffic"
-          class="btn"
-          :class="mode === 'overview' ? 'btn-primary' : ''"
-        >
-          {{ t('security.overviewModeButton') }}
-        </router-link>
-        <router-link
-          to="/security/threats"
-          class="btn"
-          :class="mode === 'threats' ? 'btn-primary' : ''"
-        >
-          {{ t('security.threatsModeButton') }}
-        </router-link>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <TrafficOverviewPanel v-if="mode === 'overview'" />
     <ThreatsPanel v-else />
@@ -50,6 +39,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import TrafficOverviewPanel from '../components/security/TrafficOverviewPanel.vue'
 import ThreatsPanel from '../components/security/ThreatsPanel.vue'
 

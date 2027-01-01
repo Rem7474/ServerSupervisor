@@ -1,40 +1,25 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <div class="row g-2 align-items-center">
-        <div class="col">
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('runbooks.dashboardBreadcrumb') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>Runbooks</span>
-          </div>
-          <h1 class="page-title">
-            Runbooks
-          </h1>
-          <div class="text-muted small mt-1">
-            {{ t('runbooks.pageSubtitle') }}
-          </div>
-        </div>
-        <div class="col-auto ms-auto">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            @click="startAdd"
-          >
-            <IconPlus
-              :size="14"
-              class="icon me-1"
-            />
-            {{ t('runbooks.newRunbookButton') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="'Runbooks'"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: 'Runbooks' }]"
+      :subtitle="t('runbooks.pageSubtitle')"
+    >
+      <template #actions>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          @click="startAdd"
+        >
+          <IconPlus
+            :size="14"
+            class="icon me-1"
+          />
+          {{ t('runbooks.newRunbookButton') }}
+        </button>
+      </template>
+    </PageHeader>
 
     <div
       v-if="error"
@@ -513,6 +498,7 @@
 import { computed, onMounted, reactive, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconFileText, IconHistory, IconPencil, IconPlayerPlay, IconPlus, IconTrash } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'

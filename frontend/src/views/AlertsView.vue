@@ -1,53 +1,38 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <div class="row g-2 align-items-center">
-        <div class="col">
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('nav.sections.control.items.dashboard') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('nav.sections.control.items.alerts') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('nav.sections.control.items.alerts') }}
-          </h1>
-          <div class="text-secondary small">
-            {{ TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle') }}
-          </div>
-        </div>
-        <div class="col-auto ms-auto d-flex gap-2">
-          <button
-            v-if="alertsTab === 'rules' && can('alerts.manage')"
-            type="button"
-            class="btn btn-primary btn-sm"
-            @click="startAddAlert"
-          >
-            <IconPlus
-              :size="14"
-              class="icon me-1"
-            />
-            {{ t('alerts.newAlertButton') }}
-          </button>
-          <button
-            v-else-if="alertsTab === 'templates' && can('alerts.manage')"
-            type="button"
-            class="btn btn-primary btn-sm"
-            @click="startAddTemplate"
-          >
-            <IconPlus
-              :size="14"
-              class="icon me-1"
-            />
-            {{ t('alerts.newTemplateButton') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('nav.sections.control.items.alerts')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('nav.sections.control.items.alerts') }]"
+      :subtitle="TAB_TITLES[alertsTab] || t('alerts.rulesPageTitle')"
+    >
+      <template #actions>
+        <button
+          v-if="alertsTab === 'rules' && can('alerts.manage')"
+          type="button"
+          class="btn btn-primary btn-sm"
+          @click="startAddAlert"
+        >
+          <IconPlus
+            :size="14"
+            class="icon me-1"
+          />
+          {{ t('alerts.newAlertButton') }}
+        </button>
+        <button
+          v-else-if="alertsTab === 'templates' && can('alerts.manage')"
+          type="button"
+          class="btn btn-primary btn-sm"
+          @click="startAddTemplate"
+        >
+          <IconPlus
+            :size="14"
+            class="icon me-1"
+          />
+          {{ t('alerts.newTemplateButton') }}
+        </button>
+      </template>
+    </PageHeader>
 
     <div
       v-if="fetchError"
@@ -179,6 +164,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import AlertIncidentList from '../components/alerts/AlertIncidentList.vue'
 import AlertReleaseSummary from '../components/alerts/AlertReleaseSummary.vue'
 import AlertRuleList from '../components/alerts/AlertRuleList.vue'

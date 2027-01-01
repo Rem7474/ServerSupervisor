@@ -39,7 +39,7 @@
               <router-link
                 v-if="notificationRoute(item)"
                 :to="notificationRoute(item)"
-                class="fw-semibold text-decoration-none text-break"
+                class="fw-semibold text-decoration-none text-break py-1 py-md-0"
               >
                 {{ notificationTitle(item) }}
               </router-link>
