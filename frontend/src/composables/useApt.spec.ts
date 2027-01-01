@@ -47,6 +47,7 @@ import { useApt } from './useApt'
 import { useConfirmDialog } from './useConfirmDialog'
 import { useGlobalToast } from './useGlobalToast'
 import { setLocale } from '../i18n'
+import { onPhone } from '../shared/ui/testing'
 import type { Host } from '../types/host'
 import { signIn } from '../shared/auth/testing'
 
@@ -179,6 +180,20 @@ describe('useApt — extended search + reboot/outdated-agent filters', () => {
     })
     api.hostSearch.value = 'curl'
     expect(api.filteredHosts.value.map((h) => h.id)).toEqual(['h1'])
+  })
+
+  it('sorts by number of CVEs, not by number of packages they reach', () => {
+    const { api } = mountUseApt()
+    const cve = (id: string) => ({ id, severity: 'HIGH' })
+    emitFullAptSnapshot({
+      aptStatuses: {
+        h1: { cve_list: [cve('CVE-1'), cve('CVE-1'), cve('CVE-1')] },
+        h2: { cve_list: [cve('CVE-2'), cve('CVE-3')] },
+      },
+    })
+    api.hostSortKey.value = 'cve'
+    api.hostSortDir.value = 'desc'
+    expect(api.filteredHosts.value.map((h) => h.id)).toEqual(['h2', 'h1'])
   })
 
   it('search also matches a CVE id, case-insensitively', () => {
@@ -491,6 +506,22 @@ describe('useApt — resume live command tracking on mount', () => {
     expect(openCommandStream).toHaveBeenCalledWith('cmd-resume', expect.anything())
     expect(api.showConsole.value).toBe(true)
     expect(api.liveCommand.value?.id).toBe('cmd-resume')
+  })
+
+  it('leaves the console closed on a phone, where it covers the page', () => {
+    onPhone()
+    const { api } = mountUseApt()
+    wsMessageHandler.current?.({
+      type: 'apt',
+      hosts: [HOST],
+      apt_statuses: {},
+      apt_histories: { h1: [{ id: 'cmd-resume', action: 'upgrade', status: 'running', output: '', created_at: new Date().toISOString() }] },
+    })
+    vi.unstubAllGlobals()
+
+    expect(api.hosts.value).toHaveLength(1)
+    expect(openCommandStream).not.toHaveBeenCalled()
+    expect(api.showConsole.value).toBe(false)
   })
 
   it('does not resume-subscribe when the latest command is already terminal', () => {

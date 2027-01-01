@@ -97,6 +97,19 @@ describe('AptView', () => {
     expect(wrapper.text()).toContain('web-01')
   })
 
+  it('counts a critical CVE once per host', () => {
+    const state = baseUseApt()
+    const cve = { id: 'CVE-1', severity: 'CRITICAL' }
+    useAptMock.mockReturnValue({
+      ...state,
+      hosts: ref([{ id: 'h1' }, { id: 'h2' }]),
+      aptStatuses: reactive({ h1: { cve_list: [cve, cve, { id: 'CVE-2', severity: 'LOW' }] }, h2: { cve_list: [cve] } }),
+    })
+    const wrapper = mount(AptView, { global: { stubs } })
+    const card = wrapper.findAll('.card-sm').find((c) => c.text().includes('CVE critiques'))
+    expect(card?.get('.h1').text()).toBe('2')
+  })
+
   it('shows a translated success toast when a scheduled task is created', async () => {
     useAptMock.mockReturnValue(baseUseApt())
     const wrapper = mount(AptView, { global: { stubs } })

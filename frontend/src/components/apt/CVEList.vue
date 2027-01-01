@@ -14,7 +14,7 @@
       >
         {{ maxSeverity }}
       </span>
-      <span class="text-secondary small ms-2">{{ t('apt.cveCountParenWithPlural', { count: cves.length }, cves.length) }}</span>
+      <span class="text-secondary small ms-2">{{ t('apt.cveCountParenWithPlural', { count: cveGroups.length }, cveGroups.length) }}</span>
     </div>
 
     <div class="text-secondary small mb-2">

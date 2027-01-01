@@ -11,20 +11,21 @@
         <span class="text-muted mx-1">/</span>
         <span>APT</span>
       </div>
-      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div class="d-flex align-items-center justify-content-between gap-2">
         <h1 class="page-title">
           {{ t('apt.pageTitle') }}
         </h1>
         <router-link
           v-if="can('commands.read')"
           to="/audit?module=apt"
-          class="btn btn-sm"
+          class="btn btn-sm flex-shrink-0"
+          :aria-label="t('apt.commandHistory')"
         >
           <IconList
             :size="16"
-            class="icon icon-sm me-1"
+            class="icon icon-sm me-0 me-md-1"
           />
-          {{ t('apt.commandHistory') }}
+          <span class="d-none d-md-inline">{{ t('apt.commandHistory') }}</span>
         </router-link>
       </div>
       <div class="text-secondary d-none d-md-block">
@@ -44,7 +45,7 @@
     <div class="row row-cards mb-3">
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
+          <div class="card-body px-2 px-sm-3 d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiPendingPackages') }}
             </div>
@@ -59,7 +60,7 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
+          <div class="card-body px-2 px-sm-3 d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiSecurityUpdates') }}
             </div>
@@ -74,7 +75,7 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
+          <div class="card-body px-2 px-sm-3 d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiCriticalCves') }}
             </div>
@@ -89,7 +90,7 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
+          <div class="card-body px-2 px-sm-3 d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiRebootRequired') }}
             </div>
@@ -124,7 +125,7 @@
 
     <div
       v-if="filteredHosts.length"
-      class="card d-md-none mb-3"
+      class="d-md-none"
     >
       <PhoneListHeader
         v-model:selecting="selecting"
@@ -256,7 +257,7 @@ import AptScheduleModal from '../components/apt/AptScheduleModal.vue'
 import { useApt } from '../composables/useApt'
 import { addToast } from '../composables/useGlobalToast'
 import { can } from '../shared/auth'
-import { normalizeCveSeverity } from '../utils/cveSeverity'
+import { countCves, normalizeCveSeverity } from '../utils/cveSeverity'
 
 const { t } = useI18n()
 
@@ -313,9 +314,7 @@ const fleetSummary = computed(() => {
     if (st) {
       pendingPackages += st.pending_packages || 0
       securityUpdates += st.security_updates || 0
-      for (const cve of st.cve_list ?? []) {
-        if (normalizeCveSeverity(cve.severity) === 'CRITICAL') criticalCves += 1
-      }
+      criticalCves += countCves(st.cve_list?.filter((cve) => normalizeCveSeverity(cve.severity) === 'CRITICAL'))
     }
     if (uu[host.id]?.reboot_required) {
       rebootRequired += 1
