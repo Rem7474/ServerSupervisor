@@ -30,12 +30,12 @@
             :key="f.id"
           >
             <tr
-              class="flex-row flex-wrap"
+              class="flex-row"
               :data-test="`finding-${f.id}`"
               role="row"
             >
               <td
-                class="flex-fill order-first"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -45,7 +45,7 @@
               </td>
               <td
                 v-if="showHost"
-                class="flex-fill text-end text-md-start order-first"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <router-link :to="`/hosts/${f.host_id}`">
@@ -53,11 +53,18 @@
                 </router-link>
               </td>
               <td
-                class="col-12 col-md-auto"
+                class="flex-fill overflow-hidden"
+                :class="{ 'text-break': isPhone }"
                 role="cell"
               >
-                <div class="fw-medium">
-                  {{ ruleTitle(f.rule_key) }}
+                <div class="d-flex align-items-start gap-2">
+                  <div class="fw-medium me-auto">
+                    {{ ruleTitle(f.rule_key) }}
+                  </div>
+                  <span
+                    class="d-md-none flex-shrink-0 badge"
+                    :class="severityBadgeClass(f.severity)"
+                  >{{ t(`exposure.severity.${f.severity}`) }}</span>
                 </div>
                 <div class="text-secondary small">
                   {{ evidenceSummary(f) || f.subject }}
@@ -80,9 +87,22 @@
                   <span class="badge bg-success-lt text-success me-1">{{ t('exposure.acknowledged') }}</span>
                   <span class="text-secondary">{{ f.acknowledged_by }} — {{ f.ack_reason }}</span>
                 </div>
+                <div class="d-md-none small text-secondary mt-1">
+                  <template v-if="showHost">
+                    <router-link :to="`/hosts/${f.host_id}`">
+                      {{ f.host_name || f.host_id }}
+                    </router-link>
+                    ·
+                  </template>
+                  {{ formatDate(f.first_seen) }}
+                  <span
+                    v-if="f.resolved_at"
+                    class="badge bg-secondary-lt text-secondary ms-1"
+                  >{{ t('exposure.resolved') }}</span>
+                </div>
               </td>
               <td
-                class="text-secondary small text-nowrap flex-fill"
+                class="text-secondary small text-nowrap d-none d-md-table-cell"
                 role="cell"
               >
                 {{ formatDate(f.first_seen) }}
@@ -92,11 +112,19 @@
                 >{{ t('exposure.resolved') }}</span>
               </td>
               <td
-                class="text-md-end text-nowrap flex-fill"
+                class="text-md-end text-nowrap"
                 :class="f.rule_key === 'new_listener' || (canAck && !f.resolved_at) ? '' : 'd-none d-md-table-cell'"
                 role="cell"
               >
-                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <RowActions
+                  v-if="isPhone"
+                  :actions="phoneActions(f)"
+                  :name="`${ruleTitle(f.rule_key)} ${f.subject}`"
+                />
+                <div
+                  v-else
+                  class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
+                >
                   <router-link
                     v-if="f.rule_key === 'new_listener'"
                     :to="logsRoute(f)"
@@ -179,12 +207,16 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { IconArrowBackUp, IconCheck, IconList } from '@tabler/icons-vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import EmptyState from '../EmptyState.vue'
 import type { ExposureFinding } from '../../types/generated'
 import { aroundInstant, logsLink } from '../../utils/logs'
 import { evidenceSummary, severityBadgeClass } from '../../utils/exposure'
 
-defineProps<{
+const props = defineProps<{
   findings: ExposureFinding[]
   showHost?: boolean
   canAck?: boolean
@@ -197,12 +229,27 @@ const emit = defineEmits<{
 }>()
 
 const { t, te } = useI18n()
+const router = useRouter()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const ackingId = ref<number | null>(null)
 const reason = ref('')
 
 /** Logs of the host around the moment the port first showed up. */
 function logsRoute(f: ExposureFinding) {
   return logsLink({ hostId: f.host_id, ...aroundInstant(f.first_seen) })
+}
+
+function phoneActions(f: ExposureFinding): RowAction[] {
+  const actions: RowAction[] = []
+  if (f.rule_key === 'new_listener') {
+    actions.push({ key: 'logs', label: t('exposure.viewLogs'), icon: IconList, test: 'finding-logs', run: () => { void router.push(logsRoute(f)) } })
+  }
+  if (props.canAck && !f.resolved_at) {
+    actions.push(f.acknowledged_at
+      ? { key: 'unack', label: t('exposure.unacknowledge'), icon: IconArrowBackUp, disabled: props.busy, test: 'unack', run: () => emit('unack', f.id) }
+      : { key: 'ack', label: t('exposure.acknowledge'), icon: IconCheck, disabled: props.busy, test: 'ack-open', run: () => startAck(f.id) })
+  }
+  return actions
 }
 
 function startAck(id: number): void {
