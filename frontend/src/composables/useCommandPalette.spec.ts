@@ -220,10 +220,10 @@ describe('useCommandPalette — Block 1 extended entities', () => {
       data: [{ id: 'n1', node_name: 'pve-node-01', cluster_name: 'demo-cluster', ip_address: '10.0.20.1', status: 'online' }],
     })
     getUptimeProbes.mockResolvedValue({
-      data: { probes: [{ id: 'p1', name: 'API interne', target: '10.0.10.21:8000', last_status: 'down', enabled: true }] },
+      data: { probes: [{ id: 'p1', name: 'API interne', target: '10.0.10.21:8000', last_status: 'down', enabled: true }, { id: 'p2', name: 'shop.example.com', target: 'https://shop.example.com', last_status: 'up', enabled: true, npm_proxy_host_id: 'n9', npm_proxy_host_domain: 'shop.example.com' }] },
     })
     getSSLCertificates.mockResolvedValue({
-      data: { certificates: [{ id: 'c1', name: 'Certificat API', host: 'api.example.com', port: 443, days_remaining: 4, enabled: true }] },
+      data: { certificates: [{ id: 'c1', name: 'Certificat API', host: 'api.example.com', port: 443, days_remaining: 4, enabled: true }, { id: 'c2', name: 'shop.example.com', host: 'shop.example.com', port: 443, days_remaining: 60, enabled: false, npm_proxy_host_id: 'n9', npm_proxy_host_domain: 'shop.example.com' }] },
     })
     getRunbooks.mockResolvedValue({
       data: [{ id: 'rb1', name: 'Redémarrage pile web', description: 'Redémarre nginx' }],
@@ -261,6 +261,13 @@ describe('useCommandPalette — Block 1 extended entities', () => {
     query.value = 'api'
     expect(results.value.find((r: PaletteResult) => r.key === 'probe:p1')?.to).toBe('/monitoring/probes/p1')
     expect(results.value.find((r: PaletteResult) => r.key === 'ssl:c1')?.to).toBe('/monitoring/ssl/c1')
+
+    // A probe and a certificate of the same proxy host are one result, leading to the page of the domain
+    query.value = 'shop.example.com'
+    const shop = results.value.filter((r: PaletteResult) => r.group === 'probes')
+    expect(shop.map((r) => [r.label, r.sublabel, r.to])).toEqual([
+      ['shop.example.com', 'UP · SSL Suivi coupé', '/monitoring/host/n9'],
+    ])
 
     // Runbook & Scheduled task
     query.value = 'redémarrage'

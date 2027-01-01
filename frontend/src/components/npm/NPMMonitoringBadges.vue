@@ -2,7 +2,7 @@
 <template>
   <router-link
     v-if="host.uptime_probe_id && activeUptimeStatus(host)"
-    :to="`/monitoring/probes/${host.uptime_probe_id}`"
+    :to="`/monitoring/host/${host.id}`"
     class="badge text-decoration-none"
     :class="probeStatusClass(host.uptime_status)"
   >
@@ -12,7 +12,7 @@
   </router-link>
   <router-link
     v-if="host.ssl_certificate_id && activeSslDays(host) != null"
-    :to="`/monitoring/ssl/${host.ssl_certificate_id}`"
+    :to="`/monitoring/host/${host.id}`"
     class="badge text-decoration-none"
     :class="sslDaysClass(activeSslDays(host))"
   >

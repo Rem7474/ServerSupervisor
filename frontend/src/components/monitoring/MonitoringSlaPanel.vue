@@ -109,7 +109,7 @@
               class="flex-fill overflow-hidden"
               role="cell"
             >
-              <router-link :to="`/monitoring/probes/${probe.probe_id}`">
+              <router-link :to="probe.npm_proxy_host_id ? `/monitoring/host/${probe.npm_proxy_host_id}` : `/monitoring/probes/${probe.probe_id}`">
                 {{ probe.name }}
               </router-link>
               <span

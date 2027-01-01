@@ -68,15 +68,19 @@ func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error
 func (db *DB) GetUptimeProbe(ctx context.Context, id string) (*models.UptimeProbe, error) {
 	var p models.UptimeProbe
 	err := db.conn.QueryRowContext(ctx,
-		`SELECT id, name, type, target, interval_sec, timeout_sec, expected_status, expected_body_regex,
-		        follow_redirects, verify_tls, enabled, last_status, last_latency_ms, last_status_code,
-		        last_error, last_checked_at, consecutive_failures, created_at, updated_at, slo_target
-		 FROM uptime_probes WHERE id = $1`, id,
+		`SELECT p.id, p.name, p.type, p.target, p.interval_sec, p.timeout_sec, p.expected_status, p.expected_body_regex,
+		        p.follow_redirects, p.verify_tls, p.enabled, p.last_status, p.last_latency_ms, p.last_status_code,
+		        p.last_error, p.last_checked_at, p.consecutive_failures, p.created_at, p.updated_at, p.slo_target,
+		        n.id, COALESCE(n.domain_names[1], '')
+		 FROM uptime_probes p
+		 LEFT JOIN npm_proxy_hosts n ON n.uptime_probe_id = p.id
+		 WHERE p.id = $1`, id,
 	).Scan(
 		&p.ID, &p.Name, &p.Type, &p.Target, &p.IntervalSec, &p.TimeoutSec,
 		&p.ExpectedStatus, &p.ExpectedBodyRegex, &p.FollowRedirects, &p.VerifyTLS, &p.Enabled,
 		&p.LastStatus, &p.LastLatencyMs, &p.LastStatusCode, &p.LastError, &p.LastCheckedAt,
 		&p.ConsecutiveFailures, &p.CreatedAt, &p.UpdatedAt, &p.SLOTarget,
+		&p.NPMProxyHostID, &p.NPMProxyHostDomain,
 	)
 	if err != nil {
 		return nil, err

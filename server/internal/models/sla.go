@@ -48,6 +48,8 @@ type ProbeSLA struct {
 	Name      string  `json:"name"`
 	Enabled   bool    `json:"enabled"`
 	SLOTarget float64 `json:"slo_target"`
+	// NPMProxyHostID is the NPM proxy host the probe belongs to, if any.
+	NPMProxyHostID *string `json:"npm_proxy_host_id,omitempty"`
 	// DataSince is the first UTC day (within the longest window) holding
 	// results; nil when there is none.
 	DataSince *time.Time  `json:"data_since"`

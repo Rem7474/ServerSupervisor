@@ -31,7 +31,7 @@
         <router-link
           v-for="c in expiringCerts"
           :key="c.id"
-          :to="`/monitoring/ssl/${c.ssl_certificate_id}`"
+          :to="`/monitoring/host/${c.id}`"
           class="badge text-decoration-none"
           :class="sslBadge(c.ssl_days_remaining)"
         >

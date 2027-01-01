@@ -38,6 +38,7 @@ import { moduleSearches } from '../app/registry'
 import type { SearchItem } from '../shared/module'
 import { can } from '../shared/auth'
 import { getAlertMetricMeta } from '../utils/alertMetrics'
+import { mergeMonitoringRows, monitoringRowLink } from '../utils/monitoringRows'
 import { getEntityStateLabel } from '../utils/statusClasses'
 
 export interface PaletteResult {
@@ -538,47 +539,35 @@ export function useCommandPalette() {
       }))
   })
 
+  // One result per monitored domain, its probe and certificate sharing a page.
   const probeAndSslResults = computed<PaletteResult[]>(() => {
     const q = query.value.trim().toLowerCase()
     if (!q) return []
     const items: PaletteResult[] = []
-    for (const p of uptimeProbes.value) {
-      const statusText = p.enabled ? p.last_status || '' : ''
-      if (
-        p.name?.toLowerCase().includes(q) ||
-        p.target?.toLowerCase().includes(q) ||
-        statusText.toLowerCase().includes(q)
-      ) {
-        items.push({
-          key: `probe:${p.id}`,
-          label: p.name || p.target,
-          sublabel: [p.target, p.enabled ? statusText.toUpperCase() : t('monitoring.pausedLabel')].filter(Boolean).join(' · '),
-          icon: IconActivity,
-          to: `/monitoring/probes/${p.id}`,
-          group: 'probes' as const,
-        })
-      }
-    }
-    for (const c of sslCertificates.value) {
-      const days = c.days_remaining != null ? `${c.days_remaining}d` : ''
-      const state = c.enabled ? days : t('monitoring.pausedLabel')
-      const certHost = c.server_name || c.host || ''
-      if (
-        c.name?.toLowerCase().includes(q) ||
-        certHost.toLowerCase().includes(q) ||
-        c.host?.toLowerCase().includes(q) ||
-        q === 'ssl' ||
-        (c.enabled && (q === 'expiring' || q === 'expired'))
-      ) {
-        items.push({
-          key: `ssl:${c.id}`,
-          label: c.name || certHost,
-          sublabel: [certHost, state ? `SSL ${state}` : 'SSL'].filter(Boolean).join(' · '),
-          icon: IconLock,
-          to: `/monitoring/ssl/${c.id}`,
-          group: 'probes' as const,
-        })
-      }
+    for (const row of mergeMonitoringRows(uptimeProbes.value, sslCertificates.value)) {
+      const { probe, cert } = row
+      const status = probe?.enabled ? probe.last_status || '' : ''
+      const days = cert?.days_remaining != null ? `${cert.days_remaining}d` : ''
+      const certHost = cert?.server_name || cert?.host
+      const texts = [row.name, probe?.name, probe?.target, status, cert?.name, cert?.host, certHost]
+      const matches = texts.some((text) => text?.toLowerCase().includes(q)) ||
+        (cert && q === 'ssl') || (cert?.enabled && (q === 'expiring' || q === 'expired'))
+      if (!matches) continue
+      const address = probe?.target ?? certHost
+      const certState = cert && ['SSL', cert.enabled ? days : t('monitoring.pausedLabel')].filter(Boolean).join(' ')
+      items.push({
+        key: probe ? `probe:${probe.id}` : `ssl:${cert!.id}`,
+        label: row.name || probe?.target || certHost || '',
+        sublabel: [
+          // Not repeated when it is the name: on a phone it would push the state out of the row.
+          address?.replace(/^https?:\/\//, '') === row.name ? '' : address,
+          probe && (probe.enabled ? status.toUpperCase() : t('monitoring.pausedLabel')),
+          certState,
+        ].filter(Boolean).join(' · '),
+        icon: probe ? IconActivity : IconLock,
+        to: monitoringRowLink(row),
+        group: 'probes' as const,
+      })
     }
     return items.slice(0, MAX_RESULTS_PER_GROUP)
   })
