@@ -296,25 +296,29 @@ function lastCheckedAt({ probe, cert }: MonitoringRow): string | undefined {
 }
 
 function rowActions(row: MonitoringRow): RowAction[] {
-  const { probe, cert } = row
+  const { probes, certs } = row
   const actions: RowAction[] = [{
     key: 'check',
     label: t('monitoring.verifyButton'),
     icon: IconRefresh,
     primary: true,
-    disabled: props.checkingProbeId === probe?.id || props.checkingCertId === cert?.id,
+    disabled: probes.some((p) => p.id === props.checkingProbeId) || certs.some((c) => c.id === props.checkingCertId),
     run: () => emit('check', row),
   }]
-  if (probe) {
+  // With several domains, each action says which one it is about.
+  const named = (label: string, several: boolean, domain?: string) => (several && domain ? `${label} · ${domain}` : label)
+  for (const probe of probes) {
+    const several = probes.length > 1
     actions.push(
-      { key: 'edit-probe', label: t('monitoring.editProbeTooltip'), icon: IconPencil, run: () => emit('editProbe', probe) },
-      { key: 'delete-probe', label: t('monitoring.deleteProbeTooltip'), icon: IconTrash, tone: 'danger', run: () => emit('deleteProbe', probe) },
+      { key: `edit-probe-${probe.id}`, label: named(t('monitoring.editProbeTooltip'), several, probe.npm_domain), icon: IconPencil, run: () => emit('editProbe', probe) },
+      { key: `delete-probe-${probe.id}`, label: named(t('monitoring.deleteProbeTooltip'), several, probe.npm_domain), icon: IconTrash, tone: 'danger', run: () => emit('deleteProbe', probe) },
     )
   }
-  if (cert) {
+  for (const cert of certs) {
+    const several = certs.length > 1
     actions.push(
-      { key: 'edit-cert', label: t('monitoring.editCertTooltip'), icon: IconPencil, run: () => emit('editCert', cert) },
-      { key: 'delete-cert', label: t('monitoring.deleteCertTooltip'), icon: IconTrash, tone: 'danger', run: () => emit('deleteCert', cert) },
+      { key: `edit-cert-${cert.id}`, label: named(t('monitoring.editCertTooltip'), several, cert.npm_domain), icon: IconPencil, run: () => emit('editCert', cert) },
+      { key: `delete-cert-${cert.id}`, label: named(t('monitoring.deleteCertTooltip'), several, cert.npm_domain), icon: IconTrash, tone: 'danger', run: () => emit('deleteCert', cert) },
     )
   }
   return actions

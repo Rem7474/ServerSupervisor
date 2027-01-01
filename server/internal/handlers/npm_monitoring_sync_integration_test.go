@@ -40,7 +40,15 @@ func TestProbeAndCertificateFormsKeepNPMTogglesInStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.UpdateNPMProxyHostLinks(ctx, host.ID, &probe.ID, &cert.ID); err != nil {
+	if err := db.LinkUptimeProbe(ctx, probe.ID, host.ID, "a.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LinkSSLCertificate(ctx, cert.ID, host.ID, "a.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	// The second domain follows the same switch.
+	second, err := db.CreateUptimeProbe(ctx, models.UptimeProbe{Name: "b", Type: "http", Target: "https://b.example.com", IntervalSec: 60, TimeoutSec: 10, NPMProxyHostID: &host.ID, NPMDomain: "b.example.com"})
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,6 +67,9 @@ func TestProbeAndCertificateFormsKeepNPMTogglesInStep(t *testing.T) {
 		got, err := db.GetNPMProxyHostByID(ctx, host.ID)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if b, err := db.GetUptimeProbe(ctx, second.ID); err != nil || b.Enabled != up {
+			t.Errorf("%s: probe of the second domain = %+v (%v), want enabled %v", step, b, err, up)
 		}
 		if got.MonitoringEnabled != monitoring || got.UptimeMonitoringEnabled != up || got.SSLMonitoringEnabled != tls {
 			t.Errorf("%s: monitoring/uptime/ssl = %v/%v/%v, want %v/%v/%v", step,

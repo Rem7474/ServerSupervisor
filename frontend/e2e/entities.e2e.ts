@@ -13,7 +13,7 @@ async function stubSamples(page: Page): Promise<void> {
   await page.route('**/api/v1/webhooks/git/sample-*', (r) => r.fulfill({ json: { webhook: sampleIn(r.request().url()), executions: [] } }))
   await page.route('**/api/v1/release-trackers/sample-*', (r) => r.fulfill({ json: { tracker: sampleIn(r.request().url()), executions: [] } }))
   await page.route('**/api/v1/release-trackers/sample-*/**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/v1/npm/proxy-hosts**', (r) => r.fulfill({ json: { proxy_hosts: samples.map((s) => ({ id: s.id, domain_names: [s.name] })) } }))
+  await page.route('**/api/v1/npm/proxy-hosts**', (r) => r.fulfill({ json: { proxy_hosts: samples.map((s) => ({ id: s.id, domain_names: [s.name], monitors: [{ domain: s.name }] })) } }))
 }
 
 describe('opening another entity of the same type', () => {

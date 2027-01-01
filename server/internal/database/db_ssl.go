@@ -21,12 +21,12 @@ func (db *DB) CreateSSLCertificate(ctx context.Context, c models.SSLCertificate)
 	}
 	var out models.SSLCertificate
 	err := db.conn.QueryRowContext(ctx,
-		`INSERT INTO ssl_certificates (name, host, port, server_name, enabled, dns_names)
-		 VALUES ($1,$2,$3,$4,$5,$6)
+		`INSERT INTO ssl_certificates (name, host, port, server_name, enabled, dns_names, npm_proxy_host_id, npm_domain)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 		 RETURNING id, name, host, port, server_name, enabled, last_checked_at,
 		           valid_from, valid_to, issuer, subject, serial_number, dns_names,
 		           last_error, created_at, updated_at`,
-		c.Name, c.Host, c.Port, c.ServerName, c.Enabled, pq.Array(dns),
+		c.Name, c.Host, c.Port, c.ServerName, c.Enabled, pq.Array(dns), c.NPMProxyHostID, c.NPMDomain,
 	).Scan(
 		&out.ID, &out.Name, &out.Host, &out.Port, &out.ServerName, &out.Enabled, &out.LastCheckedAt,
 		&out.ValidFrom, &out.ValidTo, &out.Issuer, &out.Subject, &out.SerialNumber, pq.Array(&out.DNSNames),
@@ -42,15 +42,31 @@ func (db *DB) CreateSSLCertificate(ctx context.Context, c models.SSLCertificate)
 	return &out, nil
 }
 
-func (db *DB) ListSSLCertificates(ctx context.Context) ([]models.SSLCertificate, error) {
-	rows, err := db.conn.QueryContext(ctx,
-		`SELECT c.id, c.name, c.host, c.port, c.server_name, c.enabled, c.last_checked_at,
-		        c.valid_from, c.valid_to, c.issuer, c.subject, c.serial_number, c.dns_names,
-		        c.last_error, c.created_at, c.updated_at,
-		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
-		 FROM ssl_certificates c
-		 LEFT JOIN npm_proxy_hosts n ON n.ssl_certificate_id = c.id
-		 ORDER BY c.name ASC`)
+const sslCertificateSelect = `
+	SELECT c.id, c.name, c.host, c.port, c.server_name, c.enabled, c.last_checked_at,
+	       c.valid_from, c.valid_to, c.issuer, c.subject, c.serial_number, c.dns_names,
+	       c.last_error, c.created_at, c.updated_at,
+	       n.id, COALESCE(n.domain_names[1], ''), n.domain_names, c.npm_domain
+	FROM ssl_certificates c
+	LEFT JOIN npm_proxy_hosts n ON n.id = c.npm_proxy_host_id`
+
+func scanSSLCertificate(row interface{ Scan(...any) error }) (models.SSLCertificate, error) {
+	var c models.SSLCertificate
+	err := row.Scan(
+		&c.ID, &c.Name, &c.Host, &c.Port, &c.ServerName, &c.Enabled, &c.LastCheckedAt,
+		&c.ValidFrom, &c.ValidTo, &c.Issuer, &c.Subject, &c.SerialNumber, pq.Array(&c.DNSNames),
+		&c.LastError, &c.CreatedAt, &c.UpdatedAt,
+		&c.NPMProxyHostID, &c.NPMProxyHostDomain, pq.Array(&c.NPMProxyHostDomains), &c.NPMDomain,
+	)
+	if c.DNSNames == nil {
+		c.DNSNames = []string{}
+	}
+	c.DaysRemaining = computeDaysRemaining(c.ValidTo)
+	return c, err
+}
+
+func (db *DB) querySSLCertificates(ctx context.Context, where string, args ...any) ([]models.SSLCertificate, error) {
+	rows, err := db.conn.QueryContext(ctx, sslCertificateSelect+" "+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -58,47 +74,24 @@ func (db *DB) ListSSLCertificates(ctx context.Context) ([]models.SSLCertificate,
 
 	var out []models.SSLCertificate
 	for rows.Next() {
-		var c models.SSLCertificate
-		if err := rows.Scan(
-			&c.ID, &c.Name, &c.Host, &c.Port, &c.ServerName, &c.Enabled, &c.LastCheckedAt,
-			&c.ValidFrom, &c.ValidTo, &c.Issuer, &c.Subject, &c.SerialNumber, pq.Array(&c.DNSNames),
-			&c.LastError, &c.CreatedAt, &c.UpdatedAt,
-			&c.NPMProxyHostID, &c.NPMProxyHostDomain, pq.Array(&c.NPMProxyHostDomains),
-		); err != nil {
+		c, err := scanSSLCertificate(rows)
+		if err != nil {
 			return nil, err
 		}
-		if c.DNSNames == nil {
-			c.DNSNames = []string{}
-		}
-		c.DaysRemaining = computeDaysRemaining(c.ValidTo)
 		out = append(out, c)
 	}
 	return out, rows.Err()
 }
 
+func (db *DB) ListSSLCertificates(ctx context.Context) ([]models.SSLCertificate, error) {
+	return db.querySSLCertificates(ctx, `ORDER BY c.name ASC`)
+}
+
 func (db *DB) GetSSLCertificate(ctx context.Context, id string) (*models.SSLCertificate, error) {
-	var c models.SSLCertificate
-	err := db.conn.QueryRowContext(ctx,
-		`SELECT c.id, c.name, c.host, c.port, c.server_name, c.enabled, c.last_checked_at,
-		        c.valid_from, c.valid_to, c.issuer, c.subject, c.serial_number, c.dns_names,
-		        c.last_error, c.created_at, c.updated_at,
-		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
-		 FROM ssl_certificates c
-		 LEFT JOIN npm_proxy_hosts n ON n.ssl_certificate_id = c.id
-		 WHERE c.id = $1`, id,
-	).Scan(
-		&c.ID, &c.Name, &c.Host, &c.Port, &c.ServerName, &c.Enabled, &c.LastCheckedAt,
-		&c.ValidFrom, &c.ValidTo, &c.Issuer, &c.Subject, &c.SerialNumber, pq.Array(&c.DNSNames),
-		&c.LastError, &c.CreatedAt, &c.UpdatedAt,
-		&c.NPMProxyHostID, &c.NPMProxyHostDomain, pq.Array(&c.NPMProxyHostDomains),
-	)
+	c, err := scanSSLCertificate(db.conn.QueryRowContext(ctx, sslCertificateSelect+` WHERE c.id = $1`, id))
 	if err != nil {
 		return nil, err
 	}
-	if c.DNSNames == nil {
-		c.DNSNames = []string{}
-	}
-	c.DaysRemaining = computeDaysRemaining(c.ValidTo)
 	return &c, nil
 }
 
@@ -169,7 +162,7 @@ func (db *DB) GetMinSSLDaysRemaining(ctx context.Context) (int, bool, error) {
 	var validTo sql.NullTime
 	err := db.conn.QueryRowContext(ctx,
 		`SELECT MIN(c.valid_to) FROM ssl_certificates c
-		 LEFT JOIN npm_proxy_hosts n ON n.ssl_certificate_id = c.id
+		 LEFT JOIN npm_proxy_hosts n ON n.id = c.npm_proxy_host_id
 		 WHERE c.enabled = TRUE AND c.valid_to IS NOT NULL
 		   AND (n.id IS NULL OR n.npm_enabled = TRUE)`,
 	).Scan(&validTo)
@@ -181,6 +174,19 @@ func (db *DB) GetMinSSLDaysRemaining(ctx context.Context) (int, bool, error) {
 	}
 	days := int(time.Until(validTo.Time) / (24 * time.Hour))
 	return days, true, nil
+}
+
+// ListSoonestSSLCertificateNames returns the names of the certificates
+// GetMinSSLDaysRemaining speaks of: those that end on the same day as the first.
+func (db *DB) ListSoonestSSLCertificateNames(ctx context.Context) ([]string, error) {
+	return db.queryNames(ctx,
+		`WITH watched AS (
+			SELECT c.name, c.valid_to FROM ssl_certificates c
+			LEFT JOIN npm_proxy_hosts n ON n.id = c.npm_proxy_host_id
+			WHERE c.enabled = TRUE AND c.valid_to IS NOT NULL AND (n.id IS NULL OR n.npm_enabled = TRUE)
+		 )
+		 SELECT name FROM watched
+		 WHERE valid_to < (SELECT MIN(valid_to) FROM watched) + INTERVAL '1 day' ORDER BY name`)
 }
 
 // InsertSSLCertificateEventIfNew records a new certificate version when the
@@ -237,11 +243,4 @@ func computeDaysRemaining(validTo *time.Time) *int {
 	}
 	days := int(time.Until(*validTo) / (24 * time.Hour))
 	return &days
-}
-
-// SetSSLCertificateEnabled toggles the enabled flag on a single SSL certificate.
-func (db *DB) SetSSLCertificateEnabled(ctx context.Context, id string, enabled bool) error {
-	_, err := db.conn.ExecContext(ctx,
-		`UPDATE ssl_certificates SET enabled=$2, updated_at=NOW() WHERE id=$1`, id, enabled)
-	return err
 }

@@ -16,13 +16,13 @@ func (db *DB) CreateUptimeProbe(ctx context.Context, p models.UptimeProbe) (*mod
 	err := db.conn.QueryRowContext(ctx,
 		`INSERT INTO uptime_probes
 		 (name, type, target, interval_sec, timeout_sec, expected_status, expected_body_regex,
-		  follow_redirects, verify_tls, enabled, slo_target)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+		  follow_redirects, verify_tls, enabled, slo_target, npm_proxy_host_id, npm_domain)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		 RETURNING id, name, type, target, interval_sec, timeout_sec, expected_status, expected_body_regex,
 		           follow_redirects, verify_tls, enabled, last_status, last_latency_ms, last_status_code,
 		           last_error, last_checked_at, consecutive_failures, created_at, updated_at, slo_target`,
 		p.Name, p.Type, p.Target, p.IntervalSec, p.TimeoutSec, p.ExpectedStatus, p.ExpectedBodyRegex,
-		p.FollowRedirects, p.VerifyTLS, p.Enabled, sloTargetOrDefault(p.SLOTarget),
+		p.FollowRedirects, p.VerifyTLS, p.Enabled, sloTargetOrDefault(p.SLOTarget), p.NPMProxyHostID, p.NPMDomain,
 	).Scan(
 		&out.ID, &out.Name, &out.Type, &out.Target, &out.IntervalSec, &out.TimeoutSec,
 		&out.ExpectedStatus, &out.ExpectedBodyRegex, &out.FollowRedirects, &out.VerifyTLS, &out.Enabled,
@@ -35,15 +35,28 @@ func (db *DB) CreateUptimeProbe(ctx context.Context, p models.UptimeProbe) (*mod
 	return &out, nil
 }
 
-func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error) {
-	rows, err := db.conn.QueryContext(ctx,
-		`SELECT p.id, p.name, p.type, p.target, p.interval_sec, p.timeout_sec, p.expected_status, p.expected_body_regex,
-		        p.follow_redirects, p.verify_tls, p.enabled, p.last_status, p.last_latency_ms, p.last_status_code,
-		        p.last_error, p.last_checked_at, p.consecutive_failures, p.created_at, p.updated_at, p.slo_target,
-		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
-		 FROM uptime_probes p
-		 LEFT JOIN npm_proxy_hosts n ON n.uptime_probe_id = p.id
-		 ORDER BY p.name ASC`)
+const uptimeProbeSelect = `
+	SELECT p.id, p.name, p.type, p.target, p.interval_sec, p.timeout_sec, p.expected_status, p.expected_body_regex,
+	       p.follow_redirects, p.verify_tls, p.enabled, p.last_status, p.last_latency_ms, p.last_status_code,
+	       p.last_error, p.last_checked_at, p.consecutive_failures, p.created_at, p.updated_at, p.slo_target,
+	       n.id, COALESCE(n.domain_names[1], ''), n.domain_names, p.npm_domain
+	FROM uptime_probes p
+	LEFT JOIN npm_proxy_hosts n ON n.id = p.npm_proxy_host_id`
+
+func scanUptimeProbe(row interface{ Scan(...any) error }) (models.UptimeProbe, error) {
+	var p models.UptimeProbe
+	err := row.Scan(
+		&p.ID, &p.Name, &p.Type, &p.Target, &p.IntervalSec, &p.TimeoutSec,
+		&p.ExpectedStatus, &p.ExpectedBodyRegex, &p.FollowRedirects, &p.VerifyTLS, &p.Enabled,
+		&p.LastStatus, &p.LastLatencyMs, &p.LastStatusCode, &p.LastError, &p.LastCheckedAt,
+		&p.ConsecutiveFailures, &p.CreatedAt, &p.UpdatedAt, &p.SLOTarget,
+		&p.NPMProxyHostID, &p.NPMProxyHostDomain, pq.Array(&p.NPMProxyHostDomains), &p.NPMDomain,
+	)
+	return p, err
+}
+
+func (db *DB) queryUptimeProbes(ctx context.Context, where string, args ...any) ([]models.UptimeProbe, error) {
+	rows, err := db.conn.QueryContext(ctx, uptimeProbeSelect+" "+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -51,14 +64,8 @@ func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error
 
 	var out []models.UptimeProbe
 	for rows.Next() {
-		var p models.UptimeProbe
-		if err := rows.Scan(
-			&p.ID, &p.Name, &p.Type, &p.Target, &p.IntervalSec, &p.TimeoutSec,
-			&p.ExpectedStatus, &p.ExpectedBodyRegex, &p.FollowRedirects, &p.VerifyTLS, &p.Enabled,
-			&p.LastStatus, &p.LastLatencyMs, &p.LastStatusCode, &p.LastError, &p.LastCheckedAt,
-			&p.ConsecutiveFailures, &p.CreatedAt, &p.UpdatedAt, &p.SLOTarget,
-			&p.NPMProxyHostID, &p.NPMProxyHostDomain, pq.Array(&p.NPMProxyHostDomains),
-		); err != nil {
+		p, err := scanUptimeProbe(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -66,23 +73,12 @@ func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error
 	return out, rows.Err()
 }
 
+func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error) {
+	return db.queryUptimeProbes(ctx, `ORDER BY p.name ASC`)
+}
+
 func (db *DB) GetUptimeProbe(ctx context.Context, id string) (*models.UptimeProbe, error) {
-	var p models.UptimeProbe
-	err := db.conn.QueryRowContext(ctx,
-		`SELECT p.id, p.name, p.type, p.target, p.interval_sec, p.timeout_sec, p.expected_status, p.expected_body_regex,
-		        p.follow_redirects, p.verify_tls, p.enabled, p.last_status, p.last_latency_ms, p.last_status_code,
-		        p.last_error, p.last_checked_at, p.consecutive_failures, p.created_at, p.updated_at, p.slo_target,
-		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
-		 FROM uptime_probes p
-		 LEFT JOIN npm_proxy_hosts n ON n.uptime_probe_id = p.id
-		 WHERE p.id = $1`, id,
-	).Scan(
-		&p.ID, &p.Name, &p.Type, &p.Target, &p.IntervalSec, &p.TimeoutSec,
-		&p.ExpectedStatus, &p.ExpectedBodyRegex, &p.FollowRedirects, &p.VerifyTLS, &p.Enabled,
-		&p.LastStatus, &p.LastLatencyMs, &p.LastStatusCode, &p.LastError, &p.LastCheckedAt,
-		&p.ConsecutiveFailures, &p.CreatedAt, &p.UpdatedAt, &p.SLOTarget,
-		&p.NPMProxyHostID, &p.NPMProxyHostDomain, pq.Array(&p.NPMProxyHostDomains),
-	)
+	p, err := scanUptimeProbe(db.conn.QueryRowContext(ctx, uptimeProbeSelect+` WHERE p.id = $1`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -298,6 +294,28 @@ func (db *DB) CountDownProbes(ctx context.Context) (int, error) {
 	return n, err
 }
 
+// ListDownProbeNames returns the names of the probes CountDownProbes counts.
+func (db *DB) ListDownProbeNames(ctx context.Context) ([]string, error) {
+	return db.queryNames(ctx, `SELECT name FROM uptime_probes WHERE enabled = TRUE AND last_status = 'down' ORDER BY name`)
+}
+
+func (db *DB) queryNames(ctx context.Context, query string, args ...any) ([]string, error) {
+	rows, err := db.conn.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
 // CleanupOldUptimeResults removes result rows older than the given age. Returns rows deleted.
 func (db *DB) CleanupOldUptimeResults(ctx context.Context, olderThan time.Duration) (int64, error) {
 	res, err := db.conn.ExecContext(ctx,
@@ -307,11 +325,4 @@ func (db *DB) CleanupOldUptimeResults(ctx context.Context, olderThan time.Durati
 		return 0, err
 	}
 	return res.RowsAffected()
-}
-
-// SetUptimeProbeEnabled toggles the enabled flag on a single uptime probe.
-func (db *DB) SetUptimeProbeEnabled(ctx context.Context, id string, enabled bool) error {
-	_, err := db.conn.ExecContext(ctx,
-		`UPDATE uptime_probes SET enabled=$2, updated_at=NOW() WHERE id=$1`, id, enabled)
-	return err
 }

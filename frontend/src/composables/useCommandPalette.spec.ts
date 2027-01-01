@@ -266,12 +266,12 @@ describe('useCommandPalette — Block 1 extended entities', () => {
     query.value = 'shop.example.com'
     const shop = results.value.filter((r: PaletteResult) => r.group === 'probes')
     expect(shop.map((r) => [r.label, r.sublabel, r.to])).toEqual([
-      ['shop.example.com, www.shop.test', 'UP · SSL Suivi coupé', '/monitoring/host/n9'],
+      ['shop.example.com, www.shop.test', 'UP · SSL Suivi coupé', '/monitoring/host/n9?domain=shop.example.com'],
     ])
     // Its other domain finds it too, and is named first
     query.value = 'shop.test'
     expect(results.value.filter((r: PaletteResult) => r.group === 'probes').map((r) => [r.label, r.to])).toEqual([
-      ['www.shop.test, shop.example.com', '/monitoring/host/n9'],
+      ['www.shop.test, shop.example.com', '/monitoring/host/n9?domain=www.shop.test'],
     ])
 
     // Runbook & Scheduled task

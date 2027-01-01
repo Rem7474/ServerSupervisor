@@ -36,8 +36,7 @@ type NPMConnectionRequest struct {
 }
 
 // NPMProxyHost is one proxy-host entry imported from NPM.
-// uptime_probe_id and ssl_certificate_id are SET NULL when the linked resource is
-// deleted, so the next import can recreate them.
+// Its probes and certificates, one of each per domain, hold the link to it.
 // monitoring_enabled is the master switch; the sub-flags only take effect when it is true.
 type NPMProxyHost struct {
 	ID                      string    `json:"id"`
@@ -53,22 +52,50 @@ type NPMProxyHost struct {
 	MonitoringEnabled       bool      `json:"monitoring_enabled"`
 	UptimeMonitoringEnabled bool      `json:"uptime_monitoring_enabled"`
 	SSLMonitoringEnabled    bool      `json:"ssl_monitoring_enabled"`
-	UptimeProbeID           *string   `json:"uptime_probe_id,omitempty"`
-	SSLCertificateID        *string   `json:"ssl_certificate_id,omitempty"`
 	LastSeenAt              time.Time `json:"last_seen_at"`
 	CreatedAt               time.Time `json:"created_at"`
 	UpdatedAt               time.Time `json:"updated_at"`
 }
 
-// NPMProxyHostEnriched is NPMProxyHost enriched with connection name and live
-// status from the linked uptime probe and SSL certificate. Returned by the
-// global proxy-host list endpoint.
+// NPMDomainMonitor is what is watched of one domain of a proxy host. An id is
+// absent while nothing was ever created for the domain.
+type NPMDomainMonitor struct {
+	Domain              string  `json:"domain"`
+	UptimeProbeID       *string `json:"uptime_probe_id,omitempty"`
+	UptimeStatus        string  `json:"uptime_status,omitempty"`
+	UptimeLastLatencyMs *int    `json:"uptime_last_latency_ms,omitempty"`
+	SSLCertificateID    *string `json:"ssl_certificate_id,omitempty"`
+	SSLDaysRemaining    *int    `json:"ssl_days_remaining,omitempty"`
+	SSLError            string  `json:"ssl_error,omitempty"`
+}
+
+// NPMProxyHostEnriched is NPMProxyHost enriched with connection name and what
+// is watched of it. The uptime and SSL fields are those of the domain in the
+// worst state; Monitors holds every domain, in the order of NPM.
 type NPMProxyHostEnriched struct {
 	NPMProxyHost
-	ConnectionName      string `json:"connection_name"`
-	UptimeStatus        string `json:"uptime_status,omitempty"`
-	UptimeLastLatencyMs *int   `json:"uptime_last_latency_ms,omitempty"`
-	SSLDaysRemaining    *int   `json:"ssl_days_remaining,omitempty"`
+	ConnectionName      string             `json:"connection_name"`
+	UptimeProbeID       *string            `json:"uptime_probe_id,omitempty"`
+	UptimeStatus        string             `json:"uptime_status,omitempty"`
+	UptimeLastLatencyMs *int               `json:"uptime_last_latency_ms,omitempty"`
+	SSLCertificateID    *string            `json:"ssl_certificate_id,omitempty"`
+	SSLDaysRemaining    *int               `json:"ssl_days_remaining,omitempty"`
+	Monitors            []NPMDomainMonitor `json:"monitors"`
+}
+
+// SetMonitors records what is watched of each domain and raises the worst of it
+// on the host: a probe that is down, then the certificate that ends first.
+func (e *NPMProxyHostEnriched) SetMonitors(monitors []NPMDomainMonitor) {
+	e.Monitors = monitors
+	for _, m := range monitors {
+		if m.UptimeProbeID != nil && (e.UptimeProbeID == nil || (m.UptimeStatus == "down" && e.UptimeStatus != "down")) {
+			e.UptimeProbeID, e.UptimeStatus, e.UptimeLastLatencyMs = m.UptimeProbeID, m.UptimeStatus, m.UptimeLastLatencyMs
+		}
+		if m.SSLCertificateID != nil && (e.SSLCertificateID == nil ||
+			(m.SSLDaysRemaining != nil && (e.SSLDaysRemaining == nil || *m.SSLDaysRemaining < *e.SSLDaysRemaining))) {
+			e.SSLCertificateID, e.SSLDaysRemaining = m.SSLCertificateID, m.SSLDaysRemaining
+		}
+	}
 }
 
 // NPMProxyHostUpdateRequest is the PATCH body for toggling monitoring flags.

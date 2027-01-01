@@ -2,6 +2,7 @@
 export type {
   NPMConnection,
   NPMConnectionRequest,
+  NPMDomainMonitor,
   NPMProxyHost,
   NPMProxyHostUpdateRequest,
 } from './generated'

@@ -17,6 +17,41 @@ import (
 	"github.com/serversupervisor/server/internal/services/push"
 )
 
+// globalMetricSubjects names what a count over every site speaks of: the sites
+// that are down, or the certificates that end first. Nil for any other metric.
+func globalMetricSubjects(ctx context.Context, db *database.DB, metric string) []string {
+	var names []string
+	var err error
+	switch metric {
+	case "uptime_down_count":
+		names, err = db.ListDownProbeNames(ctx)
+	case "ssl_min_days_remaining":
+		names, err = db.ListSoonestSSLCertificateNames(ctx)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "alerts: failed to name the sites of an alert", slog.String("metric", metric), slog.Any("err", err))
+	}
+	return names
+}
+
+// maxNamedSubjects keeps a message readable when many sites are concerned.
+const maxNamedSubjects = 10
+
+func joinSubjects(names []string) string {
+	if extra := len(names) - maxNamedSubjects; extra > 0 {
+		return fmt.Sprintf("%s et %d de plus", strings.Join(names[:maxNamedSubjects], ", "), extra)
+	}
+	return strings.Join(names, ", ")
+}
+
+func subjectsMessage(metric string, value float64, names []string) string {
+	list := joinSubjects(names)
+	if metric == "ssl_min_days_remaining" {
+		return fmt.Sprintf("Certificat à renouveler, %.0f j restants : %s", value, list)
+	}
+	return fmt.Sprintf("Disponibilité, %.0f en panne : %s", value, list)
+}
+
 func buildAlertMessage(rule models.AlertRule, host models.Host, value float64) string {
 	if rule.Metric == "heartbeat_timeout" {
 		totalSecs := int(value)
@@ -93,8 +128,11 @@ func alertMetricUnit(metric string) string {
 // incident: smtp/ntfy/legacy-webhook/browser(WS+push) fanned out across
 // whatever channels the rule is configured with. OnBrowser is left nil — the
 // caller sets it, since it needs the incident ID and the live pusher.
-func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, value float64, incID int64) notifychannels.Event {
+func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, value float64, incID int64, subjects []string) notifychannels.Event {
 	msg := buildAlertMessage(rule, host, value)
+	if len(subjects) > 0 {
+		msg = subjectsMessage(rule.Metric, value, subjects)
+	}
 
 	smtpTo := rule.Actions.SMTPTo
 	if smtpTo == "" {
@@ -106,15 +144,19 @@ func firedEvent(cfg *config.Config, rule models.AlertRule, host models.Host, val
 	// SMTP gets the styled HTML template when it renders cleanly; every other
 	// channel keeps the plain-text message (ntfy/webhook bodies aren't HTML).
 	smtpBody := msg
-	if html, err := notify.RenderAlertEmail(alertEmailData(cfg, rule, host, value, incID)); err != nil {
+	mail := alertEmailData(cfg, rule, host, value, incID)
+	if len(subjects) > 0 {
+		mail.HostName = joinSubjects(subjects)
+	}
+	if html, err := notify.RenderAlertEmail(mail); err != nil {
 		slog.Warn("alerts: failed to render HTML alert email, falling back to plain text", slog.Any("err", err))
 	} else {
 		smtpBody = html
 	}
 
 	pushBody := fmt.Sprintf("%s — Valeur : %.2f%s", host.Name, value, alertMetricUnit(rule.Metric))
-	if models.IsUPSMetric(rule.Metric) {
-		pushBody = msg // a condition, not a measure
+	if models.IsUPSMetric(rule.Metric) || len(subjects) > 0 {
+		pushBody = msg // says more than the value
 	}
 
 	return notifychannels.Event{

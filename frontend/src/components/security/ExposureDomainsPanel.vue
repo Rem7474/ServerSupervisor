@@ -179,7 +179,7 @@
               <td>
                 <router-link
                   v-if="row.probe || row.cert"
-                  :to="`/monitoring/host/${row.d.proxy_host_id}`"
+                  :to="monitoringHostLink(row.d.proxy_host_id, row.d.domain_name)"
                   class="d-inline-flex flex-column gap-1 text-decoration-none"
                   :title="t('security.viewMonitoringDetailTooltip')"
                 >
@@ -274,6 +274,7 @@ import type { UptimeProbe } from '../../types/uptime'
 import type { SSLCertificate } from '../../types/ssl'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
+import { monitoringHostLink } from '../../utils/monitoringRows'
 import { formatBytes, formatDateTime, formatNumber } from '../../utils/formatters'
 
 // Loaded on first open: the drawers are large and rarely needed.
@@ -300,13 +301,8 @@ function openDomain(domain: string): void {
   domainModal.open(domain, { period: props.period })
 }
 
-// Each exposed domain is one NPM proxy host — if that same proxy host's
-// monitoring toggle also created an uptime probe and/or SSL cert
-// (npm_proxy_host_id, see useMonitoringOverview.ts for the identical merge
-// key), surface its live status here instead of leaving the exposure tab
-// blind to whether the domain it's reporting traffic for is actually up.
-// Domains with no monitoring configured just show "—" — this never creates
-// anything, only reads what already exists.
+// The probe and the certificate that watch each exposed domain, if any: only
+// reads what already exists. Domains with no monitoring show "—".
 // withStats: false — this panel shows a status badge and a heartbeat bar, and
 // never reads probeStats. Leaving it on made every mount fan out one extra
 // request per probe in the whole fleet (~50 on a mid-size install) for a value
@@ -314,20 +310,11 @@ function openDomain(domain: string): void {
 const { probes, probeBadge, probeStatusLabel, probeHistory } = useUptimeProbes({ withStats: false })
 const { certs, certLabel, certBadge } = useSslCertificates()
 
-const probeByProxyHost = computed(() => {
-  const map = new Map<string, UptimeProbe>()
-  for (const p of probes.value) {
-    if (p.npm_proxy_host_id) map.set(p.npm_proxy_host_id, p)
-  }
-  return map
-})
-const certByProxyHost = computed(() => {
-  const map = new Map<string, SSLCertificate>()
-  for (const c of certs.value) {
-    if (c.npm_proxy_host_id) map.set(c.npm_proxy_host_id, c)
-  }
-  return map
-})
+const domainKey = (hostId?: string, domain?: string) => `${hostId}:${domain}`
+const probeByDomain = computed(() =>
+  new Map(probes.value.map((p) => [domainKey(p.npm_proxy_host_id, p.npm_domain), p])))
+const certByDomain = computed(() =>
+  new Map(certs.value.map((c) => [domainKey(c.npm_proxy_host_id, c.npm_domain), c])))
 
 interface DomainRow {
   d: HostExposedDomain
@@ -338,8 +325,8 @@ interface DomainRow {
 const domainRows = computed<DomainRow[]>(() =>
   (props.exposure?.domains ?? []).map((d) => ({
     d,
-    probe: probeByProxyHost.value.get(d.proxy_host_id),
-    cert: certByProxyHost.value.get(d.proxy_host_id),
+    probe: probeByDomain.value.get(domainKey(d.proxy_host_id, d.domain_name)),
+    cert: certByDomain.value.get(domainKey(d.proxy_host_id, d.domain_name)),
   }))
 )
 

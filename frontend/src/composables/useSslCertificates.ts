@@ -1,4 +1,4 @@
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { npmApi } from '../api/npm'
@@ -7,7 +7,6 @@ import { useConfirmDialog } from './useConfirmDialog'
 import dayjs from '../utils/dayjs'
 import { getApiErrorMessage } from '../api/client'
 import { sslDaysClass } from '../utils/statusClasses'
-import { certHasIssue } from '../utils/monitoringRows'
 import { useAutoRefresh } from './useAutoRefresh'
 
 type SSLCert = SSLCertificate
@@ -34,7 +33,6 @@ export function useSslCertificates() {
   const loadingCerts = ref(false)
   const checkingCertId = ref('')
 
-  const expiringCount = computed(() => certs.value.filter(certHasIssue).length)
 
   function formatDate(ts: string | undefined | null): string {
     return ts ? dayjs(ts).format('YYYY-MM-DD') : '—'
@@ -168,7 +166,6 @@ export function useSslCertificates() {
     certs,
     loadingCerts,
     checkingCertId,
-    expiringCount,
     formatDate,
     shortIssuer,
     certLabel,

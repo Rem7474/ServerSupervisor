@@ -114,7 +114,7 @@ func (s *Service) SLA(ctx context.Context) (*models.SLAReport, error) {
 	}
 
 	for _, p := range probes {
-		entry := models.ProbeSLA{ProbeID: p.ID, Name: p.Name, Enabled: p.Enabled, SLOTarget: p.SLOTarget, NPMProxyHostID: p.NPMProxyHostID}
+		entry := models.ProbeSLA{ProbeID: p.ID, Name: p.Name, Enabled: p.Enabled, SLOTarget: p.SLOTarget, NPMProxyHostID: p.NPMProxyHostID, NPMDomain: p.NPMDomain}
 		for _, c := range byProbe[p.ID] {
 			if c.TotalChecks <= 0 {
 				continue
