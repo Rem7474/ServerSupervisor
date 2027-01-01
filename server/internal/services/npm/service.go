@@ -669,10 +669,11 @@ func bareDomain(domain string) string {
 }
 
 func domainTarget(host *models.NPMProxyHost, domain string) string {
+	scheme := "http" // what the proxy serves without a certificate
 	if host.SSLEnabled {
-		return "https://" + bareDomain(domain)
+		scheme = "https"
 	}
-	return "http://" + bareDomain(domain)
+	return scheme + "://" + bareDomain(domain)
 }
 
 // monitoredDomains returns the domains that can be watched: a wildcard is no
