@@ -109,7 +109,7 @@ describe('MonitoringHostDetailView — auto-refresh', () => {
 })
 
 function mountView() {
-  return mount(MonitoringHostDetailView, { global: { stubs: { RouterLink: true, UptimeDetailSection: true, SslDetailSection: true } } })
+  return mount(MonitoringHostDetailView, { global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UptimeDetailSection: true, SslDetailSection: true } } })
 }
 
 async function mountWith(overrides: Partial<NPMProxyHostEnriched>) {
@@ -229,55 +229,57 @@ describe('MonitoringHostDetailView — both parts', () => {
       ],
       ...over,
     })
-    const choices = (wrapper: ReturnType<typeof mountView>) => wrapper.findAll('[data-test="domain-picker"] button')
+    const others = (wrapper: ReturnType<typeof mountView>) => wrapper.findAll('[data-test="other-domains"] a').map((a) => [a.text(), a.attributes('title'), a.attributes('href')])
+    const openOn = (domain: string, over = {}) => { route.query = { domain }; return several(over) }
     const shown = (wrapper: ReturnType<typeof mountView>) => ['uptime', 'ssl'].map((kind) => {
       const stub = wrapper.find(`${kind}-detail-section-stub`)
       return stub.exists() ? stub.attributes(kind === 'uptime' ? 'probeid' : 'certid') ?? stub.attributes(kind === 'uptime' ? 'probe-id' : 'cert-id') : ''
     })
 
-    it('says how each one is and opens on the one with a problem', async () => {
-      const wrapper = await several()
+    it('is the page of the domain of the address, and leads to the others with their state', async () => {
+      const wrapper = await openOn('app.example.com')
 
-      expect(choices(wrapper).map((b) => b.text())).toEqual([
-        expect.stringMatching(/^app\.example\.com\s*UP\s*SSL 60 j$/),
-        expect.stringMatching(/^example\.org\s*DOWN\s*Certificat en erreur$/),
-        'new.example.com',
-        '*.example.net',
+      expect(wrapper.find('h1').text()).toBe('app.example.com')
+      expect(shown(wrapper)).toEqual(['probe-1', 'cert-1'])
+      expect(others(wrapper)).toEqual([
+        ['example.org', 'En panne', '/monitoring/host/proxy-1?domain=example.org'],
+        ['new.example.com', 'Non suivi', '/monitoring/host/proxy-1?domain=new.example.com'],
+        ['*.example.net', 'Non suivi', '/monitoring/host/proxy-1?domain=*.example.net'],
       ])
-      expect(wrapper.find('[aria-current="true"]').text()).toContain('example.org')
-      expect(shown(wrapper)).toEqual(['probe-2', 'cert-2'])
+      expect(part(wrapper, 'probe').text()).toContain('Commun aux 4 domaines')
     })
 
-    it('shows the domain that is chosen and keeps it in the address', async () => {
+    it('opens on the domain with a problem when the address names none, and stays there once switched off', async () => {
       const wrapper = await several()
-      await choices(wrapper)[0]!.trigger('click')
+      expect(wrapper.find('h1').text()).toBe('example.org')
+      expect(others(wrapper)[0]!.slice(0, 2)).toEqual(['app.example.com', 'Tout va bien'])
 
-      expect(shown(wrapper)).toEqual(['probe-1', 'cert-1'])
-      expect(route.query).toEqual({ domain: 'app.example.com' })
-      expect(shown(await several())).toEqual(['probe-1', 'cert-1'])
+      const off = wrapper.vm as unknown as { host: NPMProxyHostEnriched }
+      updateProxyHost.mockResolvedValue({ data: { ...off.host, uptime_monitoring_enabled: false, ssl_monitoring_enabled: false } })
+      await switchOf(wrapper, 'probe').setValue(false)
+      await flushPromises()
+
+      expect(wrapper.find('h1').text()).toBe('example.org')
+      expect(others(wrapper)[0]!.slice(0, 2)).toEqual(['app.example.com', 'Non suivi'])
     })
 
-    it('opens on the first one and shows no state when everything is off', async () => {
-      const wrapper = await several({ uptime_monitoring_enabled: false, ssl_monitoring_enabled: false })
-
-      expect(shown(wrapper)).toEqual(['probe-1', 'cert-1'])
-      expect(wrapper.findAll('[data-test="domain-picker"] .badge')).toHaveLength(0)
+    it('tells a certificate to check from an outage', async () => {
+      const wrapper = await openOn('app.example.com', { uptime_monitoring_enabled: false })
+      expect(others(wrapper)[0]!.slice(0, 2)).toEqual(['example.org', 'Certificat à vérifier'])
     })
 
     it('says why a domain has no details, without a button that would do nothing', async () => {
-      const wrapper = await several()
-
-      await choices(wrapper)[2]!.trigger('click')
-      expect(part(wrapper, 'probe').text()).toContain('Première vérification à venir')
-      await choices(wrapper)[3]!.trigger('click')
-      expect(part(wrapper, 'cert').text()).toContain('*.example.net couvre plusieurs adresses')
-      expect(wrapper.findAll('button').filter((b) => b.text() === 'Activer le suivi')).toHaveLength(0)
+      expect(part(await openOn('new.example.com'), 'probe').text()).toContain('Première vérification à venir')
+      const wildcard = await openOn('*.example.net')
+      expect(part(wildcard, 'cert').text()).toContain('*.example.net couvre plusieurs adresses')
+      expect(wildcard.findAll('button').filter((b) => b.text() === 'Activer le suivi')).toHaveLength(0)
     })
   })
 
-  it('offers no choice with a single domain', async () => {
+  it('mentions no other domain when there is none', async () => {
     const wrapper = await mountWith({ uptime_probe_id: 'probe-1' })
-    expect(wrapper.find('[data-test="domain-picker"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="other-domains"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="shared-switch"]').exists()).toBe(false)
   })
 
   it('shows a translated error when the host is not found', async () => {

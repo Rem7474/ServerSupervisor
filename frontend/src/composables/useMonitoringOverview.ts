@@ -99,7 +99,6 @@ export function useMonitoringOverview() {
     nextPage: nextRowPage,
   } = usePagination({ items: sortedRows, pageSize: PAGE_SIZE, resetOn: [search, typeFilter, statusFilter, rowSort] })
 
-  // Counted in rows, like the list each figure opens.
   const downCount = computed(() => mergedRows.value.filter((r) => probeHasIssue(r.probe)).length)
   const expiringCount = computed(() => mergedRows.value.filter((r) => certHasIssue(r.cert)).length)
   const totalMonitored = computed(() => mergedRows.value.length)
@@ -107,8 +106,8 @@ export function useMonitoringOverview() {
 
   async function checkRowNow(row: MonitoringRow): Promise<void> {
     await Promise.all([
-      (async () => { for (const p of row.probes) await uptime.checkProbeNow(p) })(),
-      (async () => { for (const c of row.certs) await ssl.checkCertNow(c) })(),
+      row.probe ? uptime.checkProbeNow(row.probe) : Promise.resolve(),
+      row.cert ? ssl.checkCertNow(row.cert) : Promise.resolve(),
     ])
   }
 

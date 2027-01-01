@@ -84,18 +84,10 @@
               >
                 <code>{{ row.cert.host }}:{{ row.cert.port }}</code>
               </div>
-              <div
+              <span
                 v-if="row.npmProxyHostId"
-                class="d-flex flex-wrap gap-1 mt-1"
-              >
-                <span class="badge bg-azure-lt text-azure">NPM</span>
-                <span
-                  v-for="domain in row.domains.slice(1)"
-                  :key="domain"
-                  class="badge bg-secondary-lt text-secondary mw-100 text-truncate"
-                  :title="domain"
-                >{{ domain }}</span>
-              </div>
+                class="badge bg-azure-lt text-azure mt-1"
+              >NPM</span>
               <div
                 class="d-md-none d-flex flex-wrap align-items-center column-gap-2 small text-secondary"
                 data-test="phone-figures"
@@ -296,29 +288,25 @@ function lastCheckedAt({ probe, cert }: MonitoringRow): string | undefined {
 }
 
 function rowActions(row: MonitoringRow): RowAction[] {
-  const { probes, certs } = row
+  const { probe, cert } = row
   const actions: RowAction[] = [{
     key: 'check',
     label: t('monitoring.verifyButton'),
     icon: IconRefresh,
     primary: true,
-    disabled: probes.some((p) => p.id === props.checkingProbeId) || certs.some((c) => c.id === props.checkingCertId),
+    disabled: props.checkingProbeId === probe?.id || props.checkingCertId === cert?.id,
     run: () => emit('check', row),
   }]
-  // With several domains, each action says which one it is about.
-  const named = (label: string, several: boolean, domain?: string) => (several && domain ? `${label} · ${domain}` : label)
-  for (const probe of probes) {
-    const several = probes.length > 1
+  if (probe) {
     actions.push(
-      { key: `edit-probe-${probe.id}`, label: named(t('monitoring.editProbeTooltip'), several, probe.npm_domain), icon: IconPencil, run: () => emit('editProbe', probe) },
-      { key: `delete-probe-${probe.id}`, label: named(t('monitoring.deleteProbeTooltip'), several, probe.npm_domain), icon: IconTrash, tone: 'danger', run: () => emit('deleteProbe', probe) },
+      { key: 'edit-probe', label: t('monitoring.editProbeTooltip'), icon: IconPencil, run: () => emit('editProbe', probe) },
+      { key: 'delete-probe', label: t('monitoring.deleteProbeTooltip'), icon: IconTrash, tone: 'danger', run: () => emit('deleteProbe', probe) },
     )
   }
-  for (const cert of certs) {
-    const several = certs.length > 1
+  if (cert) {
     actions.push(
-      { key: `edit-cert-${cert.id}`, label: named(t('monitoring.editCertTooltip'), several, cert.npm_domain), icon: IconPencil, run: () => emit('editCert', cert) },
-      { key: `delete-cert-${cert.id}`, label: named(t('monitoring.deleteCertTooltip'), several, cert.npm_domain), icon: IconTrash, tone: 'danger', run: () => emit('deleteCert', cert) },
+      { key: 'edit-cert', label: t('monitoring.editCertTooltip'), icon: IconPencil, run: () => emit('editCert', cert) },
+      { key: 'delete-cert', label: t('monitoring.deleteCertTooltip'), icon: IconTrash, tone: 'danger', run: () => emit('deleteCert', cert) },
     )
   }
   return actions
