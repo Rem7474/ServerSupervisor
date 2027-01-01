@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
@@ -25,6 +25,7 @@ vi.mock('../api', () => ({
 
 import GlobalScheduledTasksView from './GlobalScheduledTasksView.vue'
 import { signIn } from '../shared/auth/testing'
+import { onPhone, openRowMenu } from '../shared/ui/testing'
 
 const mountOpts = {
   global: {
@@ -235,5 +236,52 @@ describe('GlobalScheduledTasksView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Terminé')
     expect(wrapper.text()).toContain('admin')
+  })
+})
+
+describe('GlobalScheduledTasksView — phone', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    setActivePinia(createPinia())
+    onPhone()
+    getHosts.mockResolvedValue({ data: [] })
+    getAllScheduledTasks.mockResolvedValue({ data: [task({ last_run_status: 'failed', next_run_at: '2030-01-02T03:00:00Z' })] })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('runs the task from the menu of its row, and keeps the switch outside it', async () => {
+    signIn('admin')
+    runScheduledTask.mockResolvedValue({ data: { command_id: 'c1' } })
+    const wrapper = mount(GlobalScheduledTasksView, mountOpts)
+    await flushPromises()
+    const row = wrapper.get('tbody tr')
+    expect(row.text()).toContain('srv-web')
+    expect(row.text()).toContain('Échoué')
+
+    const menu = await openRowMenu(wrapper, 'Update packages')
+    expect([...menu.keys()].at(-1)).toMatch(/Supprimer/)
+    ;[...menu].find(([text]) => /Exécuter|Lancer/.test(text))![1].click()
+    await flushPromises()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(runScheduledTask).toHaveBeenCalledWith('t1')
+
+    updateScheduledTask.mockResolvedValue({})
+    await wrapper.get('.form-switch input').trigger('click')
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(updateScheduledTask).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('leaves a viewer with the state and the history only', async () => {
+    signIn('viewer')
+    const wrapper = mount(GlobalScheduledTasksView, mountOpts)
+    await flushPromises()
+    expect(wrapper.find('.form-switch').exists()).toBe(false)
+    expect(wrapper.get('tbody tr').text()).toContain('Activée')
+    expect((await openRowMenu(wrapper, 'Update packages')).size).toBe(1)
+    wrapper.unmount()
   })
 })

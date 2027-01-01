@@ -69,4 +69,18 @@ describe('RowActions', () => {
       expect(menu()).toBeNull()
     }
   })
+
+  it('moves through the menu with the arrows, past the disabled entry', async () => {
+    const copy = { key: 'copy', label: 'Copier', icon: IconPencil, run: vi.fn() }
+    render(true, [copy, ...actions])
+    await wrapper.get('[aria-label="Actions : web"]').trigger('click')
+    const press = (key: string) => menu()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    entries()[0]!.focus()
+    press('ArrowDown')
+    expect(document.activeElement?.textContent).toContain('Supprimer')
+    press('ArrowDown')
+    expect(document.activeElement?.textContent).toContain('Copier')
+    press('ArrowUp')
+    expect(document.activeElement?.textContent).toContain('Supprimer')
+  })
 })

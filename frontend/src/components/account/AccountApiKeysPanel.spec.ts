@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
@@ -19,6 +19,8 @@ const writeText = vi.fn(async () => {})
 Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
 import AccountApiKeysPanel from './AccountApiKeysPanel.vue'
+import { onPhone, openRowMenu } from '../../shared/ui/testing'
+import { useConfirmDialog } from '../../composables/useConfirmDialog'
 
 const future = new Date(Date.now() + 30 * 86400_000).toISOString()
 const past = new Date(Date.now() - 86400_000).toISOString()
@@ -166,6 +168,32 @@ describe('AccountApiKeysPanel', () => {
     signIn('operator')
     await wrapper.vm.$nextTick()
     expect(warning().exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('AccountApiKeysPanel — phone', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('revokes the key of the row, and keeps its scope and last use readable', async () => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    setActivePinia(createPinia())
+    onPhone()
+    listMyApiKeys.mockResolvedValue({ data: keys })
+    revokeApiKey.mockResolvedValue({})
+    const wrapper = mountPanel()
+    await flushPromises()
+    const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('ssk_bbbbbbbb'))!
+    expect(row.text()).toContain('Lecture et écriture')
+    expect(row.text()).toContain('Jamais')
+
+    ;[...(await openRowMenu(wrapper, 'ci')).values()][0]!.click()
+    await flushPromises()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(revokeApiKey).toHaveBeenCalledWith(2)
+    expect(wrapper.find('[data-test="row-actions"][aria-label$=": gone"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

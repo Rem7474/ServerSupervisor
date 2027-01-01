@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
@@ -27,6 +27,7 @@ vi.mock('../api', () => ({
 }))
 
 import NetworkPolicyView from './NetworkPolicyView.vue'
+import { onPhone, openRowMenu } from '../shared/ui/testing'
 
 const mountOpts = { global: { stubs: { 'router-link': { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }
 
@@ -233,5 +234,39 @@ describe('NetworkPolicyView', () => {
     const w = mount(NetworkPolicyView, mountOpts)
     await flushPromises()
     expect(w.find('[role="alert"]').text()).toContain('boom')
+  })
+})
+
+describe('NetworkPolicyView — phone', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('approves from the row and deletes from the menu, both ends of the flow named', async () => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    setActivePinia(createPinia())
+    signIn('admin')
+    onPhone()
+    api.getHosts.mockResolvedValue({ data: [] })
+    api.approveNetworkFlow.mockResolvedValue({ data: {} })
+    api.deleteNetworkFlow.mockResolvedValue({ data: {} })
+    seed({ flows: [flow('f1', { status: 'pending', origin: 'npm' })] })
+    const w = mount(NetworkPolicyView, mountOpts)
+    await flushPromises()
+    await w.find('[data-test="tab-flows"]').trigger('click')
+    const row = w.get('[data-test="flow-f1"]')
+    expect(row.text()).toMatch(/Applications\s*→\s*Administration/)
+    await row.findAll('button').find((b) => b.text() === 'Approuver')!.trigger('click')
+    await flushPromises()
+    expect(api.approveNetworkFlow).toHaveBeenCalledWith('f1')
+
+    const menu = await openRowMenu(w, 'Applications → Administration')
+    expect(menu.has('Approuver')).toBe(false)
+    ;[...menu.values()][0]!.click()
+    await flushPromises()
+    expect(api.deleteNetworkFlow).not.toHaveBeenCalled()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(api.deleteNetworkFlow).toHaveBeenCalledWith('f1')
+    w.unmount()
   })
 })
