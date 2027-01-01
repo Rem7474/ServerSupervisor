@@ -29,6 +29,18 @@
                 {{ statusLabel }}
               </div>
               <div
+                v-if="!probe.enabled"
+                class="small text-secondary"
+                data-test="last-checked"
+              >
+                {{ t('monitoring.lastCheckedColumn') }}
+                <RelativeTime
+                  v-if="probe.last_checked_at"
+                  :date="probe.last_checked_at"
+                />
+                <span v-else>{{ t('monitoring.neverLabel') }}</span>
+              </div>
+              <div
                 v-if="downSince"
                 class="small"
                 data-test="down-since"
@@ -60,7 +72,7 @@
                   class="spinner-border spinner-border-sm"
                 />
                 <template v-else>
-                  {{ stats ? stats.uptime_percent.toFixed(2) + '%' : '—' }}
+                  {{ stats?.total_checks ? stats.uptime_percent.toFixed(2) + '%' : '—' }}
                 </template>
               </div>
               <div class="text-secondary small">
@@ -76,10 +88,10 @@
                 {{ t('monitoring.avgLatencyLabel') }}
               </div>
               <div class="h2 mb-0 mt-1">
-                {{ stats ? Math.round(stats.avg_latency_ms) + ' ms' : '—' }}
+                {{ stats?.total_checks ? Math.round(stats.avg_latency_ms) + ' ms' : '—' }}
               </div>
               <div class="text-secondary small">
-                P95: {{ stats ? stats.p95_latency_ms + ' ms' : '—' }}
+                P95: {{ stats?.total_checks ? stats.p95_latency_ms + ' ms' : '—' }}
               </div>
             </div>
           </div>
@@ -92,7 +104,7 @@
               </div>
               <div
                 class="h2 mb-0 mt-1"
-                :class="(probe.consecutive_failures ?? 0) > 0 ? 'text-danger' : ''"
+                :class="probe.enabled && (probe.consecutive_failures ?? 0) > 0 ? 'text-danger' : ''"
               >
                 {{ probe.consecutive_failures }}
               </div>
@@ -196,10 +208,16 @@
             :series="chartData.series"
           />
           <LoadingSkeleton
-            v-else
+            v-else-if="loading || statsLoading"
             variant="chart"
             class="position-absolute inset-0"
           />
+          <div
+            v-else
+            class="text-secondary small"
+          >
+            {{ t('monitoring.noChecksYet') }}
+          </div>
         </div>
       </div>
 
@@ -294,7 +312,7 @@
               </tr>
               <tr v-if="!results.length">
                 <td colspan="6">
-                  <EmptyState :title="t('monitoring.noResultsYet', { sec: probe.interval_sec })" />
+                  <EmptyState :title="probe.enabled ? t('monitoring.noResultsYet', { sec: probe.interval_sec }) : t('monitoring.noChecksYet')" />
                 </td>
               </tr>
             </tbody>
@@ -325,6 +343,7 @@ import type { ApexOptions } from 'apexcharts'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import RelativeTime from '../RelativeTime.vue'
 import { useDownSince } from '../../modules/monitoring/public'
+import { probeHasIssue } from '../../utils/monitoringRows'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
@@ -352,7 +371,7 @@ const props = defineProps<{
 }>()
 const downSinceByProbe = useDownSince()
 // The board may lag behind a probe that has just recovered.
-const downSince = computed(() => (probe.value?.last_status === 'down' ? downSinceByProbe.value[probe.value.id] : undefined))
+const downSince = computed(() => (probe.value && probeHasIssue(probe.value) ? downSinceByProbe.value[probe.value.id] : undefined))
 const kpiColumn = computed(() => (props.compact ? 'col-6' : 'col-6 col-md-3'))
 const emit = defineEmits<{
   (e: 'loaded', probe: UptimeProbe | null): void

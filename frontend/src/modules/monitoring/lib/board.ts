@@ -1,6 +1,6 @@
 import type { SSLCertificate, UptimeBoardProbe } from '../../../types/generated'
 import { compareStrings } from '../../../utils/formatters'
-import { mergeMonitoringRows, type MonitoringRow } from '../../../utils/monitoringRows'
+import { certHasIssue, mergeMonitoringRows, type MonitoringRow } from '../../../utils/monitoringRows'
 
 /** From the most to the least urgent. */
 export const LEVELS = ['down', 'warning', 'unknown', 'ok', 'disabled'] as const
@@ -13,14 +13,11 @@ export interface BoardTile {
   level: Level
 }
 
-/** Same limit as the amber of sslDaysClass. */
-const CERT_WARNING_DAYS = 30
-
 function certLevel(cert: SSLCertificate): Level {
   if (!cert.enabled) return 'disabled'
   const days = cert.days_remaining
   if (days != null && days < 0) return 'down'
-  if (cert.last_error || (days != null && days <= CERT_WARNING_DAYS)) return 'warning'
+  if (certHasIssue(cert)) return 'warning'
   return days == null ? 'unknown' : 'ok'
 }
 

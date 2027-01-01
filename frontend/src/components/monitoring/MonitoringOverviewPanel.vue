@@ -130,8 +130,8 @@
       :probe-badge="probeBadge"
       :probe-status-label="probeStatusLabel"
       :uptime-badge-class="uptimeBadgeClass"
-      :days-label="daysLabel"
-      :days-badge="daysBadge"
+      :cert-label="certLabel"
+      :cert-badge="certBadge"
       @toggle-sort="toggleRowSort"
       @select-page="setRowPage"
       @more="nextRowPage"
@@ -202,8 +202,8 @@ const {
   probeBadge,
   probeStatusLabel,
   uptimeBadgeClass,
-  daysLabel,
-  daysBadge,
+  certLabel,
+  certBadge,
   autoRefresh,
   lastUpdatedAt,
   REFRESH_SEC,
@@ -239,6 +239,8 @@ const sortOptions = computed(() => [
 /** A figure of the strip filters the list to what it counts; the total, or the active one again, shows all. */
 function applyKpiFilter(type: 'probe' | 'ssl' | null): void {
   const clear = !type || (statusFilter.value === 'issues' && typeFilter.value === type)
+  // A search would narrow the list below the figure that opens it.
+  search.value = ''
   typeFilter.value = clear ? 'all' : type
   statusFilter.value = clear ? 'all' : 'issues'
 }

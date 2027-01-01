@@ -7,6 +7,7 @@ import { useConfirmDialog } from './useConfirmDialog'
 import dayjs from '../utils/dayjs'
 import { getApiErrorMessage } from '../api/client'
 import { sslDaysClass } from '../utils/statusClasses'
+import { certHasIssue } from '../utils/monitoringRows'
 import { useAutoRefresh } from './useAutoRefresh'
 
 type SSLCert = SSLCertificate
@@ -33,10 +34,7 @@ export function useSslCertificates() {
   const loadingCerts = ref(false)
   const checkingCertId = ref('')
 
-  const expiringCount = computed(() => certs.value.filter((c) => {
-    const d = c.days_remaining
-    return d != null && d <= 30
-  }).length)
+  const expiringCount = computed(() => certs.value.filter(certHasIssue).length)
 
   function formatDate(ts: string | undefined | null): string {
     return ts ? dayjs(ts).format('YYYY-MM-DD') : '—'
@@ -54,8 +52,12 @@ export function useSslCertificates() {
     return `${d}${t('common.dayUnitShort')}`
   }
 
-  function daysBadge(d: number | null | undefined): string {
-    return sslDaysClass(d)
+  function certLabel(c: SSLCert): string {
+    return c.enabled ? daysLabel(c.days_remaining) : t('monitoring.pausedLabel')
+  }
+
+  function certBadge(c: SSLCert): string {
+    return sslDaysClass(c.enabled ? c.days_remaining : null)
   }
 
   async function fetchCerts(): Promise<void> {
@@ -169,8 +171,8 @@ export function useSslCertificates() {
     expiringCount,
     formatDate,
     shortIssuer,
-    daysLabel,
-    daysBadge,
+    certLabel,
+    certBadge,
     checkCertNow,
     certModalOpen,
     savingCert,

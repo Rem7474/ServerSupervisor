@@ -23,8 +23,8 @@ vi.mock('../../composables/useUptimeProbes', () => ({
 vi.mock('../../composables/useSslCertificates', () => ({
   useSslCertificates: () => ({
     certs: certsRef,
-    daysLabel: (d: number) => `${d}j`,
-    daysBadge: () => 'bg-success-lt text-success',
+    certLabel: (c: { days_remaining: number }) => `${c.days_remaining}j`,
+    certBadge: () => 'bg-success-lt text-success',
   }),
 }))
 

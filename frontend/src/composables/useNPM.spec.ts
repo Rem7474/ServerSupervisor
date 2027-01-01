@@ -49,6 +49,8 @@ function host(overrides: Record<string, unknown> = {}): NPMProxyHostEnriched {
   } as NPMProxyHostEnriched
 }
 
+const watched = { uptime_monitoring_enabled: true, ssl_monitoring_enabled: true }
+
 describe('useNPM', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -59,8 +61,8 @@ describe('useNPM', () => {
     listAllProxyHosts.mockResolvedValue({
       data: {
         proxy_hosts: [
-          host({ id: 'a', connection_name: 'zeta', domain_names: ['z.example.com'], forward_host: 'z', ssl_days_remaining: 5, uptime_status: 'up' }),
-          host({ id: 'b', connection_name: 'alpha', domain_names: ['a.example.com'], forward_host: 'a', ssl_days_remaining: 1, uptime_status: 'down' }),
+          host({ id: 'a', connection_name: 'zeta', domain_names: ['z.example.com'], forward_host: 'z', ssl_days_remaining: 5, uptime_status: 'up', ...watched }),
+          host({ id: 'b', connection_name: 'alpha', domain_names: ['a.example.com'], forward_host: 'a', ssl_days_remaining: 1, uptime_status: 'down', ...watched }),
         ],
       },
     })
@@ -77,6 +79,25 @@ describe('useNPM', () => {
     api.toggleSort('connection_name')
     api.toggleSort('connection_name')
     expect(api.sortDir.value).toBe('desc')
+  })
+
+  it('ignores the old readings of a switched-off tracking when sorting', async () => {
+    listAllProxyHosts.mockResolvedValue({
+      data: {
+        proxy_hosts: [
+          host({ id: 'off', connection_name: 'a', ssl_days_remaining: 1, uptime_status: 'down' }),
+          host({ id: 'on', connection_name: 'b', ssl_days_remaining: 40, uptime_status: 'up', ...watched }),
+        ],
+      },
+    })
+    const api = mountHost()
+    await flushPromises()
+
+    api.toggleSort('uptime_status')
+    expect(api.sortedHosts.value.map((h) => h.id)).toEqual(['on', 'off'])
+
+    api.toggleSort('ssl_days_remaining')
+    expect(api.sortedHosts.value.map((h) => h.id)).toEqual(['on', 'off'])
   })
 
   it('flags a proxy host active in NPM with no uptime monitoring as needing attention', () => {

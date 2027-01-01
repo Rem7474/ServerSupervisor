@@ -323,10 +323,11 @@ import { useMediaQuery } from '../composables/useMediaQuery'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { useNPM } from '../composables/useNPM'
+import { useNPM, activeSslDays } from '../composables/useNPM'
 import ListFooter from '../shared/ui/ListFooter.vue'
 import { usePagination } from '../composables/usePagination'
 import { sslDaysClass } from '../utils/statusClasses'
+import { CERT_WARNING_DAYS } from '../utils/monitoringRows'
 import { can } from '../shared/auth'
 
 const { t } = useI18n()
@@ -404,7 +405,7 @@ const sortOptions = computed(() => [
 const expiringCerts = computed(() =>
   hosts.value
     .filter((h): h is typeof h & { ssl_days_remaining: number } =>
-      h.npm_enabled && !!h.ssl_certificate_id && h.ssl_days_remaining != null && h.ssl_days_remaining <= 30)
+      h.npm_enabled && !!h.ssl_certificate_id && (activeSslDays(h) ?? Infinity) <= CERT_WARNING_DAYS)
     .sort((a, b) => a.ssl_days_remaining - b.ssl_days_remaining)
 )
 

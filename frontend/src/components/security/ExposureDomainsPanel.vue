@@ -190,11 +190,11 @@
                     >{{ probeStatusLabel(row.probe) }}</span>
                     <span
                       v-if="row.cert"
-                      :class="['badge', daysBadge(row.cert.days_remaining)]"
-                    >SSL {{ daysLabel(row.cert.days_remaining) }}</span>
+                      :class="['badge', certBadge(row.cert)]"
+                    >SSL {{ certLabel(row.cert) }}</span>
                   </span>
                   <div
-                    v-if="row.probe && probeHistory[row.probe.id]?.length"
+                    v-if="row.probe?.enabled && probeHistory[row.probe.id]?.length"
                     class="tracking"
                   >
                     <div
@@ -312,7 +312,7 @@ function openDomain(domain: string): void {
 // request per probe in the whole fleet (~50 on a mid-size install) for a value
 // nothing here renders.
 const { probes, probeBadge, probeStatusLabel, probeHistory } = useUptimeProbes({ withStats: false })
-const { certs, daysLabel, daysBadge } = useSslCertificates()
+const { certs, certLabel, certBadge } = useSslCertificates()
 
 const probeByProxyHost = computed(() => {
   const map = new Map<string, UptimeProbe>()

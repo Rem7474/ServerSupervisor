@@ -48,6 +48,23 @@ beforeEach(() => {
 })
 
 describe('MonitoringBoardView', () => {
+  it('marks a switched-off probe or certificate and shows no days for it', async () => {
+    api.board.mockResolvedValue({ data: board({
+      probes: [probe({ enabled: false, npm_proxy_host_id: 'h' }), probe({ id: 'api', name: 'Api', npm_proxy_host_id: 'i' })],
+    }) })
+    api.certificates.mockResolvedValue({ data: { certificates: [
+      { ...cert, id: 'c-web', npm_proxy_host_id: 'h', days_remaining: 100 },
+      { ...cert, id: 'c-api', npm_proxy_host_id: 'i', enabled: false, days_remaining: 3 },
+    ] } })
+    const { w } = await open()
+
+    const [apiTile, webTile] = w.findAll('[data-test=tile]')
+    expect(apiTile!.find('[data-test=probe-paused]').exists()).toBe(false)
+    expect(apiTile!.text()).toContain('Suivi coupé')
+    expect(apiTile!.text()).not.toContain('3 j')
+    expect(webTile!.get('[data-test=probe-paused]').text()).toBe('Suivi coupé')
+  })
+
   it('shows every probe and certificate without any choice to make, the broken ones first', async () => {
     api.board.mockResolvedValue({ data: board({
       probes: [

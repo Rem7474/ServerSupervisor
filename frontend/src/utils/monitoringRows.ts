@@ -49,6 +49,18 @@ export function matchesMonitoringSearch(row: MonitoringRow, search: string): boo
   return !q || [row.name, row.npmProxyHostDomain, row.probe?.target, row.cert?.host].some((text) => text?.toLowerCase().includes(q))
 }
 
+/** Days left from which a certificate is a problem, the amber limit of sslDaysClass. */
+export const CERT_WARNING_DAYS = 30
+
+// What counts as a problem, for the figures and the "issues" filter alike: something switched off is never one.
+export function probeHasIssue(probe: UptimeProbe | undefined): boolean {
+  return Boolean(probe?.enabled && probe.last_status === 'down')
+}
+
+export function certHasIssue(cert: SSLCertificate | undefined): boolean {
+  return Boolean(cert?.enabled && (cert.last_error || (cert.days_remaining != null && cert.days_remaining <= CERT_WARNING_DAYS)))
+}
+
 /** Page holding the details of a row. */
 export function monitoringRowLink(row: MonitoringRow): string {
   if (row.npmProxyHostId) return `/monitoring/host/${row.npmProxyHostId}`

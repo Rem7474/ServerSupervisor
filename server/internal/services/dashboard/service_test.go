@@ -104,7 +104,7 @@ func TestAttention_OrderAndContent(t *testing.T) {
 	}
 
 	ssl := byKey["ssl"]
-	if ssl.Count != 1 || ssl.Label != "1 certificat SSL bientôt expiré" || ssl.To != "/monitoring?tab=ssl" || ssl.Severity != "warning" {
+	if ssl.Count != 1 || ssl.Label != "1 certificat SSL bientôt expiré" || ssl.To != "/monitoring?type=ssl&status=issues" || ssl.Severity != "warning" {
 		t.Errorf("ssl item mismatch: %+v", ssl)
 	}
 

@@ -41,8 +41,8 @@ function mountTable(rows: MonitoringRow[], props: Record<string, unknown> = {}) 
       probeBadge: () => 'bg-green-lt',
       probeStatusLabel: () => 'UP',
       uptimeBadgeClass: () => 'bg-green-lt',
-      daysLabel: (d: number | null | undefined) => `${d}j`,
-      daysBadge: () => 'bg-blue-lt',
+      certLabel: (c: SSLCertificate) => (c.enabled ? `${c.days_remaining}j` : 'Suivi coupé'),
+      certBadge: () => 'bg-blue-lt',
       ...props,
     },
     global: { stubs: { 'router-link': RouterLinkStub, RouterLink: RouterLinkStub } },
@@ -96,7 +96,7 @@ describe('MonitoringRowsTable', () => {
 
   it('gives an expired certificate its state next to the name on a phone', () => {
     const expired: MonitoringRow = { id: 'r4', name: 'Old', cert: mkCert({ days_remaining: -3 }) }
-    const w = mountTable([expired], { daysLabel: () => 'Expiré (3j)', daysBadge: () => 'bg-red' })
+    const w = mountTable([expired], { certLabel: () => 'Expiré (3j)', certBadge: () => 'bg-red' })
     const state = w.get('td [data-test="cert-state"]')
     expect(state.text()).toBe('Expiré (3j)')
     expect(state.classes()).toContain('bg-red')
@@ -116,12 +116,29 @@ describe('MonitoringRowsTable', () => {
     expect(ticks[1].classes()).toContain('bg-danger')
   })
 
-  it('dims a disabled probe and labels it', () => {
-    const w = mountTable([{ id: 'r', name: 'Off', probe: mkProbe({ enabled: false }) }])
-    expect(w.find('tbody tr').classes()).toContain('opacity-60')
-    expect(w.find('tbody tr').text()).toContain('désactivée')
-    const enabled = mountTable([probeRow()])
-    expect(enabled.find('tbody tr').classes()).not.toContain('opacity-60')
+  it('dims a row only when everything it has is switched off', () => {
+    const dimmed = (row: Partial<MonitoringRow>) =>
+      mountTable([{ id: 'r', name: 'X', ...row }]).find('tbody tr').classes().includes('opacity-60')
+    const off = { enabled: false }
+    expect(dimmed({ probe: mkProbe(off) })).toBe(true)
+    expect(dimmed({ cert: mkCert(off) })).toBe(true)
+    expect(dimmed({ probe: mkProbe(off), cert: mkCert(off) })).toBe(true)
+    expect(dimmed({ probe: mkProbe(off), cert: mkCert() })).toBe(false)
+    expect(dimmed({ probe: mkProbe(), cert: mkCert(off) })).toBe(false)
+  })
+
+  it('shows no latency, uptime or history for a switched-off probe', () => {
+    const figures = {
+      probeStats: { p1: { uptime_percent: 99.5 } },
+      probeHistory: { p1: [{ id: 1, checked_at: '2026-01-01T10:00:00Z', success: false }] },
+    }
+    const text = (enabled: boolean) => mountTable([{ id: 'r', name: 'X', probe: mkProbe({ enabled, last_latency_ms: 42 }) }], figures)
+    expect(text(true).text()).toContain('42 ms')
+    expect(text(true).text()).toContain('99.5%')
+    expect(text(true).findAll('.tracking-block')).toHaveLength(1)
+    expect(text(false).text()).not.toContain('42 ms')
+    expect(text(false).text()).not.toContain('99.5%')
+    expect(text(false).findAll('.tracking-block')).toHaveLength(0)
   })
 
   it('shows "Jamais" when never checked and a relative time otherwise', () => {

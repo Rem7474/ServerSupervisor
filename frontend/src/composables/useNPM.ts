@@ -13,6 +13,15 @@ export type NPMSortKey = 'connection_name' | 'domain' | 'forward' | 'npm_enabled
 
 const NPM_REFRESH_SEC = 30
 
+// What a proxy host reads only counts while its monitoring is on: a switched-off one keeps old values.
+export function activeUptimeStatus(host: NPMProxyHostEnriched): string | undefined {
+  return host.uptime_monitoring_enabled ? host.uptime_status : undefined
+}
+
+export function activeSslDays(host: NPMProxyHostEnriched): number | undefined {
+  return host.ssl_monitoring_enabled ? host.ssl_days_remaining ?? undefined : undefined
+}
+
 export function useNPM() {
   const { t } = useI18n()
   const dialog = useConfirmDialog()
@@ -66,11 +75,12 @@ export function useNPM() {
         case 'uptime_status': {
           // Down first, then up, then unmonitored — matches what an operator
           // scanning for trouble actually wants to see first.
-          const rank = (h: NPMProxyHostEnriched) => (h.uptime_status === 'down' ? 0 : h.uptime_status === 'up' ? 1 : 2)
+          const ranks: Record<string, number> = { down: 0, up: 1 }
+          const rank = (h: NPMProxyHostEnriched) => ranks[activeUptimeStatus(h) ?? ''] ?? 2
           return dir * (rank(a) - rank(b))
         }
         case 'ssl_days_remaining':
-          return dir * ((a.ssl_days_remaining ?? Infinity) - (b.ssl_days_remaining ?? Infinity))
+          return dir * ((activeSslDays(a) ?? Infinity) - (activeSslDays(b) ?? Infinity))
         default:
           return dir * a.connection_name.localeCompare(b.connection_name, 'fr')
       }

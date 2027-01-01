@@ -63,6 +63,34 @@ describe('MonitoringOverviewPanel (characterization)', () => {
     expect(wrapper.text()).toContain('api.example.com')
   })
 
+  it('shows figures equal to the rows their click lists, counting nothing switched off', async () => {
+    const probeOf = (id: string, over: Partial<UptimeProbe>): UptimeProbe =>
+      ({ ...probeFixture, id, name: id, npm_proxy_host_id: undefined, npm_proxy_host_domain: undefined, ...over })
+    const certOf = (id: string, over: Partial<SSLCertificate>): SSLCertificate =>
+      ({ ...certFixture, id, name: id, npm_proxy_host_id: undefined, npm_proxy_host_domain: undefined, ...over })
+    vi.mocked(api.getUptimeProbes).mockResolvedValueOnce({ data: { probes: [
+      probeOf('down-on', { last_status: 'down' }),
+      probeOf('down-off', { last_status: 'down', enabled: false }),
+    ] } } as never)
+    vi.mocked(api.getSSLCertificates).mockResolvedValueOnce({ data: { certificates: [
+      certOf('thirty', { days_remaining: 30 }),
+      certOf('broken', { days_remaining: 200, last_error: 'mismatch' }),
+      certOf('later', { days_remaining: 31 }),
+      certOf('expired-off', { days_remaining: -3, enabled: false }),
+    ] } } as never)
+    const wrapper = await mountPanel()
+    const figure = (index: number) => wrapper.findAll('a.card-link')[index]!
+    const listed = () => wrapper.findAll('tbody tr router-link, tbody tr a').map((a) => a.text())
+
+    expect(figure(0).get('.h2').text()).toBe('1')
+    await figure(0).trigger('click')
+    expect(listed()).toEqual(['down-on'])
+
+    expect(figure(1).get('.h2').text()).toBe('2')
+    await figure(1).trigger('click')
+    expect(listed().sort()).toEqual(['broken', 'thirty'])
+  })
+
   it('editing the probe opens the probe form (incl. HTTP-only fields) with associated labels', async () => {
     const wrapper = await mountPanel()
     await wrapper.find('[aria-label="Modifier la sonde"]').trigger('click')

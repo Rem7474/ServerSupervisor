@@ -543,7 +543,7 @@ export function useCommandPalette() {
     if (!q) return []
     const items: PaletteResult[] = []
     for (const p of uptimeProbes.value) {
-      const statusText = p.last_status || ''
+      const statusText = p.enabled ? p.last_status || '' : ''
       if (
         p.name?.toLowerCase().includes(q) ||
         p.target?.toLowerCase().includes(q) ||
@@ -552,7 +552,7 @@ export function useCommandPalette() {
         items.push({
           key: `probe:${p.id}`,
           label: p.name || p.target,
-          sublabel: [p.target, statusText ? statusText.toUpperCase() : ''].filter(Boolean).join(' · '),
+          sublabel: [p.target, p.enabled ? statusText.toUpperCase() : t('monitoring.pausedLabel')].filter(Boolean).join(' · '),
           icon: IconActivity,
           to: `/monitoring/probes/${p.id}`,
           group: 'probes' as const,
@@ -560,18 +560,20 @@ export function useCommandPalette() {
       }
     }
     for (const c of sslCertificates.value) {
-      const daysLabel = c.days_remaining != null ? `${c.days_remaining}d` : ''
+      const days = c.days_remaining != null ? `${c.days_remaining}d` : ''
+      const state = c.enabled ? days : t('monitoring.pausedLabel')
       const certHost = c.server_name || c.host || ''
       if (
         c.name?.toLowerCase().includes(q) ||
         certHost.toLowerCase().includes(q) ||
         c.host?.toLowerCase().includes(q) ||
-        (q === 'ssl' || q === 'expiring' || q === 'expired')
+        q === 'ssl' ||
+        (c.enabled && (q === 'expiring' || q === 'expired'))
       ) {
         items.push({
           key: `ssl:${c.id}`,
           label: c.name || certHost,
-          sublabel: [certHost, daysLabel ? `SSL ${daysLabel}` : 'SSL'].filter(Boolean).join(' · '),
+          sublabel: [certHost, state ? `SSL ${state}` : 'SSL'].filter(Boolean).join(' · '),
           icon: IconLock,
           to: `/monitoring/ssl/${c.id}`,
           group: 'probes' as const,

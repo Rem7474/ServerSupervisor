@@ -167,6 +167,34 @@ describe('NPMView', () => {
     vi.unstubAllGlobals()
   })
 
+  it('presents nothing of a switched-off tracking as current', async () => {
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [
+      host({ uptime_monitoring_enabled: false, uptime_probe_id: 'p1', uptime_status: 'down', ssl_monitoring_enabled: false, ssl_certificate_id: 'c1', ssl_days_remaining: 5 }),
+    ] } })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+
+    expect(w.text()).not.toContain('expirant sous 30 jours')
+    expect(w.text()).not.toContain('down')
+    expect(w.text()).not.toContain('5j')
+    expect(w.get('[data-test="uptime-paused"]').text()).toBe('Suivi coupé')
+    expect(w.get('[data-test="ssl-paused"]').text()).toBe('Suivi coupé')
+  })
+
+  it('shows no badge on a phone for a switched-off tracking', async () => {
+    onPhone()
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [
+      host({ uptime_monitoring_enabled: false, uptime_probe_id: 'p1', uptime_status: 'down', ssl_monitoring_enabled: false, ssl_certificate_id: 'c1', ssl_days_remaining: 5 }),
+    ] } })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+
+    expect(w.find('tbody a[href="/monitoring/probes/p1"]').exists()).toBe(false)
+    expect(w.find('tbody a[href="/monitoring/ssl/c1"]').exists()).toBe(false)
+    w.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('shows no search bar while there is no proxy host at all', async () => {
     const w = mount(NPMView, mountOpts)
     await flushPromises()
