@@ -1,11 +1,16 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="card-header d-flex flex-md-wrap align-items-center justify-content-between gap-2">
       <h3 class="card-title">
         {{ t('host.aptTitle') }}
       </h3>
+      <RowActions
+        v-if="canRunApt && aptStatus && isPhone"
+        :actions="phoneActions"
+        :name="t('host.aptTitle')"
+      />
       <div
-        v-if="canRunApt && aptStatus"
+        v-else-if="canRunApt && aptStatus"
         class="btn-group btn-group-sm"
       >
         <button
@@ -63,7 +68,7 @@
       />
 
       <div class="row row-cards">
-        <div class="col-md-4">
+        <div class="col-6 col-md-4">
           <div class="card card-sm">
             <div class="card-body text-center">
               <div
@@ -78,7 +83,7 @@
             </div>
           </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-6 col-md-4">
           <div class="card card-sm">
             <div class="card-body text-center">
               <div
@@ -103,7 +108,7 @@
             </div>
           </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-12 col-md-4">
           <div class="card card-sm">
             <div class="card-body text-center">
               <div class="text-secondary small">
@@ -137,6 +142,7 @@
       <AptPendingPackagesList
         class="mt-3"
         :packages="pendingPackages"
+        :preview-count="isPhone ? 5 : 15"
       />
     </div>
     <div
@@ -406,13 +412,15 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconList, IconPackage, IconRefresh } from '@tabler/icons-vue'
+import { IconArrowUpCircle, IconList, IconPackage, IconRefresh, IconReplace } from '@tabler/icons-vue'
 import dayjs from '../../utils/dayjs'
 import EmptyState from '../EmptyState.vue'
 import CVEList from '../apt/CVEList.vue'
 import AptPendingPackagesList from '../apt/AptPendingPackagesList.vue'
 import AptRepositoryProblems from '../apt/AptRepositoryProblems.vue'
 import type { AptRepositoryProblem } from '../../types/generated'
+import { useMediaQuery } from '../../composables/useMediaQuery'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { repositoryProblems } from '../../utils/aptRepositories'
 
 const uid = useId()
@@ -452,7 +460,7 @@ interface UUForm {
   [key: string]: unknown
 }
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'run-apt-command', action: string): void
   (e: 'fix-repository', problem: AptRepositoryProblem): void
   (e: 'uu-install'): void
@@ -480,6 +488,21 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+
+const phoneActions = computed<RowAction[]>(() => {
+  const suggested = (props.aptStatus?.pending_packages ?? 0) > 0 ? 'upgrade' : ''
+  return ([['update', IconRefresh], ['upgrade', IconArrowUpCircle], ['dist-upgrade', IconReplace]] as const).map(([name, icon]) => ({
+    key: name,
+    label: name === suggested ? name : `apt ${name}`,
+    icon,
+    tone: name === 'dist-upgrade' ? 'danger' : undefined,
+    primary: name === suggested,
+    disabled: !!props.aptCmdLoading,
+    loading: props.aptCmdLoading === name,
+    run: () => emit('run-apt-command', name),
+  }))
+})
 
 const problems = computed(() => repositoryProblems(props.aptStatus))
 

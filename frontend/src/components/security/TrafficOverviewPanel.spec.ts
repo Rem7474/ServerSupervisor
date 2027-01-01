@@ -123,10 +123,19 @@ describe('TrafficOverviewPanel (characterization)', () => {
     expect(text).toContain('example.com')
   })
 
-  it('shows the translated empty states when there is no data at all', async () => {
+  it('says once that there was no traffic, instead of a page of empty cards', async () => {
+    vi.mocked(apiClient.getWebLogsSummary).mockResolvedValue({ data: { traffic: {}, threats: {}, compare: {} } } as never)
+    const wrapper = mount(TrafficOverviewPanel, mountOpts)
+    await flushPromises()
+    await flushPromises()
+    expect(wrapper.text()).toContain('Aucun trafic sur la période.')
+    expect(wrapper.findAll('table')).toHaveLength(0)
+  })
+
+  it('shows the translated empty states of the lists that have no data', async () => {
     vi.mocked(apiClient.getWebLogsSummary).mockResolvedValue({
       data: {
-        traffic: { total_requests: 0, total_bytes: 0, ratio_5xx: 0, status_distribution: {}, top_domains: [], country_distribution: [], top_client_ips: [] },
+        traffic: { total_requests: 2, total_bytes: 0, ratio_5xx: 0, status_distribution: {}, top_domains: [], country_distribution: [], top_client_ips: [] },
         threats: { suspicious_ips: 0, top_ips: [] },
         compare: { delta_percent: {} },
       },

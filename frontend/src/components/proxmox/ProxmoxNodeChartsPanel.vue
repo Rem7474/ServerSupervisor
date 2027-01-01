@@ -24,54 +24,41 @@
       />
     </div>
 
-    <div class="row row-cards mb-4">
-      <div class="col-12 col-lg-4">
+    <div
+      v-if="drawn.length"
+      class="row row-cards mb-4"
+    >
+      <div
+        v-for="chart in drawn"
+        :key="chart.title"
+        class="col-12 col-lg-4"
+      >
         <RRDChartCard
-          :title="t('proxmox.cpuChartTitle')"
-          :series="cpuChart || undefined"
-          :options="pctOptions"
-          :empty-text="error || t('proxmox.noDataLabel')"
+          :title="chart.title"
+          :series="chart.series || undefined"
+          :options="chart.options"
         />
       </div>
-      <div class="col-12 col-lg-4">
-        <RRDChartCard
-          :title="t('proxmox.ramChartTitle')"
-          :series="ramChart || undefined"
-          :options="pctOptions"
-          :empty-text="error || t('proxmox.noDataLabel')"
-        />
-      </div>
-      <div class="col-12 col-lg-4">
-        <RRDChartCard
-          :title="t('proxmox.iowaitChartTitle')"
-          :series="iowaitChart || undefined"
-          :options="pctOptions"
-          :empty-text="error || t('proxmox.noDataLabel')"
-        />
-      </div>
-      <div class="col-12 col-lg-4">
-        <RRDChartCard
-          :title="t('proxmox.networkChartTitle')"
-          :series="netChart || undefined"
-          :options="netOptions"
-          :empty-text="error || t('proxmox.noDataLabel')"
-        />
-      </div>
-      <div class="col-12 col-lg-4">
-        <RRDChartCard
-          :title="t('proxmox.cpuTempChartTitle')"
-          :series="tempChart || undefined"
-          :options="tempOptions"
-          :empty-text="tempEmptyText ?? t('proxmox.noTempDataText')"
-        />
-      </div>
-      <div class="col-12 col-lg-4">
-        <RRDChartCard
-          :title="t('proxmox.fanRpmChartTitle')"
-          :series="fanChart || undefined"
-          :options="fanOptions"
-          :empty-text="fanEmptyText ?? t('proxmox.noFanDataText')"
-        />
+    </div>
+    <!-- One line per reason, not one empty card per curve. -->
+    <div
+      v-if="missing.length"
+      class="card mb-4"
+    >
+      <div class="list-group list-group-flush">
+        <div
+          v-for="group in missing"
+          :key="group.reason"
+          class="list-group-item"
+          data-test="missing-charts"
+        >
+          <div class="fw-medium">
+            {{ group.titles.join(' · ') }}
+          </div>
+          <div class="small text-secondary">
+            {{ group.reason }}
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -205,5 +192,25 @@ const fanOptions = computed((): ApexOptions => {
       y: { formatter: (v: number) => (v != null ? `${Math.round(Number(v))} RPM` : '—') },
     },
   }
+})
+
+const charts = computed(() => {
+  const noData = props.loading ? t('proxmox.loadingLabel') : (props.error || t('proxmox.noDataLabel'))
+  return [
+    { title: t('proxmox.cpuChartTitle'), series: props.cpuChart, options: pctOptions.value, reason: noData },
+    { title: t('proxmox.ramChartTitle'), series: props.ramChart, options: pctOptions.value, reason: noData },
+    { title: t('proxmox.iowaitChartTitle'), series: props.iowaitChart, options: pctOptions.value, reason: noData },
+    { title: t('proxmox.networkChartTitle'), series: props.netChart, options: netOptions.value, reason: noData },
+    { title: t('proxmox.cpuTempChartTitle'), series: props.tempChart, options: tempOptions.value, reason: props.tempEmptyText ?? t('proxmox.noTempDataText') },
+    { title: t('proxmox.fanRpmChartTitle'), series: props.fanChart, options: fanOptions.value, reason: props.fanEmptyText ?? t('proxmox.noFanDataText') },
+  ]
+})
+const drawn = computed(() => charts.value.filter((chart) => chart.series?.length))
+const missing = computed(() => {
+  const byReason = new Map<string, string[]>()
+  for (const { title, reason } of charts.value.filter((chart) => !chart.series?.length)) {
+    byReason.set(reason, [...(byReason.get(reason) ?? []), title])
+  }
+  return [...byReason].map(([reason, titles]) => ({ reason, titles }))
 })
 </script>

@@ -24,11 +24,15 @@ describe('ProxmoxNodeChartsPanel', () => {
     expect(wrapper.emitted('timeframe-changed')?.[0]).toEqual(['week'])
   })
 
-  it('falls back to the shared "no data" label for cpu/ram/iowait/network charts with no series', () => {
-    const wrapper = mount(ProxmoxNodeChartsPanel)
-    // 4 of the 6 charts (CPU/RAM/IO Wait/Network) share the generic fallback.
-    const occurrences = wrapper.text().split('Aucune donnée').length - 1
-    expect(occurrences).toBeGreaterThanOrEqual(4)
+  it('gives one line per reason for the curves it cannot draw', () => {
+    const wrapper = mount(ProxmoxNodeChartsPanel, {
+      props: { error: 'Connexion refusée', tempEmptyText: 'Capteur absent', fanEmptyText: 'Capteur absent' },
+    })
+    const lines = wrapper.findAll('[data-test="missing-charts"]').map((line) => line.text())
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('Connexion refusée')
+    expect(lines[0]).toContain('Réseau')
+    expect(lines[1]).toContain('Température CPU · RPM Ventilateurs')
   })
 
   it('uses the dedicated translated empty-text for temperature and fan charts', () => {

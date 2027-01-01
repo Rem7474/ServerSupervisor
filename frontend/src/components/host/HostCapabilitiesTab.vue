@@ -85,16 +85,18 @@
     </div>
 
     <!-- Categorized capability matrix -->
-    <div
+    <PhoneSection
       v-for="group in groupedCapabilities"
       :key="group.category"
-      class="card mb-3"
+      class="mb-3"
+      :start-open="group.issues > 0"
     >
-      <div class="card-header">
+      <template #header>
         <h3 class="card-title mb-0">
           {{ t(group.titleKey) }}
         </h3>
-      </div>
+        <span class="d-md-none small text-secondary text-nowrap">{{ group.active }} / {{ group.items.length }}</span>
+      </template>
       <div class="table-responsive">
         <table class="table table-vcenter card-table table-mobile-md">
           <thead>
@@ -220,13 +222,14 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </PhoneSection>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PhoneSection from '../../shared/ui/PhoneSection.vue'
 import CopyButton from '../CopyButton.vue'
 import { can } from '../../shared/auth'
 import type { DiagnosticIssue, DiagnosticSeverity } from '../../types/host'
@@ -294,7 +297,11 @@ const groupedCapabilities = computed(() =>
   CATEGORY_ORDER.map((group) => ({
     ...group,
     items: items.value.filter((i) => i.category === group.category),
-  })).filter((g) => g.items.length > 0),
+  })).filter((g) => g.items.length > 0).map((g) => ({
+    ...g,
+    active: g.items.filter((i) => isActiveStatus(i.status)).length,
+    issues: g.items.filter((i) => i.status === 'warning' || i.status === 'error').length,
+  })),
 )
 
 const enabledCount = computed(() =>

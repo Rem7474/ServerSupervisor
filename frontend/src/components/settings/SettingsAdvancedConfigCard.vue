@@ -37,7 +37,7 @@
     </div>
 
     <!-- Overview Metrics Cards -->
-    <div class="row row-cards mb-4">
+    <div class="row row-cards mb-4 d-none d-md-flex">
       <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
@@ -260,14 +260,14 @@
     <!-- Configuration Entries Grouped by Category -->
     <div
       v-else
-      class="d-flex flex-column gap-4"
+      class="d-flex flex-column gap-2 gap-md-4"
     >
-      <div
+      <PhoneSection
         v-for="group in groupedEntries"
         :key="group.category"
-        class="card"
+        :start-open="filtering || hasDirtyInCategory(group.category)"
       >
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <template #header>
           <div>
             <h3 class="card-title d-flex align-items-center gap-2 mb-0">
               <component
@@ -279,6 +279,8 @@
             </h3>
             <span class="text-secondary small">{{ group.entries.length }} {{ t('config.table.items') }}</span>
           </div>
+        </template>
+        <template #actions>
           <button
             v-if="hasDirtyInCategory(group.category)"
             type="button"
@@ -289,7 +291,7 @@
             <IconCheck :size="14" />
             {{ t('config.actions.saveCategory') }}
           </button>
-        </div>
+        </template>
 
         <div class="table-responsive">
           <table class="table table-vcenter card-table table-striped table-mobile-md">
@@ -319,7 +321,7 @@
                 <td class="text-break">
                   <div class="d-flex align-items-baseline gap-2 flex-wrap mb-1">
                     <span class="fw-bold">{{ paramLabel(entry) }}</span>
-                    <code class="text-muted small">{{ entry.key }}</code>
+                    <code class="text-muted small d-none d-md-inline">{{ entry.key }}</code>
                   </div>
                   <div class="text-secondary small mb-2">
                     {{ paramDescription(entry) }}
@@ -355,8 +357,8 @@
                   </div>
                 </td>
 
-                <!-- Source Badge -->
-                <td>
+                <!-- Source Badge: on a phone only when the value is not the default one. -->
+                <td :class="{ 'd-none d-md-table-cell': entry.source === 'default' && !entry.has_conflict }">
                   <div class="d-flex flex-md-column gap-1 align-items-start">
                     <span
                       v-if="entry.source === 'env'"
@@ -505,12 +507,12 @@
                 <!-- Actions Column -->
                 <td
                   class="text-md-end"
-                  :class="entry.is_editable ? '' : 'd-none d-md-table-cell'"
+                  :class="canReset(entry) ? '' : 'd-none d-md-table-cell'"
                 >
                   <div class="d-inline-flex align-items-center gap-1 flex-wrap">
                     <button
                       type="button"
-                      class="btn btn-sm btn-outline-primary"
+                      class="btn btn-sm btn-outline-primary d-none d-md-inline-flex"
                       :disabled="!isDirty(entry.key) || savingKey === entry.key || !entry.is_editable"
                       @click="saveParam(entry)"
                     >
@@ -523,7 +525,7 @@
                     </button>
 
                     <button
-                      v-if="entry.is_editable && (entry.source === 'ui' || entry.ui_value)"
+                      v-if="canReset(entry)"
                       type="button"
                       class="btn btn-sm btn-outline-danger"
                       :disabled="resettingKey === entry.key"
@@ -547,7 +549,21 @@
             </tbody>
           </table>
         </div>
-      </div>
+        <div
+          v-if="hasDirtyInCategory(group.category)"
+          class="card-footer d-md-none"
+        >
+          <button
+            type="button"
+            class="btn btn-primary w-100"
+            :disabled="savingCategories[group.category]"
+            data-test="save-section"
+            @click="saveCategory(group.category)"
+          >
+            {{ t('config.actions.saveCategory') }}
+          </button>
+        </div>
+      </PhoneSection>
     </div>
   </div>
 </template>
@@ -572,6 +588,7 @@ import {
   IconShieldLock,
   IconPlugConnected,
 } from '@tabler/icons-vue'
+import PhoneSection from '../../shared/ui/PhoneSection.vue'
 import { configApi } from '../../api/config'
 import type { ConfigEntry, ConfigSummary } from '../../types/config'
 import { addToast } from '../../composables/useGlobalToast'
@@ -685,6 +702,10 @@ function isDirty(key: string): boolean {
   return formValues.value[key] !== originalValues.value[key]
 }
 
+function canReset(entry: ConfigEntry): boolean {
+  return entry.is_editable && (entry.source === 'ui' || !!entry.ui_value)
+}
+
 function hasDirtyInCategory(category: string): boolean {
   const entries = summary.value?.entries.filter((e) => e.category === category) || []
   return entries.some((e) => isDirty(e.key))
@@ -734,6 +755,8 @@ const filteredEntries = computed(() => {
     return true
   })
 })
+
+const filtering = computed(() => !!searchQuery.value.trim() || selectedCategory.value !== 'all' || selectedSource.value !== 'all')
 
 const groupedEntries = computed(() => {
   const groups: Record<string, ConfigEntry[]> = {}
