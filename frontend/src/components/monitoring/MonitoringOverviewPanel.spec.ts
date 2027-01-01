@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import type { UptimeProbe, SSLCertificate } from '../../types/generated'
 import { signIn } from '../../shared/auth/testing'
-import { onPhone } from '../../shared/ui/testing'
+import { onPhone, openRowMenu } from '../../shared/ui/testing'
 import api from '../../api'
 
 vi.mock('vue-router', () => ({
@@ -93,7 +93,8 @@ describe('MonitoringOverviewPanel (characterization)', () => {
 
   it('editing the probe opens the probe form (incl. HTTP-only fields) with associated labels', async () => {
     const wrapper = await mountPanel()
-    await wrapper.find('[aria-label="Modifier la sonde"]').trigger('click')
+    ;(await openRowMenu(wrapper, 'api.example.com')).get('Modifier la sonde')!.click()
+    await flushPromises()
 
     for (const id of [
       'monitoring-edit-probe-name',
@@ -111,7 +112,8 @@ describe('MonitoringOverviewPanel (characterization)', () => {
 
   it('editing the cert opens the cert form with associated labels', async () => {
     const wrapper = await mountPanel()
-    await wrapper.find('[aria-label="Modifier le certificat"]').trigger('click')
+    ;(await openRowMenu(wrapper, 'api.example.com')).get('Modifier le certificat')!.click()
+    await flushPromises()
 
     for (const id of ['monitoring-edit-cert-name', 'monitoring-edit-cert-host', 'monitoring-edit-cert-port', 'monitoring-edit-cert-sni']) {
       expect(wrapper.find(`#${id}`).exists(), `#${id}`).toBe(true)

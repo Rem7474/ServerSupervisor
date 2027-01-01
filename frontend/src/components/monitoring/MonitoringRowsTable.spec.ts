@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import MonitoringRowsTable from './MonitoringRowsTable.vue'
 import type { MonitoringRow } from '../../utils/monitoringRows'
@@ -49,6 +49,13 @@ function mountTable(rows: MonitoringRow[], props: Record<string, unknown> = {}) 
   })
 }
 
+// Opens the "⋮" menu of the first row: it is drawn in the page body.
+async function openMenu(w: ReturnType<typeof mountTable>): Promise<HTMLButtonElement[]> {
+  await w.get('[data-test="row-actions"]').trigger('click')
+  return Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+}
+const names = (items: HTMLButtonElement[]) => items.map((i) => i.textContent?.trim())
+
 const probeRow = (): MonitoringRow => ({ id: 'r1', name: 'API', probe: mkProbe() })
 const certRow = (): MonitoringRow => ({ id: 'r2', name: 'Cert', cert: mkCert() })
 const mergedRow = (): MonitoringRow => ({
@@ -57,6 +64,7 @@ const mergedRow = (): MonitoringRow => ({
 
 describe('MonitoringRowsTable', () => {
   beforeEach(() => setLocale('fr'))
+  enableAutoUnmount(afterEach)
 
   it('renders no body rows for an empty list', () => {
     const w = mountTable([])
@@ -162,14 +170,20 @@ describe('MonitoringRowsTable', () => {
     expect(headers[2]).toContain('desc')
   })
 
-  it('emits per-action events with the row payloads', async () => {
+  it('keeps "Vérifier" visible and names every other action in one menu', async () => {
     const row = mergedRow()
     const w = mountTable([row])
-    await w.findAll('tbody button').find(b => b.text() === 'Vérifier')!.trigger('click')
-    await w.find('[aria-label="Modifier la sonde"]').trigger('click')
-    await w.find('[aria-label="Supprimer la sonde"]').trigger('click')
-    await w.find('[aria-label="Modifier le certificat"]').trigger('click')
-    await w.find('[aria-label="Supprimer le certificat"]').trigger('click')
+    expect(w.findAll('tbody button').map((b) => b.text())).toEqual(['Vérifier', ''])
+    await w.findAll('tbody button')[0].trigger('click')
+
+    const labels = ['Modifier la sonde', 'Modifier le certificat', 'Supprimer la sonde', 'Supprimer le certificat']
+    for (const label of labels) {
+      const items = await openMenu(w)
+      expect(names(items)).toEqual(labels)
+      items.find((i) => i.textContent?.trim() === label)!.click()
+      await w.vm.$nextTick()
+    }
+
     expect(w.emitted('check')![0][0]).toEqual(row)
     expect(w.emitted('editProbe')![0][0]).toEqual(row.probe)
     expect(w.emitted('deleteProbe')![0][0]).toEqual(row.probe)
@@ -177,13 +191,12 @@ describe('MonitoringRowsTable', () => {
     expect(w.emitted('deleteCert')![0][0]).toEqual(row.cert)
   })
 
-  it('only offers the probe actions on a probe-only row and the cert actions on a cert-only row', () => {
-    const p = mountTable([probeRow()])
-    expect(p.find('[aria-label="Modifier la sonde"]').exists()).toBe(true)
-    expect(p.find('[aria-label="Modifier le certificat"]').exists()).toBe(false)
-    const c = mountTable([certRow()])
-    expect(c.find('[aria-label="Modifier la sonde"]').exists()).toBe(false)
-    expect(c.find('[aria-label="Modifier le certificat"]').exists()).toBe(true)
+  it('only offers the probe actions on a probe-only row', async () => {
+    expect(names(await openMenu(mountTable([probeRow()])))).toEqual(['Modifier la sonde', 'Supprimer la sonde'])
+  })
+
+  it('only offers the certificate actions on a certificate-only row', async () => {
+    expect(names(await openMenu(mountTable([certRow()])))).toEqual(['Modifier le certificat', 'Supprimer le certificat'])
   })
 
   it('hides every action for a non-admin', () => {

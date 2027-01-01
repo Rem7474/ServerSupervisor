@@ -31,7 +31,8 @@ func (f *fakeRepo) CreateSSLCertificate(_ context.Context, c models.SSLCertifica
 	return &cp, nil
 }
 func (f *fakeRepo) UpdateSSLCertificate(context.Context, models.SSLCertificate) error { return nil }
-func (f *fakeRepo) DeleteSSLCertificate(context.Context, string) error               { return nil }
+func (f *fakeRepo) DeleteSSLCertificate(context.Context, string) error                { return nil }
+func (f *fakeRepo) SyncNPMProxyHostSSLFlag(context.Context, string, bool) error       { return nil }
 func (f *fakeRepo) UpdateSSLCertificateCheckResult(_ context.Context, c models.SSLCertificate) error {
 	cp := c
 	f.checkResult = &cp

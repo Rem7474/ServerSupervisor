@@ -25,6 +25,7 @@ type Repository interface {
 	CreateUptimeProbe(ctx context.Context, p models.UptimeProbe) (*models.UptimeProbe, error)
 	UpdateUptimeProbe(ctx context.Context, p models.UptimeProbe) error
 	DeleteUptimeProbe(ctx context.Context, id string) error
+	SyncNPMProxyHostUptimeFlag(ctx context.Context, probeID string, enabled bool) error
 	GetUptimeProbeResults(ctx context.Context, probeID string, limit int) ([]models.UptimeProbeResult, error)
 	GetUptimeStats(ctx context.Context, probeID string, windowHours int) (*models.UptimeStats, error)
 	GetUptimeHistoryBuckets(ctx context.Context, probeID string, windowHours int, buckets int) ([]models.UptimeHistoryBucket, error)
@@ -150,6 +151,9 @@ func (s *Service) UpdateProbe(ctx context.Context, id string, req models.UptimeP
 	m := probeFromRequest(req)
 	m.ID = id
 	if err := s.repo.UpdateUptimeProbe(ctx, m); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SyncNPMProxyHostUptimeFlag(ctx, id, m.Enabled); err != nil {
 		return nil, err
 	}
 	return s.repo.GetUptimeProbe(ctx, id)

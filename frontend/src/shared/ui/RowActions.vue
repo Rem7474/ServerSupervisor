@@ -1,9 +1,9 @@
-<!-- The actions of a table row. From 768 px: its usual row of buttons. On a phone:
-     at most one visible button (`primary`), the others named in a menu, the
-     dangerous ones last. -->
+<!-- The actions of a table row. From 768 px: its usual row of buttons. On a phone,
+     or at every width with `collapse`: at most one visible button (`primary`), the
+     others named in a menu, the dangerous ones last. -->
 <template>
   <div
-    v-if="isPhone"
+    v-if="isPhone || collapse"
     class="d-flex align-items-center justify-content-end gap-2"
   >
     <button
@@ -147,6 +147,8 @@ const props = defineProps<{
   actions: RowAction[]
   /** What the row is about, for the accessible name of the menu. */
   name: string
+  /** The menu at every width: for rows whose buttons would look alike. */
+  collapse?: boolean
 }>()
 
 const { t } = useI18n()

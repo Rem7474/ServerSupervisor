@@ -7,12 +7,12 @@ import RowActions, { type RowAction } from './RowActions.vue'
 let wrapper: VueWrapper
 const onRow = vi.fn()
 
-function render(phone: boolean, actions: RowAction[]) {
+function render(phone: boolean, actions: RowAction[], collapse = false) {
   vi.stubGlobal('matchMedia', () => ({ matches: phone, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   wrapper = mount({
     components: { RowActions },
-    setup: () => ({ actions, onRow }),
-    template: '<div @click="onRow"><RowActions :actions="actions" name="web" /></div>',
+    setup: () => ({ actions, onRow, collapse }),
+    template: '<div @click="onRow"><RowActions :actions="actions" name="web" :collapse="collapse" /></div>',
   }, { attachTo: document.body, global: { plugins: [i18n] } })
 }
 const menu = () => document.body.querySelector('[role="menu"]')
@@ -37,6 +37,13 @@ describe('RowActions', () => {
     await wrapper.get('[aria-label="Supprimer"]').trigger('click')
     expect(remove).toHaveBeenCalledOnce()
     expect(onRow).not.toHaveBeenCalled()
+  })
+
+  it('is one visible action and a menu on a wide screen too with collapse', async () => {
+    render(false, actions, true)
+    expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['Exécuter', ''])
+    await wrapper.get('[aria-label="Actions : web"]').trigger('click')
+    expect(entries()).toHaveLength(2)
   })
 
   it('keeps one action visible on a phone and names the others in a menu, the dangerous one last', async () => {

@@ -12,7 +12,13 @@ const { getUptimeProbe, getUptimeHistory, getUptimeStats, getUptimeHistoryBucket
   getSSLCertificateHistory: vi.fn(),
 }))
 
-const { listAllProxyHosts } = vi.hoisted(() => ({ listAllProxyHosts: vi.fn() }))
+const { listAllProxyHosts, updateProxyHost, addToast } = vi.hoisted(() => ({
+  listAllProxyHosts: vi.fn(),
+  updateProxyHost: vi.fn(),
+  addToast: vi.fn(),
+}))
+
+vi.mock('../composables/useGlobalToast', () => ({ addToast }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'proxy-1' } }),
@@ -21,7 +27,7 @@ vi.mock('vue-router', () => ({
 vi.mock('../modules/monitoring/public', () => ({ useDownSince: () => ({ value: {} }) }))
 
 vi.mock('../api/npm', () => ({
-  npmApi: { listAllProxyHosts },
+  npmApi: { listAllProxyHosts, updateProxyHost },
 }))
 
 vi.mock('../api', () => ({
@@ -60,7 +66,7 @@ beforeEach(() => {
   signIn('admin')
 })
 
-describe('MonitoringHostDetailView — auto-refresh when only uptime is configured', () => {
+describe('MonitoringHostDetailView — auto-refresh', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [makeHost({ uptime_probe_id: 'probe-1' })] } })
@@ -98,69 +104,114 @@ describe('MonitoringHostDetailView — auto-refresh when only uptime is configur
   })
 })
 
-describe('MonitoringHostDetailView — combined uptime + SSL summary', () => {
+function mountView() {
+  return mount(MonitoringHostDetailView, { global: { stubs: { RouterLink: true, UptimeDetailSection: true, SslDetailSection: true } } })
+}
+
+async function mountWith(overrides: Partial<NPMProxyHostEnriched>) {
+  listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [makeHost(overrides)] } })
+  const wrapper = mountView()
+  await flushPromises()
+  return wrapper
+}
+
+const part = (wrapper: ReturnType<typeof mountView>, kind: 'probe' | 'cert') => wrapper.find(`[data-test="part-${kind}"]`)
+const switchOf = (wrapper: ReturnType<typeof mountView>, kind: 'probe' | 'cert') =>
+  part(wrapper, kind).find<HTMLInputElement>('input[role="switch"]')
+
+const neverTracked: Partial<NPMProxyHostEnriched> = {
+  ssl_enabled: true,
+  monitoring_enabled: false,
+  uptime_monitoring_enabled: false,
+}
+
+describe('MonitoringHostDetailView — both parts', () => {
   afterEach(() => {
     vi.clearAllMocks()
   })
 
-  it('shows the merged summary row with probe status and cert days remaining', async () => {
-    listAllProxyHosts.mockResolvedValue({
-      data: { proxy_hosts: [makeHost({ uptime_probe_id: 'probe-1', ssl_certificate_id: 'cert-1', ssl_enabled: true, ssl_monitoring_enabled: true })] },
+  it('offers to turn on each part that was never monitored', async () => {
+    const wrapper = await mountWith(neverTracked)
+
+    expect(part(wrapper, 'probe').text()).toContain('Disponibilité non suivie')
+    expect(part(wrapper, 'cert').text()).toContain('Certificat non suivi')
+    expect(wrapper.findAll('button').filter((b) => b.text() === 'Activer le suivi')).toHaveLength(2)
+    expect(switchOf(wrapper, 'probe').element.checked).toBe(false)
+    expect(switchOf(wrapper, 'probe').element.disabled).toBe(false)
+    expect(wrapper.find('[data-test="refresh-bar"]').exists()).toBe(false)
+  })
+
+  it('keeps the section of a part that is switched off but has a record', async () => {
+    const wrapper = await mountWith({ ssl_enabled: true, uptime_monitoring_enabled: false, uptime_probe_id: 'probe-1' })
+
+    expect(part(wrapper, 'probe').find('uptime-detail-section-stub').exists()).toBe(true)
+    expect(switchOf(wrapper, 'probe').element.checked).toBe(false)
+    expect(wrapper.findAll('[data-test="refresh-bar"]')).toHaveLength(1)
+  })
+
+  it('says an HTTP domain has no certificate and locks its switch', async () => {
+    const wrapper = await mountWith({ ssl_enabled: false })
+
+    expect(part(wrapper, 'cert').text()).toContain('Pas de certificat')
+    expect(part(wrapper, 'cert').find('button').exists()).toBe(false)
+    expect(switchOf(wrapper, 'cert').element.disabled).toBe(true)
+    expect(switchOf(wrapper, 'probe').element.disabled).toBe(false)
+  })
+
+  it('locks everything and says why when the domain is disabled in NPM', async () => {
+    const wrapper = await mountWith({ ...neverTracked, npm_enabled: false })
+
+    expect(wrapper.find('[data-test="npm-disabled"]').exists()).toBe(true)
+    expect(switchOf(wrapper, 'probe').element.disabled).toBe(true)
+    expect(switchOf(wrapper, 'cert').element.disabled).toBe(true)
+    expect(wrapper.findAll('button').filter((b) => b.text() === 'Activer le suivi')).toHaveLength(0)
+  })
+
+  it('offers no change to an account without the NPM right', async () => {
+    signIn('viewer')
+    const wrapper = await mountWith(neverTracked)
+
+    expect(switchOf(wrapper, 'probe').element.disabled).toBe(true)
+    expect(wrapper.findAll('button').filter((b) => b.text() === 'Activer le suivi')).toHaveLength(0)
+    expect(wrapper.find('[data-test="npm-disabled"]').exists()).toBe(false)
+  })
+
+  it('turns a part on from its empty state and shows the new record', async () => {
+    const wrapper = await mountWith(neverTracked)
+    updateProxyHost.mockResolvedValue({
+      data: makeHost({ ssl_enabled: true, uptime_monitoring_enabled: true, uptime_probe_id: 'probe-new' }),
     })
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up', consecutive_failures: 0 } })
-    getUptimeHistory.mockResolvedValue({ data: { results: [] } })
-    getUptimeStats.mockResolvedValue({ data: { uptime_percent: 100, successful_checks: 1, total_checks: 1, avg_latency_ms: 10, p95_latency_ms: 10 } })
-    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
-    getSSLCertificate.mockResolvedValue({ data: { id: 'cert-1', days_remaining: 20, valid_to: '2026-09-20T00:00:00Z' } })
-    getSSLCertificateHistory.mockResolvedValue({ data: { results: [] } })
 
-    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { 'router-link': true } } })
-    await flushPromises()
+    await part(wrapper, 'probe').find('button').trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('UP')
-    expect(wrapper.text()).toContain('Sonde uptime')
-    expect(wrapper.text()).toContain('20 jours')
+    expect(updateProxyHost).toHaveBeenCalledWith('proxy-1', { uptime_monitoring_enabled: true })
+    expect(part(wrapper, 'probe').find('uptime-detail-section-stub').attributes('probe-id') ?? part(wrapper, 'probe').find('uptime-detail-section-stub').attributes('probeid')).toBe('probe-new')
+    expect(switchOf(wrapper, 'probe').element.checked).toBe(true)
   })
 
-  it('shows the singular day phrasing and the expired phrasing for the cert countdown', async () => {
-    listAllProxyHosts.mockResolvedValue({
-      data: { proxy_hosts: [makeHost({ uptime_probe_id: 'probe-1', ssl_certificate_id: 'cert-1', ssl_enabled: true, ssl_monitoring_enabled: true })] },
-    })
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'down', consecutive_failures: 3 } })
-    getUptimeHistory.mockResolvedValue({ data: { results: [] } })
-    getUptimeStats.mockResolvedValue({ data: { uptime_percent: 0, successful_checks: 0, total_checks: 1, avg_latency_ms: 0, p95_latency_ms: 0 } })
-    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
-    getSSLCertificate.mockResolvedValue({ data: { id: 'cert-1', days_remaining: -2, valid_to: '2026-08-20T00:00:00Z' } })
-    getSSLCertificateHistory.mockResolvedValue({ data: { results: [] } })
+  it('puts the switch back and says why when saving fails', async () => {
+    const wrapper = await mountWith({ uptime_probe_id: 'probe-1' })
+    let fail: (e: Error) => void = () => {}
+    updateProxyHost.mockReturnValue(new Promise((_, reject) => { fail = reject }))
 
-    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { 'router-link': true } } })
-    await flushPromises()
-    await flushPromises()
+    await switchOf(wrapper, 'probe').setValue(false)
 
-    expect(wrapper.text()).toContain('DOWN')
-    expect(wrapper.text()).toContain('Expiré (2j)')
-  })
-})
+    // While saving: nothing else can be switched.
+    expect(switchOf(wrapper, 'probe').element.disabled).toBe(true)
+    expect(part(wrapper, 'probe').find('.spinner-border').exists()).toBe(true)
 
-describe('MonitoringHostDetailView — no active tracking', () => {
-  afterEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('shows the no-tracking banner when neither uptime nor SSL is configured', async () => {
-    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [makeHost()] } })
-
-    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { 'router-link': true } } })
+    fail(new Error('refused'))
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Aucun suivi actif pour ce proxy host')
+    expect(switchOf(wrapper, 'probe').element.checked).toBe(true)
+    expect(switchOf(wrapper, 'probe').element.disabled).toBe(false)
+    expect(addToast).toHaveBeenCalledWith(expect.any(String), 'error')
   })
 
   it('shows a translated error when the host is not found', async () => {
     listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [] } })
-
-    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { 'router-link': true } } })
+    const wrapper = mountView()
     await flushPromises()
 
     expect(wrapper.find('.alert-danger').exists()).toBe(true)
@@ -175,18 +226,5 @@ describe('MonitoringHostDetailView — loading', () => {
     const sections = wrapper.findAllComponents(MonitoringSectionSkeleton)
     expect(sections.map((c) => [c.props('kind'), c.props('compact')])).toEqual([['probe', true], ['cert', true]])
     expect(wrapper.find('h1').text()).toBe('')
-  })
-
-  it('gives each section the whole width when it is alone', async () => {
-    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [makeHost({ uptime_probe_id: 'probe-1' })] } })
-    getUptimeProbe.mockReturnValue(new Promise(() => {}))
-    getUptimeHistory.mockReturnValue(new Promise(() => {}))
-    getUptimeStats.mockReturnValue(new Promise(() => {}))
-    getUptimeHistoryBuckets.mockReturnValue(new Promise(() => {}))
-    const wrapper = mount(MonitoringHostDetailView, { global: { stubs: { RouterLink: true } } })
-    await flushPromises()
-
-    const sections = wrapper.findAllComponents(MonitoringSectionSkeleton)
-    expect(sections.map((c) => [c.props('kind'), c.props('compact')])).toEqual([['probe', false]])
   })
 })

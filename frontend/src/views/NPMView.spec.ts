@@ -195,6 +195,13 @@ describe('NPMView', () => {
     vi.unstubAllGlobals()
   })
 
+  it('links every domain to its page, monitored or not', async () => {
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [host({ uptime_monitoring_enabled: false, ssl_monitoring_enabled: false })] } })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+    expect(w.get('tbody a[href="/monitoring/host/h1"]').text()).toBe('a.example.com')
+  })
+
   it('shows no search bar while there is no proxy host at all', async () => {
     const w = mount(NPMView, mountOpts)
     await flushPromises()

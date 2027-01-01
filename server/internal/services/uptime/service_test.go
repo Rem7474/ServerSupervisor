@@ -69,6 +69,9 @@ func (f *fakeRepo) UpdateUptimeProbe(_ context.Context, p models.UptimeProbe) er
 	return nil
 }
 func (f *fakeRepo) DeleteUptimeProbe(context.Context, string) error { return nil }
+func (f *fakeRepo) SyncNPMProxyHostUptimeFlag(context.Context, string, bool) error {
+	return nil
+}
 func (f *fakeRepo) GetUptimeProbeResults(context.Context, string, int) ([]models.UptimeProbeResult, error) {
 	return nil, nil
 }

@@ -23,6 +23,7 @@ type Repository interface {
 	CreateSSLCertificate(ctx context.Context, c models.SSLCertificate) (*models.SSLCertificate, error)
 	UpdateSSLCertificate(ctx context.Context, c models.SSLCertificate) error
 	DeleteSSLCertificate(ctx context.Context, id string) error
+	SyncNPMProxyHostSSLFlag(ctx context.Context, certID string, enabled bool) error
 	UpdateSSLCertificateCheckResult(ctx context.Context, c models.SSLCertificate) error
 	InsertSSLCertificateEventIfNew(ctx context.Context, ev models.SSLCertificateEvent) error
 	GetSSLCertificateEvents(ctx context.Context, certID string, limit int) ([]models.SSLCertificateEvent, error)
@@ -98,6 +99,9 @@ func (s *Service) UpdateCert(ctx context.Context, id string, req models.SSLCerti
 	m := certFromRequest(req)
 	m.ID = id
 	if err := s.repo.UpdateSSLCertificate(ctx, m); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SyncNPMProxyHostSSLFlag(ctx, id, m.Enabled); err != nil {
 		return nil, err
 	}
 	return s.GetCert(ctx, id)
