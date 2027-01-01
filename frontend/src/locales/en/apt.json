@@ -67,6 +67,8 @@
   "expandTooltip": "Expand",
   "noAptDataIntro": "APT data not available — run",
   "noAptDataOutro": "to initialize.",
+  "upToDate": "Up to date",
+  "noAptDataShort": "No APT data",
   "pendingLabel": "pending",
   "securityLabel": "security",
   "cveLabel": "CVE",

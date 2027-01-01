@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import { signIn } from '../../shared/auth/testing'
+import { onPhone, openRowMenu } from '../../shared/ui/testing'
 import AptHostCard from './AptHostCard.vue'
 import type { Host } from '../../types/host'
 import type { UUConfig } from '../../types/generated'
@@ -173,5 +174,117 @@ describe('AptHostCard', () => {
     expect(wrapper.find('[title="Développer"]').exists()).toBe(true)
     await wrapper.find('[title="Développer"]').trigger('click')
     expect(wrapper.emitted('update:expanded')?.[0]).toEqual([true])
+  })
+})
+
+describe('AptHostCard, CVE figure', () => {
+  it('counts a CVE once however many packages it reaches', () => {
+    const wrapper = mountCard({
+      aptStatus: { pending_packages: 2, security_updates: 2, cve_list: [
+        { id: 'CVE-1', severity: 'critical', package: 'a' },
+        { id: 'CVE-1', severity: 'critical', package: 'b' },
+      ] },
+    })
+    const tile = wrapper.findAll('.text-center').find((e) => e.text().endsWith('CVE'))
+    expect(tile?.text()).toBe('1CVE')
+    expect(tile?.classes()).toContain('bg-danger-lt')
+  })
+})
+
+describe('AptHostCard on a phone', () => {
+  beforeEach(onPhone)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  const figures = (wrapper: ReturnType<typeof mountCard>) => wrapper.get('[data-test="phone-figures"]').text()
+  /** Text of the buttons of the closed card, the icon ones left out. */
+  const visible = (wrapper: ReturnType<typeof mountCard>) =>
+    wrapper.findAll('button').map((b) => b.text()).filter(Boolean)
+  const running = { id: 'cmd1', action: 'upgrade', status: 'running', created_at: new Date().toISOString() }
+
+  it('offers upgrade when packages wait, and the rest in the menu with dist-upgrade last', async () => {
+    const wrapper = mountCard()
+    expect(visible(wrapper)).toEqual(['upgrade'])
+    await wrapper.findAll('button').find((b) => b.text() === 'upgrade')!.trigger('click')
+
+    const menu = await openRowMenu(wrapper, 'web-01')
+    expect([...menu.keys()]).toEqual(['apt update', 'Planifier une commande APT', 'apt dist-upgrade'])
+    menu.get('apt dist-upgrade')!.click()
+    menu.get('Planifier une commande APT')!.click()
+
+    expect(wrapper.emitted('run-cmd')).toEqual([['upgrade'], ['dist-upgrade']])
+    expect(wrapper.emitted('schedule')).toHaveLength(1)
+    expect(wrapper.emitted('update:expanded')).toBeUndefined()
+  })
+
+  it('suggests nothing on a host that is up to date, and says so', () => {
+    const wrapper = mountCard({ aptStatus: { pending_packages: 0, security_updates: 0 } })
+    expect(figures(wrapper)).toBe('À jour')
+    expect(visible(wrapper)).toEqual([])
+  })
+
+  it('suggests nothing on a host that is offline', () => {
+    const wrapper = mountCard({ host: { ...HOST, status: 'offline' } as Host })
+    expect(figures(wrapper)).toBe('2 en attente')
+    expect(visible(wrapper)).toEqual([])
+  })
+
+  it('offers update, and nothing to open, before the first reading', () => {
+    const wrapper = mountCard({ aptStatus: undefined })
+    expect(figures(wrapper)).toBe('Aucune donnée APT')
+    expect(visible(wrapper)).toEqual(['update'])
+    expect(wrapper.find('[aria-expanded][aria-label="Développer"]').exists()).toBe(false)
+  })
+
+  it('leads to the output of a running command and blocks the others', async () => {
+    const wrapper = mountCard({ history: [running] })
+    expect(visible(wrapper)).toEqual(['Voir la sortie'])
+    await wrapper.findAll('button').find((b) => b.text() === 'Voir la sortie')!.trigger('click')
+    expect(wrapper.emitted('watch-command')?.[0][0]).toMatchObject({ id: 'cmd1' })
+
+    const menu = await openRowMenu(wrapper, 'web-01')
+    expect(menu.get('apt upgrade')!.disabled).toBe(true)
+    expect(menu.get('Planifier une commande APT')!.disabled).toBe(false)
+  })
+
+  it('leaves only the output to a reader', () => {
+    expect(mountCard({ canRunApt: false }).find('[data-test="row-actions"]').exists()).toBe(false)
+    const wrapper = mountCard({ canRunApt: false, history: [running] })
+    expect(visible(wrapper)).toEqual(['Voir la sortie'])
+    expect(wrapper.find('[data-test="row-actions"]').exists()).toBe(false)
+  })
+
+  it('opens from the whole summary, but not from the name of the host', async () => {
+    const wrapper = mountCard()
+    await wrapper.get('a[href="/hosts/h1"], [to="/hosts/h1"]').trigger('click')
+    expect(wrapper.emitted('update:expanded')).toBeUndefined()
+
+    await wrapper.get('[data-test="phone-summary"]').trigger('click')
+    await wrapper.get('[aria-label="Développer"]').trigger('click')
+    expect(wrapper.emitted('update:expanded')).toEqual([[true], [true]])
+  })
+
+  it('keeps the dates and the agent version for the opened card', async () => {
+    const wrapper = mountCard({ agentOutdated: true, latestAgentVersion: '2.0.0' })
+    expect(wrapper.text()).not.toContain('Dernier apt update')
+    await wrapper.setProps({ expanded: true })
+    expect(wrapper.text()).toContain('Dernier apt update : Jamais')
+    expect(wrapper.text()).toContain('version 2.0.0 disponible')
+    expect(wrapper.get('[aria-label="Réduire"]').attributes('aria-expanded')).toBe('true')
+  })
+
+  it('shows badges only for what needs attention', () => {
+    const uu = { installed: true, enabled: true, reboot_required: true, last_run_packages: 3, config: UU_CONFIG }
+    const wrapper = mountCard({ uuStatus: uu })
+    expect(wrapper.findAll('.badge').map((b) => b.text())).toEqual(['Redémarrage requis'])
+  })
+
+  it('selects the host without opening it', async () => {
+    const wrapper = mountCard({ selecting: true })
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    expect(wrapper.emitted('update:selected')).toEqual([[true]])
+    expect(wrapper.emitted('update:expanded')).toBeUndefined()
   })
 })

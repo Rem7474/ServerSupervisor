@@ -28,6 +28,11 @@ export function normalizeCveSeverity(severity: string | undefined | null): strin
   return severity?.toUpperCase() || 'UNKNOWN'
 }
 
+/** A CVE is listed once per package it reaches: it counts once. */
+export function countCves(cves: { id?: string }[] | undefined): number {
+  return new Set(cves?.map((cve, index) => cve.id || index)).size
+}
+
 export function cveSeverityOrder(severity: string | undefined | null): number {
   return CVE_SEVERITY_ORDER[normalizeCveSeverity(severity)] || 0
 }

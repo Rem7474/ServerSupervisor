@@ -1,7 +1,100 @@
 <template>
   <div class="card">
+    <!-- Phone: the whole summary opens the detail -->
+    <div
+      v-if="isPhone"
+      class="px-3 py-2"
+      data-test="phone-summary"
+      @click="toggle"
+    >
+      <div class="d-flex align-items-center gap-2">
+        <label
+          v-if="selecting"
+          class="form-check m-0"
+          @click.stop
+        >
+          <input
+            type="checkbox"
+            class="form-check-input"
+            :aria-label="host.name || host.hostname"
+            :checked="selected"
+            @change="$emit('update:selected', ($event.target as HTMLInputElement).checked)"
+          >
+        </label>
+        <div class="flex-fill min-w-0">
+          <router-link
+            :to="`/hosts/${host.id}`"
+            class="d-inline-block mw-100 text-truncate align-bottom fw-semibold text-reset text-decoration-none"
+            @click.stop
+          >
+            {{ host.name || host.hostname }}
+          </router-link>
+        </div>
+        <span
+          class="status flex-shrink-0"
+          :class="host.status === 'online' ? 'status-success' : 'status-danger'"
+        >
+          <span class="status-dot" />
+          {{ getEntityStateLabel(host.status) }}
+        </span>
+        <button
+          v-if="aptStatus"
+          type="button"
+          class="btn btn-icon btn-ghost-secondary flex-shrink-0 me-n2"
+          :aria-expanded="expanded"
+          :aria-label="expanded ? t('apt.collapse') : t('apt.expandTooltip')"
+          @click.stop="toggle"
+        >
+          <component
+            :is="expanded ? IconChevronUp : IconChevronDown"
+            :size="20"
+            class="icon"
+          />
+        </button>
+      </div>
+      <div class="text-secondary small text-truncate">
+        {{ address }}
+      </div>
+      <div
+        v-if="hasBadges"
+        class="d-flex flex-wrap gap-2 mt-2"
+      >
+        <AptHostBadges v-bind="badges" />
+      </div>
+      <div class="d-flex align-items-center gap-2 mt-1">
+        <div
+          class="flex-fill d-flex flex-wrap column-gap-2 small"
+          data-test="phone-figures"
+        >
+          <span
+            v-if="!aptStatus"
+            class="text-secondary"
+          >{{ t('apt.noAptDataShort') }}</span>
+          <span
+            v-else-if="!figures.length"
+            class="text-success"
+          >{{ t('apt.upToDate') }}</span>
+          <span
+            v-for="figure in figures"
+            v-else
+            :key="figure.label"
+            class="text-secondary"
+          ><strong :class="figure.tone">{{ figure.count }}</strong> {{ figure.label }}</span>
+        </div>
+        <RowActions
+          v-if="canRunApt || activeCommand"
+          class="flex-shrink-0 me-n2"
+          :actions="phoneActions"
+          :name="host.name || host.hostname || ''"
+        />
+      </div>
+    </div>
+
     <!-- Header: identity + status + per-host actions -->
-    <div class="card-header">
+    <div
+      v-else
+      class="card-header"
+    >
       <div class="d-flex align-items-center gap-2 gap-lg-3 flex-wrap w-100">
         <label
           class="form-check m-0"
@@ -36,61 +129,10 @@
           <span :class="['status-dot', host.status === 'online' ? 'status-dot-animated' : '']" />
           <span>{{ getEntityStateLabel(host.status) }}</span>
         </span>
-        <router-link
-          v-if="problems.length"
-          :to="`/hosts/${host.id}?tab=apt`"
-          class="badge bg-warning-lt text-warning flex-shrink-0 text-decoration-none order-1 order-lg-0"
-          data-test="apt-repositories-badge"
-        >
-          {{ t('apt.repositories.badge', { count: problems.length }, problems.length) }}
-        </router-link>
-        <span
-          v-if="activeCommand"
-          class="badge bg-primary-lt text-primary d-inline-flex align-items-center gap-1 flex-shrink-0 order-1 order-lg-0"
-        >
-          <span
-            class="spinner-border spinner-border-sm"
-            role="status"
-          />
-          {{ aptCommandLabel(activeCommand.action) }} — {{ statusLabel(activeCommand.status) }}
-        </span>
-        <span
-          v-else-if="enriching"
-          class="badge bg-secondary-lt text-secondary d-inline-flex align-items-center gap-1 flex-shrink-0 order-1 order-lg-0"
-          :title="t('apt.refreshingDataTooltip')"
-        >
-          <span
-            class="spinner-border spinner-border-sm"
-            role="status"
-          />
-          {{ t('apt.refreshingData') }}
-        </span>
-        <span
-          v-if="uuStatus?.installed"
-          class="badge flex-shrink-0 order-1 order-lg-0"
-          :class="uuStatus.enabled ? 'bg-success-lt text-success' : 'bg-secondary-lt text-secondary'"
-          :title="t('apt.autoUpdatesTooltip')"
-        >
-          {{ uuStatus.enabled ? t('apt.autoUpdatesEnabledBadge') : t('apt.autoUpdatesDisabledBadge') }}
-        </span>
-        <span
-          v-if="uuStatus?.reboot_required"
-          class="badge bg-warning-lt text-warning flex-shrink-0 order-1 order-lg-0"
-          :title="t('apt.rebootRequiredTooltip')"
-        >
-          {{ t('apt.rebootRequired') }}
-        </span>
-        <span
-          v-if="agentOutdated"
-          class="badge bg-primary-lt text-primary flex-shrink-0 order-1 order-lg-0"
-          :title="t('apt.agentOutdatedTooltip', { version: host.agent_version || '?', latest: latestAgentVersion })"
-        >
-          {{ t('apt.filterOutdatedAgent') }}
-        </span>
-        <span
-          v-if="agentOutdated"
-          class="small text-secondary d-md-none"
-        >{{ t('apt.agentOutdatedTooltip', { version: host.agent_version || '?', latest: latestAgentVersion }) }}</span>
+        <AptHostBadges
+          v-bind="badges"
+          :uu-status="uuStatus"
+        />
         <button
           v-if="activeCommand"
           type="button"
@@ -114,46 +156,20 @@
             :class="compact ? '' : 'btn-group-sm'"
           >
             <button
+              v-for="command in COMMANDS"
+              :key="command.name"
               type="button"
               class="btn"
-              :class="{ 'px-2': compact }"
+              :class="[command.button, { 'px-2': compact }]"
               :disabled="isCmdLoading"
-              @click="$emit('run-cmd', 'update')"
+              @click="$emit('run-cmd', command.name)"
             >
               <span
-                v-if="cmdLoading === 'update'"
+                v-if="cmdLoading === command.name"
                 class="spinner-border spinner-border-sm me-1"
                 role="status"
               />
-              update
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline-primary"
-              :class="{ 'px-2': compact }"
-              :disabled="isCmdLoading"
-              @click="$emit('run-cmd', 'upgrade')"
-            >
-              <span
-                v-if="cmdLoading === 'upgrade'"
-                class="spinner-border spinner-border-sm me-1"
-                role="status"
-              />
-              upgrade
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline-danger"
-              :class="{ 'px-2': compact }"
-              :disabled="isCmdLoading"
-              @click="$emit('run-cmd', 'dist-upgrade')"
-            >
-              <span
-                v-if="cmdLoading === 'dist-upgrade'"
-                class="spinner-border spinner-border-sm me-1"
-                role="status"
-              />
-              dist-upgrade
+              {{ command.name }}
             </button>
           </div>
           <button
@@ -175,20 +191,29 @@
           class="text-secondary small flex-shrink-0 order-2 order-lg-0"
         >{{ t('apt.readOnlyMode') }}</span>
         <button
+          v-if="aptStatus"
           type="button"
-          class="btn btn-icon btn-ghost-secondary flex-shrink-0"
+          class="btn btn-icon btn-ghost-secondary flex-shrink-0 ms-auto order-1 order-lg-0"
           :class="compact ? '' : 'btn-sm'"
+          :aria-expanded="expanded"
           :title="expanded ? t('apt.collapse') : t('apt.expandTooltip')"
           :aria-label="expanded ? t('apt.collapse') : t('apt.expandTooltip')"
           @click="$emit('update:expanded', !expanded)"
         >
-          <IconChevronDown :size="16" />
+          <component
+            :is="expanded ? IconChevronUp : IconChevronDown"
+            :size="16"
+          />
         </button>
       </div>
     </div>
 
     <!-- Body: KPI + CVE + packages + history -->
-    <div class="card-body">
+    <div
+      v-if="!isPhone || (expanded && aptStatus)"
+      class="card-body"
+      :class="{ 'px-3 py-2 border-top': isPhone }"
+    >
       <!-- No data -->
       <div
         v-if="!aptStatus"
@@ -199,7 +224,10 @@
 
       <template v-else>
         <!-- KPI stats (always visible) -->
-        <div class="row g-2 mb-1">
+        <div
+          v-if="!isPhone"
+          class="row g-2 mb-1"
+        >
           <div class="col-4 col-lg-3">
             <div
               class="text-center p-2 rounded"
@@ -240,16 +268,16 @@
             <div
               class="text-center p-2 rounded"
               :class="cveList.length
-                ? (cveList.some(c => c.severity === 'CRITICAL') ? 'bg-danger-lt' : 'bg-warning-lt')
+                ? (hasCriticalCve ? 'bg-danger-lt' : 'bg-warning-lt')
                 : 'bg-secondary-lt'"
             >
               <div
                 class="fs-3 fw-bold lh-1 mb-1"
                 :class="cveList.length
-                  ? (cveList.some(c => c.severity === 'CRITICAL') ? 'text-danger' : 'text-warning')
+                  ? (hasCriticalCve ? 'text-danger' : 'text-warning')
                   : 'text-secondary'"
               >
-                {{ cveList.length }}
+                {{ cveCount }}
               </div>
               <div class="text-secondary small">
                 {{ t('apt.cveLabel') }}
@@ -278,12 +306,23 @@
           </div>
         </div>
 
+        <div
+          v-else
+          class="small text-secondary"
+        >
+          <div>{{ t('apt.lastAptUpdate') }} : {{ aptStatus.last_update ? formatDate(aptStatus.last_update) : t('common.never') }}</div>
+          <div>{{ t('apt.lastUpgrade') }} : {{ aptStatus.last_upgrade ? formatDate(aptStatus.last_upgrade) : t('common.never') }}</div>
+          <div v-if="agentOutdated">
+            {{ t('apt.agentOutdatedTooltip', { version: host.agent_version || '?', latest: latestAgentVersion }) }}
+          </div>
+        </div>
+
         <!-- Expandable detail -->
         <template v-if="expanded">
           <!-- Automatic updates (summary) -->
           <div
             v-if="uuStatus"
-            class="mt-3 d-flex align-items-center gap-2 flex-wrap small"
+            class="mt-3 mb-3 d-flex align-items-center gap-2 flex-wrap small"
           >
             <span class="fw-semibold text-secondary">{{ t('apt.autoUpdatesSummaryLabel') }}</span>
             <span
@@ -309,7 +348,7 @@
           >
             <CVEList
               :cve-list="cveList"
-              :show-max-severity="true"
+              :show-max-severity="!isPhone"
               :always-expanded="false"
               :initially-collapsed="false"
               :limit="3"
@@ -317,7 +356,10 @@
           </div>
 
           <!-- Paquets en attente -->
-          <AptPendingPackagesList :packages="packages" />
+          <AptPendingPackagesList
+            :packages="packages"
+            :preview-count="isPhone ? 5 : 15"
+          />
 
           <!-- History (last 2 commands) -->
           <div
@@ -337,15 +379,17 @@
             <div
               v-for="cmd in history.slice(0, 2)"
               :key="cmd.id"
-              class="d-flex align-items-center gap-2 py-1 flex-wrap"
+              class="d-flex align-items-center gap-2 py-1"
             >
-              <code class="small">{{ aptCommandLabel(cmd.action) }}</code>
-              <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
-              <span class="text-secondary small flex-shrink-0">{{ formatDate(cmd.created_at ?? "") }}</span>
-              <span
-                v-if="cmd.triggered_by"
-                class="text-muted small flex-shrink-0"
-              >· {{ cmd.triggered_by }}</span>
+              <div class="flex-fill min-w-0 d-flex align-items-center gap-2 flex-wrap">
+                <code class="small">{{ aptCommandLabel(cmd.action) }}</code>
+                <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
+                <span class="text-secondary small flex-shrink-0">{{ formatDate(cmd.created_at ?? "") }}</span>
+                <span
+                  v-if="cmd.triggered_by"
+                  class="text-muted small flex-shrink-0"
+                >· {{ cmd.triggered_by }}</span>
+              </div>
               <button
                 type="button"
                 class="btn btn-icon btn-sm btn-ghost-secondary ms-auto flex-shrink-0"
@@ -369,7 +413,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconChevronDown, IconList, IconCalendar } from '@tabler/icons-vue'
+import { IconArrowBigUpLines, IconCalendar, IconChevronDown, IconChevronUp, IconDownload, IconList, IconRefresh } from '@tabler/icons-vue'
+import AptHostBadges from './AptHostBadges.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import CVEList from './CVEList.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useDateFormatter } from '../../composables/useDateFormatter'
@@ -379,9 +425,10 @@ import AptPendingPackagesList from './AptPendingPackagesList.vue'
 import { aptCommandLabel, repositoryProblems } from '../../utils/aptRepositories'
 import type { Host } from '../../types/host'
 import type { UnattendedUpgradesDB } from '../../types/ws'
+import { countCves, normalizeCveSeverity } from '../../utils/cveSeverity'
 import { can } from '../../shared/auth'
 
-interface CveInfo { severity?: string; [key: string]: unknown }
+interface CveInfo { id?: string; severity?: string; [key: string]: unknown }
 interface AptStatusView {
   pending_packages?: number
   security_updates?: number
@@ -416,7 +463,7 @@ const props = defineProps<{
   latestAgentVersion?: string
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'update:selected', value: boolean): void
   (e: 'update:expanded', value: boolean): void
   (e: 'run-cmd', command: string): void
@@ -426,6 +473,7 @@ defineEmits<{
 
 const { t } = useI18n()
 // Finger-sized buttons under 992 px, the small ones with a mouse.
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const compact = useMediaQuery('(max-width: 991.98px)')
 const { formatRelativeDate } = useDateFormatter()
 const { getStatusBadgeClass } = useStatusBadge()
@@ -448,6 +496,74 @@ function parseJsonArray<T = unknown>(value: unknown): T[] {
 const problems = computed(() => repositoryProblems(props.aptStatus))
 const cveList = computed(() => parseJsonArray<CveInfo>(props.aptStatus?.cve_list))
 const packages = computed(() => parseJsonArray<string>(props.aptStatus?.package_list))
+
+const cveCount = computed(() => countCves(cveList.value))
+const hasCriticalCve = computed(() => cveList.value.some((cve) => normalizeCveSeverity(cve.severity) === 'CRITICAL'))
+
+const badges = computed(() => ({
+  hostId: props.host.id,
+  agentVersion: props.host.agent_version,
+  latestAgentVersion: props.latestAgentVersion,
+  agentOutdated: props.agentOutdated,
+  problemCount: problems.value.length,
+  activeCommand: activeCommand.value,
+  enriching: props.enriching,
+  rebootRequired: props.uuStatus?.reboot_required,
+}))
+const hasBadges = computed(() => {
+  const b = badges.value
+  return !!(b.agentOutdated || b.problemCount || b.activeCommand || b.enriching || b.rebootRequired)
+})
+
+const address = computed(() => {
+  const { name, hostname, ip_address: ip } = props.host
+  return [name && hostname !== name ? hostname : '', ip].filter(Boolean).join(' · ')
+})
+
+const figures = computed(() => [
+    { count: props.aptStatus?.pending_packages ?? 0, label: t('apt.pendingLabel'), tone: 'text-body' },
+    { count: props.aptStatus?.security_updates ?? 0, label: t('apt.securityLabel'), tone: 'text-danger' },
+    { count: cveCount.value, label: t('apt.cveLabel'), tone: hasCriticalCve.value ? 'text-danger' : 'text-warning' },
+].filter((figure) => figure.count > 0))
+
+const COMMANDS = [
+  { name: 'update', button: '', icon: IconRefresh },
+  { name: 'upgrade', button: 'btn-outline-primary', icon: IconDownload },
+  { name: 'dist-upgrade', button: 'btn-outline-danger', icon: IconArrowBigUpLines, tone: 'danger' as const },
+]
+
+// The command the host needs now; none when it is up to date or cannot be reached.
+const suggested = computed(() => {
+  if (activeCommand.value || props.host.status !== 'online') return ''
+  if (!props.aptStatus) return 'update'
+  return (props.aptStatus.pending_packages ?? 0) > 0 ? 'upgrade' : ''
+})
+
+const phoneActions = computed<RowAction[]>(() => {
+  const running = activeCommand.value
+  const output: RowAction[] = running
+    ? [{ key: 'output', label: t('apt.bulkRunOutput'), icon: IconList, primary: true, run: () => emit('watch-command', running) }]
+    : []
+  if (!props.canRunApt) return output
+  return [
+    ...output,
+    ...COMMANDS.map(({ name, icon, tone }) => ({
+      key: name,
+      label: name === suggested.value ? name : `apt ${name}`,
+      icon,
+      tone,
+      primary: name === suggested.value,
+      disabled: isCmdLoading.value,
+      loading: props.cmdLoading === name,
+      run: () => emit('run-cmd', name),
+    })),
+    { key: 'schedule', label: t('apt.scheduleModalTitle'), icon: IconCalendar, run: () => emit('schedule') },
+  ]
+})
+
+function toggle(): void {
+  if (props.aptStatus) emit('update:expanded', !props.expanded)
+}
 
 function formatDate(date: string | undefined): string {
   return formatRelativeDate(date)

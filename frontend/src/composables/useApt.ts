@@ -12,12 +12,12 @@ import { useCommandStream } from './useCommandStream'
 import { usePendingCommand } from './usePendingCommand'
 import type { Host } from '../types/host'
 import { can } from '../shared/auth'
-import { normalizeCveSeverity } from '../utils/cveSeverity'
+import { countCves, normalizeCveSeverity } from '../utils/cveSeverity'
 import { useQueryParam } from '../shared/lib/useQueryParam'
 
 // API-facing shapes (the server transforms the Go AptStatus.cve_list JSON
 // string into a parsed array, so the generated model doesn't apply here).
-interface CveInfo { severity?: string; [key: string]: unknown }
+interface CveInfo { id?: string; severity?: string; [key: string]: unknown }
 interface AptStatusView {
   pending_packages?: number
   security_updates?: number
@@ -218,8 +218,8 @@ export function useApt() {
         va = aptStatuses.value[a.id]?.security_updates || 0
         vb = aptStatuses.value[b.id]?.security_updates || 0
       } else if (hostSortKey.value === 'cve') {
-        va = (aptStatuses.value[a.id]?.cve_list || []).length
-        vb = (aptStatuses.value[b.id]?.cve_list || []).length
+        va = countCves(aptStatuses.value[a.id]?.cve_list)
+        vb = countCves(aptStatuses.value[b.id]?.cve_list)
       } else {
         va = (a.name || a.hostname || '').toLowerCase()
         vb = (b.name || b.hostname || '').toLowerCase()
@@ -528,7 +528,8 @@ export function useApt() {
 
     if (!hasCheckedResume) {
       hasCheckedResume = true
-      if (!showConsole.value) {
+      // Under 992 px the console covers the page: the host card offers it instead.
+      if (!showConsole.value && !window.matchMedia('(max-width: 991.98px)').matches) {
         for (const [hostId, history] of Object.entries(aptHistories.value)) {
           const latest = history[0]
           if (latest?.status === 'running') {
