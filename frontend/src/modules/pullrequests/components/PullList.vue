@@ -61,7 +61,7 @@
             <div class="d-flex align-items-start gap-2">
               <button
                 type="button"
-                class="btn btn-link d-block flex-fill p-0 text-start text-wrap text-reset text-decoration-none fw-medium text-break"
+                class="flex-fill border-0 bg-transparent p-0 text-start text-reset fw-medium text-break"
                 data-test="pull-open"
                 aria-haspopup="dialog"
                 @click.stop="emit('open', p.id)"
@@ -78,7 +78,7 @@
               {{ p.repository }} #{{ p.number }} · {{ p.author }}<span class="d-xl-none"> · {{ formatRelativeTime(p.created_at) }}</span>
             </div>
             <!-- The versions are in the title or one tap away. -->
-            <div class="d-xl-none d-flex flex-wrap align-items-center gap-1 mt-1">
+            <div class="d-xl-none d-flex flex-wrap align-items-start gap-1 mt-1">
               <span
                 class="badge"
                 :class="ciBadge(p.ci_state).class"
@@ -91,8 +91,14 @@
                 v-if="p.updates_read === 'not_read'"
                 class="small text-warning"
               >{{ t('pullrequests.notRead') }}</span>
+              <PullFlags :pull="p" />
             </div>
-            <PullFlags :pull="p" />
+            <div class="d-none d-xl-block">
+              <PullFlags
+                :pull="p"
+                class="mt-1"
+              />
+            </div>
           </td>
           <td
             class="d-none d-xl-table-cell text-break"
