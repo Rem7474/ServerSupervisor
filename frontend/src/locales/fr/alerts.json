@@ -481,5 +481,8 @@
   "conditionsUPSSeverityLabel": "Gravité de l'alerte",
   "conditionsUPSDurationHint": "Durée pendant laquelle la condition doit rester vraie. 0 = alerte dès qu'elle est constatée.",
   "conditionsUPSUnknownHint": "Si l'onduleur devient injoignable, une alerte ouverte le reste : rien ne dit que la condition a cessé. Créez aussi une règle « Communication perdue ».",
-  "presetUPSOnBatteryLabel": "Coupure de courant"
+  "presetUPSOnBatteryLabel": "Coupure de courant",
+  "ruleCount": "{count} règle | {count} règles",
+  "templateCount": "{count} modèle | {count} modèles",
+  "windowCount": "{count} fenêtre | {count} fenêtres"
 }
