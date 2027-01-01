@@ -118,7 +118,7 @@ describe('RunbooksView', () => {
     const wrapper = mount(RunbooksView, mountOpts)
     await flushPromises()
 
-    await wrapper.find('button.btn-ghost-secondary').trigger('click')
+    await wrapper.find('tbody button.btn-ghost-secondary').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Historique — Restart stack')
     expect(wrapper.text()).toContain('Aucune exécution pour ce runbook.')
@@ -138,7 +138,7 @@ describe('RunbooksView', () => {
     const wrapper = mount(RunbooksView, mountOpts)
     await flushPromises()
 
-    await wrapper.findAll('button.btn-ghost-secondary')[1].trigger('click') // edit
+    await wrapper.findAll('tbody button.btn-ghost-secondary')[1].trigger('click') // edit
     await flushPromises()
 
     const nameInput = wrapper.find('input[type="text"]')
@@ -194,7 +194,7 @@ describe('RunbooksView', () => {
     const wrapper = mount(RunbooksView, mountOpts)
     await flushPromises()
 
-    await wrapper.find('button.btn-ghost-secondary').trigger('click')
+    await wrapper.find('tbody button.btn-ghost-secondary').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Terminé')
 

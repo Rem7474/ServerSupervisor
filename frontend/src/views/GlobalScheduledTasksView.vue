@@ -40,8 +40,18 @@
       searchable
       :search="filterText"
       :search-placeholder="t('scheduledTasks.searchPlaceholder')"
+      :active-filters="[filterHost, filterModule, filterStatus].filter(Boolean).length"
       @update:search="filterText = $event"
     >
+      <template #phone>
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          class="d-md-none btn-sm"
+          icon-only
+          :options="sortOptions"
+        />
+      </template>
       <template #right>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <select
@@ -111,25 +121,7 @@
               {{ t('scheduledTasks.failedStatusOption') }}
             </option>
           </select>
-          <SortSelect
-            v-model:sort-key="sortKey"
-            v-model:direction="sortDir"
-            class="d-md-none w-100"
-            :options="sortOptions"
-          />
-          <label
-            v-if="canManage && filteredTasks.length"
-            class="form-check d-md-none mb-0"
-          >
-            <input
-              class="form-check-input"
-              type="checkbox"
-              :checked="allVisibleSelected"
-              @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
-            >
-            <span class="form-check-label">{{ t('scheduledTasks.selectAllVisibleAriaLabel') }}</span>
-          </label>
-          <span class="text-muted small text-nowrap">
+          <span class="d-none d-md-inline text-muted small text-nowrap">
             {{ t('scheduledTasks.taskCountLabel', { filtered: filteredTasks.length, total: tasks.length }, tasks.length) }}
           </span>
         </div>
@@ -160,268 +152,273 @@
           :subtitle="tasks.length ? t('scheduledTasks.adjustFiltersHint') : canManage ? t('scheduledTasks.clickNewTaskHint') : t('scheduledTasks.noTaskConfiguredHint')"
         />
       </div>
-      <div
-        v-else
-        class="table-responsive scroll-table"
-      >
-        <table
-          class="table table-vcenter table-hover card-table table-mobile-md"
-          role="table"
+      <template v-else>
+        <PhoneListHeader
+          v-model:selecting="selecting"
+          :label="t('scheduledTasks.taskCountLabel', { filtered: filteredTasks.length, total: tasks.length }, tasks.length)"
+          :selectable="canManage"
+          :all-selected="allVisibleSelected"
+          @toggle-all="toggleSelectAll"
+          @clear="clearSelection"
+        />
+        <div
+          class="table-responsive scroll-table"
         >
-          <thead class="sticky-md-top">
-            <tr>
-              <th
-                v-if="canManage"
-                class="w-1"
-                data-test="tasks-select-col"
-              >
-                <label class="form-check mb-0">
-                  <input
-                    class="form-check-input"
-                    type="checkbox"
-                    :checked="allVisibleSelected"
-                    :aria-label="t('scheduledTasks.selectAllVisibleAriaLabel')"
-                    @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
-                  >
-                </label>
-              </th>
-              <th>
-                <SortableHeader
-                  :label="t('scheduledTasks.hostColumn')"
-                  :active="sortKey === 'host_name'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('host_name')"
-                />
-              </th>
-              <th>
-                <SortableHeader
-                  :label="t('scheduledTasks.nameColumn')"
-                  :active="sortKey === 'name'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('name')"
-                />
-              </th>
-              <th class="d-none d-sm-table-cell">
-                {{ t('scheduledTasks.moduleActionColumn') }}
-              </th>
-              <th class="d-none d-md-table-cell">
-                <SortableHeader
-                  :label="t('common.dispatchSchedulingLabel')"
-                  :active="sortKey === 'next_run_at'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('next_run_at')"
-                />
-              </th>
-              <th class="d-none d-md-table-cell">
-                <SortableHeader
-                  :label="t('scheduledTasks.lastResultColumn')"
-                  :active="sortKey === 'last_run_at'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('last_run_at')"
-                />
-              </th>
-              <th>{{ t('scheduledTasks.enabledColumn') }}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            <tr
-              v-for="task in filteredTasks"
-              :key="task.id"
-              class="flex-row flex-wrap"
-              role="row"
-              :class="{ 'table-active': selectedIds.has(task.id), 'opacity-60': !task.enabled }"
-            >
-              <td
-                v-if="canManage"
-                class="col-2 col-md-auto order-first"
-                role="cell"
-              >
-                <label class="form-check mb-0">
-                  <input
-                    class="form-check-input"
-                    type="checkbox"
-                    :checked="selectedIds.has(task.id)"
-                    :aria-label="t('scheduledTasks.selectTaskAriaLabel', { name: task.name })"
-                    @change="toggleSelected(task.id, ($event.target as HTMLInputElement).checked)"
-                  >
-                </label>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <router-link
-                  :to="`/hosts/${task.host_id}`"
-                  class="text-decoration-none fw-medium"
+          <table
+            class="table table-vcenter table-hover card-table table-mobile-md"
+            role="table"
+          >
+            <thead class="sticky-md-top">
+              <tr>
+                <th
+                  v-if="canManage"
+                  class="w-1"
+                  data-test="tasks-select-col"
                 >
-                  {{ task.host_name }}
-                </router-link>
-              </td>
-              <td
-                class="order-first col-md-auto"
-                :class="isManualOnly(task) ? 'col-10' : 'col-7'"
-                role="cell"
+                  <label class="form-check mb-0">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      :checked="allVisibleSelected"
+                      :aria-label="t('scheduledTasks.selectAllVisibleAriaLabel')"
+                      @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
+                    >
+                  </label>
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('scheduledTasks.hostColumn')"
+                    :active="sortKey === 'host_name'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('host_name')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('scheduledTasks.nameColumn')"
+                    :active="sortKey === 'name'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('name')"
+                  />
+                </th>
+                <th class="d-none d-md-table-cell">
+                  {{ t('scheduledTasks.moduleActionColumn') }}
+                </th>
+                <th class="d-none d-md-table-cell">
+                  <SortableHeader
+                    :label="t('common.dispatchSchedulingLabel')"
+                    :active="sortKey === 'next_run_at'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('next_run_at')"
+                  />
+                </th>
+                <th class="d-none d-md-table-cell">
+                  <SortableHeader
+                    :label="t('scheduledTasks.lastResultColumn')"
+                    :active="sortKey === 'last_run_at'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('last_run_at')"
+                  />
+                </th>
+                <th>{{ t('scheduledTasks.enabledColumn') }}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr
+                v-for="task in filteredTasks"
+                :key="task.id"
+                class="flex-row"
+                role="row"
+                :class="{ 'table-active': selectedIds.has(task.id), 'opacity-60': !task.enabled }"
               >
-                {{ task.name }}
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
-                <span class="text-secondary small">{{ task.action }}</span>
-                <span
-                  v-if="task.target"
-                  class="text-muted small ms-1"
-                >— {{ task.target }}</span>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <span
-                  v-if="isManualOnly(task)"
-                  class="badge bg-secondary-lt text-secondary"
-                >{{ t('scheduledTasks.manualBadge') }}</span>
-                <template v-else>
-                  <code
-                    class="small"
-                    :class="{ 'd-none d-md-inline': describeCron(task.cron_expression) }"
-                  >{{ task.cron_expression }}</code>
-                  <div
-                    v-if="describeCron(task.cron_expression)"
-                    class="text-muted small"
-                  >
-                    {{ describeCron(task.cron_expression) }}
-                  </div>
-                  <div
-                    v-if="task.next_run_at"
-                    class="text-primary small"
-                  >
-                    {{ t('scheduledTasks.nextRunArrowLabel', { date: formatDate(task.next_run_at) }) }}
-                  </div>
-                </template>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-                :data-label="t('scheduledTasks.lastResultColumn')"
-              >
-                <span
-                  v-if="task.last_run_status"
-                  :class="statusBadge(task.last_run_status)"
+                <td
+                  v-if="canManage"
+                  :class="{ 'd-none d-md-table-cell': !selecting }"
+                  role="cell"
                 >
-                  {{ commandStatusLabel(task.last_run_status) }}
-                  <span
-                    v-if="task.last_run_at"
-                    class="ms-1 text-muted small"
-                  >{{ formatDate(task.last_run_at) }}</span>
-                </span>
-                <span
-                  v-else
-                  class="text-muted"
-                >{{ t('scheduledTasks.neverRunLabel') }}</span>
-              </td>
-              <td
-                class="order-first col-3 col-md-auto text-end text-md-start"
-                data-test="task-enabled"
-                :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
-                role="cell"
-              >
-                <span
-                  v-if="isManualOnly(task)"
-                  class="text-muted small"
-                >—</span>
-                <span
-                  v-else-if="!canManage"
-                  class="badge"
-                  :class="task.enabled ? 'bg-success-lt' : 'bg-secondary-lt'"
+                  <label class="form-check mb-0">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      :checked="selectedIds.has(task.id)"
+                      :aria-label="t('scheduledTasks.selectTaskAriaLabel', { name: task.name })"
+                      @change="toggleSelected(task.id, ($event.target as HTMLInputElement).checked)"
+                    >
+                  </label>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
                 >
-                  {{ task.enabled ? t('scheduledTasks.yesWord') : t('scheduledTasks.noWord') }}
-                </span>
-                <label
-                  v-else
-                  class="d-inline-flex m-0"
+                  <router-link
+                    :to="`/hosts/${task.host_id}`"
+                    class="text-decoration-none fw-medium"
+                  >
+                    {{ task.host_name }}
+                  </router-link>
+                </td>
+                <td
+                  class="flex-fill overflow-hidden"
+                  role="cell"
                 >
-                  <!-- The box follows the server's answer, not the tap. -->
-                  <input
-                    type="checkbox"
-                    class="form-check-input m-0"
-                    :checked="task.enabled"
-                    :aria-label="task.name"
-                    @click.prevent="toggleTask(task)"
-                  >
-                </label>
-              </td>
-              <td
-                class="text-md-end flex-fill"
-                role="cell"
-              >
-                <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('scheduledTasks.executionHistoryTooltip')"
-                    :aria-label="t('scheduledTasks.executionHistoryTooltip')"
-                    @click="openHistory(task)"
-                  >
-                    <IconClock
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <button
-                    v-if="canManage"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-success"
-                    :disabled="runningId === task.id"
-                    :title="t('scheduledTasks.runNowButton')"
-                    :aria-label="t('scheduledTasks.runTaskNowAriaLabel')"
-                    @click="runNow(task)"
-                  >
+                  <div class="d-flex align-items-start gap-2">
                     <span
-                      v-if="runningId === task.id"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconPlayerPlay
-                      v-else
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <button
-                    v-if="canManage"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('scheduledTasks.editButton')"
-                    :aria-label="t('scheduledTasks.editButton')"
-                    @click="openEdit(task)"
+                      class="me-auto"
+                      :class="{ 'fw-semibold text-break': isPhone }"
+                    >{{ task.name }}</span>
+                    <template v-if="isPhone && !isManualOnly(task)">
+                      <label
+                        v-if="canManage"
+                        class="form-check form-switch flex-shrink-0 m-0"
+                      >
+                        <input
+                          type="checkbox"
+                          class="form-check-input"
+                          :checked="task.enabled"
+                          :aria-label="task.name"
+                          @click.prevent="toggleTask(task)"
+                        >
+                      </label>
+                      <span
+                        v-else
+                        class="badge flex-shrink-0"
+                        :class="task.enabled ? 'bg-success-lt' : 'bg-secondary-lt'"
+                      >{{ task.enabled ? t('scheduledTasks.enabledStatusOption') : t('scheduledTasks.disabledStatusOption') }}</span>
+                    </template>
+                  </div>
+                  <template v-if="isPhone">
+                    <div class="small text-secondary text-truncate">
+                      <router-link
+                        :to="`/hosts/${task.host_id}`"
+                        class="text-reset"
+                      >
+                        {{ task.host_name }}
+                      </router-link>
+                      · {{ isManualOnly(task) ? t('scheduledTasks.manualBadge') : describeCron(task.cron_expression) || task.cron_expression }}
+                    </div>
+                    <div class="small text-secondary text-truncate">
+                      <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
+                      {{ task.action }}<template v-if="task.target">
+                        — {{ task.target }}
+                      </template>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 small mt-1">
+                      <span
+                        v-if="task.last_run_status"
+                        :class="statusBadge(task.last_run_status)"
+                      >{{ commandStatusLabel(task.last_run_status) }}</span>
+                      <span
+                        v-else
+                        class="text-secondary"
+                      >{{ t('scheduledTasks.lastResultColumn') }} : {{ t('scheduledTasks.neverRunLabel') }}</span>
+                      <span
+                        v-if="!isManualOnly(task) && task.next_run_at"
+                        class="text-primary"
+                      >{{ t('scheduledTasks.nextRunArrowLabel', { date: formatDate(task.next_run_at) }) }}</span>
+                    </div>
+                  </template>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
+                  <span class="text-secondary small">{{ task.action }}</span>
+                  <span
+                    v-if="task.target"
+                    class="text-muted small ms-1"
+                  >— {{ task.target }}</span>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span
+                    v-if="isManualOnly(task)"
+                    class="badge bg-secondary-lt text-secondary"
+                  >{{ t('scheduledTasks.manualBadge') }}</span>
+                  <template v-else>
+                    <code
+                      class="small"
+                    >{{ task.cron_expression }}</code>
+                    <div
+                      v-if="describeCron(task.cron_expression)"
+                      class="text-muted small"
+                    >
+                      {{ describeCron(task.cron_expression) }}
+                    </div>
+                    <div
+                      v-if="task.next_run_at"
+                      class="text-primary small"
+                    >
+                      {{ t('scheduledTasks.nextRunArrowLabel', { date: formatDate(task.next_run_at) }) }}
+                    </div>
+                  </template>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span
+                    v-if="task.last_run_status"
+                    :class="statusBadge(task.last_run_status)"
                   >
-                    <IconPencil
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <button
-                    v-if="canManage"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
-                    :title="t('scheduledTasks.deleteButton')"
-                    :aria-label="t('scheduledTasks.deleteButton')"
-                    @click="confirmDelete(task)"
+                    {{ commandStatusLabel(task.last_run_status) }}
+                    <span
+                      v-if="task.last_run_at"
+                      class="ms-1 text-muted small"
+                    >{{ formatDate(task.last_run_at) }}</span>
+                  </span>
+                  <span
+                    v-else
+                    class="text-muted"
+                  >{{ t('scheduledTasks.neverRunLabel') }}</span>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  data-test="task-enabled"
+                  role="cell"
+                >
+                  <span
+                    v-if="isManualOnly(task)"
+                    class="text-muted small"
+                  >—</span>
+                  <span
+                    v-else-if="!canManage"
+                    class="badge"
+                    :class="task.enabled ? 'bg-success-lt' : 'bg-secondary-lt'"
                   >
-                    <IconTrash
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                    {{ task.enabled ? t('scheduledTasks.yesWord') : t('scheduledTasks.noWord') }}
+                  </span>
+                  <label
+                    v-else
+                    class="d-inline-flex m-0"
+                  >
+                    <!-- The box follows the server's answer, not the tap. -->
+                    <input
+                      type="checkbox"
+                      class="form-check-input m-0"
+                      :checked="task.enabled"
+                      :aria-label="task.name"
+                      @click.prevent="toggleTask(task)"
+                    >
+                  </label>
+                </td>
+                <td
+                  class="text-md-end"
+                  role="cell"
+                >
+                  <RowActions
+                    :actions="rowActions(task)"
+                    :name="task.name"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </div>
 
     <BulkActionBar
@@ -854,6 +851,10 @@ import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tab
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
+import type { ScheduledTaskWithHost } from '../types/task'
 import BulkActionBar from '../components/BulkActionBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -942,6 +943,31 @@ const sortOptions = computed(() => [
   { key: 'next_run_at' as const, label: t('common.dispatchSchedulingLabel') },
   { key: 'last_run_at' as const, label: t('scheduledTasks.lastResultColumn') },
 ])
+
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+const selecting = ref(false)
+
+function rowActions(task: ScheduledTaskWithHost): RowAction[] {
+  const actions: RowAction[] = [
+    { key: 'history', label: t('scheduledTasks.executionHistoryTooltip'), icon: IconClock, run: () => { void openHistory(task) } },
+  ]
+  if (!canManage.value) return actions
+  return [
+    ...actions,
+    {
+      key: 'run',
+      label: t('scheduledTasks.runNowButton'),
+      ariaLabel: t('scheduledTasks.runTaskNowAriaLabel'),
+      icon: IconPlayerPlay,
+      tone: 'success',
+      disabled: runningId.value === task.id,
+      loading: runningId.value === task.id,
+      run: () => { void runNow(task) },
+    },
+    { key: 'edit', label: t('scheduledTasks.editButton'), icon: IconPencil, run: () => openEdit(task) },
+    { key: 'delete', label: t('scheduledTasks.deleteButton'), icon: IconTrash, tone: 'danger', run: () => { void confirmDelete(task) } },
+  ]
+}
 
 const createModalRef = ref<HTMLElement | null>(null)
 const editModalRef = ref<HTMLElement | null>(null)

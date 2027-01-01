@@ -43,13 +43,6 @@
       {{ error }}
     </div>
 
-    <SortSelect
-      v-if="runbooks.length"
-      v-model:sort-key="sortKey"
-      v-model:direction="sortDir"
-      class="d-md-none mb-2"
-      :options="sortOptions"
-    />
     <div class="card">
       <div
         v-if="loading && !fetched"
@@ -71,132 +64,96 @@
           @cta="startAdd"
         />
       </div>
-      <div
-        v-else
-        class="table-responsive scroll-table"
-      >
-        <table
-          class="table table-vcenter table-striped card-table table-mobile-md"
-          role="table"
-        >
-          <thead class="sticky-md-top">
-            <tr>
-              <th>
-                <SortableHeader
-                  :label="t('runbooks.nameColumn')"
-                  :active="sortKey === 'name'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('name')"
-                />
-              </th>
-              <th>
-                <SortableHeader
-                  :label="t('runbooks.stepsColumn')"
-                  :active="sortKey === 'steps'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('steps')"
-                />
-              </th>
-              <th class="w-1">
-                {{ t('runbooks.actionsColumn') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            <tr
-              v-for="rb in sortedRunbooks"
-              :key="rb.id"
-              class="flex-row flex-wrap"
-              role="row"
-            >
-              <td
-                class="col-12 col-md-auto"
-                role="cell"
+      <template v-else>
+        <PhoneListHeader :label="t('runbooks.runbookCount', { count: runbooks.length }, runbooks.length)">
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            class="btn-sm"
+            :options="sortOptions"
+          />
+        </PhoneListHeader>
+        <div class="table-responsive scroll-table">
+          <table
+            class="table table-vcenter table-striped card-table table-mobile-md"
+            role="table"
+          >
+            <thead class="sticky-md-top">
+              <tr>
+                <th>
+                  <SortableHeader
+                    :label="t('runbooks.nameColumn')"
+                    :active="sortKey === 'name'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('name')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('runbooks.stepsColumn')"
+                    :active="sortKey === 'steps'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('steps')"
+                  />
+                </th>
+                <th class="w-1">
+                  {{ t('runbooks.actionsColumn') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr
+                v-for="rb in sortedRunbooks"
+                :key="rb.id"
+                class="flex-row"
+                role="row"
               >
-                <div class="fw-bold">
-                  {{ rb.name }}
-                </div>
-                <div
-                  v-if="rb.description"
-                  class="text-muted small"
+                <td
+                  class="flex-fill overflow-hidden"
+                  role="cell"
                 >
-                  {{ rb.description }}
-                </div>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
-                <div class="text-muted small mt-md-1">
-                  {{ hostNamesSummary(rb) }}
-                </div>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <div class="btn-group">
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-success"
-                    :title="t('runbooks.runButton')"
-                    :aria-label="t('runbooks.runButton')"
-                    :disabled="runningIds.has(rb.id)"
-                    @click="handleRun(rb)"
+                  <div
+                    class="fw-bold"
+                    :class="{ 'text-break': isPhone }"
                   >
-                    <span
-                      v-if="runningIds.has(rb.id)"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconPlayerPlay
-                      v-else
-                      :size="14"
-                      class="icon"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('runbooks.historyButton')"
-                    :aria-label="t('runbooks.historyButton')"
-                    @click="openHistory(rb)"
+                    {{ rb.name }}
+                  </div>
+                  <div
+                    v-if="rb.description"
+                    class="text-muted small"
+                    :class="{ 'text-truncate': isPhone }"
                   >
-                    <IconHistory
-                      :size="14"
-                      class="icon"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('runbooks.editButton')"
-                    :aria-label="t('runbooks.editButton')"
-                    @click="startEdit(rb)"
-                  >
-                    <IconPencil
-                      :size="14"
-                      class="icon"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
-                    :title="t('runbooks.deleteButton')"
-                    :aria-label="t('runbooks.deleteButton')"
-                    @click="handleDelete(rb)"
-                  >
-                    <IconTrash
-                      :size="14"
-                      class="icon"
-                    />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                    {{ rb.description }}
+                  </div>
+                  <template v-if="isPhone">
+                    <div class="small text-secondary text-truncate">
+                      {{ hostNamesSummary(rb) }}
+                    </div>
+                    <div class="mt-1">
+                      <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
+                    </div>
+                  </template>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
+                  <div class="text-muted small mt-1">
+                    {{ hostNamesSummary(rb) }}
+                  </div>
+                </td>
+                <td role="cell">
+                  <RowActions
+                    :actions="rowActions(rb)"
+                    :name="rb.name"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </div>
 
     <!-- Create/edit modal -->
@@ -560,6 +517,10 @@ import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
+import { rowIcon } from '../utils/rowIcon'
 import DispatchStepEditor from '../components/DispatchStepEditor.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { compareValues } from '../utils/sort'
@@ -574,6 +535,13 @@ import { execBadgeColor } from '../utils/statusClasses'
 import { formatDateTimeSeconds } from '../utils/formatters'
 
 const uid = useId()
+
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+const desktopIcon = { size: 14, class: 'icon' }
+const runIcon = rowIcon(IconPlayerPlay, desktopIcon)
+const historyIcon = rowIcon(IconHistory, desktopIcon)
+const editIcon = rowIcon(IconPencil, desktopIcon)
+const deleteIcon = rowIcon(IconTrash, desktopIcon)
 
 const {
   hostsStore, runbooks, loading, fetched, error,
@@ -670,6 +638,16 @@ async function handleDelete(rb: Runbook): Promise<void> {
   })
   if (!confirmed) return
   await deleteRunbook(rb)
+}
+
+function rowActions(rb: Runbook): RowAction[] {
+  const running = runningIds.value.has(rb.id)
+  return [
+    { key: 'run', label: t('runbooks.runButton'), icon: runIcon, tone: 'success', disabled: running, loading: running, run: () => { void handleRun(rb) } },
+    { key: 'history', label: t('runbooks.historyButton'), icon: historyIcon, run: () => { void openHistory(rb) } },
+    { key: 'edit', label: t('runbooks.editButton'), icon: editIcon, run: () => startEdit(rb) },
+    { key: 'delete', label: t('runbooks.deleteButton'), icon: deleteIcon, tone: 'danger', run: () => { void handleDelete(rb) } },
+  ]
 }
 
 async function handleRun(rb: Runbook): Promise<void> {
