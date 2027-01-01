@@ -71,7 +71,7 @@
         <template v-else>
           <div class="row row-cards">
             <div
-              v-for="webhook in webhooks"
+              v-for="webhook in pagedWebhooks"
               :key="webhook.id"
               class="col-md-6 col-xl-4"
             >
@@ -185,6 +185,14 @@
             </div>
           </div>
 
+          <ListFooter
+            v-bind="webhooksFooter"
+            class="border-0 bg-transparent px-0"
+            manual
+            @select="setWebhooksPage"
+            @more="moreWebhooks"
+          />
+
           <WebhookExecutionList
             class="mt-4"
             :executions="recentWebhookExecutions"
@@ -220,7 +228,7 @@
         <template v-else>
           <div class="row row-cards">
             <div
-              v-for="tracker in trackers"
+              v-for="tracker in pagedTrackers"
               :key="tracker.id"
               class="col-md-6 col-xl-4"
             >
@@ -437,6 +445,14 @@
             </div>
           </div>
 
+          <ListFooter
+            v-bind="trackersFooter"
+            class="border-0 bg-transparent px-0"
+            manual
+            @select="setTrackersPage"
+            @more="moreTrackers"
+          />
+
           <WebhookExecutionList
             class="mt-4"
             :executions="recentTrackerExecutions"
@@ -549,6 +565,8 @@ import WebhookModal from '../components/webhooks/WebhookModal.vue'
 import TrackableContainersModal from '../components/webhooks/TrackableContainersModal.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { useModalChrome } from '../composables/useModalChrome'
+import ListFooter from '../shared/ui/ListFooter.vue'
+import { usePagination } from '../composables/usePagination'
 
 const { t } = useI18n()
 
@@ -601,6 +619,17 @@ const {
   closeTrackerLogs,
   openTrackerLogs,
 } = useGitWebhooksPage()
+
+const { pagedItems: pagedWebhooks, footer: webhooksFooter, setPage: setWebhooksPage, nextPage: moreWebhooks } = usePagination({
+  items: webhooks,
+  pageSize: 25,
+  allFromTablet: true,
+})
+const { pagedItems: pagedTrackers, footer: trackersFooter, setPage: setTrackersPage, nextPage: moreTrackers } = usePagination({
+  items: trackers,
+  pageSize: 25,
+  allFromTablet: true,
+})
 
 // No dismiss affordance by design — the secret is shown once, and the
 // only way out is the "copied the secret" button, so ESC/backdrop

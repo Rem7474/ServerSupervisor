@@ -11,7 +11,7 @@ const finding = (over: Partial<ExposureFinding> = {}): ExposureFinding => ({
   first_seen: '2026-01-01T00:00:00Z', last_seen: '2026-01-02T00:00:00Z', ...over,
 })
 
-const mountTable = (props: { findings: ExposureFinding[]; showHost?: boolean; canAck?: boolean; busy?: boolean }) =>
+const mountTable = (props: { findings: ExposureFinding[]; showHost?: boolean; canAck?: boolean; busy?: boolean; resetKey?: string }) =>
   mount(ExposureFindingsTable, { props, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
 
 beforeEach(() => setLocale('fr'))
@@ -119,5 +119,19 @@ describe('ExposureFindingsTable — phone', () => {
     expect(w.emitted('unack')?.[0]).toEqual([7])
     w.unmount()
     expect(mountTable({ findings: [acknowledged] }).find('[data-test="row-actions"]').exists()).toBe(false)
+  })
+
+  it('keeps the loaded rows when the findings are read again, not when the filters change', async () => {
+    onPhone()
+    const findings = Array.from({ length: 60 }, (_, i) => finding({ id: i + 1 }))
+    const w = mountTable({ findings })
+    const shown = () => w.findAll('tr[data-test^="finding-"]').length
+    await w.get('[data-test="list-more"]').trigger('click')
+    // An acknowledgement reloads the list: the reader stays where they were.
+    await w.setProps({ findings: findings.map((f) => ({ ...f })) })
+    expect(shown()).toBe(50)
+    await w.setProps({ resetKey: 'resolved|' })
+    expect(shown()).toBe(25)
+    vi.unstubAllGlobals()
   })
 })

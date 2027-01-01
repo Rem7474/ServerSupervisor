@@ -75,7 +75,7 @@
         </thead>
         <tbody role="rowgroup">
           <tr
-            v-for="c in sortedContainers"
+            v-for="c in pagedContainers"
             :key="c.id"
             class="flex-row"
             role="row"
@@ -199,6 +199,11 @@
         </tbody>
       </table>
     </div>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
@@ -217,6 +222,8 @@ import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { useDockerContainerPorts } from '../../composables/useDockerContainerPorts'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { addToast } from '../../composables/useGlobalToast'
@@ -277,6 +284,13 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedContainers } = useTable
     status: (c) => c.status ?? '',
   },
 )
+
+const { pagedItems: pagedContainers, footer, setPage, nextPage } = usePagination({
+  items: sortedContainers,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir],
+})
 
 const sortOptions = computed(() => [
   { key: 'name' as const, label: t('host.nameColumn') },

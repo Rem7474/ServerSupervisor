@@ -42,7 +42,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="p in pulls"
+          v-for="p in pagedPulls"
           :key="p.id"
           class="flex-row cursor-pointer"
           data-test="pull"
@@ -135,13 +135,21 @@
         </tr>
       </tbody>
     </table>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconGitPullRequest } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../../composables/usePagination'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import type { GitPullRequest } from '../../../types/generated'
 import { formatDateTime } from '../../../utils/formatters'
@@ -150,14 +158,22 @@ import { ciBadge, missingExam, updatesSummary } from '../lib/pullrequests'
 import PullExam from './PullExam.vue'
 import PullFlags from './PullFlags.vue'
 
-defineProps<{
+const props = defineProps<{
   pulls: GitPullRequest[]
   filtered: boolean
   /** Priority and examination are shown. */
   exam: boolean
+  /** Changes with the filters: the list goes back to its start. */
+  resetKey?: string
 }>()
 const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 
 const { t } = useI18n()
+const { pagedItems: pagedPulls, footer, setPage, nextPage } = usePagination({
+  items: computed(() => props.pulls),
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [() => props.resetKey],
+})
 </script>
 

@@ -64,7 +64,7 @@
         </thead>
         <tbody role="rowgroup">
           <tr
-            v-for="p in filteredComposeProjects"
+            v-for="p in pagedProjects"
             :key="p.id"
             class="flex-row"
             role="row"
@@ -219,6 +219,11 @@
         </tbody>
       </table>
     </div>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
     <div
       v-if="trackerFeedback"
       class="alert m-3 mt-0 py-2"
@@ -357,6 +362,8 @@ import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
 import { getApiErrorMessage } from '../../api/client'
 import { useModalChrome } from '../../composables/useModalChrome'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { findVersion, indexVersions } from '../../composables/useImageVersion'
 import type { VersionComparisonStatus } from '../../types/docker'
 import type { VersionComparison } from '../../types/dockerContainersTab'
@@ -553,6 +560,13 @@ const filteredComposeProjects = computed(() => {
     if (composeStateFilter.value && getComposeStatus(p) !== composeStateFilter.value) return false
     return true
   })
+})
+
+const { pagedItems: pagedProjects, footer, setPage, nextPage } = usePagination({
+  items: filteredComposeProjects,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [composeSearch, composeHostFilter, composeStateFilter],
 })
 
 async function copyConfig(text: string | undefined): Promise<void> {

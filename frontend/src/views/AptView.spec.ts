@@ -32,6 +32,10 @@ function baseUseApt() {
     hostSortDir: ref('asc'),
     hostFilterOptions: ref([]),
     filteredHosts: ref([]),
+    pagedHosts: ref([]),
+    hostsFooter: ref({ currentPage: 1, totalPages: 1, pageSize: 25, shown: 0, total: 0, hasMore: false }),
+    setHostsPage: vi.fn(),
+    moreHosts: vi.fn(),
     isAgentOutdated: vi.fn(() => false),
     outdatedSelectedHosts: ref([]),
     bulkAgentUpdateLoading: ref(false),
@@ -92,7 +96,7 @@ describe('AptView', () => {
 
   it('renders an AptHostCard per filtered host', () => {
     const host = { id: 'h1', name: 'web-01' }
-    useAptMock.mockReturnValue({ ...baseUseApt(), filteredHosts: ref([host]) })
+    useAptMock.mockReturnValue({ ...baseUseApt(), filteredHosts: ref([host]), pagedHosts: ref([host]) })
     const wrapper = mount(AptView, { global: { stubs } })
     expect(wrapper.text()).toContain('web-01')
   })

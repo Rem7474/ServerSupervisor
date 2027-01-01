@@ -15,6 +15,7 @@ import { getExecutionStateClass } from '../utils/statusClasses'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { compareStrings, formatDateTime } from '../utils/formatters'
 import { useAutoRefresh } from './useAutoRefresh'
+import { usePagination } from './usePagination'
 import { can } from '../shared/auth'
 import { useQueryParam } from '../shared/lib/useQueryParam'
 
@@ -205,8 +206,16 @@ export function useGlobalScheduledTasks() {
     })
   })
 
+  const { pagedItems: pagedTasks, footer, setPage, nextPage } = usePagination({
+    items: filteredTasks,
+    pageSize: 25,
+    allFromTablet: true,
+    resetOn: [filterText, filterHost, filterModule, filterStatus, sortKey, sortDir],
+  })
+
+  // "Visible" is what is on screen: on a phone, the rows loaded so far.
   const allVisibleSelected = computed(() =>
-    filteredTasks.value.length > 0 && filteredTasks.value.every((task) => selectedIds.value.has(task.id))
+    pagedTasks.value.length > 0 && pagedTasks.value.every((task) => selectedIds.value.has(task.id))
   )
   const selectedTasks = computed(() => filteredTasks.value.filter((task) => selectedIds.value.has(task.id)))
 
@@ -218,7 +227,7 @@ export function useGlobalScheduledTasks() {
   }
 
   function toggleSelectAll(checked: boolean): void {
-    selectedIds.value = checked ? new Set(filteredTasks.value.map((task) => task.id)) : new Set()
+    selectedIds.value = checked ? new Set(pagedTasks.value.map((task) => task.id)) : new Set()
   }
 
   function clearSelection(): void {
@@ -480,6 +489,10 @@ export function useGlobalScheduledTasks() {
     editNextRun,
     hostList,
     filteredTasks,
+    pagedTasks,
+    footer,
+    setPage,
+    nextPage,
     allVisibleSelected,
     selectedTasks,
     toggleSelected,

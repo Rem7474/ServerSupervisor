@@ -118,7 +118,7 @@
             </thead>
             <tbody>
               <tr
-                v-for="r in sortedRuns"
+                v-for="r in pagedRuns"
                 :key="r.id"
               >
                 <td>{{ r.guest_name || `VM ${r.vmid}` }}</td>
@@ -162,6 +162,12 @@
           </table>
         </div>
       </div>
+      <ListFooter
+        v-bind="footer"
+        manual
+        @select="setPage"
+        @more="nextPage"
+      />
     </template>
   </div>
 </template>
@@ -173,6 +179,8 @@ import { IconList } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { getExecutionStateClass, getExecutionStateLabel } from '../../utils/statusClasses'
 import { compareValues } from '../../utils/sort'
 import type { ProxmoxBackupJob, ProxmoxBackupRun } from '../../types/proxmox'
@@ -212,6 +220,13 @@ const sortedRuns = computed(() => {
     return compareValues(a[sortKey.value], b[sortKey.value], sortDir.value)
   })
   return list
+})
+
+const { pagedItems: pagedRuns, footer, setPage, nextPage } = usePagination({
+  items: sortedRuns,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir],
 })
 
 // The raw outcome is only worth a line of its own when it says more than the

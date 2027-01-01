@@ -132,7 +132,7 @@
         </thead>
         <tbody role="rowgroup">
           <tr
-            v-for="svc in sortedServices"
+            v-for="svc in pagedServices"
             :key="svc.name"
             class="flex-row"
             role="row"
@@ -203,6 +203,12 @@
         </tbody>
       </table>
     </div>
+    <ListFooter
+      v-bind="footer"
+      manual
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
@@ -217,6 +223,8 @@ import SortSelect from '../../shared/ui/SortSelect.vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useTableSort } from '../../composables/useTableSort'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { can } from '../../shared/auth'
 
 const { t } = useI18n()
@@ -262,6 +270,13 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedServices } = useTableSo
     desc: (s) => s.desc ?? '',
   },
 )
+
+const { pagedItems: pagedServices, footer, setPage, nextPage } = usePagination({
+  items: sortedServices,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [filter, sortKey, sortDir],
+})
 
 const sortOptions = computed(() => [
   { key: 'name' as const, label: t('proxmox.serviceColumn') },

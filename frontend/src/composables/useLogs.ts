@@ -20,6 +20,9 @@ export function emptyFilters(): LogFilters {
   return { hostId: '', q: '', unit: '', priority: '', range: '1h', start: '', end: '' }
 }
 
+/** Most lines one search returns: the newest. */
+export const LOGS_LIMIT = 500
+
 /**
  * Searches centralized logs (one host when `fixedHost` is set, otherwise every
  * host the caller may see) and the matching histogram. A 404 means the server
@@ -55,7 +58,7 @@ export function useLogs(fixedHost?: Ref<string> | string, initial: Partial<LogFi
     const scoped: LogQuery = host ? { ...q, host_id: host } : q
     try {
       const [list, hist] = await Promise.all([
-        fixed() ? api.getHostLogs(fixed(), { ...q, limit: 500 }) : api.searchLogs({ ...scoped, limit: 500 }),
+        fixed() ? api.getHostLogs(fixed(), { ...q, limit: LOGS_LIMIT }) : api.searchLogs({ ...scoped, limit: LOGS_LIMIT }),
         api.getLogHits({
           ...scoped,
           step: customWindow.value ? 60 : hitStepSeconds(filters.value.range),

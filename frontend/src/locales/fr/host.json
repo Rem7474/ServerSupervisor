@@ -440,5 +440,6 @@
   "tasksStateEnabled": "Activée",
   "tasksStateDisabled": "Désactivée",
   "tasksLastRunShort": "Dernière",
-  "tasksNextRunShort": "Prochaine"
+  "tasksNextRunShort": "Prochaine",
+  "timelineLimitNote": "Les {count} derniers événements"
 }

@@ -42,6 +42,7 @@
           <InventoryTargetList
             v-if="targets.length || !error"
             :targets="visibleTargets"
+            :reset-key="statusFilter"
           />
         </template>
       </template>

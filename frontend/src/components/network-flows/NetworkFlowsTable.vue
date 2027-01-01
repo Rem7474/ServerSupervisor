@@ -181,7 +181,7 @@
               </thead>
               <tbody role="rowgroup">
                 <tr
-                  v-for="talker in sortedTalkers"
+                  v-for="talker in pagedTalkers"
                   :key="`${talker.is_others}-${talker.remote_ip}-${talker.remote_port}-${talker.protocol}-${talker.direction}`"
                   class="flex-row"
                   :class="talker.is_others ? 'text-muted fst-italic' : 'cursor-pointer'"
@@ -309,6 +309,11 @@
               </tbody>
             </table>
           </div>
+          <ListFooter
+            v-bind="footer"
+            @select="setPage"
+            @more="nextPage"
+          />
         </template>
       </div>
     </template>
@@ -359,6 +364,8 @@ import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import NetworkFlowsHistoryChart from './NetworkFlowsHistoryChart.vue'
 import { useNetworkFlows } from '../../composables/useNetworkFlows'
 import { useModalChrome } from '../../composables/useModalChrome'
@@ -484,6 +491,13 @@ const sortedTalkers = computed(() => {
   const others = filteredTalkers.value.filter((t) => t.is_others)
   real.sort((a, b) => compareValues(a[sortKey.value], b[sortKey.value], sortDir.value))
   return [...real, ...others]
+})
+
+const { pagedItems: pagedTalkers, footer, setPage, nextPage } = usePagination({
+  items: sortedTalkers,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [protocolFilter, search, sortKey, sortDir],
 })
 
 const drilldownTalker = ref<NetworkFlowMetric | null>(null)

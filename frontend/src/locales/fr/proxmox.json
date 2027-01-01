@@ -286,5 +286,6 @@
   "taskCount": "{count} tâche | {count} tâches",
   "diskCount": "{count} disque | {count} disques",
   "storageCount": "{count} stockage | {count} stockages",
-  "nodeCount": "{count} nœud | {count} nœuds"
+  "nodeCount": "{count} nœud | {count} nœuds",
+  "tasksLimitNote": "Les {count} dernières tâches"
 }

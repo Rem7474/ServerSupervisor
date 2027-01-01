@@ -63,7 +63,7 @@
               </td>
             </tr>
             <tr
-              v-for="ev in filteredEvents"
+              v-for="ev in pagedEvents"
               :key="ev.type + ev.id"
               class="flex-row"
               role="row"
@@ -193,6 +193,12 @@
           </tbody>
         </table>
       </div>
+      <ListFooter
+        v-bind="footer"
+        :note="events.length >= TIMELINE_LIMIT ? t('host.timelineLimitNote', { count: TIMELINE_LIMIT }) : undefined"
+        @select="setPage"
+        @more="nextPage"
+      />
     </div>
   </div>
 </template>
@@ -202,6 +208,8 @@ import { useMediaQuery } from '../../composables/useMediaQuery'
 import { aptCommandLabel } from '../../utils/aptRepositories'
 import { ref, computed, onMounted } from 'vue'
 import { useAutoRefresh } from '../../composables/useAutoRefresh'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { useI18n } from 'vue-i18n'
 import { IconClipboard, IconTerminal2, IconAlertTriangle, IconList } from '@tabler/icons-vue'
 import api from '../../api'
@@ -239,6 +247,7 @@ const TYPE_LABELS = computed<Record<string, string>>(() => ({
 }))
 
 const TIMELINE_REFRESH_SEC = 60
+const TIMELINE_LIMIT = 100
 
 const events = ref<HostTimelineEvent[]>([])
 const loading = ref(false)
@@ -251,11 +260,18 @@ const filteredEvents = computed(() =>
   typeFilter.value ? events.value.filter((e) => e.type === typeFilter.value) : events.value
 )
 
+const { pagedItems: pagedEvents, footer, setPage, nextPage } = usePagination({
+  items: filteredEvents,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [typeFilter],
+})
+
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const res = await api.getHostTimeline(props.hostId, 100)
+    const res = await api.getHostTimeline(props.hostId, TIMELINE_LIMIT)
     events.value = res.data.events || []
     lastUpdatedAt.value = new Date()
   } catch (err: unknown) {

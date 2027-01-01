@@ -186,4 +186,14 @@ describe('HostTimelineTab', () => {
     const details = wrapper.findAll('[data-test="timeline-phone-detail"]')
     expect(details.map((d) => d.text())).toEqual(['Paquets mis à jour'])
   })
+
+  it('says where the timeline stops once it is full', async () => {
+    const event = (i: number) => ({ id: `cmd-${i}`, type: 'command', timestamp: new Date(0).toISOString(), title: 'apt update' })
+    getHostTimeline.mockResolvedValue({ data: { events: Array.from({ length: 100 }, (_, i) => event(i)) } })
+
+    const wrapper = mount(HostTimelineTab, { props: { hostId: 'h1' } })
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="list-note"]').text()).toBe('Les 100 derniers événements')
+  })
 })

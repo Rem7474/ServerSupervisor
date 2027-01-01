@@ -49,6 +49,7 @@
           :findings="findings"
           :counts="counts"
           :severity-filter="severityFilter"
+          :connection-filter="connectionFilter"
           :unreadable="unreadableScopes"
           @toggle-severity="toggleSeverity"
           @select-scope="openScope"

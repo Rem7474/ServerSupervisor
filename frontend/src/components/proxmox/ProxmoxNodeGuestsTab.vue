@@ -91,7 +91,7 @@
           </td>
         </tr>
         <tr
-          v-for="g in sortedGuests"
+          v-for="g in pagedGuests"
           :key="g.id"
           class="flex-row"
           role="row"
@@ -236,6 +236,12 @@
       </tbody>
     </table>
   </div>
+  <ListFooter
+    v-bind="footer"
+    manual
+    @select="setPage"
+    @more="nextPage"
+  />
 </template>
 
 <script setup lang="ts">
@@ -247,6 +253,8 @@ import SortSelect from '../../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import EmptyState from '../EmptyState.vue'
 import type { GuestPowerAction } from '../../composables/useProxmoxGuestActions'
 import type { ProxmoxGuest, ProxmoxNode } from '../../types/proxmox'
@@ -390,5 +398,12 @@ const sortedGuests = computed(() => {
     }
   })
   return list
+})
+
+const { pagedItems: pagedGuests, footer, setPage, nextPage } = usePagination({
+  items: sortedGuests,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir, () => props.nodeId],
 })
 </script>
