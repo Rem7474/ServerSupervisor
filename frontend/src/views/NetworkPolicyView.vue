@@ -508,36 +508,10 @@
                   role="cell"
                 >
                   <RowActions
-                    v-if="isPhone && isAdmin"
+                    v-if="isAdmin"
                     :actions="flowActions(f)"
                     :name="`${endpointLabel(f.src_kind, f.src_ref)} → ${endpointLabel(f.dst_kind, f.dst_ref)}`"
                   />
-                  <div
-                    v-else
-                    class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
-                  >
-                    <template v-if="isAdmin">
-                      <button
-                        v-if="f.status === 'pending'"
-                        type="button"
-                        class="btn btn-sm btn-primary"
-                        :disabled="busy"
-                        @click="approveFlow(f.id)"
-                      >
-                        {{ t('netpolicy.approve') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-icon btn-sm btn-ghost-danger"
-                        :title="t('netpolicy.deleteFlow')"
-                        :aria-label="t('netpolicy.deleteFlow')"
-                        :disabled="busy"
-                        @click="removeFlow(f.id)"
-                      >
-                        <IconTrash :size="14" />
-                      </button>
-                    </template>
-                  </div>
                 </td>
               </tr>
             </tbody>
@@ -776,7 +750,7 @@ function flowActions(f: NetworkFlowRule): RowAction[] {
     { key: 'delete', label: t('netpolicy.deleteFlow'), icon: IconTrash, tone: 'danger', disabled: busy.value, run: () => { void removeFlow(f.id) } },
   ]
   if (f.status === 'pending') {
-    actions.unshift({ key: 'approve', label: t('netpolicy.approve'), icon: IconCheck, primary: true, disabled: busy.value, run: () => { void approveFlow(f.id) } })
+    actions.unshift({ key: 'approve', label: t('netpolicy.approve'), text: t('netpolicy.approve'), textOnly: true, button: 'btn-primary', icon: IconCheck, primary: true, disabled: busy.value, run: () => { void approveFlow(f.id) } })
   }
   return actions
 }

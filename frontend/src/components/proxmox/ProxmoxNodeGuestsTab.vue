@@ -110,7 +110,7 @@
               <router-link
                 :to="`/proxmox/guests/${g.id}?nodeId=${nodeId}`"
                 class="text-decoration-none me-auto"
-                :class="{ 'text-truncate': isPhone }"
+                :class="{ 'text-break': isPhone }"
               >
                 {{ g.name || '—' }}
               </router-link>
@@ -228,80 +228,9 @@
             role="cell"
           >
             <RowActions
-              v-if="isPhone"
-              :actions="phoneActions(g)"
+              :actions="guestActions(g)"
               :name="g.name || `#${g.vmid}`"
             />
-            <div
-              v-else
-              class="d-flex align-items-center gap-1 flex-wrap"
-            >
-              <template v-if="can('proxmox.guests')">
-                <button
-                  v-if="g.status === 'stopped'"
-                  type="button"
-                  class="btn btn-sm btn-icon btn-ghost-success"
-                  :title="t('proxmox.startTooltip')"
-                  :aria-label="t('proxmox.startTooltip')"
-                  :disabled="actionLoadingFor(g) !== null"
-                  @click="emit('guest-action', g, 'start')"
-                >
-                  <span
-                    v-if="actionLoadingFor(g) === 'start'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconPlayerPlay
-                    v-else
-                    :size="16"
-                  />
-                </button>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-icon btn-ghost-warning"
-                    :title="t('proxmox.restartTooltip')"
-                    :aria-label="t('proxmox.restartTooltip')"
-                    :disabled="actionLoadingFor(g) !== null"
-                    @click="emit('guest-action', g, 'reboot')"
-                  >
-                    <span
-                      v-if="actionLoadingFor(g) === 'reboot'"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconRefresh
-                      v-else
-                      :size="16"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-icon btn-ghost-danger"
-                    :title="t('proxmox.stopTooltip')"
-                    :aria-label="t('proxmox.stopTooltip')"
-                    :disabled="actionLoadingFor(g) !== null"
-                    @click="emit('guest-action', g, 'shutdown')"
-                  >
-                    <span
-                      v-if="actionLoadingFor(g) === 'shutdown'"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconPlayerStop
-                      v-else
-                      :size="16"
-                    />
-                  </button>
-                </template>
-              </template>
-              <button
-                v-if="showMigrate && peerNodes.length > 0"
-                type="button"
-                class="btn btn-sm btn-ghost-secondary"
-                :title="t('proxmox.migrateTooltip')"
-                @click="emit('migrate', g)"
-              >
-                {{ t('proxmox.migrateButton') }}
-              </button>
-            </div>
           </td>
         </tr>
       </tbody>
@@ -359,7 +288,7 @@ function actionLoadingFor(guest: Guest): GuestPowerAction | null {
   return props.actionLoading?.[guest.id] ?? null
 }
 
-function phoneActions(guest: Guest): RowAction[] {
+function guestActions(guest: Guest): RowAction[] {
   const loading = actionLoadingFor(guest)
   const power = (action: GuestPowerAction, label: string, icon: RowAction['icon'], tone: RowAction['tone']): RowAction => ({
     key: action,
@@ -382,7 +311,7 @@ function phoneActions(guest: Guest): RowAction[] {
     }
   }
   if (showMigrate.value && props.peerNodes.length > 0) {
-    actions.push({ key: 'migrate', label: t('proxmox.migrateButton'), icon: IconArrowsExchange, run: () => emit('migrate', guest) })
+    actions.push({ key: 'migrate', label: t('proxmox.migrateButton'), text: t('proxmox.migrateButton'), textOnly: true, title: t('proxmox.migrateTooltip'), icon: IconArrowsExchange, run: () => emit('migrate', guest) })
   }
   return actions
 }

@@ -95,7 +95,7 @@
       />
       <component
         :is="action.icon"
-        v-else
+        v-else-if="!action.textOnly"
         :size="16"
         class="icon icon-sm"
       />
@@ -119,6 +119,8 @@ export interface RowAction {
   tone?: 'secondary' | 'success' | 'warning' | 'danger'
   /** Text of the button from 768 px; without it the button shows its icon only. */
   text?: string
+  /** From 768 px, show the text without the icon. */
+  textOnly?: boolean
   /** Tooltip from 768 px, when it says more than the label. */
   title?: string
   /** Button class from 768 px, when it is not the ghost of the tone. */

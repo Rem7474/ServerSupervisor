@@ -138,57 +138,9 @@
             role="cell"
           >
             <RowActions
-              v-if="isPhone"
-              :actions="phoneActions(r, i)"
+              :actions="ruleActions(r, i)"
               :name="`#${r.pos}`"
             />
-            <div
-              v-else
-              class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
-            >
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('firewall.ruleMoveUp')"
-                :aria-label="t('firewall.ruleMoveUp')"
-                :disabled="i === 0"
-                data-test="rule-up"
-                @click="$emit('move', r, -1)"
-              >
-                <IconArrowUp :size="14" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('firewall.ruleMoveDown')"
-                :aria-label="t('firewall.ruleMoveDown')"
-                :disabled="i === rules.length - 1"
-                data-test="rule-down"
-                @click="$emit('move', r, 1)"
-              >
-                <IconArrowDown :size="14" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('firewall.ruleEdit')"
-                :aria-label="t('firewall.ruleEdit')"
-                data-test="rule-edit"
-                @click="$emit('edit', r)"
-              >
-                <IconPencil :size="14" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-danger"
-                :title="t('firewall.ruleDelete')"
-                :aria-label="t('firewall.ruleDelete')"
-                data-test="rule-delete"
-                @click="$emit('remove', r)"
-              >
-                <IconTrash :size="14" />
-              </button>
-            </div>
           </td>
         </tr>
       </tbody>
@@ -202,19 +154,17 @@ import { IconArrowDown, IconArrowUp, IconPencil, IconTrash } from '@tabler/icons
 import EmptyState from '../../EmptyState.vue'
 import type { PveFirewallRule } from '../../../types/pveFirewall'
 import RowActions, { type RowAction } from '../../../shared/ui/RowActions.vue'
-import { useMediaQuery } from '../../../composables/useMediaQuery'
 
 const props = defineProps<{ rules: PveFirewallRule[]; editable?: boolean }>()
 const emit = defineEmits<{ edit: [rule: PveFirewallRule]; remove: [rule: PveFirewallRule]; move: [rule: PveFirewallRule, delta: number] }>()
 const { t } = useI18n()
-const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 /** What the rule applies to: macro or protocol, and port. */
 function target(r: PveFirewallRule): string {
   return [r.macro || r.proto, r.dport && `${t('firewall.colPort')} ${r.dport}`].filter(Boolean).join(' · ')
 }
 
-function phoneActions(r: PveFirewallRule, index: number): RowAction[] {
+function ruleActions(r: PveFirewallRule, index: number): RowAction[] {
   return [
     { key: 'up', label: t('firewall.ruleMoveUp'), icon: IconArrowUp, disabled: index === 0, test: 'rule-up', run: () => emit('move', r, -1) },
     { key: 'down', label: t('firewall.ruleMoveDown'), icon: IconArrowDown, disabled: index === props.rules.length - 1, test: 'rule-down', run: () => emit('move', r, 1) },

@@ -242,7 +242,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { IconPencil, IconTrash } from '@tabler/icons-vue'
+import { IconRefresh, IconPencil, IconTrash } from '@tabler/icons-vue'
 import RelativeTime from '../RelativeTime.vue'
 import PaginationNav from '../PaginationNav.vue'
 import SortableHeader from '../common/SortableHeader.vue'
@@ -290,9 +290,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// "Check now" is a button with its text only, on every screen.
-const NoIcon = () => null
-
 function rowActions(row: MonitoringRow): RowAction[] {
   const { probe, cert } = row
   // From 768 px a margin keeps the probe and certificate buttons in their own groups.
@@ -300,7 +297,8 @@ function rowActions(row: MonitoringRow): RowAction[] {
     key: 'check',
     label: t('monitoring.verifyButton'),
     text: t('monitoring.verifyButton'),
-    icon: NoIcon,
+    textOnly: true,
+    icon: IconRefresh,
     button: 'me-2',
     primary: true,
     disabled: props.checkingProbeId === probe?.id || props.checkingCertId === cert?.id,

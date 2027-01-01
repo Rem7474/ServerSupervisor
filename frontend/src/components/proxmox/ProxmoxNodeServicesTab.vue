@@ -144,7 +144,7 @@
               <div class="d-flex align-items-center gap-2">
                 <span
                   class="me-auto"
-                  :class="{ 'text-truncate': isPhone }"
+                  :class="{ 'text-break': isPhone }"
                 >{{ svc.name }}</span>
                 <span
                   class="d-md-none flex-shrink-0"
