@@ -140,5 +140,10 @@
       "accept_release_info": "{repository} ({suite})\n\n{changes}\n\nOnly these changes, for this repository, are accepted. No package is installed."
     },
     "changeLine": "{field}: “{old}” becomes “{new}”"
-  }
+  },
+  "hostCount": "{count} host | {count} hosts",
+  "sortOptionName": "Name",
+  "sortOptionPending": "Pending packages",
+  "sortOptionSecurity": "Security updates",
+  "sortOptionCve": "CVE"
 }
