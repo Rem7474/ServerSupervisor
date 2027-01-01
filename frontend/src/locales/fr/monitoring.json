@@ -248,5 +248,6 @@
   },
   "trackerCount": "{count} suivi | {count} suivis",
   "serviceCount": "{count} service | {count} services",
-  "uptime24hShort": "24 h :"
+  "uptime24hShort": "24 h :",
+  "mountCount": "{count} point de montage | {count} points de montage"
 }

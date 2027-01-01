@@ -183,8 +183,7 @@ describe('HostTimelineTab', () => {
     const wrapper = mount(HostTimelineTab, { props: { hostId: 'h1' } })
     await flushPromises()
 
-    const cells = wrapper.findAll('[data-test="timeline-detail"]')
-    expect(cells[0].classes()).toContain('d-none')
-    expect(cells[1].classes()).not.toContain('d-none')
+    const details = wrapper.findAll('[data-test="timeline-phone-detail"]')
+    expect(details.map((d) => d.text())).toEqual(['Paquets mis à jour'])
   })
 })

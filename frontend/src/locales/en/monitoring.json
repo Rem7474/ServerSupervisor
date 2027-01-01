@@ -248,5 +248,6 @@
   },
   "trackerCount": "{count} tracker | {count} trackers",
   "serviceCount": "{count} service | {count} services",
-  "uptime24hShort": "24h:"
+  "uptime24hShort": "24h:",
+  "mountCount": "{count} mount point | {count} mount points"
 }

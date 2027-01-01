@@ -65,17 +65,17 @@
             <tr
               v-for="ev in filteredEvents"
               :key="ev.type + ev.id"
-              class="flex-row flex-wrap"
+              class="flex-row"
               role="row"
             >
               <td
-                class="text-secondary small flex-fill"
+                class="text-secondary small d-none d-md-table-cell"
                 role="cell"
               >
                 <RelativeTime :date="ev.timestamp" />
               </td>
               <td
-                class="flex-fill"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -108,28 +108,61 @@
                 >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
               </td>
               <td
-                class="fw-medium col-8 col-md-auto order-first"
+                class="fw-medium flex-fill overflow-hidden"
                 role="cell"
               >
-                {{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}
-              </td>
-              <td
-                class="text-secondary small col-12 col-md-auto"
-                :class="isReadableDetail(ev.detail) ? '' : 'd-none d-md-table-cell'"
-                data-test="timeline-detail"
-                role="cell"
-              >
-                <div class="d-md-none text-break">
-                  {{ ev.detail || '—' }}
+                <div class="d-flex align-items-start gap-2">
+                  <span
+                    class="me-auto"
+                    :class="{ 'text-break': isPhone }"
+                  >{{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}</span>
+                  <span class="d-md-none flex-shrink-0">
+                    <span
+                      v-if="ev.severity"
+                      class="badge me-1"
+                      :class="severityBadge(ev.severity)"
+                    >{{ ev.severity }}</span>
+                    <span
+                      v-if="ev.status"
+                      class="badge"
+                      :class="statusBadge(ev.status)"
+                    >{{ statusLabel(ev.status) }}</span>
+                  </span>
+                </div>
+                <div class="d-md-none d-flex flex-wrap align-items-center column-gap-2 small fw-normal text-secondary">
+                  <span
+                    v-if="ev.type === 'command' && ev.module"
+                    :class="moduleClass(ev.module)"
+                  >{{ moduleLabel(ev.module) }}</span>
+                  <span
+                    v-else
+                    class="badge bg-secondary-lt text-secondary"
+                  >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
+                  <span>
+                    <RelativeTime :date="ev.timestamp" />
+                    <template v-if="ev.user">
+                      · {{ ev.user }}
+                    </template>
+                  </span>
                 </div>
                 <div
-                  class="d-none d-md-block text-break"
+                  v-if="isReadableDetail(ev.detail)"
+                  class="d-md-none small fw-normal text-secondary text-break"
+                  data-test="timeline-phone-detail"
                 >
+                  {{ ev.detail }}
+                </div>
+              </td>
+              <td
+                class="text-secondary small d-none d-md-table-cell"
+                role="cell"
+              >
+                <div class="text-break">
                   {{ ev.detail || '—' }}
                 </div>
               </td>
               <td
-                class="col-4 col-md-auto order-first text-end text-md-start"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -145,33 +178,16 @@
                 <span v-if="!ev.severity && !ev.status">—</span>
               </td>
               <td
-                class="text-secondary small flex-fill"
-                :class="{ 'd-none d-md-table-cell': !ev.user }"
-                :data-label="t('host.userColumn')"
+                class="text-secondary small d-none d-md-table-cell"
                 role="cell"
               >
                 {{ ev.user || '—' }}
               </td>
-              <td
-                class="text-md-end flex-fill"
-                :class="ev.type === 'command' ? '' : 'd-none d-md-table-cell'"
-                role="cell"
-              >
-                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                  <button
-                    v-if="ev.type === 'command'"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('host.viewLogsTooltip')"
-                    :aria-label="t('host.viewLogsTooltip')"
-                    @click="emit('watch-command', ev)"
-                  >
-                    <IconList
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                </div>
+              <td role="cell">
+                <RowActions
+                  :actions="eventActions(ev)"
+                  :name="ev.title"
+                />
               </td>
             </tr>
           </tbody>
@@ -182,6 +198,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { aptCommandLabel } from '../../utils/aptRepositories'
 import { ref, computed, onMounted } from 'vue'
 import { useAutoRefresh } from '../../composables/useAutoRefresh'
@@ -193,6 +210,7 @@ import RelativeTime from '../RelativeTime.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { getApiErrorMessage } from '../../api/client'
 import { moduleClass, moduleLabel } from '../../utils/moduleMeta'
 import { getExecutionStateClass, getExecutionStateLabel } from '../../utils/statusClasses'
@@ -204,6 +222,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+// Break anywhere on a phone only: on a desktop it would squeeze the column.
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const TYPE_FILTERS = computed(() => [
   { value: '', label: t('host.timelineFilterAll') },
@@ -251,6 +271,11 @@ function iconBg(ev: HostTimelineEvent): string {
   }
   if (ev.type === 'command') return 'bg-primary text-white'
   return 'bg-secondary text-white'
+}
+
+function eventActions(ev: HostTimelineEvent): RowAction[] {
+  if (ev.type !== 'command') return []
+  return [{ key: 'logs', label: t('host.viewLogsTooltip'), icon: IconList, run: () => emit('watch-command', ev) }]
 }
 
 // Raw payloads (JSON) are not worth a line on a phone.

@@ -10,7 +10,7 @@
       @keydown.enter.prevent="toggle"
       @keydown.space.prevent="toggle"
     >
-      <h3 class="card-title d-flex align-items-center gap-2">
+      <h3 class="card-title d-flex flex-wrap align-items-center gap-2">
         {{ t('dashboard.dockerVersionsTitle') }}
         <span
           v-if="outdatedCount > 0"
@@ -59,10 +59,10 @@
           <tr
             v-for="v in versions"
             :key="[v.host_id, v.docker_image, v.image_tag, v.image_digest, v.tracker_id].join('|')"
-            class="flex-row flex-wrap"
+            class="flex-row"
             :class="{ 'is-outdated order-first order-md-0': v.status === 'update_available' }"
           >
-            <td class="fw-semibold text-break flex-fill order-first">
+            <td class="fw-semibold text-break flex-fill overflow-hidden">
               <div class="d-flex flex-wrap align-items-center gap-1">
                 <span>{{ v.docker_image }}</span>
                 <code
@@ -70,8 +70,29 @@
                   class="fw-normal"
                 >{{ v.image_tag }}</code>
               </div>
+              <div class="d-md-none d-flex align-items-center gap-2 my-1 small fw-normal text-secondary">
+                <DockerVersionBadge :version="v" />
+                <span class="text-truncate">{{ v.hostname }}</span>
+              </div>
+              <div class="d-md-none d-flex flex-wrap column-gap-3 small fw-normal">
+                <span>
+                  <span class="text-secondary me-1">{{ t('dashboard.runningColumn') }}</span>
+                  {{ v.running_version || builtOn(v.running_built_at) || t('dashboard.unknownVersion') }}
+                </span>
+                <span>
+                  <span class="text-secondary me-1">{{ t('dashboard.latestVersionColumn') }}</span>
+                  <a
+                    v-if="v.release_url && v.latest_version"
+                    :href="v.release_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="link-primary"
+                  >{{ v.latest_version }}</a>
+                  <template v-else>{{ v.latest_version || builtOn(v.latest_built_at) || '—' }}</template>
+                </span>
+              </div>
             </td>
-            <td class="text-secondary text-nowrap flex-fill order-first">
+            <td class="text-secondary text-nowrap d-none d-md-table-cell">
               {{ v.hostname }}
             </td>
             <td class="d-none d-md-table-cell">
@@ -85,19 +106,13 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td
-              class="col-6 col-md-auto"
-              :data-label="t('dashboard.runningColumn')"
-            >
+            <td class="d-none d-md-table-cell">
               <code v-if="v.running_version">{{ v.running_version }}</code><span
                 v-else
                 class="text-secondary small"
               >{{ builtOn(v.running_built_at) || t('dashboard.unknownVersion') }}</span>
             </td>
-            <td
-              class="col-6 col-md-auto"
-              :data-label="t('dashboard.latestVersionColumn')"
-            >
+            <td class="d-none d-md-table-cell">
               <a
                 v-if="v.release_url && v.latest_version"
                 :href="v.release_url"
@@ -111,7 +126,7 @@
                 class="text-secondary small"
               >{{ builtOn(v.latest_built_at) || '—' }}</span>
             </td>
-            <td class="flex-fill order-first text-end text-md-start">
+            <td class="d-none d-md-table-cell">
               <DockerVersionBadge :version="v" />
             </td>
             <td class="d-none d-md-table-cell">
@@ -131,11 +146,16 @@
                 :title="t('dashboard.noTrackerTooltip')"
               >{{ t('dashboard.notTrackedBadge') }}</span>
             </td>
-            <td
-              class="text-md-end col-12 col-md-auto"
-              :class="v.tracker_id ? '' : 'd-none d-md-table-cell'"
-            >
-              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+            <td class="text-md-end">
+              <RowActions
+                v-if="isPhone"
+                :actions="phoneActions(v)"
+                :name="v.docker_image"
+              />
+              <div
+                v-else
+                class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
+              >
                 <router-link
                   v-if="v.tracker_id"
                   :to="`/release-trackers/${v.tracker_id}`"
@@ -162,7 +182,6 @@
                     :size="14"
                     class="icon"
                   />
-                  <span class="d-md-none ms-1">{{ t('dashboard.triggerNow') }}</span>
                 </button>
               </div>
             </td>
@@ -200,10 +219,13 @@
 <script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconChevronDown, IconChevronUp, IconPlayerPlay } from '@tabler/icons-vue'
+import { useRouter } from 'vue-router'
+import { IconChevronDown, IconChevronRight, IconChevronUp, IconPlayerPlay } from '@tabler/icons-vue'
 import apiClient from '../../api'
 import EmptyState from '../EmptyState.vue'
 import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useImageVersionLabels } from '../../composables/useImageVersion'
 import type { VersionComparison } from '../../types/dockerContainersTab'
 import { getApiErrorMessage } from '../../api/client'
@@ -225,6 +247,8 @@ const props = withDefaults(defineProps<{
 
 const { t } = useI18n()
 const { builtOn } = useImageVersionLabels()
+const router = useRouter()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const isOpen = ref(false)
 const panelId = 'dashboard-docker-versions-panel'
@@ -281,6 +305,24 @@ function runTooltip(v: DockerVersion): string {
   if (!canRunTracker(v)) return t('dashboard.adminOperatorOnly')
   if (!hasManualData(v)) return t('dashboard.waitForFirstCheck')
   return t('dashboard.triggerNow')
+}
+
+function phoneActions(v: DockerVersion): RowAction[] {
+  const id = v.tracker_id
+  if (!id) return []
+  return [
+    { key: 'view', label: t('dashboard.viewTracker'), icon: IconChevronRight, run: () => { router.push(`/release-trackers/${id}`) } },
+    {
+      key: 'run',
+      label: t('dashboard.triggerNow'),
+      icon: IconPlayerPlay,
+      tone: 'success',
+      disabled: isRunDisabled(v),
+      hint: runTooltip(v),
+      loading: runningIds.value[id],
+      run: () => { void runTracker(v) },
+    },
+  ]
 }
 
 async function runTracker(v: DockerVersion): Promise<void> {

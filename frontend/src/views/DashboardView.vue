@@ -141,7 +141,7 @@
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h3 class="card-title mb-0">
           {{ t('dashboard.hostsLabel') }}
-          <span class="badge bg-secondary-lt text-secondary ms-1">{{ sortedHosts.length }}</span>
+          <span class="badge bg-secondary-lt text-secondary ms-1 d-none d-md-inline-block">{{ sortedHosts.length }}</span>
         </h3>
         <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
           <input
@@ -195,22 +195,21 @@
           </select>
         </div>
       </div>
-      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
-        <label class="form-check">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            :checked="allVisibleHostsSelected"
-            @change="toggleSelectAllVisibleHosts(($event.target as HTMLInputElement).checked)"
-          >
-          {{ t('dashboard.selectAllVisible') }}
-        </label>
+      <PhoneListHeader
+        v-model:selecting="selectingHosts"
+        :label="t('dashboard.hostCount', { count: sortedHosts.length }, sortedHosts.length)"
+        :selectable="canRunApt"
+        :all-selected="allVisibleHostsSelected"
+        @toggle-all="toggleSelectAllVisibleHosts"
+        @clear="clearSelection"
+      >
         <SortSelect
           v-model:sort-key="sortKey"
           v-model:direction="sortDir"
+          class="btn-sm"
           :options="hostSortOptions"
         />
-      </div>
+      </PhoneListHeader>
       <div class="table-responsive">
         <table
           class="table table-vcenter table-striped card-table table-mobile-md"
@@ -308,12 +307,12 @@
               <tr
                 v-for="host in paginatedHosts"
                 :key="host.id"
-                class="flex-row flex-wrap"
+                class="flex-row"
                 :class="{ 'table-active': selectedHostIds.includes(host.id) }"
                 role="row"
               >
                 <td
-                  class="col-2 col-md-auto"
+                  :class="{ 'd-none d-md-table-cell': !selectingHosts }"
                   role="cell"
                 >
                   <label class="form-check">
@@ -328,20 +327,53 @@
                   </label>
                 </td>
                 <td
-                  class="col-5 col-md-auto"
+                  class="flex-fill overflow-hidden"
                   role="cell"
                 >
-                  <router-link
-                    :to="`/hosts/${host.id}`"
-                    class="fw-semibold text-decoration-none"
-                  >
-                    {{ host.name || host.hostname || t('dashboard.unnamed') }}
-                  </router-link>
-                  <div
-                    class="text-secondary small"
-                    :class="{ 'd-none d-md-block': repeatsName(host) }"
-                  >
+                  <div class="d-flex align-items-center gap-2">
+                    <router-link
+                      :to="`/hosts/${host.id}`"
+                      class="fw-semibold text-decoration-none me-auto"
+                      :class="{ 'text-break': isPhone }"
+                    >
+                      {{ host.name || host.hostname || t('dashboard.unnamed') }}
+                    </router-link>
+                    <span
+                      class="d-md-none flex-shrink-0"
+                      :class="hostStatusClass(host.status || '')"
+                    >
+                      <span :class="['status-dot', host.status === 'online' ? 'status-dot-animated' : '']" />
+                      {{ formatHostStatus(host.status || '') }}
+                    </span>
+                  </div>
+                  <div class="d-none d-md-block text-secondary small">
                     {{ host.hostname || t('dashboard.notConnected') }}
+                  </div>
+                  <div
+                    v-if="!repeatsName(host) || host.status !== 'online'"
+                    class="d-md-none text-secondary small"
+                  >
+                    <template v-if="!repeatsName(host)">
+                      {{ host.hostname || t('dashboard.notConnected') }}
+                    </template>
+                    <template v-if="host.status !== 'online'">
+                      <template v-if="!repeatsName(host)">
+                        ·
+                      </template>
+                      <template v-if="isNeverConnectedHost(host)">
+                        {{ t('dashboard.neverConnectedShort') }}
+                      </template>
+                      <template v-else>
+                        {{ t('dashboard.lastActivityColumn') }} :
+                        <RelativeTime :date="(host.last_seen as any) || ''" />
+                      </template>
+                    </template>
+                  </div>
+                  <div class="d-md-none d-flex flex-wrap column-gap-3 small">
+                    <span><span class="text-secondary me-1">CPU</span> <span :class="cpuColor(effectiveMetricsByHost[host.id]?.cpu)">{{ percent(effectiveMetricsByHost[host.id]?.cpu) }}</span></span>
+                    <span><span class="text-secondary me-1">RAM</span> <span :class="memColor(effectiveMetricsByHost[host.id]?.memPct)">{{ percent(effectiveMetricsByHost[host.id]?.memPct) }}</span></span>
+                    <span><span class="text-secondary me-1">{{ t('dashboard.diskColumn') }}</span> <span :class="diskColor(diskUsage[host.id])">{{ percent(diskUsage[host.id]) }}</span></span>
+                    <span v-if="aptPendingHosts[host.id]"><span class="text-secondary me-1">APT</span> <span class="badge bg-warning-lt text-warning">{{ aptPendingHosts[host.id] }}</span></span>
                   </div>
                   <div
                     v-if="proxmoxGuestPath(host.id) || (host.tags && host.tags.length > 0) || isNeverConnectedHost(host)"
@@ -370,7 +402,7 @@
                   </div>
                 </td>
                 <td
-                  class="text-nowrap col-4 col-md-auto flex-fill"
+                  class="text-nowrap d-none d-md-table-cell"
                   role="cell"
                 >
                   <span :class="hostStatusClass(host.status || '')">
@@ -390,8 +422,7 @@
                   </div>
                 </td>
                 <td
-                  class="flex-fill"
-                  data-label="CPU"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <span
@@ -402,8 +433,7 @@
                   </span>
                 </td>
                 <td
-                  class="flex-fill"
-                  data-label="RAM"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <span
@@ -414,8 +444,7 @@
                   </span>
                 </td>
                 <td
-                  class="flex-fill"
-                  :data-label="t('dashboard.diskColumn')"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <span :class="diskColor(diskUsage[host.id])">
@@ -423,10 +452,8 @@
                   </span>
                 </td>
                 <td
-                  class="flex-fill"
-                  data-label="APT"
+                  class="d-none d-md-table-cell"
                   role="cell"
-                  :class="{ 'd-none d-md-table-cell': !aptPendingHosts[host.id] }"
                 >
                   <span
                     v-if="aptPendingHosts[host.id]"
@@ -444,9 +471,7 @@
                   {{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}
                 </td>
                 <td
-                  class="text-nowrap flex-fill"
-                  :class="{ 'd-none d-md-table-cell': host.status === 'online' }"
-                  :data-label="isNeverConnectedHost(host) ? undefined : t('dashboard.lastActivityColumn')"
+                  class="text-nowrap d-none d-md-table-cell"
                   role="cell"
                 >
                   <span
@@ -643,6 +668,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '../composables/useMediaQuery'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isNarrowScreen, reveal } from '../composables/useReveal'
@@ -657,6 +683,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { IconAlertTriangle, IconPlus, IconListCheck, IconChevronRight, IconChevronDown, IconChevronUp, IconCircleCheck } from '@tabler/icons-vue'
 import BulkActionBar from '../components/BulkActionBar.vue'
@@ -668,6 +695,8 @@ import { AsyncApexChart as ApexChart } from '../utils/apexChartTheme'
 import { can } from '../shared/auth'
 
 const { t } = useI18n()
+// Break anywhere on a phone only: on a desktop it would squeeze the column.
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const route = useRoute()
 const router = useRouter()
 const hostsCardEl = ref<HTMLElement | null>(null)
@@ -867,6 +896,13 @@ function setHostPage(page: number): void {
 const allVisibleHostsSelected = computed(() =>
   paginatedHosts.value.length > 0 && paginatedHosts.value.every((h) => selectedHostIds.value.includes(h.id))
 )
+
+// On a phone the selection boxes only show on demand.
+const selectingHosts = ref(false)
+
+function percent(value: number | null | undefined): string {
+  return value != null ? `${value.toFixed(1)}%` : '-'
+}
 
 function toggleSelectAllVisibleHosts(checked: boolean): void {
   const next = new Set(selectedHostIds.value)

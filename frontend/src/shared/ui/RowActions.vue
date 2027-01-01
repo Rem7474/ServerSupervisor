@@ -58,10 +58,10 @@
           <component
             :is="action.icon"
             :size="20"
-            class="icon dropdown-item-icon"
+            class="icon dropdown-item-icon flex-shrink-0"
             :class="{ 'text-danger': action.tone === 'danger' }"
           />
-          <span>
+          <span class="text-wrap text-break">
             {{ action.label }}
             <span
               v-if="action.disabled && action.hint"

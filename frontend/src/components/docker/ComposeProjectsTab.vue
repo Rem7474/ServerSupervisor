@@ -4,13 +4,14 @@
     searchable
     :search="composeSearchInput"
     :search-placeholder="t('docker.searchProjectPlaceholder')"
+    :active-filters="[composeHostFilter, composeStateFilter].filter(Boolean).length"
     @update:search="composeSearchInput = $event"
   >
     <template #right>
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <select
           v-model="composeHostFilter"
-          class="form-select form-select-sm w-auto"
+          class="form-select form-select-sm w-auto flex-fill flex-md-grow-0"
         >
           <option value="">
             {{ t('docker.allHosts') }}
@@ -25,7 +26,7 @@
         </select>
         <select
           v-model="composeStateFilter"
-          class="form-select form-select-sm w-auto"
+          class="form-select form-select-sm w-auto flex-fill flex-md-grow-0"
         >
           <option value="">
             {{ t('docker.allStates') }}
@@ -45,6 +46,7 @@
     v-if="filteredComposeProjects.length > 0"
     class="card"
   >
+    <PhoneListHeader :label="t('docker.projectCount', { count: filteredComposeProjects.length }, filteredComposeProjects.length)" />
     <div class="table-responsive scroll-table">
       <table
         class="table table-vcenter card-table table-mobile-md"
@@ -64,11 +66,11 @@
           <tr
             v-for="p in filteredComposeProjects"
             :key="p.id"
-            class="flex-row flex-wrap"
+            class="flex-row"
             role="row"
           >
             <td
-              class="fw-semibold col-12 col-md-auto"
+              class="fw-semibold flex-fill overflow-hidden"
               role="cell"
             >
               <div class="d-flex justify-content-between align-items-start gap-2">
@@ -78,9 +80,37 @@
                   :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'"
                 >{{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}</span>
               </div>
+              <div class="d-md-none small fw-normal text-secondary text-truncate">
+                <router-link
+                  :to="`/hosts/${p.host_id}`"
+                  class="text-reset"
+                >
+                  {{ p.hostname }}
+                </router-link>
+                <template v-if="p.services?.length">
+                  · {{ t('docker.serviceCount', { count: p.services.length }, p.services.length) }}
+                </template>
+              </div>
+              <div
+                v-if="getComposeUpdates(p).length || getComposeRebuilt(p).length"
+                class="d-md-none d-flex flex-wrap align-items-center gap-1 mt-1 small fw-normal"
+              >
+                <span
+                  v-if="getComposeUpdates(p).length"
+                  class="badge bg-warning-lt text-warning"
+                >{{ t('docker.updatesCountBadge', { count: getComposeUpdates(p).length }, getComposeUpdates(p).length) }}</span>
+                <span
+                  v-if="getComposeRebuilt(p).length"
+                  class="badge bg-azure-lt text-azure"
+                >{{ t('docker.rebuiltCountBadge', { count: getComposeRebuilt(p).length }, getComposeRebuilt(p).length) }}</span>
+                <span
+                  v-if="getComposeUpdates(p).length"
+                  class="text-secondary text-break"
+                >{{ getComposeUpdates(p).map(updateSummary).join(' · ') }}</span>
+              </div>
             </td>
             <td
-              class="flex-fill"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <router-link
@@ -91,13 +121,11 @@
               </router-link>
             </td>
             <td
-              class="flex-fill"
-              :class="{ 'd-none d-md-table-cell': !getComposeUpdates(p).length && !getComposeRebuilt(p).length }"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <div class="d-flex flex-wrap gap-1">
                 <span
-                  class="d-none d-md-inline-block"
                   :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'"
                 >
                   {{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}
@@ -137,10 +165,6 @@
                     v-else-if="vc.tracker_id"
                     class="small"
                   >{{ vc.docker_image }}</span>
-                  <span
-                    v-if="vc.tracker_id && vc.latest_version"
-                    class="small text-secondary align-self-center d-md-none"
-                  >→ {{ vc.latest_version }}</span>
                   <button
                     v-if="vc.tracker_id && canRunTracker(vc)"
                     type="button"
@@ -164,8 +188,7 @@
               </div>
             </td>
             <td
-              class="flex-fill"
-              :data-label="t('docker.servicesColumn')"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <div class="d-flex flex-wrap gap-1">
@@ -186,101 +209,11 @@
             >
               {{ p.config_file || p.working_dir || '-' }}
             </td>
-            <td
-              class="text-md-end flex-fill"
-              role="cell"
-            >
-              <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
-                <template v-if="canRunDocker">
-                  <button
-                    v-if="getComposeStatus(p) === 'stopped'"
-                    type="button"
-                    :disabled="!!actionLoading[p.name]"
-                    class="btn btn-icon btn-sm btn-ghost-success"
-                    title="Start (up -d)"
-                    :aria-label="t('docker.startProjectAriaLabel')"
-                    @click="$emit('compose-action', { hostId: p.host_id, name: p.name, action: 'compose_up', workingDir: p.working_dir || '' })"
-                  >
-                    <span
-                      v-if="actionLoading[p.name] === 'compose_up'"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconPlayerPlay
-                      v-else
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <template v-if="getComposeStatus(p) === 'running'">
-                    <button
-                      type="button"
-                      :disabled="!!actionLoading[p.name]"
-                      class="btn btn-icon btn-sm btn-ghost-danger"
-                      title="Stop (down)"
-                      :aria-label="t('docker.stopProjectTitle')"
-                      @click="$emit('compose-action', { hostId: p.host_id, name: p.name, action: 'compose_down', workingDir: p.working_dir || '' })"
-                    >
-                      <span
-                        v-if="actionLoading[p.name] === 'compose_down'"
-                        class="spinner-border spinner-border-sm"
-                      />
-                      <IconPlayerStop
-                        v-else
-                        :size="16"
-                        class="icon icon-sm"
-                      />
-                    </button>
-                    <button
-                      type="button"
-                      :disabled="!!actionLoading[p.name]"
-                      class="btn btn-icon btn-sm btn-ghost-warning"
-                      :title="t('docker.verbRestart')"
-                      :aria-label="t('docker.restartProjectTitle')"
-                      @click="$emit('compose-action', { hostId: p.host_id, name: p.name, action: 'compose_restart', workingDir: p.working_dir || '' })"
-                    >
-                      <span
-                        v-if="actionLoading[p.name] === 'compose_restart'"
-                        class="spinner-border spinner-border-sm"
-                      />
-                      <IconRefresh
-                        v-else
-                        :size="16"
-                        class="icon icon-sm"
-                      />
-                    </button>
-                  </template>
-                  <button
-                    type="button"
-                    :disabled="!!actionLoading[p.name]"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('docker.viewProjectLogsTooltip')"
-                    :aria-label="t('docker.viewProjectLogsAriaLabel')"
-                    @click="$emit('compose-action', { hostId: p.host_id, name: p.name, action: 'compose_logs', workingDir: p.working_dir || '' })"
-                  >
-                    <span
-                      v-if="actionLoading[p.name] === 'compose_logs'"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconList
-                      v-else
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                </template>
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('docker.configTooltip')"
-                  :aria-label="t('docker.configTooltip')"
-                  @click="selectedProject = p"
-                >
-                  <IconFile
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-              </div>
+            <td role="cell">
+              <RowActions
+                :actions="projectActions(p)"
+                :name="p.name"
+              />
             </td>
           </tr>
         </tbody>
@@ -414,10 +347,14 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconFile, IconList, IconPlayerPlay, IconRefresh, IconPlayerStop } from '@tabler/icons-vue'
+import { IconChevronRight, IconFile, IconList, IconPlayerPlay, IconRefresh, IconPlayerStop } from '@tabler/icons-vue'
+import { useRouter } from 'vue-router'
 import apiClient from '../../api'
 import DataToolbar from '../common/DataToolbar.vue'
 import EmptyState from '../EmptyState.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { getApiErrorMessage } from '../../api/client'
 import { useModalChrome } from '../../composables/useModalChrome'
 import { findVersion, indexVersions } from '../../composables/useImageVersion'
@@ -461,11 +398,13 @@ const props = withDefaults(defineProps<{
   actionLoading: () => ({}),
 })
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'compose-action', payload: { hostId: string; name: string; action: string; workingDir?: string }): void
 }>()
 
 const { t } = useI18n()
+const router = useRouter()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const composeSearch = useQueryParam<string>('pq', '')
 const composeSearchInput = ref<string>(composeSearch.value)
@@ -531,6 +470,65 @@ function updateTooltip(vc: VersionComparison): string {
   return vc.latest_version
     ? t('docker.updateAvailableTooltipItem', { image: vc.docker_image, version: vc.latest_version })
     : vc.docker_image
+}
+
+// Registry and owner are left out on a phone: the last part names the image.
+function shortImage(vc: VersionComparison): string {
+  return vc.docker_image.split('/').pop() || vc.docker_image
+}
+
+function updateSummary(vc: VersionComparison): string {
+  return vc.latest_version ? `${shortImage(vc)} → ${vc.latest_version}` : shortImage(vc)
+}
+
+function projectActions(p: ComposeProject): RowAction[] {
+  const running = getComposeStatus(p) === 'running'
+  const busy = props.actionLoading[p.name]
+  // One command at a time on a project: the others wait for the running one.
+  const command = (action: string) => ({
+    key: action,
+    disabled: Boolean(busy),
+    loading: busy === action,
+    run: () => emit('compose-action', { hostId: p.host_id, name: p.name, action, workingDir: p.working_dir || '' }),
+  })
+  const list: (RowAction | false)[] = [
+    props.canRunDocker && !running
+      && { ...command('compose_up'), label: t('docker.verbStart'), title: 'Start (up -d)', ariaLabel: t('docker.startProjectAriaLabel'), icon: IconPlayerPlay, tone: 'success' },
+    props.canRunDocker && running
+      && { ...command('compose_down'), label: t('docker.verbStop'), title: 'Stop (down)', ariaLabel: t('docker.stopProjectTitle'), icon: IconPlayerStop, tone: 'danger' },
+    props.canRunDocker && running
+      && { ...command('compose_restart'), label: t('docker.verbRestart'), ariaLabel: t('docker.restartProjectTitle'), icon: IconRefresh, tone: 'warning' },
+    props.canRunDocker
+      && { ...command('compose_logs'), label: t('docker.viewProjectLogsTooltip'), ariaLabel: t('docker.viewProjectLogsAriaLabel'), icon: IconList },
+    { key: 'config', label: t('docker.configTooltip'), icon: IconFile, run: () => { selectedProject.value = p } },
+  ]
+  const actions = list.filter((action): action is RowAction => Boolean(action))
+  // From 768 px the trackers have their own buttons in the state column.
+  return isPhone.value ? [...actions, ...trackerActions(p)] : actions
+}
+
+function trackerActions(p: ComposeProject): RowAction[] {
+  return getComposeUpdates(p).flatMap((vc) => {
+    const id = vc.tracker_id
+    if (!id) return []
+    const list: RowAction[] = []
+    if (can('releases.manage')) {
+      list.push({ key: `tracker-${id}`, label: `${t('docker.viewTracking')} · ${shortImage(vc)}`, icon: IconChevronRight, run: () => { router.push(`/release-trackers/${id}`) } })
+    }
+    if (canRunTracker(vc)) {
+      list.push({
+        key: `run-${id}`,
+        label: `${t('docker.triggerTracker')} · ${shortImage(vc)}`,
+        icon: IconPlayerPlay,
+        tone: 'success',
+        disabled: isTrackerRunDisabled(vc),
+        hint: trackerRunTooltip(vc),
+        loading: trackerRunLoading.value[id],
+        run: () => runTracker(vc, p),
+      })
+    }
+    return list
+  })
 }
 
 const uniqueHosts = computed(() => {
