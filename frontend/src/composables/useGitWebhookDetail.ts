@@ -55,6 +55,8 @@ export function useGitWebhookDetail() {
       const [whRes] = await Promise.all([api.getGitWebhook(id, signal), useHostsStore().fetchHosts()])
       webhook.value = whRes.data.webhook
       executions.value = whRes.data.executions || []
+      // The detail only carries the very last ones.
+      await loadExecutions()
     } catch (e: unknown) {
       if (isApiAbort(e)) return
       error.value = getApiErrorMessage(e, t('webhooks.loadErrorGeneric'))
