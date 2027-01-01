@@ -57,7 +57,17 @@
       :search="search"
       :search-placeholder="t('npm.searchPlaceholder')"
       @update:search="search = $event"
-    />
+    >
+      <template #phone>
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          class="d-md-none btn-sm"
+          icon-only
+          :options="sortOptions"
+        />
+      </template>
+    </DataToolbar>
 
     <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
@@ -105,12 +115,12 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <SortSelect
-          v-model:sort-key="sortKey"
-          v-model:direction="sortDir"
-          class="d-md-none px-3 py-2 border-bottom"
-          :options="sortOptions"
-        />
+        <div
+          v-if="isPhone && sortedHosts.some(needsAttention)"
+          class="alert alert-warning rounded-0 m-0 py-2 small"
+        >
+          {{ t('npm.blindSpotExplanation') }}
+        </div>
         <table
           class="table table-vcenter card-table table-mobile-md"
           role="table"
@@ -177,7 +187,7 @@
             <tr
               v-for="h in sortedHosts"
               :key="h.id"
-              class="flex-row flex-wrap"
+              class="flex-row"
               :class="{ 'opacity-60': !h.npm_enabled, 'table-warning': needsAttention(h) }"
               role="row"
             >
@@ -188,57 +198,85 @@
                 {{ h.connection_name }}
               </td>
               <td
-                class="col-7 col-md-auto"
+                class="flex-fill overflow-hidden"
                 role="cell"
               >
-                <div class="d-flex align-items-center gap-1">
-                  <IconAlertTriangle
-                    v-if="needsAttention(h)"
-                    :size="14"
-                    class="text-warning flex-shrink-0"
-                    :title="t('npm.blindSpotTooltip')"
-                  />
-                  <router-link
-                    v-if="h.uptime_probe_id || h.ssl_certificate_id"
-                    :to="`/monitoring/host/${h.id}`"
-                    class="fw-medium text-decoration-none"
-                    :title="t('npm.viewMonitoringTooltip')"
+                <div class="d-flex align-items-start gap-2">
+                  <div class="d-flex align-items-center gap-1 me-auto overflow-hidden">
+                    <IconAlertTriangle
+                      v-if="needsAttention(h) && !isPhone"
+                      :size="14"
+                      class="text-warning flex-shrink-0"
+                      :title="t('npm.blindSpotTooltip')"
+                    />
+                    <router-link
+                      v-if="h.uptime_probe_id || h.ssl_certificate_id"
+                      :to="`/monitoring/host/${h.id}`"
+                      class="fw-medium text-decoration-none"
+                      :class="{ 'text-break': isPhone }"
+                      :title="t('npm.viewMonitoringTooltip')"
+                    >
+                      {{ h.domain_names[0] }}
+                    </router-link>
+                    <span
+                      v-else
+                      class="fw-medium"
+                      :class="{ 'text-break': isPhone }"
+                    >{{ h.domain_names[0] }}</span>
+                  </div>
+                  <label
+                    v-if="isPhone"
+                    class="form-check form-switch flex-shrink-0 mb-0"
                   >
-                    {{ h.domain_names[0] }}
-                  </router-link>
-                  <span
-                    v-else
-                    class="fw-medium"
-                  >{{ h.domain_names[0] }}</span>
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      :checked="h.npm_enabled"
+                      :disabled="!can('npm.manage') || togglingNPM[h.id]"
+                      :title="t('npm.toggleNpmInputTooltip')"
+                      @change="toggleNPM(h, ($event.target as HTMLInputElement).checked)"
+                    >
+                    <span class="ms-2">{{ t('npm.npmActiveColumn') }}</span>
+                  </label>
                 </div>
                 <div
-                  v-if="needsAttention(h)"
-                  class="d-md-none text-warning small fw-normal"
+                  v-if="isPhone"
+                  class="small text-secondary text-break"
                 >
-                  {{ t('npm.blindSpotTooltip') }}
+                  {{ h.connection_name }} · {{ h.forward_host }}:{{ h.forward_port }}
                 </div>
                 <div
-                  v-if="h.domain_names.length > 1"
+                  v-if="h.domain_names.length > 1 || (isPhone && needsAttention(h))"
                   class="d-flex flex-wrap gap-1 mt-1"
                 >
+                  <span
+                    v-if="isPhone && needsAttention(h)"
+                    class="badge bg-warning-lt text-warning"
+                  >{{ t('npm.blindSpotBadge') }}</span>
                   <span
                     v-for="d in h.domain_names.slice(1)"
                     :key="d"
                     class="badge bg-secondary-lt text-secondary"
                   >{{ d }}</span>
                 </div>
+                <NPMMonitoringToggles
+                  v-if="isPhone"
+                  class="mt-2"
+                  :host="h"
+                  :busy="toggling[h.id]"
+                  @toggle="(field, value) => toggle(h, field, value)"
+                />
               </td>
               <td
                 class="text-muted small d-none d-md-table-cell"
                 role="cell"
-                :data-label="t('npm.forwardColumn')"
               >
                 {{ h.forward_host }}:{{ h.forward_port }}
               </td>
 
               <!-- Active in NPM — direct call to the NPM API -->
               <td
-                class="text-md-center col-5 col-md-auto"
+                class="text-md-center d-none d-md-table-cell"
                 role="cell"
               >
                 <label class="form-check form-switch mb-0 d-inline-flex justify-content-center align-items-center">
@@ -250,83 +288,19 @@
                     :title="t('npm.toggleNpmInputTooltip')"
                     @change="toggleNPM(h, ($event.target as HTMLInputElement).checked)"
                   >
-                  <span class="d-md-none ms-2">{{ t('npm.npmActiveColumn') }}</span>
                 </label>
               </td>
 
-              <!-- Monitoring — uptime + SSL sub-toggles and badges grouped
-                   under one column instead of two, since they're both just
-                   "is monitoring active for this proxy host" controls (see
-                   ExposureDomainsPanel.vue's Availability column for the
-                   same merge on the host exposure tab). Each sub-toggle
-                   still applies independently (a proxy host can monitor
-                   uptime only, SSL only, both, or neither). -->
               <td
-                class="text-md-center col-12 col-md-auto"
+                class="text-md-center d-none d-md-table-cell"
                 role="cell"
               >
-                <div class="d-flex flex-column flex-md-row justify-content-center gap-2 gap-md-3">
-                  <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
-                    <label class="form-check form-switch mb-0">
-                      <input
-                        class="form-check-input"
-                        type="checkbox"
-                        :checked="h.uptime_monitoring_enabled"
-                        :disabled="!can('npm.manage') || toggling[h.id] || !h.npm_enabled"
-                        :title="t('npm.enableUptimeMonitoringTooltip')"
-                        @change="toggle(h, 'uptime_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
-                      >
-                      <span class="d-md-none ms-2">{{ t('common.uptime') }}</span>
-                    </label>
-                    <router-link
-                      v-if="h.uptime_probe_id && h.uptime_status"
-                      :to="`/monitoring/probes/${h.uptime_probe_id}`"
-                      class="badge small text-decoration-none"
-                      :class="uptimeBadge(h.uptime_status)"
-                      :title="t('npm.viewUptimeProbeTooltip')"
-                    >
-                      {{ h.uptime_status }}
-                      <span
-                        v-if="h.uptime_last_latency_ms"
-                        class="ms-1 opacity-75"
-                      >{{ h.uptime_last_latency_ms }}ms</span>
-                    </router-link>
-                    <span
-                      v-else-if="!h.uptime_probe_id"
-                      class="text-muted small"
-                    ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
-                  </div>
-                  <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
-                    <label class="form-check form-switch mb-0">
-                      <input
-                        class="form-check-input"
-                        type="checkbox"
-                        :checked="h.ssl_monitoring_enabled"
-                        :disabled="!can('npm.manage') || toggling[h.id] || !h.ssl_enabled || !h.npm_enabled"
-                        :title="!h.ssl_enabled ? t('npm.noSslUsedTooltip') : t('npm.enableSslMonitoringTooltip')"
-                        @change="toggle(h, 'ssl_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
-                      >
-                      <span class="d-md-none ms-2">SSL</span>
-                    </label>
-                    <router-link
-                      v-if="h.ssl_certificate_id && h.ssl_days_remaining !== null && h.ssl_days_remaining !== undefined"
-                      :to="`/monitoring/ssl/${h.ssl_certificate_id}`"
-                      class="badge small text-decoration-none"
-                      :class="sslBadge(h.ssl_days_remaining)"
-                      :title="t('npm.viewSslCertificateTooltip')"
-                    >
-                      {{ h.ssl_days_remaining }}{{ t('npm.daySuffix') }}
-                    </router-link>
-                    <span
-                      v-else-if="!h.ssl_enabled"
-                      class="text-muted small"
-                    >HTTP</span>
-                    <span
-                      v-else-if="!h.ssl_certificate_id"
-                      class="text-muted small"
-                    ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
-                  </div>
-                </div>
+                <NPMMonitoringToggles
+                  v-if="!isPhone"
+                  :host="h"
+                  :busy="toggling[h.id]"
+                  @toggle="(field, value) => toggle(h, field, value)"
+                />
               </td>
             </tr>
           </tbody>
@@ -350,14 +324,17 @@ import { IconLock, IconAlertTriangle } from '@tabler/icons-vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import NPMMonitoringToggles from '../components/npm/NPMMonitoringToggles.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useNPM } from '../composables/useNPM'
-import { probeStatusClass, sslDaysClass } from '../utils/statusClasses'
+import { sslDaysClass } from '../utils/statusClasses'
 import { can } from '../shared/auth'
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const {
   hosts,
@@ -396,6 +373,5 @@ const expiringCerts = computed(() =>
     .sort((a, b) => a.ssl_days_remaining - b.ssl_days_remaining)
 )
 
-const uptimeBadge = (status: string): string => probeStatusClass(status)
 const sslBadge = (days: number): string => sslDaysClass(days)
 </script>
