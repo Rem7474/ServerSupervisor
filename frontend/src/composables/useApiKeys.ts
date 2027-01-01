@@ -5,6 +5,7 @@ import { getApiErrorMessage, isApiAbort } from '../api/client'
 import type { APIKey } from '../types/generated'
 import { useAbortSignal } from './useAbortSignal'
 import { useConfirmDialog } from './useConfirmDialog'
+import { copyText } from '../utils/copyText'
 
 export type ApiKeyScope = 'read' | 'write'
 export type ApiKeyStatus = 'active' | 'expired' | 'revoked'
@@ -94,12 +95,7 @@ export function useApiKeys() {
   }
 
   async function copySecret(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(secret.value)
-      copied.value = true
-    } catch {
-      copied.value = false
-    }
+    copied.value = await copyText(secret.value)
   }
 
   async function revoke(key: APIKey): Promise<void> {

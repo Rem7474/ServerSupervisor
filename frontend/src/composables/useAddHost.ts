@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '../api/client'
 import { parseTagsInput } from '../utils/tags'
 import { buildInstallCommand, buildAgentConfig } from '../utils/agentInstall'
 import type { NetworkProxmoxGuestIP } from '../types/network'
+import { copyText } from '../utils/copyText'
 
 interface HostResult {
   id?: string
@@ -165,17 +166,12 @@ export function useAddHost() {
   // click): the copy button stays the way to get the command.
   async function autoCopyInstallCmd(): Promise<void> {
     if (!installCmd.value) return
-    try {
-      await navigator.clipboard.writeText(installCmd.value)
-      installAutoCopied.value = true
-    } catch {
-      installAutoCopied.value = false
-    }
+    installAutoCopied.value = await copyText(installCmd.value, { silent: true })
   }
 
   async function copyApiKey(): Promise<void> {
     if (!result.value?.api_key) return
-    await navigator.clipboard.writeText(result.value.api_key)
+    if (!await copyText(result.value.api_key)) return
     installAutoCopied.value = false
     copiedApiKey.value = true
     setTimeout(() => { copiedApiKey.value = false }, 1500)
@@ -183,7 +179,7 @@ export function useAddHost() {
 
   async function copyAgentConfig(): Promise<void> {
     if (!agentConfig.value) return
-    await navigator.clipboard.writeText(agentConfig.value)
+    if (!await copyText(agentConfig.value)) return
     installAutoCopied.value = false
     copiedConfig.value = true
     setTimeout(() => { copiedConfig.value = false }, 1500)
@@ -191,7 +187,7 @@ export function useAddHost() {
 
   async function copyInstallCmd(): Promise<void> {
     if (!installCmd.value) return
-    await navigator.clipboard.writeText(installCmd.value)
+    if (!await copyText(installCmd.value)) return
     copiedInstall.value = true
     setTimeout(() => { copiedInstall.value = false }, 1500)
   }

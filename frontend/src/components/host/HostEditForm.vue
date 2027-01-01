@@ -188,6 +188,7 @@ import { getApiErrorMessage } from '../../api/client'
 import { parseTagsInput, formatTagsInput } from '../../utils/tags'
 import { buildInstallCommand, buildAgentConfig } from '../../utils/agentInstall'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
+import { copyText } from '../../utils/copyText'
 
 const uid = useId()
 
@@ -301,7 +302,7 @@ async function rotateHostKey(): Promise<void> {
 
 async function copyRotatedKey(): Promise<void> {
   if (!rotateKeyResult.value?.api_key) return
-  await navigator.clipboard.writeText(rotateKeyResult.value.api_key)
+  if (!await copyText(rotateKeyResult.value.api_key)) return
   rotateCopiedKey.value = true
   setTimeout(() => {
     rotateCopiedKey.value = false
@@ -310,7 +311,7 @@ async function copyRotatedKey(): Promise<void> {
 
 async function copyRotatedConfig(): Promise<void> {
   if (!rotatedAgentConfig.value) return
-  await navigator.clipboard.writeText(rotatedAgentConfig.value)
+  if (!await copyText(rotatedAgentConfig.value)) return
   rotateCopiedConfig.value = true
   setTimeout(() => {
     rotateCopiedConfig.value = false
@@ -319,7 +320,7 @@ async function copyRotatedConfig(): Promise<void> {
 
 async function copyRotatedInstallCmd(): Promise<void> {
   if (!rotatedInstallCmd.value) return
-  await navigator.clipboard.writeText(rotatedInstallCmd.value)
+  if (!await copyText(rotatedInstallCmd.value)) return
   rotateCopiedInstallCmd.value = true
   setTimeout(() => {
     rotateCopiedInstallCmd.value = false

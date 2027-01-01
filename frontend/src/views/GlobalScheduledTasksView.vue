@@ -282,13 +282,19 @@
                 >
                   {{ task.enabled ? t('scheduledTasks.yesWord') : t('scheduledTasks.noWord') }}
                 </span>
-                <input
+                <label
                   v-else
-                  type="checkbox"
-                  class="form-check-input"
-                  :checked="task.enabled"
-                  @change="toggleTask(task)"
+                  class="task-enabled-toggle"
                 >
+                  <!-- The box follows the server's answer, not the tap. -->
+                  <input
+                    type="checkbox"
+                    class="form-check-input m-0"
+                    :checked="task.enabled"
+                    :aria-label="task.name"
+                    @click.prevent="toggleTask(task)"
+                  >
+                </label>
               </td>
               <td class="text-end">
                 <div class="d-flex gap-1 justify-content-end">
@@ -868,6 +874,20 @@ watch(() => createForm.value.host_id, () => {
 </script>
 
 <style scoped>
+.task-enabled-toggle {
+  display: inline-flex;
+  margin: 0;
+}
+
+@media (max-width: 991.98px), (pointer: coarse) {
+  .task-enabled-toggle {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 .tasks-select-col {
   width: 1%;
 }

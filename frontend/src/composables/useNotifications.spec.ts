@@ -54,7 +54,9 @@ describe('useNotifications — resolveIncident toasts', () => {
     const { api, toasts } = await mountHost()
     toasts.splice(0, toasts.length)
 
-    await api.resolveIncident({ id: 'alert:1', type: 'alert_incident' } as never)
+    const done = api.resolveIncident({ id: 'alert:1', type: 'alert_incident' } as never)
+    ;(await import('./useConfirmDialog')).useConfirmDialog().onConfirm()
+    await done
 
     expect(toasts.some((t) => t.message === 'Incident résolu' && t.type === 'success')).toBe(true)
   })
@@ -64,7 +66,9 @@ describe('useNotifications — resolveIncident toasts', () => {
     const { api, toasts } = await mountHost()
     toasts.splice(0, toasts.length)
 
-    await api.resolveIncident({ id: 'alert:1', type: 'alert_incident' } as never)
+    const done = api.resolveIncident({ id: 'alert:1', type: 'alert_incident' } as never)
+    ;(await import('./useConfirmDialog')).useConfirmDialog().onConfirm()
+    await done
 
     expect(toasts.some((t) => t.message === 'Impossible de résoudre' && t.type === 'error')).toBe(true)
   })
@@ -75,9 +79,23 @@ describe('useNotifications — resolveIncident toasts', () => {
     const { api, toasts } = await mountHost()
     toasts.splice(0, toasts.length)
 
-    await api.resolveIncident({ id: 'alert:1', type: 'alert_incident' } as never)
+    const done = api.resolveIncident({ id: 'alert:1', type: 'alert_incident' } as never)
+    ;(await import('./useConfirmDialog')).useConfirmDialog().onConfirm()
+    await done
 
     expect(toasts.some((t) => t.message === 'Incident resolved' && t.type === 'success')).toBe(true)
+  })
+
+  it('asks first, naming the rule and the host, and does nothing when declined', async () => {
+    const { api } = await mountHost()
+    const dialog = (await import('./useConfirmDialog')).useConfirmDialog()
+
+    const done = api.resolveIncident({ id: 'alert:1', type: 'alert_incident', rule_name: 'CPU haut', host_name: 'web-01' } as never)
+    expect(dialog.message.value).toBe('Clôturer « CPU haut » sur web-01 ?')
+    dialog.onCancel()
+    await done
+
+    expect(resolveAlertIncident).not.toHaveBeenCalled()
   })
 })
 

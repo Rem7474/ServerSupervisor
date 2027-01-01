@@ -171,9 +171,12 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    const p = wrapper.find('td > input[type="checkbox"]').trigger('change')
+    const box = wrapper.find('.task-enabled-toggle input')
+    const p = box.trigger('click')
     await flushPromises()
     expect(dialog.title.value).toBe('Désactiver la tâche')
+    // Still ticked while the answer is pending, and after a refusal.
+    expect((box.element as HTMLInputElement).checked).toBe(true)
     dialog.onConfirm()
     await p
     await flushPromises()
@@ -187,6 +190,7 @@ describe('GlobalScheduledTasksView', () => {
     await flushPromises()
 
     await wrapper.find('button.btn-ghost-success').trigger('click')
+    useConfirmDialog().onConfirm()
     await flushPromises()
     expect(runScheduledTask).toHaveBeenCalledWith('t1')
   })

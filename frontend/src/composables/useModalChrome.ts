@@ -1,9 +1,9 @@
 import { computed, onUnmounted, ref, watch, toValue, ComputedRef, Ref, MaybeRefOrGetter } from 'vue'
 
 interface ModalChromeOptions {
-  /** Called on ESC (when closeOnEsc is true and this modal is topmost, and not persistent). */
+  /** Called on ESC (when closeOnEsc is true) and on a browser back, for the topmost modal unless persistent. */
   onClose?: () => void
-  /** When true, ESC is ignored — for modals with no dismiss affordance (e.g. a one-time secret display). */
+  /** When true, ESC is ignored and a back does nothing — for modals with no dismiss affordance (e.g. a one-time secret display). */
   persistent?: MaybeRefOrGetter<boolean>
   closeOnEsc?: boolean
   lockScroll?: boolean
@@ -18,7 +18,7 @@ interface ModalChromeOptions {
 // page scroll stays locked until the *last* modal on the stack closes,
 // not just whichever one happens to unmount first.
 const openStack: symbol[] = []
-const closeHandlers = new Map<symbol, { onClose?: () => void; isPersistent: () => boolean }>()
+const closeHandlers = new Map<symbol, { onClose?: () => void; isPersistent: () => boolean; closeOnEsc: boolean }>()
 let escListenerAttached = false
 let scrollLockCount = 0
 let savedBodyOverflow = ''
@@ -29,8 +29,20 @@ function handleGlobalKeydown(e: KeyboardEvent): void {
   const topId = openStack[openStack.length - 1]
   if (!topId) return
   const entry = closeHandlers.get(topId)
-  if (!entry || entry.isPersistent()) return
+  if (!entry || !entry.closeOnEsc || entry.isPersistent()) return
+  // The key is used up: a panel under the dialog that listens on its own must leave it alone.
+  e.preventDefault()
   entry.onClose?.()
+}
+
+export function hasOpenOverlay(): boolean {
+  return openStack.length > 0
+}
+
+/** Closes the topmost overlay, unless it is persistent. Used by the router on a browser back. */
+export function closeTopOverlay(): void {
+  const entry = closeHandlers.get(openStack[openStack.length - 1])
+  if (entry && !entry.isPersistent()) entry.onClose?.()
 }
 
 function attachEscListener(): void {
@@ -120,10 +132,8 @@ export function useModalChrome(
 
   function openChrome(): void {
     openStack.push(id)
-    if (closeOnEsc) {
-      closeHandlers.set(id, { onClose, isPersistent: () => toValue(persistent) })
-      attachEscListener()
-    }
+    closeHandlers.set(id, { onClose, isPersistent: () => toValue(persistent), closeOnEsc })
+    attachEscListener()
     if (shouldLockScroll) lockScroll()
 
     if (trapFocus) {
@@ -134,16 +144,28 @@ export function useModalChrome(
           const target = autoFocus === 'first-input'
             ? focusables.find(el => el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') || focusables[0]
             : focusables[0]
-          target?.focus()
+          focusOnOpen(target)
         }
       }
       modalRef.value?.addEventListener('keydown', handleTabTrap)
     }
   }
 
+  // A field focused on a touch screen raises the keyboard over the modal: focus the dialog instead.
+  function focusOnOpen(target: HTMLElement | undefined): void {
+    if (target?.matches('input, textarea, select') && window.matchMedia('(pointer: coarse)').matches) {
+      modalRef.value?.setAttribute('tabindex', '-1')
+      modalRef.value?.focus()
+      return
+    }
+    target?.focus()
+  }
+
   function closeChrome(): void {
     const idx = openStack.indexOf(id)
-    if (idx !== -1) openStack.splice(idx, 1)
+    // The first run of the watcher on a closed modal must not release another one's scroll lock.
+    if (idx === -1) return
+    openStack.splice(idx, 1)
     closeHandlers.delete(id)
     detachEscListenerIfIdle()
     if (shouldLockScroll) unlockScroll()

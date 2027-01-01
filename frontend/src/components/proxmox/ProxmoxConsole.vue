@@ -223,6 +223,7 @@ const onMobileQueryChange = (e: MediaQueryListEvent) => { isMobileViewport.value
 mobileQuery.addEventListener('change', onMobileQueryChange)
 onBeforeUnmount(() => mobileQuery.removeEventListener('change', onMobileQueryChange))
 useModalChrome(ref(null), () => props.show && isMobileViewport.value, {
+  onClose: handleClose,
   closeOnEsc: false,
   trapFocus: false,
   lockScroll: true,

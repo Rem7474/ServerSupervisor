@@ -81,6 +81,9 @@ describe('NotificationBell', () => {
     const resolveBtn = wrapper.get('.notification-resolve-btn')
     expect(resolveBtn.attributes('title')).toBe('Résoudre')
     await resolveBtn.trigger('click')
+    const { useConfirmDialog } = await import('../composables/useConfirmDialog')
+    useConfirmDialog().onConfirm()
+    await flushPromises()
     expect(resolveAlertIncident).toHaveBeenCalledWith('1')
   })
 
@@ -115,5 +118,15 @@ describe('NotificationBell', () => {
 
     expect(Notification.requestPermission).toHaveBeenCalledTimes(1)
     expect(wrapper.findAll('button').some((b) => b.text() === 'Activer')).toBe(false)
+  })
+
+  it('makes the whole row lead to what the notification is about', async () => {
+    getNotifications.mockResolvedValue({ data: { notifications: [baseNotification], read_at: null } })
+    const wrapper = await mountBell()
+    await wrapper.get('.notification-bell-btn').trigger('click')
+    await flushPromises()
+    const link = wrapper.get('.notification-item a.stretched-link')
+    expect(link.text()).toBe('CPU haut')
+    expect(link.attributes('href')).toContain('/hosts/h1')
   })
 })

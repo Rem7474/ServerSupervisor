@@ -256,6 +256,7 @@ import EmptyState from '../EmptyState.vue'
 import AgentDiscoveryPanel from './AgentDiscoveryPanel.vue'
 import type { AgentDiscoveryKind } from '../../types/discovery'
 import { useNetworkDiscovery } from '../../composables/useNetworkDiscovery'
+import { copyText } from '../../utils/copyText'
 
 const { t } = useI18n()
 const emit = defineEmits<{ done: [] }>()
@@ -309,7 +310,7 @@ const copiedKeys = reactive<Record<string, boolean>>({})
 
 async function copyKey(item: { ip_address: string; api_key?: string }): Promise<void> {
   if (!item.api_key) return
-  await navigator.clipboard.writeText(item.api_key)
+  if (!await copyText(item.api_key)) return
   copiedKeys[item.ip_address] = true
   setTimeout(() => {
     copiedKeys[item.ip_address] = false

@@ -1,6 +1,7 @@
 import { computed, ComputedRef, Ref, ref } from 'vue'
 import apiClient from '../api'
 import { addToast } from './useGlobalToast'
+import { confirmResolveIncident } from './confirmResolveIncident'
 import { getApiErrorMessage } from '../api/client'
 import { resolvableIncidentId } from '../utils/incidentFormat'
 import type { NotificationItem } from '../types/generated'
@@ -80,6 +81,7 @@ export function useNotificationHistory(): UseNotificationHistoryApi {
   async function resolveIncident(item: NotificationItem): Promise<void> {
     const id = resolvableIncidentId(item)
     if (!id || resolvingId.value) return
+    if (!await confirmResolveIncident(item)) return
     resolvingId.value = item.id
     try {
       await apiClient.resolveAlertIncident(id)

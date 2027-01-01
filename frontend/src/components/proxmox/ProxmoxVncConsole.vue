@@ -176,6 +176,7 @@ const statusLabel = computed(() => {
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 useModalChrome(modalRef, () => mounted.value && props.show, {
+  onClose: handleClose,
   closeOnEsc: false,
   trapFocus: false,
   lockScroll: true,

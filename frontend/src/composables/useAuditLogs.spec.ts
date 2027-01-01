@@ -218,7 +218,9 @@ describe('useAuditLogs', () => {
     cancelCommand.mockResolvedValue({})
     const api = mountHost()
     await flushPromises()
-    await api.cancelCmd('c1')
+    const done = api.cancelCmd(api.sortedCmds.value[0])
+    useConfirmDialog().onConfirm()
+    await done
     expect(api.sortedCmds.value[0].status).toBe('cancelled')
     expect(api.cancellingId.value).toBeNull()
   })
@@ -227,8 +229,24 @@ describe('useAuditLogs', () => {
     cancelCommand.mockRejectedValue(new Error(''))
     const api = mountHost()
     await flushPromises()
-    await api.cancelCmd('c1')
+    const done = api.cancelCmd({ id: 'c1', module: 'apt', action: 'upgrade', host_name: 'web-01' } as never)
+    useConfirmDialog().onConfirm()
+    await done
+    expect(cancelCommand).toHaveBeenCalledWith('c1')
     expect(api.cancellingId.value).toBeNull()
+  })
+
+  it('cancels nothing until the confirmation naming the command and host is accepted', async () => {
+    const api = mountHost()
+    await flushPromises()
+    const dialog = useConfirmDialog()
+
+    const done = api.cancelCmd({ id: 'c1', module: 'apt', action: 'upgrade', host_name: 'web-01' } as never)
+    expect(dialog.message.value).toBe('Annuler « apt upgrade » sur web-01 ?')
+    dialog.onCancel()
+    await done
+
+    expect(cancelCommand).not.toHaveBeenCalled()
   })
 
   it('declining the unblock-IP confirmation makes no API call', async () => {

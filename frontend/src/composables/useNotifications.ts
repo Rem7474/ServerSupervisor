@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import apiClient from '../api'
 import { useWebSocket, wsEvents } from './useWebSocket'
 import { addToast } from './useGlobalToast'
+import { confirmResolveIncident } from './confirmResolveIncident'
 import { getApiErrorMessage } from '../api/client'
 import {
   isUnread as sharedIsUnread,
@@ -66,6 +67,7 @@ export function useNotifications() {
   async function resolveIncident(item: NotificationItem): Promise<void> {
     const id = resolvableIncidentId(item)
     if (!id || resolvingId.value) return
+    if (!await confirmResolveIncident(item)) return
     resolvingId.value = id
     try {
       await apiClient.resolveAlertIncident(id)

@@ -41,6 +41,7 @@
           :is-admin="isAdmin"
           :resolving-id="resolvingId"
           :acknowledging-id="acknowledgingId"
+          :highlighted-id="highlightedId"
           @resolve="$emit('resolve', $event)"
           @acknowledge="$emit('acknowledge', $event)"
         />
@@ -54,6 +55,7 @@
           :is-admin="isAdmin"
           :resolving-id="resolvingId"
           :acknowledging-id="acknowledgingId"
+          :highlighted-id="highlightedId"
           @resolve="$emit('resolve', $event)"
           @acknowledge="$emit('acknowledge', $event)"
         />
@@ -81,6 +83,7 @@ const props = withDefaults(defineProps<{
   isAdmin?: boolean
   resolvingId?: string | number | null
   acknowledgingId?: string | number | null
+  highlightedId?: string | null
 }>(), {
   incidents: () => [],
   loading: false,
@@ -88,6 +91,7 @@ const props = withDefaults(defineProps<{
   isAdmin: false,
   resolvingId: null,
   acknowledgingId: null,
+  highlightedId: null,
 })
 
 defineEmits<{

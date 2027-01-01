@@ -216,7 +216,7 @@ self.addEventListener('push', (event) => {
     icon: '/favicon.ico',
     badge: '/favicon.ico',
     tag: data.tag || 'ss-alert',
-    data: { url: data.url || '/alerts?tab=incidents' },
+    data: { url: data.url || '/alerts?tab=warroom' },
     requireInteraction: false,
     // Resolved notifications reuse the same tag as the original alert: showNotification()
     // then updates it in place. renotify:false + silent keeps that update quiet (no new
@@ -232,7 +232,7 @@ self.addEventListener('push', (event) => {
 // Open / focus the app when a push notification is clicked
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/alerts?tab=incidents'
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/alerts?tab=warroom'
   const absoluteTarget = new URL(targetUrl, self.location.origin).href
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

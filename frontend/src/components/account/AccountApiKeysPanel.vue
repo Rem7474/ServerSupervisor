@@ -297,33 +297,35 @@
               :for="`${uid}-secret`"
               class="form-label"
             >{{ t('account.apiKeySecretLabel') }}</label>
-            <div class="input-group">
-              <input
+            <!-- Shown once: the whole key must be readable, so that it can be copied by hand. -->
+            <div class="d-flex align-items-start gap-2">
+              <textarea
                 :id="`${uid}-secret`"
                 :value="secret"
-                type="text"
-                class="form-control font-monospace"
+                rows="4"
+                class="form-control font-monospace api-key-secret"
                 autocomplete="off"
                 spellcheck="false"
                 readonly
-                @focus="($event.target as HTMLInputElement).select()"
-              >
+                @focus="($event.target as HTMLTextAreaElement).select()"
+              />
               <button
                 type="button"
-                class="btn"
+                class="btn btn-icon api-key-copy"
+                :title="copied ? t('account.apiKeyCopiedLabel') : t('account.apiKeyCopyButton')"
+                :aria-label="copied ? t('account.apiKeyCopiedLabel') : t('account.apiKeyCopyButton')"
                 @click="copySecret"
               >
                 <IconCheck
                   v-if="copied"
                   :size="16"
-                  class="icon me-1"
+                  class="icon"
                 />
                 <IconCopy
                   v-else
                   :size="16"
-                  class="icon me-1"
+                  class="icon"
                 />
-                {{ copied ? t('account.apiKeyCopiedLabel') : t('account.apiKeyCopyButton') }}
               </button>
             </div>
             <div
@@ -456,3 +458,17 @@ onMounted(() => {
   void load()
 })
 </script>
+
+<style scoped>
+.api-key-secret {
+  resize: none;
+  word-break: break-all;
+}
+
+@media (max-width: 991.98px), (pointer: coarse) {
+  .api-key-copy {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+</style>

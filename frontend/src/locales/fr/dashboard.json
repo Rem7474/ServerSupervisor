@@ -81,6 +81,8 @@
   "alertsKpiLabel": "Points d'attention",
   "noAlertsShort": "Aucune alerte",
   "attentionCount": "{count} point actif | {count} points actifs",
+  "attentionHostOffline": "{name} hors ligne",
+  "attentionHostsOffline": "{count} hôte hors ligne | {count} hôtes hors ligne",
   "attentionSsl": "{count} certificat SSL bientôt expiré | {count} certificats SSL bientôt expirés",
   "attentionNeverConnected": "{count} hôte enregistré sans agent connecté | {count} hôtes enregistrés sans agent connecté",
   "attentionProxmoxLinks": "{count} liaison Proxmox suggérée à confirmer | {count} liaisons Proxmox suggérées à confirmer",

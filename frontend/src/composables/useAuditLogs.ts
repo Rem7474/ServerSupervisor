@@ -417,7 +417,16 @@ export function useAuditLogs() {
     } catch { /* keep stale data */ }
   }
 
-  async function cancelCmd(id: string): Promise<void> {
+  async function cancelCmd(cmd: RemoteCommandWithHost): Promise<void> {
+    const ok = await dialog.confirm({
+      title: t('account.cancelCommandConfirmTitle'),
+      message: t('account.cancelCommandConfirmMessage', { command: `${cmd.module} ${cmdLabel(cmd)}`, host: cmd.host_name || cmd.host_id }),
+      okLabel: t('account.cancelCommandConfirmOk'),
+      cancelLabel: t('account.cancelCommandKeep'),
+      variant: 'warning',
+    })
+    if (!ok) return
+    const { id } = cmd
     cancellingId.value = id
     try {
       await apiClient.cancelCommand(id)

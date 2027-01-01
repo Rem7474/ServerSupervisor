@@ -1,5 +1,6 @@
-import { Ref, ref } from 'vue'
+import { Ref, nextTick, ref } from 'vue'
 import { useConfirmDialog } from './useConfirmDialog'
+import { addToast } from './useGlobalToast'
 import { useDateFormatter } from './useDateFormatter'
 import { useHostsStore } from '../stores/hosts'
 import { useAlertRulesStore } from '../stores/alertRules'
@@ -204,12 +205,31 @@ export function useAlertsPage(): UseAlertsPageApi {
   // AlertsView.vue's onToggleEnabled wrapper, which owns both this composable
   // and useNotificationHistory().
   async function toggleEnabled(rule: AlertRule): Promise<void> {
+    const active = rule.active_incident_count ?? 0
+    if (rule.enabled && active > 0 && !await confirm({
+      title: i18n.global.t('alerts.disableRuleConfirmTitle'),
+      message: i18n.global.t('alerts.disableRuleConfirmMessage', { rule: rule.name || i18n.global.t('alerts.unnamedRule'), count: active }, active),
+      okLabel: i18n.global.t('alerts.disableRuleConfirmOk'),
+    })) {
+      await redrawSwitch(rule)
+      return
+    }
     try {
       await apiClient.updateAlertRule(rule.id, { enabled: !rule.enabled })
       await rulesStore.fetchRules(true)
-    } catch {
-      // ignore
+    } catch (err: unknown) {
+      addToast(i18n.global.t('alerts.toggleRuleError', { message: getApiErrorMessage(err) }), 'error')
+      await redrawSwitch(rule)
     }
+  }
+
+  // The checkbox already moved under the finger, and Vue only writes `checked`
+  // back when the bound value changes.
+  async function redrawSwitch(rule: AlertRule): Promise<void> {
+    const { enabled } = rule
+    rule.enabled = !enabled
+    await nextTick()
+    rule.enabled = enabled
   }
 
   async function deleteAlert(rule: AlertRule): Promise<void> {

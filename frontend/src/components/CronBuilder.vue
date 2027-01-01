@@ -223,7 +223,9 @@ const daysOfWeek = computed(() => [
   { value: 0, label: t('common.cronBuilderDaySun') }
 ])
 
-const minuteOptions = [0, 5, 10, 15, 20, 30, 45, 59]
+const COMMON_MINUTES = [0, 5, 10, 15, 20, 30, 45, 59]
+// The current minute stays selectable when it is not one of the usual ones.
+const minuteOptions = computed(() => [...new Set([...COMMON_MINUTES, minute.value])].sort((a, b) => a - b))
 
 const preview = computed(() => describeCron(props.modelValue?.trim() ?? ''))
 
@@ -278,36 +280,30 @@ function parseCron(expr: string): void {
     expertMode.value = true
     return
   }
-  const [min, hr, dom, , dow] = parts
-
-  // Try to parse numbers
-  const minN = parseInt(min)
-  const hrN = parseInt(hr)
-  if (!isNaN(minN) && minuteOptions.includes(minN)) minute.value = minN
-  else if (!isNaN(minN)) { minute.value = minN }
-  if (!isNaN(hrN)) hour.value = hrN
-
-  if (dom !== '*') {
-    const domN = parseInt(dom)
-    if (!isNaN(domN) && dow === '*') {
-      frequency.value = 'monthly'
-      dayOfMonth.value = domN
-      return
-    }
+  const [min, hr, dom, month, dow] = parts
+  const whole = (field: string, lowest: number, highest: number): boolean =>
+    /^\d+$/.test(field) && Number(field) >= lowest && Number(field) <= highest
+  // Anything the visual fields cannot say (steps, ranges, "every hour") stays
+  // text: the first tap in the visual mode would rewrite it.
+  const days = dow === '*' ? [] : dow.split(',')
+  const representable = whole(min, 0, 59) && whole(hr, 0, 23) && month === '*'
+    && days.every((d) => whole(d, 0, 6))
+    && (dom === '*' || (dow === '*' && whole(dom, 1, 28)))
+  if (!representable) {
     expertMode.value = true
     return
   }
+  minute.value = Number(min)
+  hour.value = Number(hr)
 
-  if (dow === '*') {
+  if (dom !== '*') {
+    frequency.value = 'monthly'
+    dayOfMonth.value = Number(dom)
+  } else if (!days.length) {
     frequency.value = 'daily'
   } else {
-    const days = dow.split(',').map(d => parseInt(d)).filter(d => !isNaN(d))
-    selectedDays.value = days
-    if (days.length === 1) {
-      frequency.value = 'weekly'
-    } else {
-      frequency.value = 'custom'
-    }
+    selectedDays.value = days.map(Number)
+    frequency.value = days.length === 1 ? 'weekly' : 'custom'
   }
 }
 

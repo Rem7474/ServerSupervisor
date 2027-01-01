@@ -79,7 +79,7 @@
         <div
           v-for="item in notifications"
           :key="item.id"
-          class="d-flex align-items-start px-3 py-2 border-bottom notification-item notification-item-layout"
+          class="d-flex align-items-start px-3 py-2 border-bottom position-relative notification-item notification-item-layout"
           :class="isUnread(item) ? 'notification-unread' : ''"
         >
           <!-- Status dot -->
@@ -93,12 +93,15 @@
           <!-- Content -->
           <div class="flex-fill notification-content">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-              <div
-                class="fw-semibold text-truncate small notification-rule"
+              <!-- Stretched over the row: touching anywhere opens the subject. -->
+              <router-link
+                :to="notificationRoute(item)"
+                class="fw-semibold small text-reset text-decoration-none stretched-link notification-rule"
                 :title="item.rule_name"
+                @click="isOpen = false"
               >
                 {{ notificationTitle(item) }}
-              </div>
+              </router-link>
               <BadgePill
                 v-if="notificationResolved(item)"
                 :tone="notificationStateTone(item)"
@@ -118,7 +121,7 @@
                 <button
                   v-if="can('alerts.incidents') && item.type === 'alert_incident'"
                   type="button"
-                  class="btn btn-icon btn-sm btn-ghost-success py-0 px-1 notification-resolve-btn"
+                  class="btn btn-icon btn-sm btn-ghost-success py-0 px-1 position-relative z-2 notification-resolve-btn"
                   :title="t('alerts.notificationBellResolveAction')"
                   :aria-label="t('alerts.notificationBellResolveAction')"
                   :disabled="resolvingId === item.id"
@@ -136,17 +139,13 @@
               </div>
             </div>
             <div class="d-flex align-items-center justify-content-between text-secondary notification-meta">
-              <router-link
-                :to="notificationRoute(item)"
-                class="text-truncate text-secondary text-decoration-none notification-host-link notification-host"
-                @click="isOpen = false"
-              >
+              <span class="text-truncate notification-host">
                 <IconServer
                   :size="14"
                   class="me-1"
                 />
                 {{ item.host_name }}
-              </router-link>
+              </span>
               <span class="flex-shrink-0 ms-2">
                 <RelativeTime :date="item.triggered_at || ''" />
               </span>
@@ -173,7 +172,7 @@
       <div class="px-3 py-2 text-center border-top">
         <router-link
           to="/alerts?tab=incidents"
-          class="text-secondary small text-decoration-none"
+          class="text-secondary small text-decoration-none notification-view-all"
           @click="isOpen = false"
         >
           {{ t('alerts.notificationBellViewAllLink') }}
@@ -191,6 +190,7 @@ import BadgePill from './common/BadgePill.vue'
 import EmptyState from './EmptyState.vue'
 import LoadingSkeleton from './LoadingSkeleton.vue'
 import RelativeTime from './RelativeTime.vue'
+import { useModalChrome } from '../composables/useModalChrome'
 import { useNotifications } from '../composables/useNotifications'
 import {
   notificationIconTone,
@@ -202,6 +202,9 @@ import { can } from '../shared/auth'
 const { t } = useI18n()
 const bellRef = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
+
+// Not a modal: Escape and a browser back close it.
+useModalChrome(bellRef, isOpen, { onClose: () => { isOpen.value = false }, lockScroll: false, trapFocus: false })
 
 const {
   notifications,
@@ -227,6 +230,8 @@ function toggleOpen(): void {
 }
 
 function onClickOutside(e: MouseEvent): void {
+  // A dialog opened from the panel (confirmation) is not a click elsewhere.
+  if ((e.target as Element).closest?.('.modal')) return
   if (bellRef.value && !bellRef.value.contains(e.target as Node)) {
     isOpen.value = false
   }
@@ -318,7 +323,6 @@ onUnmounted(() => {
 }
 
 .notification-item-layout {
-  cursor: default;
   gap: 10px;
 }
 
@@ -335,7 +339,31 @@ onUnmounted(() => {
 }
 
 .notification-rule {
-  max-width: 220px;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+@media (max-width: 991.98px), (pointer: coarse) {
+  .notification-list-scroll {
+    max-height: min(60dvh, 30rem);
+  }
+
+  .notification-resolve-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .notification-view-all {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
 }
 
 .notification-meta {
@@ -373,8 +401,5 @@ onUnmounted(() => {
 }
 .notification-item:hover {
   background: var(--tblr-active-bg, rgba(0,0,0,0.04));
-}
-.notification-host-link:hover {
-  color: var(--tblr-primary) !important;
 }
 </style>

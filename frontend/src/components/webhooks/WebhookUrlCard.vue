@@ -131,6 +131,7 @@ import { IconCheck, IconCopy, IconEye, IconEyeOff, IconRefresh } from '@tabler/i
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import api from '../../api'
 import { getApiErrorMessage } from '../../api/client'
+import { copyText } from '../../utils/copyText'
 
 const uid = useId()
 
@@ -176,15 +177,14 @@ const providerLabel = computed(() => {
   return map[props.provider] || props.provider
 })
 
-function copyUrl(): void {
-  navigator.clipboard.writeText(webhookUrl.value)
+async function copyUrl(): Promise<void> {
+  if (!await copyText(webhookUrl.value)) return
   urlCopied.value = true
   setTimeout(() => urlCopied.value = false, 2000)
 }
 
-function copySecret(): void {
-  if (!currentSecret.value) return
-  navigator.clipboard.writeText(currentSecret.value)
+async function copySecret(): Promise<void> {
+  if (!currentSecret.value || !await copyText(currentSecret.value)) return
   secretCopied.value = true
   setTimeout(() => secretCopied.value = false, 2000)
 }
