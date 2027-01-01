@@ -2,6 +2,8 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { npmApi } from '../api/npm'
 import { getApiErrorMessage } from '../api/client'
+import { addToast } from './useGlobalToast'
+import { saveMonitoringFlag, type NPMMonitoringField } from './useNPM'
 import type { NPMProxyHostEnriched } from '../types/npm'
 import { i18n } from '../i18n'
 
@@ -34,11 +36,31 @@ export function useMonitoringHostDetail() {
     }
   }
 
-  onMounted(load)
+  const saving = ref<NPMMonitoringField | null>(null)
+  // Bumped after a switch, so that its section reads the record again.
+  const revisions = ref<Record<NPMMonitoringField, number>>({ uptime_monitoring_enabled: 0, ssl_monitoring_enabled: 0 })
+
+  async function setTracking(field: NPMMonitoringField, value: boolean): Promise<void> {
+    if (!host.value || saving.value) return
+    saving.value = field
+    try {
+      host.value = await saveMonitoringFlag(host.value, field, value)
+      revisions.value[field]++
+    } catch (e: unknown) {
+      addToast(getApiErrorMessage(e, i18n.global.t('npm.updateMonitoringError')), 'error')
+    } finally {
+      saving.value = null
+    }
+  }
+
+  onMounted(() => { void load() })
 
   return {
     host,
     loading,
     error,
+    saving,
+    revisions,
+    setTracking,
   }
 }

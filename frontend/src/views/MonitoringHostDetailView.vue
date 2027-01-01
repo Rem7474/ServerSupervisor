@@ -3,7 +3,7 @@
     <PageHeader
       class="mb-3"
       :title="host?.domain_names?.[0] || (loading ? '' : '—')"
-      :crumbs="[{ label: 'NPM', to: '/npm' }, { label: host?.domain_names?.[0] || t('host.monitoringFallback') }]"
+      :crumbs="[{ label: 'Monitoring', to: '/monitoring' }, { label: host?.domain_names?.[0] || t('host.monitoringFallback') }]"
     >
       <LoadingSkeleton
         v-if="loading && !host"
@@ -23,57 +23,39 @@
           {{ t('host.viewInNpm') }}
         </router-link>
       </div>
+      <template
+        v-if="host?.uptime_probe_id || host?.ssl_certificate_id"
+        #actions
+      >
+        <PageRefreshBar
+          v-model="autoRefresh"
+          compact
+          :interval-sec="host.uptime_probe_id ? PROBE_REFRESH_SEC : CERT_REFRESH_SEC"
+          :last-updated-at="lastUpdatedAt"
+        />
+      </template>
     </PageHeader>
 
-    <!-- The usual case: a probe and a certificate, side by side. -->
-    <template v-if="loading && !host">
-      <!-- Refresh bar, summary, then the two headed sections. -->
-      <LoadingSkeleton
-        variant="badge-list"
-        :lines="2"
-        class="mb-2"
-      />
-      <div class="row row-cards mb-4">
-        <div
-          v-for="n in 2"
-          :key="n"
-          class="col-6 col-md-3"
-        >
-          <div class="card card-sm">
-            <div class="card-body">
-              <LoadingSkeleton
-                variant="badge-list"
-                :lines="1"
-              />
-            </div>
-          </div>
-        </div>
+    <div
+      v-if="loading && !host"
+      class="row row-cards"
+    >
+      <div
+        v-for="kind in (['probe', 'cert'] as const)"
+        :key="kind"
+        class="col-lg-6"
+      >
+        <LoadingSkeleton
+          variant="badge-list"
+          :lines="1"
+          class="mb-2"
+        />
+        <MonitoringSectionSkeleton
+          :kind="kind"
+          compact
+        />
       </div>
-      <div class="row row-cards">
-        <div class="col-lg-6">
-          <LoadingSkeleton
-            variant="badge-list"
-            :lines="1"
-            class="mb-2"
-          />
-          <MonitoringSectionSkeleton
-            kind="probe"
-            compact
-          />
-        </div>
-        <div class="col-lg-6">
-          <LoadingSkeleton
-            variant="badge-list"
-            :lines="1"
-            class="mb-2"
-          />
-          <MonitoringSectionSkeleton
-            kind="cert"
-            compact
-          />
-        </div>
-      </div>
-    </template>
+    </div>
 
     <div
       v-else-if="error"
@@ -84,103 +66,77 @@
 
     <template v-else-if="host">
       <div
-        v-if="!host.uptime_probe_id && !host.ssl_certificate_id"
-        class="alert alert-info"
+        v-if="!host.npm_enabled"
+        class="alert alert-warning"
+        data-test="npm-disabled"
       >
-        {{ t('host.noActiveTrackingIntro') }}
-        <router-link to="/npm">
-          NPM
-        </router-link>.
-      </div>
-
-      <!-- Merged refresh bar — when both a probe and a cert are configured,
-           UptimeDetailSection/SslDetailSection each hide their own
-           PageRefreshBar (which used to duplicate the "last updated" text +
-           status dot side by side) in favor of this single one, showing the
-           most recent of the two updates and pausing both together. -->
-      <PageRefreshBar
-        v-if="host.uptime_probe_id && host.ssl_certificate_id"
-        v-model="autoRefresh"
-        :label="t('host.monitoringFallback')"
-        :interval-sec="PROBE_REFRESH_SEC"
-        :last-updated-at="lastUpdatedAt"
-      />
-
-      <!-- Combined at-a-glance summary — both detail sections below already
-           carry their own full KPI row, but each only covers its own domain;
-           this is the one place on the page a NPM-linked host's uptime AND
-           SSL status are visible together without scrolling past both. -->
-      <div
-        v-if="host.uptime_probe_id && host.ssl_certificate_id"
-        class="row row-cards mb-4"
-      >
-        <div class="col-6 col-md-3">
-          <div class="card card-sm h-100">
-            <div class="card-body">
-              <div class="subheader">
-                {{ t('host.uptimeProbeLabel') }}
-              </div>
-              <div
-                class="h2 mb-0 mt-1"
-                :class="probeStatusColor"
-              >
-                {{ probeStatusLabel }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="card card-sm h-100">
-            <div class="card-body">
-              <div class="subheader">
-                {{ t('host.sslCertLabel') }}
-              </div>
-              <div
-                class="h2 mb-0 mt-1"
-                :class="certDaysColor"
-              >
-                {{ certDaysLabel }}
-              </div>
-            </div>
-          </div>
-        </div>
+        {{ t('host.domainDisabledInNpm') }}
       </div>
 
       <div class="row row-cards">
         <div
-          v-if="host.uptime_probe_id"
-          :class="host.ssl_certificate_id ? 'col-lg-6' : 'col-12'"
+          v-for="part in parts"
+          :key="part.kind"
+          class="col-lg-6"
+          :data-test="`part-${part.kind}`"
         >
-          <h3 class="mb-2">
-            {{ t('host.availabilityHeading') }}
-          </h3>
-          <UptimeDetailSection
-            ref="uptimeSectionRef"
-            :probe-id="host.uptime_probe_id"
-            :compact="!!host.uptime_probe_id && !!host.ssl_certificate_id"
-            :hide-refresh-bar="!!host.ssl_certificate_id"
-            :auto-refresh="host.ssl_certificate_id ? autoRefresh : undefined"
-            @update:auto-refresh="autoRefresh = $event"
-            @loaded="probeLoaded = $event"
-          />
-        </div>
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <h3 class="mb-0">
+              {{ part.heading }}
+            </h3>
+            <div class="d-flex align-items-center gap-2">
+              <span
+                v-if="saving === part.field"
+                class="spinner-border spinner-border-sm text-secondary"
+                role="status"
+                :aria-label="t('host.loadingLabel')"
+              />
+              <label class="form-check form-switch mb-0 py-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  :aria-label="part.switchLabel"
+                  :checked="part.on"
+                  :disabled="part.locked"
+                  @change="setTracking(part.field, ($event.target as HTMLInputElement).checked)"
+                >
+                <span class="form-check-label">{{ t('host.trackingSwitchLabel') }}</span>
+              </label>
+            </div>
+          </div>
 
-        <div
-          v-if="host.ssl_certificate_id"
-          :class="host.uptime_probe_id ? 'col-lg-6' : 'col-12'"
-        >
-          <h3 class="mb-2">
-            {{ t('host.sslCertLabel') }}
-          </h3>
-          <SslDetailSection
-            ref="sslSectionRef"
-            :cert-id="host.ssl_certificate_id"
-            :compact="!!host.uptime_probe_id && !!host.ssl_certificate_id"
-            :hide-refresh-bar="!!host.uptime_probe_id"
-            :auto-refresh="host.uptime_probe_id ? autoRefresh : undefined"
-            @update:auto-refresh="autoRefresh = $event"
-            @loaded="certLoaded = $event"
+          <UptimeDetailSection
+            v-if="part.kind === 'probe' && host.uptime_probe_id"
+            :key="`${host.uptime_probe_id}-${revisions.uptime_monitoring_enabled}`"
+            ref="uptimeSectionRef"
+            v-model:auto-refresh="autoRefresh"
+            :probe-id="host.uptime_probe_id"
+            compact
+            hide-refresh-bar
           />
+          <SslDetailSection
+            v-else-if="part.kind === 'cert' && host.ssl_certificate_id"
+            :key="`${host.ssl_certificate_id}-${revisions.ssl_monitoring_enabled}`"
+            ref="sslSectionRef"
+            v-model:auto-refresh="autoRefresh"
+            :cert-id="host.ssl_certificate_id"
+            compact
+            hide-refresh-bar
+          />
+          <div
+            v-else
+            class="card"
+          >
+            <div class="card-body">
+              <EmptyState
+                :title="part.emptyTitle"
+                :subtitle="part.emptySubtitle"
+                :cta-label="part.canEnable ? t('host.enableTrackingButton') : ''"
+                @cta="setTracking(part.field, true)"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </template>
@@ -192,56 +148,63 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
+import EmptyState from '../components/EmptyState.vue'
 import MonitoringSectionSkeleton from '../components/monitoring/MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import UptimeDetailSection from '../components/monitoring/UptimeDetailSection.vue'
 import SslDetailSection from '../components/monitoring/SslDetailSection.vue'
 import { useMonitoringHostDetail } from '../composables/useMonitoringHostDetail'
 import { PROBE_REFRESH_SEC } from '../composables/useUptimeProbeDetail'
-import type { UptimeProbe } from '../types/uptime'
-import type { SSLCertificate } from '../types/ssl'
-import { probeStatusClass, sslDaysClass } from '../utils/statusClasses'
+import { can } from '../shared/auth'
+
+// Matches the certificate section's own refresh period.
+const CERT_REFRESH_SEC = 60
 
 const { t } = useI18n()
-const { host, loading, error } = useMonitoringHostDetail()
+const { host, loading, error, saving, revisions, setTracking } = useMonitoringHostDetail()
 
-// Shared pause/resume + "last updated" state for the merged PageRefreshBar,
-// only used when both a probe and a cert are configured (see the template's
-// v-if) — otherwise the single configured section keeps its own independent
-// bar exactly as on the standalone /monitoring/probes|ssl/:id routes.
-const uptimeSectionRef = useTemplateRef<InstanceType<typeof UptimeDetailSection>>('uptimeSectionRef')
-const sslSectionRef = useTemplateRef<InstanceType<typeof SslDetailSection>>('sslSectionRef')
+// Both parts always show, whether or not their record exists.
+const parts = computed(() => {
+  const h = host.value
+  if (!h) return []
+  const allowed = can('npm.manage') && h.npm_enabled
+  const locked = !allowed || saving.value !== null
+  const noCert = !h.ssl_enabled && !h.ssl_certificate_id
+  return [
+    {
+      kind: 'probe' as const,
+      field: 'uptime_monitoring_enabled' as const,
+      heading: t('host.availabilityHeading'),
+      switchLabel: t('host.uptimeTrackingAria'),
+      on: h.uptime_monitoring_enabled,
+      locked,
+      canEnable: allowed,
+      emptyTitle: t('host.uptimeNotTrackedTitle'),
+      emptySubtitle: allowed ? t('host.uptimeNotTrackedSubtitle') : '',
+    },
+    {
+      kind: 'cert' as const,
+      field: 'ssl_monitoring_enabled' as const,
+      heading: t('host.sslCertLabel'),
+      switchLabel: t('host.certTrackingAria'),
+      on: h.ssl_monitoring_enabled,
+      locked: locked || !h.ssl_enabled,
+      canEnable: allowed && h.ssl_enabled,
+      emptyTitle: t(noCert ? 'host.noCertTitle' : 'host.certNotTrackedTitle'),
+      emptySubtitle: noCert ? t('host.noCertSubtitle') : (allowed ? t('host.certNotTrackedSubtitle') : ''),
+    },
+  ]
+})
+
+// One refresh bar drives both sections and shows the most recent update.
+// The refs sit in a v-for, so each one is a list of at most one section.
+const uptimeSectionRef = useTemplateRef<InstanceType<typeof UptimeDetailSection>[]>('uptimeSectionRef')
+const sslSectionRef = useTemplateRef<InstanceType<typeof SslDetailSection>[]>('sslSectionRef')
 const autoRefresh = ref(true)
 const lastUpdatedAt = computed<Date | null>(() => {
-  const a = uptimeSectionRef.value?.lastUpdatedAt ?? null
-  const b = sslSectionRef.value?.lastUpdatedAt ?? null
+  const a = uptimeSectionRef.value?.[0]?.lastUpdatedAt ?? null
+  const b = sslSectionRef.value?.[0]?.lastUpdatedAt ?? null
   if (a && b) return a > b ? a : b
   return a ?? b
 })
-
-// Fed by UptimeDetailSection/SslDetailSection's own `@loaded` emit — reused
-// here rather than re-fetched, purely to drive the combined summary row
-// above. Same status wording/thresholds as useUptimeProbes.ts/
-// useSslCertificates.ts's probeStatusLabel/daysLabel, kept local (not
-// imported from those) since calling either composable here would also
-// trigger its own full probes/certs list fetch for a page that only ever
-// needs this one probe and this one cert.
-const probeLoaded = ref<UptimeProbe | null>(null)
-const certLoaded = ref<SSLCertificate | null>(null)
-
-const probeStatusLabel = computed(() => {
-  const status = probeLoaded.value?.last_status
-  if (status === 'up') return 'UP'
-  if (status === 'down') return 'DOWN'
-  return t('host.unknownStatus')
-})
-const probeStatusColor = computed(() => probeStatusClass(probeLoaded.value?.last_status, 'text'))
-
-const certDaysLabel = computed(() => {
-  const d = certLoaded.value?.days_remaining
-  if (d == null) return t('host.unknownCert')
-  if (d < 0) return t('host.expiredDays', { days: Math.abs(d) })
-  return t('host.daysRemaining', { count: d }, d)
-})
-const certDaysColor = computed(() => sslDaysClass(certLoaded.value?.days_remaining, 'text'))
 </script>

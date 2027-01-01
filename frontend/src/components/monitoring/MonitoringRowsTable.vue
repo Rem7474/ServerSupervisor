@@ -207,7 +207,7 @@
             >
               <RowActions
                 v-if="isAdmin"
-                class="gap-md-0"
+                collapse
                 :actions="rowActions(row)"
                 :name="row.name"
               />
@@ -289,14 +289,10 @@ function lastCheckedAt({ probe, cert }: MonitoringRow): string | undefined {
 
 function rowActions(row: MonitoringRow): RowAction[] {
   const { probe, cert } = row
-  // From 768 px a margin keeps the probe and certificate buttons in their own groups.
   const actions: RowAction[] = [{
     key: 'check',
     label: t('monitoring.verifyButton'),
-    text: t('monitoring.verifyButton'),
-    textOnly: true,
     icon: IconRefresh,
-    button: 'me-2',
     primary: true,
     disabled: props.checkingProbeId === probe?.id || props.checkingCertId === cert?.id,
     run: () => emit('check', row),
@@ -304,7 +300,7 @@ function rowActions(row: MonitoringRow): RowAction[] {
   if (probe) {
     actions.push(
       { key: 'edit-probe', label: t('monitoring.editProbeTooltip'), icon: IconPencil, run: () => emit('editProbe', probe) },
-      { key: 'delete-probe', label: t('monitoring.deleteProbeTooltip'), icon: IconTrash, tone: 'danger', button: cert ? 'btn-ghost-danger me-2' : undefined, run: () => emit('deleteProbe', probe) },
+      { key: 'delete-probe', label: t('monitoring.deleteProbeTooltip'), icon: IconTrash, tone: 'danger', run: () => emit('deleteProbe', probe) },
     )
   }
   if (cert) {

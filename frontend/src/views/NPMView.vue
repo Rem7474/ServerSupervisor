@@ -199,7 +199,6 @@
                       :title="t('npm.blindSpotTooltip')"
                     />
                     <router-link
-                      v-if="h.uptime_probe_id || h.ssl_certificate_id"
                       :to="`/monitoring/host/${h.id}`"
                       class="fw-medium text-decoration-none py-1 py-md-0"
                       :class="{ 'text-break': isPhone }"
@@ -207,11 +206,6 @@
                     >
                       {{ h.domain_names[0] }}
                     </router-link>
-                    <span
-                      v-else
-                      class="fw-medium"
-                      :class="{ 'text-break': isPhone }"
-                    >{{ h.domain_names[0] }}</span>
                   </div>
                 </div>
                 <div

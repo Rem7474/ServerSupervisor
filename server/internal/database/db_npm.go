@@ -321,6 +321,27 @@ func (db *DB) UpdateNPMProxyHostSettings(ctx context.Context, id string, monitor
 	return err
 }
 
+// SyncNPMProxyHostUptimeFlag aligns the uptime toggle of the proxy host linked to
+// a probe (if any) with the probe being switched on or off from its own form.
+func (db *DB) SyncNPMProxyHostUptimeFlag(ctx context.Context, probeID string, enabled bool) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE npm_proxy_hosts
+		 SET uptime_monitoring_enabled=$2, monitoring_enabled=$2 OR ssl_monitoring_enabled, updated_at=NOW()
+		 WHERE uptime_probe_id=$1 AND uptime_monitoring_enabled IS DISTINCT FROM $2`,
+		probeID, enabled)
+	return err
+}
+
+// SyncNPMProxyHostSSLFlag is SyncNPMProxyHostUptimeFlag for a certificate.
+func (db *DB) SyncNPMProxyHostSSLFlag(ctx context.Context, certID string, enabled bool) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE npm_proxy_hosts
+		 SET ssl_monitoring_enabled=$2, monitoring_enabled=uptime_monitoring_enabled OR $2, updated_at=NOW()
+		 WHERE ssl_certificate_id=$1 AND ssl_monitoring_enabled IS DISTINCT FROM $2`,
+		certID, enabled)
+	return err
+}
+
 // ListAllNPMProxyHostsEnriched returns every imported proxy host joined with its
 // connection name and live status from the linked uptime probe and SSL cert.
 func (db *DB) ListAllNPMProxyHostsEnriched(ctx context.Context) ([]models.NPMProxyHostEnriched, error) {

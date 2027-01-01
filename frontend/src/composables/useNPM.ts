@@ -22,6 +22,24 @@ export function activeSslDays(host: NPMProxyHostEnriched): number | undefined {
   return host.ssl_monitoring_enabled ? host.ssl_days_remaining ?? undefined : undefined
 }
 
+export type NPMMonitoringField = 'uptime_monitoring_enabled' | 'ssl_monitoring_enabled'
+
+// Flips the flag right away and puts it back if the server refuses.
+export async function saveMonitoringFlag(
+  host: NPMProxyHostEnriched,
+  field: NPMMonitoringField,
+  value: boolean,
+): Promise<NPMProxyHostEnriched> {
+  const prev = host[field]
+  host[field] = value
+  try {
+    return (await npmApi.updateProxyHost(host.id, { [field]: value })).data
+  } catch (e: unknown) {
+    host[field] = prev
+    throw e
+  }
+}
+
 export function useNPM() {
   const { t } = useI18n()
   const dialog = useConfirmDialog()
@@ -161,22 +179,14 @@ export function useNPM() {
   }
 
   // toggle gère les flags de monitoring ServerSupervisor (uptime/SSL).
-  async function toggle(
-    host: NPMProxyHostEnriched,
-    field: 'uptime_monitoring_enabled' | 'ssl_monitoring_enabled',
-    value: boolean,
-  ): Promise<void> {
-    const prev = host[field]
-    host[field] = value
-
+  async function toggle(host: NPMProxyHostEnriched, field: NPMMonitoringField, value: boolean): Promise<void> {
     toggling.value[host.id] = true
     actionError.value = ''
     try {
-      const res = await npmApi.updateProxyHost(host.id, { [field]: value })
+      const saved = await saveMonitoringFlag(host, field, value)
       const idx = hosts.value.findIndex(h => h.id === host.id)
-      if (idx !== -1) hosts.value[idx] = res.data
+      if (idx !== -1) hosts.value[idx] = saved
     } catch (e: unknown) {
-      host[field] = prev
       actionError.value = getApiErrorMessage(e, t('npm.updateMonitoringError'))
       setTimeout(() => { actionError.value = '' }, 5000)
     } finally {
