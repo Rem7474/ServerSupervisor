@@ -1,4 +1,15 @@
 <template>
+  <PhoneListHeader
+    v-if="tasks.length"
+    :label="t('proxmox.taskCount', { count: tasks.length }, tasks.length)"
+  >
+    <SortSelect
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="btn-sm"
+      :options="sortOptions"
+    />
+  </PhoneListHeader>
   <div class="table-responsive scroll-table">
     <table
       class="table table-vcenter card-table table-mobile-md"
@@ -69,43 +80,63 @@
           v-for="task in sortedTasks"
           v-else
           :key="task.id"
-          class="flex-row flex-wrap"
+          class="flex-row"
           :class="activeUpid === task.upid ? 'table-active' : ''"
           role="row"
         >
           <td
-            class="col-8 col-md-auto order-first"
+            class="flex-fill overflow-hidden"
             role="cell"
           >
-            <span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span>
+            <div class="d-flex align-items-center gap-2">
+              <span
+                class="badge bg-azure-lt text-azure font-monospace me-auto"
+                :class="{ 'text-truncate': isPhone }"
+              >{{ task.task_type }}</span>
+              <span
+                class="d-md-none flex-shrink-0 badge"
+                :class="taskStatusBadgeClass(task)"
+              >{{ taskStatusLabel(task) }}</span>
+            </div>
+            <div class="d-md-none small text-secondary text-break">
+              {{ [task.object_id, task.user_name].filter(Boolean).join(' · ') }}
+            </div>
+            <div class="d-md-none small text-secondary">
+              {{ formatDate(task.start_time) }} · {{ t('proxmox.durationColumn') }} {{ taskDuration(task) }}
+            </div>
+            <div
+              v-if="taskStatusDetail(task)"
+              class="d-md-none small text-secondary text-break"
+            >
+              {{ taskStatusDetail(task) }}
+            </div>
           </td>
           <td
-            class="text-muted flex-fill"
-            :class="{ 'd-none d-md-table-cell': !task.object_id }"
+            class="text-muted d-none d-md-table-cell"
             role="cell"
           >
             {{ task.object_id || '—' }}
           </td>
           <td
-            class="text-muted small flex-fill"
+            class="text-muted small d-none d-md-table-cell"
             role="cell"
           >
             {{ task.user_name }}
           </td>
           <td
-            class="text-muted small flex-fill"
+            class="text-muted small d-none d-md-table-cell"
             role="cell"
           >
             {{ formatDate(task.start_time) }}
           </td>
           <td
-            class="text-muted small flex-fill"
+            class="text-muted small d-none d-md-table-cell"
             role="cell"
           >
             {{ taskDuration(task) }}
           </td>
           <td
-            class="col-4 col-md-auto order-first text-end text-md-start"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             <span
@@ -115,38 +146,23 @@
             >{{ taskStatusLabel(task) }}</span>
             <div
               v-if="taskStatusDetail(task)"
-              class="d-none d-md-block text-secondary small text-break"
+              class="text-secondary small text-break"
               data-test="task-status-detail"
               :title="taskStatusDetail(task)"
             >
               {{ taskStatusDetail(task) }}
             </div>
           </td>
-          <td
-            v-if="taskStatusDetail(task)"
-            class="d-md-none text-secondary small col-12 col-md-auto"
-            role="cell"
-          >
-            {{ taskStatusDetail(task) }}
-          </td>
-          <td
-            class="flex-fill"
-            role="cell"
-          >
-            <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('proxmox.viewLogsTooltip')"
-                :aria-label="t('proxmox.viewLogsTooltip')"
-                @click="emit('view-logs', { upid: task.upid, action: task.task_type, label: task.object_id })"
-              >
-                <IconList
-                  :size="16"
-                  class="icon icon-sm"
-                />
-              </button>
-            </div>
+          <td role="cell">
+            <RowActions
+              :actions="[{
+                key: 'logs',
+                label: t('proxmox.viewLogsTooltip'),
+                icon: IconList,
+                run: () => emit('view-logs', { upid: task.upid, action: task.task_type, label: task.object_id }),
+              }]"
+              :name="task.task_type"
+            />
           </td>
         </tr>
       </tbody>
@@ -160,11 +176,16 @@ import { useI18n } from 'vue-i18n'
 import { IconList } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import EmptyState from '../EmptyState.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
+import RowActions from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import type { ProxmoxTask } from '../../types/proxmox'
 import { compareValues } from '../../utils/sort'
 import { formatDateTime } from '../../utils/formatters'
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const props = defineProps<{
   tasks: ProxmoxTask[]
@@ -186,6 +207,13 @@ function toggleSort(key: string) {
   sortKey.value = key
   sortDir.value = 'asc'
 }
+
+const sortOptions = computed(() => [
+  { key: 'start_time', label: t('proxmox.startColumn') },
+  { key: 'duration', label: t('proxmox.durationColumn') },
+  { key: 'task_type', label: t('proxmox.typeColumn') },
+  { key: 'status', label: t('proxmox.statusColumn') },
+])
 
 function taskDurationSeconds(task: ProxmoxTask): number | null {
   if (!task?.start_time) return null
