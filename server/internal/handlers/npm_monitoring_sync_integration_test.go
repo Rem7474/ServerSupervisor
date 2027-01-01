@@ -44,6 +44,16 @@ func TestProbeAndCertificateFormsKeepNPMTogglesInStep(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Their pages redirect to the page of the domain, which they only know from here.
+	gotProbe, err := db.GetUptimeProbe(ctx, probe.ID)
+	if err != nil || gotProbe.NPMProxyHostID == nil || *gotProbe.NPMProxyHostID != host.ID {
+		t.Errorf("probe read alone = %+v (%v), want its proxy host %s", gotProbe, err, host.ID)
+	}
+	gotCert, err := db.GetSSLCertificate(ctx, cert.ID)
+	if err != nil || gotCert.NPMProxyHostID == nil || *gotCert.NPMProxyHostID != host.ID {
+		t.Errorf("certificate read alone = %+v (%v), want its proxy host %s", gotCert, err, host.ID)
+	}
+
 	expect := func(step string, monitoring, up, tls bool) {
 		t.Helper()
 		got, err := db.GetNPMProxyHostByID(ctx, host.ID)

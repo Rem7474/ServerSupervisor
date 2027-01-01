@@ -3529,6 +3529,10 @@ export interface ProbeSLA {
   enabled: boolean;
   slo_target: number /* float64 */;
   /**
+   * NPMProxyHostID is the NPM proxy host the probe belongs to, if any.
+   */
+  npm_proxy_host_id?: string;
+  /**
    * DataSince is the first UTC day (within the longest window) holding
    * results; nil when there is none.
    */
