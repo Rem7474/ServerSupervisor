@@ -3684,6 +3684,10 @@ export interface UptimeProbe {
    */
   npm_proxy_host_id?: string;
   npm_proxy_host_domain?: string;
+  /**
+   * NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
+   */
+  npm_proxy_host_domains?: string[];
 }
 /**
  * UptimeProbeRequest is the create/update body for an uptime probe. The pointer
@@ -3773,6 +3777,10 @@ export interface SSLCertificate {
    */
   npm_proxy_host_id?: string;
   npm_proxy_host_domain?: string;
+  /**
+   * NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
+   */
+  npm_proxy_host_domains?: string[];
 }
 /**
  * SSLCertificateRequest is the create/update body for a monitored TLS endpoint.

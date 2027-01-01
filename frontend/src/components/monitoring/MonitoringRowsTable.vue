@@ -84,10 +84,18 @@
               >
                 <code>{{ row.cert.host }}:{{ row.cert.port }}</code>
               </div>
-              <span
+              <div
                 v-if="row.npmProxyHostId"
-                class="badge bg-azure-lt text-azure mt-1"
-              >NPM</span>
+                class="d-flex flex-wrap gap-1 mt-1"
+              >
+                <span class="badge bg-azure-lt text-azure">NPM</span>
+                <span
+                  v-for="domain in row.domains.slice(1)"
+                  :key="domain"
+                  class="badge bg-secondary-lt text-secondary mw-100 text-truncate"
+                  :title="domain"
+                >{{ domain }}</span>
+              </div>
               <div
                 class="d-md-none d-flex flex-wrap align-items-center column-gap-2 small text-secondary"
                 data-test="phone-figures"

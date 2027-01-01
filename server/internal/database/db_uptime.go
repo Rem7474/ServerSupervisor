@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/serversupervisor/server/internal/models"
 )
 
@@ -39,7 +40,7 @@ func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error
 		`SELECT p.id, p.name, p.type, p.target, p.interval_sec, p.timeout_sec, p.expected_status, p.expected_body_regex,
 		        p.follow_redirects, p.verify_tls, p.enabled, p.last_status, p.last_latency_ms, p.last_status_code,
 		        p.last_error, p.last_checked_at, p.consecutive_failures, p.created_at, p.updated_at, p.slo_target,
-		        n.id, COALESCE(n.domain_names[1], '')
+		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
 		 FROM uptime_probes p
 		 LEFT JOIN npm_proxy_hosts n ON n.uptime_probe_id = p.id
 		 ORDER BY p.name ASC`)
@@ -56,7 +57,7 @@ func (db *DB) ListUptimeProbes(ctx context.Context) ([]models.UptimeProbe, error
 			&p.ExpectedStatus, &p.ExpectedBodyRegex, &p.FollowRedirects, &p.VerifyTLS, &p.Enabled,
 			&p.LastStatus, &p.LastLatencyMs, &p.LastStatusCode, &p.LastError, &p.LastCheckedAt,
 			&p.ConsecutiveFailures, &p.CreatedAt, &p.UpdatedAt, &p.SLOTarget,
-			&p.NPMProxyHostID, &p.NPMProxyHostDomain,
+			&p.NPMProxyHostID, &p.NPMProxyHostDomain, pq.Array(&p.NPMProxyHostDomains),
 		); err != nil {
 			return nil, err
 		}
@@ -71,7 +72,7 @@ func (db *DB) GetUptimeProbe(ctx context.Context, id string) (*models.UptimeProb
 		`SELECT p.id, p.name, p.type, p.target, p.interval_sec, p.timeout_sec, p.expected_status, p.expected_body_regex,
 		        p.follow_redirects, p.verify_tls, p.enabled, p.last_status, p.last_latency_ms, p.last_status_code,
 		        p.last_error, p.last_checked_at, p.consecutive_failures, p.created_at, p.updated_at, p.slo_target,
-		        n.id, COALESCE(n.domain_names[1], '')
+		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
 		 FROM uptime_probes p
 		 LEFT JOIN npm_proxy_hosts n ON n.uptime_probe_id = p.id
 		 WHERE p.id = $1`, id,
@@ -80,7 +81,7 @@ func (db *DB) GetUptimeProbe(ctx context.Context, id string) (*models.UptimeProb
 		&p.ExpectedStatus, &p.ExpectedBodyRegex, &p.FollowRedirects, &p.VerifyTLS, &p.Enabled,
 		&p.LastStatus, &p.LastLatencyMs, &p.LastStatusCode, &p.LastError, &p.LastCheckedAt,
 		&p.ConsecutiveFailures, &p.CreatedAt, &p.UpdatedAt, &p.SLOTarget,
-		&p.NPMProxyHostID, &p.NPMProxyHostDomain,
+		&p.NPMProxyHostID, &p.NPMProxyHostDomain, pq.Array(&p.NPMProxyHostDomains),
 	)
 	if err != nil {
 		return nil, err

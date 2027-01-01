@@ -35,6 +35,8 @@ type UptimeProbe struct {
 	// SET NULL, not RESTRICT), so callers should warn before deleting.
 	NPMProxyHostID     *string `json:"npm_proxy_host_id,omitempty"`
 	NPMProxyHostDomain string  `json:"npm_proxy_host_domain,omitempty"`
+	// NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
+	NPMProxyHostDomains []string `json:"npm_proxy_host_domains,omitempty"`
 }
 
 // UptimeProbeRequest is the create/update body for an uptime probe. The pointer
@@ -116,6 +118,8 @@ type SSLCertificate struct {
 	// NPMProxyHostID/Domain — see the identical UptimeProbe fields' comment.
 	NPMProxyHostID     *string `json:"npm_proxy_host_id,omitempty"`
 	NPMProxyHostDomain string  `json:"npm_proxy_host_domain,omitempty"`
+	// NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
+	NPMProxyHostDomains []string `json:"npm_proxy_host_domains,omitempty"`
 }
 
 // SSLCertificateRequest is the create/update body for a monitored TLS endpoint.
