@@ -517,26 +517,18 @@
           </tbody>
         </table>
       </div>
-    </template>
-
-    <div
-      v-if="!groupByHost && totalPages > 1"
-      class="card-footer d-flex align-items-center justify-content-between"
-    >
-      <p class="m-0 text-muted">
-        {{ t('alerts.pageOfLabel', { current: currentPage, total: totalPages }) }}
-      </p>
-      <PaginationNav
-        :current-page="currentPage"
-        :total-pages="totalPages"
-        @select="currentPage = $event"
+      <ListFooter
+        v-bind="footer"
+        :note="capNote"
+        @select="setPage"
+        @more="nextPage"
       />
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconBell, IconCheck, IconFileText, IconChevronDown, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
 import BadgePill from '../common/BadgePill.vue'
@@ -548,7 +540,9 @@ import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useRouter } from 'vue-router'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
-import PaginationNav from '../PaginationNav.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
+import { FETCH_LIMIT } from '../../composables/useNotificationHistory'
 import { getExecutionStateClass } from '../../utils/statusClasses'
 import { aroundInstant, logsLink } from '../../utils/logs'
 import {
@@ -647,7 +641,6 @@ const filterStatus = ref('all')
 // arriving from a specific host's incidents lands pre-filtered instead of on
 // the full undifferentiated list.
 const searchQuery = ref(props.initialSearch)
-const currentPage = ref(1)
 const sortKey = ref<'triggered_at' | 'resolved_at'>('triggered_at')
 const sortDir = ref<'asc' | 'desc'>('desc')
 const groupByHost = ref(false)
@@ -698,10 +691,6 @@ const incidentCountLabel = computed(() => {
   const total = props.incidents.length
   const count = `${visible}${visible !== total ? `/${total}` : ''}`
   return `${count} ${t('alerts.notificationWord', {}, visible)}`
-})
-
-watch([filterType, filterStatus, searchQuery], () => {
-  currentPage.value = 1
 })
 
 /** Logs of the incident's host ±10 min around when it fired; real hosts only. */
@@ -793,14 +782,6 @@ const annotatedIncidents = computed<AnnotatedIncident[]>(() => {
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(annotatedIncidents.value.length / PAGE_SIZE)))
-
-const paginatedIncidents = computed(() => {
-  if (groupByHost.value) return annotatedIncidents.value
-  const start = (currentPage.value - 1) * PAGE_SIZE
-  return annotatedIncidents.value.slice(start, start + PAGE_SIZE)
-})
-
 function isHostCollapsed(key: string): boolean {
   return collapsedHosts.value.has(key)
 }
@@ -812,47 +793,71 @@ function toggleHostGroup(key: string): void {
   collapsedHosts.value = next
 }
 
-const displayRows = computed<DisplayRow[]>(() => {
-  if (!groupByHost.value) {
-    return paginatedIncidents.value.map((item): ItemRow => ({ kind: 'item', item }))
-  }
-
-  const order: string[] = []
-  const map = new Map<string, AnnotatedIncident[]>()
+// Whole groups, whatever the page: the header counters must not depend on it.
+const hostGroups = computed(() => {
+  const groups = new Map<string, AnnotatedIncident[]>()
   for (const item of annotatedIncidents.value) {
     const key = item.host_name || '__sans_hote__'
-    if (!map.has(key)) {
-      map.set(key, [])
-      order.push(key)
-    }
-    map.get(key)!.push(item)
+    const list = groups.get(key)
+    if (list) list.push(item)
+    else groups.set(key, [item])
+  }
+  return [...groups].map(([key, items]) => ({ key, items }))
+})
+
+// The rows that paging counts: in display order, without the folded groups.
+const listedIncidents = computed(() => {
+  if (!groupByHost.value) return annotatedIncidents.value
+  return hostGroups.value.flatMap((group) => (isHostCollapsed(group.key) ? [] : group.items))
+})
+
+const { currentPage, pagedItems, footer, setPage, nextPage } = usePagination({
+  items: listedIncidents,
+  pageSize: PAGE_SIZE,
+  resetOn: [filterType, filterStatus, searchQuery, sortKey, sortDir, groupByHost],
+})
+
+const displayRows = computed<DisplayRow[]>(() => {
+  if (!groupByHost.value) {
+    return pagedItems.value.map((item): ItemRow => ({ kind: 'item', item }))
   }
 
+  const shown = new Set(pagedItems.value)
+  const start = isPhone.value ? 0 : (currentPage.value - 1) * PAGE_SIZE
+  const end = currentPage.value * PAGE_SIZE
+  let position = 0
   const rows: DisplayRow[] = []
-  for (const key of order) {
-    const list = map.get(key)!
+  for (const { key, items } of hostGroups.value) {
+    const collapsed = isHostCollapsed(key)
+    const onScreen = collapsed ? [] : items.filter((item) => shown.has(item))
+    // A folded group has no rows: its header sits where they would have started.
+    const visible = collapsed
+      ? position >= start && (position < end || !footer.value.hasMore)
+      : onScreen.length > 0
+    if (!collapsed) position += items.length
+    if (!visible) continue
     rows.push({
       kind: 'group-header',
       hostKey: key,
       hostName: key === '__sans_hote__' ? t('alerts.noHostGroupLabel') : key,
-      count: list.length,
-      activeCount: list.filter((item) => !isCompleted(item)).length,
+      count: items.length,
+      activeCount: items.filter((item) => !isCompleted(item)).length,
     })
-    if (!isHostCollapsed(key)) {
-      for (const item of list) rows.push({ kind: 'item', item })
-    }
+    for (const item of onScreen) rows.push({ kind: 'item', item })
   }
   return rows
 })
 
+// The server only sends the latest ones.
+const capNote = computed(() =>
+  props.incidents.length >= FETCH_LIMIT ? t('alerts.lastAlertsNote', { count: FETCH_LIMIT }) : undefined)
+
 function setTypeFilter(value: string): void {
   filterType.value = value
-  currentPage.value = 1
 }
 
 function setStatusFilter(value: string): void {
   filterStatus.value = value
-  currentPage.value = 1
 }
 
 function clearSearch() {
@@ -863,7 +868,6 @@ function resetFilters() {
   filterType.value = 'all'
   filterStatus.value = 'all'
   searchQuery.value = ''
-  currentPage.value = 1
 }
 
 // Describes the remote_commands row a rule's command_trigger dispatched when

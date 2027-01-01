@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useUptimeProbes } from './useUptimeProbes'
 import { useSslCertificates } from './useSslCertificates'
 import { usePagination } from './usePagination'
@@ -18,7 +18,21 @@ export function useMonitoringOverview() {
   const mergedRows = computed<MonitoringRow[]>(() => mergeMonitoringRows(uptime.probes.value, ssl.certs.value))
 
   const search = useQueryParam<string>('q', '')
-  const filteredRows = computed(() => mergedRows.value.filter((r) => matchesMonitoringSearch(r, search.value)))
+  const typeFilter = useQueryParam<'all' | 'probe' | 'ssl'>('type', 'all', ['all', 'probe', 'ssl'])
+  const statusFilter = useQueryParam<'all' | 'issues'>('status', 'all', ['all', 'issues'])
+
+  function hasIssue({ probe, cert }: MonitoringRow): boolean {
+    if (probe?.enabled && probe.last_status === 'down') return true
+    return Boolean(cert?.enabled && (cert.last_error || (cert.days_remaining != null && cert.days_remaining < 30)))
+  }
+
+  // Filtered before paging: the count and the next rows follow the filters.
+  const filteredRows = computed(() => mergedRows.value.filter((row) => {
+    if (typeFilter.value === 'probe' && !row.probe) return false
+    if (typeFilter.value === 'ssl' && !row.cert) return false
+    if (statusFilter.value === 'issues' && !hasIssue(row)) return false
+    return matchesMonitoringSearch(row, search.value)
+  }))
 
   type RowCol = 'name' | 'status' | 'uptime' | 'ssl_days' | 'last_checked'
   const rowSort = ref<{ col: RowCol; dir: 'asc' | 'desc' }>({ col: 'status', dir: 'asc' })
@@ -76,14 +90,11 @@ export function useMonitoringOverview() {
   })
 
   const {
-    currentPage: rowPage,
-    totalPages: rowTotalPages,
     pagedItems: pagedRows,
+    footer: rowFooter,
     setPage: setRowPage,
-    resetPage: resetRowPage,
-  } = usePagination({ items: sortedRows, pageSize: PAGE_SIZE })
-
-  watch(search, () => resetRowPage())
+    nextPage: nextRowPage,
+  } = usePagination({ items: sortedRows, pageSize: PAGE_SIZE, resetOn: [search, typeFilter, statusFilter, rowSort] })
 
   const totalMonitored = computed(() => mergedRows.value.length)
   const filteredCount = computed(() => filteredRows.value.length)
@@ -114,7 +125,6 @@ export function useMonitoringOverview() {
   })
 
   return {
-    PAGE_SIZE,
     loading: computed(() => uptime.loadingProbes.value || ssl.loadingCerts.value),
     error: computed(() => uptime.error.value || ssl.error.value),
     downCount: uptime.downCount,
@@ -122,12 +132,14 @@ export function useMonitoringOverview() {
     totalMonitored,
     filteredCount,
     search,
+    typeFilter,
+    statusFilter,
     rowSort,
     toggleRowSort,
     pagedRows,
-    rowPage,
-    rowTotalPages,
+    rowFooter,
     setRowPage,
+    nextRowPage,
     checkingProbeId: uptime.checkingProbeId,
     checkingCertId: ssl.checkingCertId,
     checkRowNow,

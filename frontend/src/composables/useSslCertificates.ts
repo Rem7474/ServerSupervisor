@@ -1,11 +1,10 @@
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { npmApi } from '../api/npm'
 import type { SSLCertificate } from '../types/ssl'
 import { useConfirmDialog } from './useConfirmDialog'
 import dayjs from '../utils/dayjs'
-import { usePagination } from './usePagination'
 import { getApiErrorMessage } from '../api/client'
 import { sslDaysClass } from '../utils/statusClasses'
 import { useAutoRefresh } from './useAutoRefresh'
@@ -22,7 +21,6 @@ export interface CertForm {
 }
 
 const REFRESH_SEC = 30
-const PAGE_SIZE = 25
 
 export function useSslCertificates() {
   const { t } = useI18n()
@@ -39,45 +37,6 @@ export function useSslCertificates() {
     const d = c.days_remaining
     return d != null && d <= 30
   }).length)
-
-  type CertCol = 'name' | 'expiration' | 'days' | 'last_checked'
-  const certSort = ref<{ col: CertCol; dir: 'asc' | 'desc' }>({ col: 'days', dir: 'asc' })
-
-  function toggleCertSort(col: CertCol): void {
-    if (certSort.value.col === col) {
-      certSort.value = { col, dir: certSort.value.dir === 'asc' ? 'desc' : 'asc' }
-    } else {
-      certSort.value = { col, dir: 'asc' }
-    }
-  }
-
-  const sortedCerts = computed(() => {
-    const arr = [...certs.value]
-    const { col, dir } = certSort.value
-    const m = dir === 'asc' ? 1 : -1
-    arr.sort((a, b) => {
-      switch (col) {
-        case 'name': return m * a.name.localeCompare(b.name)
-        case 'days': {
-          const da = a.days_remaining ?? Infinity
-          const db = b.days_remaining ?? Infinity
-          return m * (da - db)
-        }
-        case 'expiration': {
-          const ta = a.valid_to ? new Date(a.valid_to).getTime() : Infinity
-          const tb = b.valid_to ? new Date(b.valid_to).getTime() : Infinity
-          return m * (ta - tb)
-        }
-        case 'last_checked': {
-          const ta = a.last_checked_at ? new Date(a.last_checked_at).getTime() : 0
-          const tb = b.last_checked_at ? new Date(b.last_checked_at).getTime() : 0
-          return m * (ta - tb)
-        }
-      }
-      return 0
-    })
-    return arr
-  })
 
   function formatDate(ts: string | undefined | null): string {
     return ts ? dayjs(ts).format('YYYY-MM-DD') : '—'
@@ -197,21 +156,10 @@ export function useSslCertificates() {
     }
   }
 
-  const {
-    currentPage: certPage,
-    totalPages: certTotalPages,
-    pagedItems: pagedCerts,
-    resetPage: resetCertPage,
-    setPage: setCertPage,
-  } = usePagination({ items: sortedCerts, pageSize: PAGE_SIZE })
-
-  watch(certSort, resetCertPage, { deep: true })
-
   onMounted(() => { void fetchCerts() })
 
   return {
     REFRESH_SEC,
-    PAGE_SIZE,
     autoRefresh,
     lastUpdatedAt,
     error,
@@ -219,9 +167,6 @@ export function useSslCertificates() {
     loadingCerts,
     checkingCertId,
     expiringCount,
-    certSort,
-    toggleCertSort,
-    pagedCerts,
     formatDate,
     shortIssuer,
     daysLabel,
@@ -236,8 +181,5 @@ export function useSslCertificates() {
     closeCertModal,
     saveCert,
     confirmDeleteCert,
-    certPage,
-    certTotalPages,
-    setCertPage,
   }
 }

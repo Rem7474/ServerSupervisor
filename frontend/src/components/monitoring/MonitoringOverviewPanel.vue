@@ -96,7 +96,7 @@
     </DataToolbar>
 
     <div
-      v-if="loading && !visibleRows.length"
+      v-if="loading && !pagedRows.length"
       class="row row-cards"
     >
       <div class="col-12">
@@ -108,7 +108,7 @@
     </div>
 
     <EmptyState
-      v-else-if="!visibleRows.length"
+      v-else-if="!pagedRows.length"
       :title="hasActiveFilters ? t('monitoring.noResultsTitle') : t('monitoring.noProbesTitle')"
       :subtitle="hasActiveFilters ? t('monitoring.noResultsSubtitle') : t('monitoring.noProbesSubtitle')"
       :cta-label="!hasActiveFilters && can('monitoring.manage') ? t('monitoring.newTrackerButton') : ''"
@@ -117,7 +117,7 @@
 
     <MonitoringRowsTable
       v-else
-      :rows="visibleRows"
+      :rows="pagedRows"
       :sort="rowSort"
       :probe-stats="probeStats"
       :probe-history="probeHistory"
@@ -125,10 +125,8 @@
       :checking-cert-id="checkingCertId"
       :down-since="downSince"
       :is-admin="can('monitoring.manage')"
-      :page="rowPage"
-      :total-pages="rowTotalPages"
-      :page-size="PAGE_SIZE"
-      :filtered-count="hasQuickFilters ? visibleRows.length : filteredCount"
+      :footer="rowFooter"
+      :filtered-count="filteredCount"
       :probe-badge="probeBadge"
       :probe-status-label="probeStatusLabel"
       :uptime-badge-class="uptimeBadgeClass"
@@ -136,6 +134,7 @@
       :days-badge="daysBadge"
       @toggle-sort="toggleRowSort"
       @select-page="setRowPage"
+      @more="nextRowPage"
       @check="checkRowNow"
       @edit-probe="openEditProbe"
       @delete-probe="confirmDeleteProbe"
@@ -176,12 +175,10 @@ import MonitoringTrackerModal from './MonitoringTrackerModal.vue'
 import { useMonitoringOverview } from '../../composables/useMonitoringOverview'
 import { can } from '../../shared/auth'
 import { useDownSince } from '../../modules/monitoring/public'
-import { useQueryParam } from '../../shared/lib/useQueryParam'
 
 const { t } = useI18n()
 
 const {
-  PAGE_SIZE,
   loading,
   error,
   downCount,
@@ -189,12 +186,14 @@ const {
   totalMonitored,
   filteredCount,
   search,
+  typeFilter,
+  statusFilter,
   rowSort,
   toggleRowSort,
   pagedRows,
-  rowPage,
-  rowTotalPages,
+  rowFooter,
   setRowPage,
+  nextRowPage,
   checkingProbeId,
   checkingCertId,
   checkRowNow,
@@ -227,9 +226,6 @@ const {
   confirmDeleteCert,
 } = useMonitoringOverview()
 
-const typeFilter = useQueryParam<'all' | 'probe' | 'ssl'>('type', 'all', ['all', 'probe', 'ssl'])
-const statusFilter = useQueryParam<'all' | 'issues'>('status', 'all', ['all', 'issues'])
-
 const downSince = useDownSince()
 
 const sortOptions = computed(() => [
@@ -247,24 +243,8 @@ function applyKpiFilter(type: 'probe' | 'ssl' | null): void {
   statusFilter.value = clear ? 'all' : 'issues'
 }
 
-const hasQuickFilters = computed(() => typeFilter.value !== 'all' || statusFilter.value !== 'all')
-const hasActiveFilters = computed(() => Boolean(search.value.trim()) || hasQuickFilters.value)
-
-const visibleRows = computed(() => pagedRows.value.filter((row) => {
-  if (typeFilter.value === 'probe' && !row.probe) return false
-  if (typeFilter.value === 'ssl' && !row.cert) return false
-  if (statusFilter.value === 'issues') {
-    const probeIssue = Boolean(row.probe?.enabled && row.probe.last_status === 'down')
-    const certIssue = Boolean(
-      row.cert?.enabled && (
-        Boolean(row.cert.last_error) ||
-        (row.cert.days_remaining != null && row.cert.days_remaining < 30)
-      ),
-    )
-    if (!probeIssue && !certIssue) return false
-  }
-  return true
-}))
+const hasActiveFilters = computed(() =>
+  Boolean(search.value.trim()) || typeFilter.value !== 'all' || statusFilter.value !== 'all')
 
 // Only openCreateProbe is called from outside (MonitoringView's single
 // "Nouveau suivi" button) — the cert-only entry point was removed when the

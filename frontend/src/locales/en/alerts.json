@@ -311,7 +311,7 @@
   "versionPrefixLabel": "Version:",
   "currentValuePrefixLabel": "Current:",
   "remediationPrefixLabel": "Remediation:",
-  "pageOfLabel": "Page {current} / {total}",
+  "lastAlertsNote": "The last {count} alerts",
   "commandStatusPending": "pending",
   "commandStatusRunning": "running",
   "commandStatusCompleted": "succeeded",

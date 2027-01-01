@@ -95,9 +95,10 @@ export function useDockerContainerList(containers: Ref<Container[]>) {
       .sort()
   })
 
-  const { currentPage, totalPages, pagedItems: pagedContainers, resetPage, setPage } = usePagination({
+  const { pagedItems: pagedContainers, footer, setPage, nextPage } = usePagination({
     items: sortedContainers,
     pageSize: PAGE_SIZE,
+    resetOn: [search, stateFilter, hostFilter, composeFilter, sortBy, sortDir],
   })
 
   const selectedIds = ref<Set<string>>(new Set())
@@ -109,10 +110,9 @@ export function useDockerContainerList(containers: Ref<Container[]>) {
     selectedIds.value = next
   }
 
-  // Scoped to the current page, matching the checkbox's own aria-label
-  // (docker.selectAllVisibleAriaLabel) — selecting "all" used to silently span
-  // every page of the current filter, which made a bulk stop/restart much
-  // wider than what the screen showed.
+  // Scoped to the rows on screen, matching the checkbox's own aria-label
+  // (docker.selectAllVisibleAriaLabel): a bulk stop/restart must not reach
+  // further than what the screen shows.
   const allVisibleSelected = computed(() =>
     pagedContainers.value.length > 0 && pagedContainers.value.every((c) => selectedIds.value.has(c.id))
   )
@@ -135,10 +135,7 @@ export function useDockerContainerList(containers: Ref<Container[]>) {
     return sortedContainers.value.filter((c) => selectedIds.value.has(c.id))
   }
 
-  watch([search, stateFilter, hostFilter, composeFilter], () => {
-    resetPage()
-    clearSelection()
-  })
+  watch([search, stateFilter, hostFilter, composeFilter], clearSelection)
 
   return {
     searchInput,
@@ -151,10 +148,10 @@ export function useDockerContainerList(containers: Ref<Container[]>) {
     toggleSort,
     sortedContainers,
     uniqueHosts,
-    currentPage,
-    totalPages,
     pagedContainers,
+    footer,
     setPage,
+    nextPage,
     selectedIds,
     toggleSelected,
     allVisibleSelected,

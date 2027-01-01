@@ -22,6 +22,10 @@ function mkCert(over: Partial<SSLCertificate> = {}): SSLCertificate {
   } as SSLCertificate
 }
 
+const footer = (currentPage: number, totalPages: number, total: number) => ({
+  currentPage, totalPages, pageSize: 25, shown: Math.min(25, total), total, hasMore: currentPage < totalPages,
+})
+
 function mountTable(rows: MonitoringRow[], props: Record<string, unknown> = {}) {
   return mount(MonitoringRowsTable, {
     props: {
@@ -32,9 +36,7 @@ function mountTable(rows: MonitoringRow[], props: Record<string, unknown> = {}) 
       checkingProbeId: null,
       checkingCertId: null,
       isAdmin: true,
-      page: 1,
-      totalPages: 1,
-      pageSize: 25,
+      footer: footer(1, 1, rows.length),
       filteredCount: rows.length,
       probeBadge: () => 'bg-green-lt',
       probeStatusLabel: () => 'UP',
@@ -184,12 +186,12 @@ describe('MonitoringRowsTable', () => {
   it('hides the footer for a single page and shows the range + emits selectPage otherwise', async () => {
     expect(mountTable([probeRow()]).find('.card-footer').exists()).toBe(false)
 
-    const w = mountTable([probeRow()], { page: 2, totalPages: 3, pageSize: 25, filteredCount: 60 })
+    const w = mountTable([probeRow()], { footer: footer(2, 3, 60), filteredCount: 60 })
     expect(w.find('.card-footer').text()).toContain('26–50 sur 60')
     await w.findAll('.page-link').find(a => a.text() === '3')!.trigger('click')
     expect(w.emitted('selectPage')![0]).toEqual([3])
 
-    const last = mountTable([probeRow()], { page: 3, totalPages: 3, pageSize: 25, filteredCount: 60 })
+    const last = mountTable([probeRow()], { footer: footer(3, 3, 60), filteredCount: 60 })
     expect(last.find('.card-footer').text()).toContain('51–60 sur 60')
   })
 })

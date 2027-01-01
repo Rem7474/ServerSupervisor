@@ -63,7 +63,6 @@
   "deleteProbeTooltip": "Delete the probe",
   "editCertTooltip": "Edit the certificate",
   "deleteCertTooltip": "Delete the certificate",
-  "paginationRangeLabel": "{start}–{end} of {total}",
   "editProbeModalTitle": "Edit the probe",
   "editCertModalTitle": "Edit the certificate",
   "nameFieldLabel": "Name",

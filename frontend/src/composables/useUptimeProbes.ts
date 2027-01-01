@@ -1,10 +1,9 @@
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { npmApi } from '../api/npm'
 import type { UptimeProbe } from '../types/uptime'
 import { useConfirmDialog } from './useConfirmDialog'
-import { usePagination } from './usePagination'
 import { getApiErrorMessage } from '../api/client'
 import { probeStatusClass } from '../utils/statusClasses'
 import { useAutoRefresh } from './useAutoRefresh'
@@ -40,7 +39,6 @@ export interface ProbeForm {
 const REFRESH_SEC = 30
 /** Mirrors models.DefaultSLOTarget on the server. */
 export const DEFAULT_SLO_TARGET = 99.9
-const PAGE_SIZE = 25
 
 export interface UseUptimeProbesOptions {
   /**
@@ -68,59 +66,6 @@ export function useUptimeProbes(options: UseUptimeProbesOptions = {}) {
   const checkingProbeId = ref('')
 
   const downCount = computed(() => probes.value.filter((p) => p.last_status === 'down').length)
-
-  type ProbeCol = 'name' | 'status' | 'uptime' | 'latency' | 'last_checked'
-  const probeSort = ref<{ col: ProbeCol; dir: 'asc' | 'desc' }>({ col: 'status', dir: 'asc' })
-
-  function toggleProbeSort(col: ProbeCol): void {
-    if (probeSort.value.col === col) {
-      probeSort.value = { col, dir: probeSort.value.dir === 'asc' ? 'desc' : 'asc' }
-    } else {
-      probeSort.value = { col, dir: 'asc' }
-    }
-  }
-
-  const sortedProbes = computed(() => {
-    const arr = [...probes.value]
-    const { col, dir } = probeSort.value
-    const m = dir === 'asc' ? 1 : -1
-    arr.sort((a, b) => {
-      switch (col) {
-        case 'name': return m * a.name.localeCompare(b.name)
-        case 'status': {
-          // A disabled probe keeps whatever last_status it had when it was
-          // still being checked — without a dedicated bucket it stays mixed
-          // in with currently-down, actively-monitored probes even though
-          // it's no longer being checked at all. Sorted last, since it's not
-          // actionable the way a real outage is.
-          const rank = (p: Probe) => {
-            if (!p.enabled) return 3
-            if (p.last_status === 'down') return 0
-            if (p.last_status === 'up') return 1
-            return 2
-          }
-          return m * (rank(a) - rank(b))
-        }
-        case 'uptime': {
-          const ua = probeStats.value[a.id]?.uptime_percent ?? -1
-          const ub = probeStats.value[b.id]?.uptime_percent ?? -1
-          return m * (ua - ub)
-        }
-        case 'latency': {
-          const la = a.last_status === 'up' && a.last_latency_ms != null ? a.last_latency_ms : Infinity
-          const lb = b.last_status === 'up' && b.last_latency_ms != null ? b.last_latency_ms : Infinity
-          return m * (la - lb)
-        }
-        case 'last_checked': {
-          const ta = a.last_checked_at ? new Date(a.last_checked_at).getTime() : 0
-          const tb = b.last_checked_at ? new Date(b.last_checked_at).getTime() : 0
-          return m * (ta - tb)
-        }
-      }
-      return 0
-    })
-    return arr
-  })
 
   function probeBadge(p: Probe): string {
     return probeStatusClass(p.enabled ? p.last_status : null)
@@ -277,21 +222,10 @@ export function useUptimeProbes(options: UseUptimeProbesOptions = {}) {
     }
   }
 
-  const {
-    currentPage: probePage,
-    totalPages: probeTotalPages,
-    pagedItems: pagedProbes,
-    resetPage: resetProbePage,
-    setPage: setProbesPage,
-  } = usePagination({ items: sortedProbes, pageSize: PAGE_SIZE })
-
-  watch(probeSort, resetProbePage, { deep: true })
-
   onMounted(() => { void fetchProbes() })
 
   return {
     REFRESH_SEC,
-    PAGE_SIZE,
     autoRefresh,
     lastUpdatedAt,
     error,
@@ -301,9 +235,6 @@ export function useUptimeProbes(options: UseUptimeProbesOptions = {}) {
     probeHistory,
     checkingProbeId,
     downCount,
-    probeSort,
-    toggleProbeSort,
-    pagedProbes,
     probeBadge,
     probeStatusLabel,
     uptimeBadgeClass,
@@ -317,8 +248,5 @@ export function useUptimeProbes(options: UseUptimeProbesOptions = {}) {
     closeProbeModal,
     saveProbe,
     confirmDeleteProbe,
-    probePage,
-    probeTotalPages,
-    setProbesPage,
   }
 }

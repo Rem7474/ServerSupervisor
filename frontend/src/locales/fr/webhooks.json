@@ -22,7 +22,7 @@
   "alertsTriggeredTooltip": "{n} alerte déclenchée sur l'hôte dans les 15 min suivant ce déploiement | {n} alertes déclenchées sur l'hôte dans les 15 min suivant ce déploiement",
   "viewReceivedPayloadTooltip": "Voir le payload reçu",
   "payloadButton": "Payload",
-  "paginationRangeLabel": "{from}–{to} sur {total}",
+  "lastExecutionsNote": "Les {count} dernières exécutions",
   "availableVarsInScriptTitle": "Variables disponibles dans le script",
   "exampleTasksYamlTitle": "Exemple de script tasks.yaml",
   "detectedPathTooltip": "Chemin détecté depuis les projets Compose de l'hôte",

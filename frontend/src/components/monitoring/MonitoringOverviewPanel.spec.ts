@@ -1,9 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import type { UptimeProbe, SSLCertificate } from '../../types/generated'
 import { signIn } from '../../shared/auth/testing'
+import { onPhone } from '../../shared/ui/testing'
+import api from '../../api'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/', query: {} }),
@@ -54,6 +56,7 @@ describe('MonitoringOverviewPanel (characterization)', () => {
     vi.clearAllMocks()
     setLocale('fr')
   })
+  afterEach(() => vi.unstubAllGlobals())
 
   it('merges the probe and cert sharing an npm_proxy_host_id into one row', async () => {
     const wrapper = await mountPanel()
@@ -135,6 +138,29 @@ describe('MonitoringOverviewPanel (characterization)', () => {
     await figure().trigger('click')
     expect(figure().attributes('aria-pressed')).toBe('false')
     expect(wrapper.text()).not.toContain('Aucun résultat')
+  })
+
+  it('adds rows on a phone and applies the quick filters to the whole list, not the loaded rows', async () => {
+    onPhone()
+    const probes = Array.from({ length: 60 }, (_, i) => ({
+      ...probeFixture, id: `p${i}`, name: `probe-${String(i).padStart(2, '0')}`, npm_proxy_host_id: undefined,
+      last_status: i >= 58 ? 'down' : 'up',
+    }))
+    vi.mocked(api.getUptimeProbes).mockResolvedValueOnce({ data: { probes } } as never)
+    const wrapper = await mountPanel()
+    // By name, the two probes that are down come last.
+    await wrapper.findAll('thead button').find((b) => b.text() === 'Nom / Cible')!.trigger('click')
+    const rows = () => wrapper.findAll('tbody tr')
+    expect(rows()).toHaveLength(25)
+    await wrapper.get('[data-test="list-more"]').trigger('click')
+    expect(rows()).toHaveLength(50)
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Problèmes')!.trigger('click')
+    expect(rows()).toHaveLength(2)
+    expect(wrapper.find('[data-test="list-footer"]').exists()).toBe(false)
+
+    await wrapper.findAll('button').filter((b) => b.text() === 'Tous')[1].trigger('click')
+    expect(rows()).toHaveLength(25)
   })
 
   it('sorts from the menu a phone shows instead of the headers', async () => {
