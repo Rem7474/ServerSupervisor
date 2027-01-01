@@ -70,50 +70,136 @@
           />
           {{ hasVncConsole ? t('host.consoleVncButtonLabel') : t('host.consoleTabLabel') }}
         </button>
-        <button
-          v-if="can('hosts.manage')"
-          type="button"
-          class="btn"
-          @click="$emit('edit')"
+        <div
+          v-if="compact && hasMenu"
+          ref="menuRef"
+          class="dropdown"
         >
-          <IconPencil
-            :size="16"
-            class="icon me-1"
-          />
-          {{ t('host.editLabel') }}
-        </button>
-        <button
-          v-if="canUpdateAgent"
-          type="button"
-          class="btn btn-outline-primary"
-          :disabled="agentUpdateLoading"
-          @click="$emit('update-agent')"
-        >
-          <IconRefresh
-            :size="16"
-            class="icon me-1"
-          />
-          {{ t('host.updateAgentLabel') }}
-        </button>
-        <button
-          v-if="can('hosts.manage')"
-          type="button"
-          class="btn btn-outline-danger"
-          @click="$emit('delete')"
-        >
-          <IconTrash
-            :size="16"
-            class="icon me-1"
-          />
-          {{ t('host.deleteLabel') }}
-        </button>
+          <button
+            type="button"
+            class="btn btn-icon"
+            :aria-label="t('host.moreActionsLabel')"
+            :title="t('host.moreActionsLabel')"
+            aria-haspopup="menu"
+            :aria-expanded="menuOpen"
+            @click="menuOpen = !menuOpen"
+          >
+            <IconDots
+              :size="16"
+              class="icon"
+            />
+          </button>
+          <div
+            v-if="menuOpen"
+            class="dropdown-menu show"
+            role="menu"
+          >
+            <button
+              v-if="can('hosts.manage')"
+              type="button"
+              role="menuitem"
+              class="dropdown-item"
+              @click="choose(() => $emit('edit'))"
+            >
+              <IconPencil
+                :size="16"
+                class="icon dropdown-item-icon"
+              />
+              {{ t('host.editLabel') }}
+            </button>
+            <button
+              v-if="canUpdateAgent"
+              type="button"
+              role="menuitem"
+              class="dropdown-item"
+              :disabled="agentUpdateLoading"
+              @click="choose(() => $emit('update-agent'))"
+            >
+              <IconRefresh
+                :size="16"
+                class="icon dropdown-item-icon"
+              />
+              {{ t('host.updateAgentLabel') }}
+            </button>
+            <button
+              v-if="canLinkProxmox"
+              type="button"
+              role="menuitem"
+              class="dropdown-item"
+              @click="choose(() => $emit('link-proxmox'))"
+            >
+              <IconLink
+                :size="16"
+                class="icon dropdown-item-icon"
+              />
+              {{ t('host.linkToProxmoxLabel') }}
+            </button>
+            <template v-if="can('hosts.manage')">
+              <div class="dropdown-divider" />
+              <button
+                type="button"
+                role="menuitem"
+                class="dropdown-item text-danger"
+                @click="choose(() => $emit('delete'))"
+              >
+                <IconTrash
+                  :size="16"
+                  class="icon dropdown-item-icon"
+                />
+                {{ t('host.deleteLabel') }}
+              </button>
+            </template>
+          </div>
+        </div>
+        <template v-if="!compact">
+          <button
+            v-if="can('hosts.manage')"
+            type="button"
+            class="btn"
+            @click="$emit('edit')"
+          >
+            <IconPencil
+              :size="16"
+              class="icon me-1"
+            />
+            {{ t('host.editLabel') }}
+          </button>
+          <button
+            v-if="canUpdateAgent"
+            type="button"
+            class="btn btn-outline-primary"
+            :disabled="agentUpdateLoading"
+            @click="$emit('update-agent')"
+          >
+            <IconRefresh
+              :size="16"
+              class="icon me-1"
+            />
+            {{ t('host.updateAgentLabel') }}
+          </button>
+          <button
+            v-if="can('hosts.manage')"
+            type="button"
+            class="btn btn-outline-danger"
+            @click="$emit('delete')"
+          >
+            <IconTrash
+              :size="16"
+              class="icon me-1"
+            />
+            {{ t('host.deleteLabel') }}
+          </button>
+        </template>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { IconPencil, IconRefresh, IconTerminal2, IconTrash } from '@tabler/icons-vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { IconDots, IconLink, IconPencil, IconRefresh, IconTerminal2, IconTrash } from '@tabler/icons-vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
+import { useModalChrome } from '../../composables/useModalChrome'
 import { useI18n } from 'vue-i18n'
 import RelativeTime from '../RelativeTime.vue'
 import BadgePill from '../common/BadgePill.vue'
@@ -121,7 +207,7 @@ import { formatHostStatus, hostStatusClass } from '../../utils/formatHostStatus'
 import type { HostRecord } from '../../types/hostDetail'
 import { can } from '../../shared/auth'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   host: HostRecord | null
   canUpdateAgent: boolean
   agentUpdateLoading: boolean
@@ -129,10 +215,12 @@ withDefaults(defineProps<{
   hasGuestConsole?: boolean
   hasVncConsole?: boolean
   consoleActive?: boolean
+  canLinkProxmox?: boolean
 }>(), {
   hasGuestConsole: false,
   hasVncConsole: false,
   consoleActive: false,
+  canLinkProxmox: false,
 })
 
 defineEmits<{
@@ -140,7 +228,29 @@ defineEmits<{
   'update-agent': []
   delete: []
   'open-console': []
+  'link-proxmox': []
 }>()
 
 const { t } = useI18n()
+
+// Under 992 px the console stays in sight and the other actions go in a menu.
+const compact = useMediaQuery('(max-width: 991.98px)')
+const hasMenu = computed(() => can('hosts.manage') || props.canUpdateAgent || props.canLinkProxmox)
+const menuRef = ref<HTMLElement | null>(null)
+const menuOpen = ref(false)
+useModalChrome(menuRef, menuOpen, {
+  onClose: () => { menuOpen.value = false },
+  lockScroll: false,
+  trapFocus: false,
+  autoFocus: 'none',
+})
+function choose(action: () => void): void {
+  menuOpen.value = false
+  action()
+}
+function closeOnOutsideClick(event: MouseEvent): void {
+  if (menuOpen.value && !menuRef.value?.contains(event.target as Node)) menuOpen.value = false
+}
+onMounted(() => document.addEventListener('click', closeOnOutsideClick, true))
+onUnmounted(() => document.removeEventListener('click', closeOnOutsideClick, true))
 </script>

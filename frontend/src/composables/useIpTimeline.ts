@@ -80,11 +80,11 @@ export function truncate(s: string, max: number): string {
 }
 
 export function bucketToneClass(bucket: TimelineBucket): string {
-  if (bucket.count <= 0) return 'is-calm'
+  if (bucket.count <= 0) return 'bg-primary'
   const errorRate = bucket.errorCount / bucket.count
-  if (errorRate >= 0.5) return 'is-hot'
-  if (errorRate >= 0.2) return 'is-warm'
-  return 'is-calm'
+  if (errorRate >= 0.5) return 'bg-danger'
+  if (errorRate >= 0.2) return 'bg-warning'
+  return 'bg-primary'
 }
 
 /**

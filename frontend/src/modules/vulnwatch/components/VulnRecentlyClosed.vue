@@ -3,7 +3,7 @@
     class="mb-3"
     data-test="recently-closed"
   >
-    <summary class="closed-toggle text-secondary">
+    <summary class="cursor-pointer py-1 text-secondary">
       {{ t('vulnwatch.recentlyClosed', items.length) }}
     </summary>
     <div class="card mt-1">
@@ -16,7 +16,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2">
             <button
               type="button"
-              class="btn btn-link p-0 text-decoration-none fw-medium text-break text-start closed-open"
+              class="btn btn-link p-0 text-decoration-none fw-medium text-break text-start text-wrap"
               aria-haspopup="dialog"
               @click="emit('open', item.id)"
             >
@@ -43,15 +43,3 @@ const emit = defineEmits<{ open: [id: number] }>()
 const { t } = useI18n()
 </script>
 
-<style scoped>
-.closed-toggle {
-  cursor: pointer;
-  min-height: 2rem;
-  line-height: 2rem;
-}
-
-.closed-open {
-  min-height: 2rem;
-  white-space: normal;
-}
-</style>

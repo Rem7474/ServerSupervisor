@@ -21,43 +21,50 @@
       {{ t('apt.cveCountLabel', { count: cveGroups.length }, cveGroups.length) }} • {{ t('apt.impactedPackagesLabel', { count: impactedPackageCount }, impactedPackageCount) }}
     </div>
     
-    <div class="cve-groups">
+    <div class="d-flex flex-column gap-2">
       <div
         v-for="group in displayedCveGroups"
         :key="group.id"
-        class="cve-group-row"
+        class="card"
+        data-test="cve-group"
       >
-        <div class="cve-group-package">
-          <div class="fw-semibold">
-            {{ group.id }}
+        <div class="row g-0">
+          <!-- A phone stacks this above the badge and the chips, which say the same. -->
+          <div class="d-none d-md-flex col-md-3 flex-column justify-content-center bg-surface-secondary border-end px-3 py-2">
+            <div
+              class="fw-semibold"
+              data-test="cve-group-id"
+            >
+              {{ group.id }}
+            </div>
+            <div class="text-secondary small">
+              {{ t('apt.impactedPackagesLabel', { count: group.packages.length }, group.packages.length) }}
+            </div>
           </div>
-          <div class="text-secondary small">
-            {{ t('apt.impactedPackagesLabel', { count: group.packages.length }, group.packages.length) }}
-          </div>
-        </div>
-        <div class="cve-group-items">
-          <div class="cve-group-meta">
-            <CVEBadge
-              :cve="group"
-              :show-icon="true"
-            />
-            <span
-              :class="cveSeverityClass(group.severity)"
-              class="badge"
-            >{{ normalizeCveSeverity(group.severity) }}</span>
-            <span
-              v-if="group.cvss_score"
-              class="text-secondary small"
-            >CVSS {{ group.cvss_score.toFixed(1) }}</span>
-          </div>
-          <div class="cve-group-packages text-secondary small">
-            <span>{{ t('apt.packagesLabel') }}</span>
-            <div class="cve-package-chips">
+          <div class="col d-flex flex-column justify-content-center gap-1 px-3 py-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <CVEBadge
+                :cve="group"
+                :show-icon="true"
+              />
               <span
-                v-for="pkg in group.packages"
-                :key="`${group.id}-${pkg}`"
-                class="badge bg-secondary-lt text-secondary"
-              >{{ pkg }}</span>
+                :class="cveSeverityClass(group.severity)"
+                class="badge"
+              >{{ normalizeCveSeverity(group.severity) }}</span>
+              <span
+                v-if="group.cvss_score"
+                class="text-secondary small"
+              >CVSS {{ group.cvss_score.toFixed(1) }}</span>
+            </div>
+            <div class="d-flex align-items-start gap-2 text-secondary small">
+              <span>{{ t('apt.packagesLabel') }}</span>
+              <div class="d-inline-flex align-items-center flex-wrap gap-1">
+                <span
+                  v-for="pkg in group.packages"
+                  :key="`${group.id}-${pkg}`"
+                  class="badge bg-secondary-lt text-secondary"
+                >{{ pkg }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -220,69 +227,3 @@ const maxSeverity = computed(() => {
 
 const maxSeverityClass = computed(() => cveSeverityClass(maxSeverity.value))
 </script>
-
-<style scoped>
-.cve-groups {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.cve-group-row {
-  display: grid;
-  grid-template-columns: minmax(140px, 220px) 1fr;
-  align-items: stretch;
-  border: 1px solid var(--tblr-border-color);
-  border-radius: 0.5rem;
-  overflow: hidden;
-}
-
-.cve-group-package {
-  background: var(--tblr-bg-surface-secondary);
-  padding: 0.625rem 0.75rem;
-  border-right: 1px solid var(--tblr-border-color);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.cve-group-items {
-  padding: 0.625rem 0.75rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.35rem;
-}
-
-.cve-group-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.cve-group-packages {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.cve-package-chips {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-@media (max-width: 768px) {
-  .cve-group-row {
-    grid-template-columns: 1fr;
-  }
-
-  .cve-group-package {
-    border-right: 0;
-    border-bottom: 1px solid var(--tblr-border-color);
-  }
-}
-</style>
-
-

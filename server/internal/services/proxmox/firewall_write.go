@@ -237,7 +237,7 @@ func (s *Service) firewallWriteTarget(ctx context.Context, t FirewallTarget) (*p
 		scope.Group = t.Group
 	}
 	if conn.ID == "" || conn.TokenSecret == "" {
-		return nil, conn, scope, apperr.BadGateway("connection not found or disabled")
+		return nil, conn, scope, apperr.BadGateway("connection not found or disabled").I18n(apperr.CodeProxmoxConnectionGone, nil)
 	}
 	return proxmoxclient.New(conn.APIURL, conn.TokenID, conn.TokenSecret, conn.InsecureSkipVerify), conn, scope, nil
 }

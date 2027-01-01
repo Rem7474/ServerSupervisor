@@ -28,7 +28,13 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+        class="d-md-none m-2"
+      />
+      <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
             <th>
@@ -47,7 +53,7 @@
                 @toggle="toggleSort('used_gb')"
               />
             </th>
-            <th class="disk-metrics-bar-col">
+            <th class="w-25">
               <SortableHeader
                 :label="t('monitoring.spaceUsage')"
                 :active="sortKey === 'used_percent'"
@@ -55,7 +61,7 @@
                 @toggle="toggleSort('used_percent')"
               />
             </th>
-            <th class="disk-metrics-bar-col">
+            <th class="w-25">
               <SortableHeader
                 :label="t('monitoring.inodes')"
                 :active="sortKey === 'inodes_percent'"
@@ -69,8 +75,9 @@
           <tr
             v-for="metric in sortedMetrics"
             :key="metric.mount_point"
+            class="flex-row flex-wrap"
           >
-            <td>
+            <td class="text-break col-8 col-md-auto order-first">
               <div class="fw-bold">
                 {{ metric.mount_point }}
               </div>
@@ -78,19 +85,22 @@
                 {{ metric.filesystem }}
               </div>
             </td>
-            <td>
+            <td class="d-md-none col-4 col-md-auto order-first text-end text-md-start">
+              <span :class="getMetricColorClass(metric.used_percent, 'text')">{{ metric.used_percent.toFixed(1) }}%</span>
+            </td>
+            <td class="flex-fill">
               <span class="text-muted">{{ formatGB(metric.used_gb) }} / {{ formatGB(metric.size_gb) }}</span>
             </td>
-            <td>
+            <td class="col-12 col-md-auto">
               <div class="d-flex align-items-center gap-2">
-                <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
+                <div class="progress progress-sm flex-grow-1">
                   <div
                     class="progress-bar"
                     :class="getMetricColorClass(metric.used_percent, 'bg')"
                     :style="{ width: metric.used_percent + '%' }"
                   />
                 </div>
-                <span class="text-muted small">{{ metric.used_percent.toFixed(1) }}%</span>
+                <span class="text-muted small d-none d-md-inline">{{ metric.used_percent.toFixed(1) }}%</span>
               </div>
               <div
                 v-if="metric.forecast_days_until_full != null"
@@ -101,12 +111,16 @@
                 {{ t('monitoring.forecastFull', { days: Math.round(metric.forecast_days_until_full) }) }}
               </div>
             </td>
-            <td>
+            <td
+              class="col-12 col-md-auto"
+              :class="metric.inodes_percent >= INODES_WARN_PERCENT ? '' : 'd-none d-md-table-cell'"
+              :data-label="t('monitoring.inodes')"
+            >
               <div
                 v-if="metric.inodes_total > 0"
                 class="d-flex align-items-center gap-2"
               >
-                <div class="progress progress-xs flex-grow-1 disk-metrics-progress-min">
+                <div class="progress progress-sm flex-grow-1">
                   <div
                     class="progress-bar"
                     :class="getMetricColorClass(metric.inodes_percent, 'bg')"
@@ -128,12 +142,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconClock } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useDiskMetrics, type DiskMetric } from '../../composables/useDiskMetrics'
 import { getMetricColorClass } from '../../utils/metricColor'
@@ -160,6 +175,16 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedMetrics } = useTableSor
   },
 )
 
+// Below this, inode usage is left out of the phone card.
+const INODES_WARN_PERCENT = 80
+
+const sortOptions = computed(() => [
+  { key: 'mount_point', label: t('monitoring.mountPoint') },
+  { key: 'used_gb', label: t('monitoring.usage') },
+  { key: 'used_percent', label: t('monitoring.spaceUsage') },
+  { key: 'inodes_percent', label: t('monitoring.inodes') },
+])
+
 onMounted(async () => {
   if (props.initialMetrics) return
   await load()
@@ -175,18 +200,3 @@ function forecastClass(days: number): string {
   return 'text-muted'
 }
 </script>
-
-<style scoped>
-/* Same min-width convention as DiskHealthCard/ProxmoxNodeStorageTab's own
-   progress-bar columns — without it, "Utilisation espace" and "Inodes"
-   render at different widths depending on how much room the row's other
-   columns leave them, instead of lining up with each other. */
-.disk-metrics-progress-min {
-  min-width: 100px;
-}
-
-.disk-metrics-bar-col {
-  width: 220px;
-}
-</style>
-

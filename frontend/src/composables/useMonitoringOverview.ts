@@ -3,6 +3,7 @@ import { useUptimeProbes } from './useUptimeProbes'
 import { useSslCertificates } from './useSslCertificates'
 import { usePagination } from './usePagination'
 import { matchesMonitoringSearch, mergeMonitoringRows, type MonitoringRow } from '../utils/monitoringRows'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 const PAGE_SIZE = 25
 
@@ -16,7 +17,7 @@ export function useMonitoringOverview() {
 
   const mergedRows = computed<MonitoringRow[]>(() => mergeMonitoringRows(uptime.probes.value, ssl.certs.value))
 
-  const search = ref('')
+  const search = useQueryParam<string>('q', '')
   const filteredRows = computed(() => mergedRows.value.filter((r) => matchesMonitoringSearch(r, search.value)))
 
   type RowCol = 'name' | 'status' | 'uptime' | 'ssl_days' | 'last_checked'

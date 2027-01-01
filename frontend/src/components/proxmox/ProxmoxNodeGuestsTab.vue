@@ -1,7 +1,17 @@
 <template>
+  <SortSelect
+    v-if="guests.length"
+    v-model:sort-key="sortKey"
+    v-model:direction="sortDir"
+    class="d-md-none px-3 py-2 border-bottom"
+    :options="sortOptions"
+  />
   <div class="table-responsive scroll-table">
-    <table class="table table-vcenter card-table">
-      <thead>
+    <table
+      class="table table-vcenter card-table table-mobile-md"
+      role="table"
+    >
+      <thead class="sticky-md-top">
         <tr>
           <th>
             <SortableHeader
@@ -70,7 +80,7 @@
           <th v-if="showActionsCol" />
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="sortedGuests.length === 0">
           <td :colspan="colspan">
             <EmptyState :title="emptyText" />
@@ -79,11 +89,20 @@
         <tr
           v-for="g in sortedGuests"
           :key="g.id"
+          class="flex-row flex-wrap"
+          role="row"
         >
-          <td class="text-muted">
+          <td
+            class="text-muted flex-fill"
+            role="cell"
+            :data-label="idLabel"
+          >
             {{ g.vmid }}
           </td>
-          <td class="fw-medium">
+          <td
+            class="fw-medium col-8 col-md-auto order-first"
+            role="cell"
+          >
             <router-link
               :to="`/proxmox/guests/${g.id}?nodeId=${nodeId}`"
               class="text-decoration-none"
@@ -91,8 +110,17 @@
               {{ g.name || '—' }}
             </router-link>
           </td>
-          <td><span :class="getEntityStateClass(g.status)">{{ getEntityStateLabel(g.status) }}</span></td>
-          <td>
+          <td
+            class="col-4 col-md-auto order-first text-end text-md-start"
+            role="cell"
+          >
+            <span :class="getEntityStateClass(g.status)">{{ getEntityStateLabel(g.status) }}</span>
+          </td>
+          <td
+            class="flex-fill"
+            role="cell"
+            :class="{ 'd-none d-md-table-cell': !guestNetworksLoading && !guestPrimaryIp(g) }"
+          >
             <span
               v-if="guestNetworksLoading"
               class="text-muted small"
@@ -106,7 +134,11 @@
               class="text-muted"
             >—</span>
           </td>
-          <td>
+          <td
+            class="flex-fill"
+            role="cell"
+            :class="{ 'd-none d-md-table-cell': !guestExposureLoading && !guestDomains(g).length }"
+          >
             <span
               v-if="guestExposureLoading"
               class="text-muted small"
@@ -117,14 +149,16 @@
               class="text-decoration-none"
               :title="guestDomains(g).join(', ')"
             >
+              <!-- A phone has no hover for the rest: it lists them all. -->
               <span
-                v-for="name in guestDomains(g).slice(0, 2)"
+                v-for="(name, i) in guestDomains(g)"
                 :key="name"
-                class="badge bg-azure-lt text-azure me-1 font-monospace"
+                class="badge bg-azure-lt text-azure me-1 font-monospace text-break text-wrap"
+                :class="{ 'd-md-none': i >= 2 }"
               >{{ name }}</span>
               <span
                 v-if="guestDomains(g).length > 2"
-                class="badge bg-secondary-lt text-secondary"
+                class="badge bg-secondary-lt text-secondary d-none d-md-inline-block"
               >+{{ guestDomains(g).length - 2 }}</span>
             </router-link>
             <span
@@ -132,10 +166,18 @@
               class="text-muted"
             >—</span>
           </td>
-          <td>
+          <td
+            class="col-4 col-md-auto"
+            role="cell"
+            :data-label="t('proxmox.cpuColumn')"
+          >
             <span :class="getMetricColorClass(g.cpu_usage * 100)">{{ (g.cpu_usage * 100).toFixed(1) }}%</span>
           </td>
-          <td>
+          <td
+            class="col-4 col-md-auto"
+            role="cell"
+            :data-label="t('proxmox.ramColumn')"
+          >
             <span
               v-if="ramPct(g) != null"
               :class="getMetricColorClass(ramPct(g))"
@@ -145,7 +187,11 @@
               class="text-muted"
             >—</span>
           </td>
-          <td>
+          <td
+            class="col-4 col-md-auto"
+            role="cell"
+            :data-label="t('proxmox.diskColumn')"
+          >
             <span
               v-if="diskPct(g) != null"
               :class="getMetricColorClass(diskPct(g))"
@@ -155,8 +201,12 @@
               class="text-muted"
             >—</span>
           </td>
-          <td v-if="showActionsCol">
-            <div class="d-flex align-items-center gap-1">
+          <td
+            v-if="showActionsCol"
+            class="col-12 col-md-auto"
+            role="cell"
+          >
+            <div class="d-flex align-items-center gap-1 flex-wrap">
               <template v-if="can('proxmox.guests')">
                 <button
                   v-if="g.status === 'stopped'"
@@ -175,6 +225,7 @@
                     v-else
                     :size="16"
                   />
+                  <span class="d-md-none ms-1">{{ t('proxmox.startTooltip') }}</span>
                 </button>
                 <template v-else>
                   <button
@@ -193,6 +244,7 @@
                       v-else
                       :size="16"
                     />
+                    <span class="d-md-none ms-1">{{ t('proxmox.restartTooltip') }}</span>
                   </button>
                   <button
                     type="button"
@@ -210,6 +262,7 @@
                       v-else
                       :size="16"
                     />
+                    <span class="d-md-none ms-1">{{ t('proxmox.stopTooltip') }}</span>
                   </button>
                 </template>
               </template>
@@ -235,6 +288,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import EmptyState from '../EmptyState.vue'
 import type { GuestPowerAction } from '../../composables/useProxmoxGuestActions'
 import type { ProxmoxGuest, ProxmoxNode } from '../../types/proxmox'
@@ -286,6 +340,15 @@ function toggleSort(key: string) {
   sortKey.value = key
   sortDir.value = 'asc'
 }
+
+const sortOptions = computed(() => [
+  { key: 'vmid', label: idLabel.value },
+  { key: 'name', label: t('proxmox.nameColumn') },
+  { key: 'status', label: t('proxmox.statusColumn') },
+  { key: 'cpu_used', label: t('proxmox.cpuColumn') },
+  { key: 'mem_used', label: t('proxmox.ramColumn') },
+  { key: 'disk_used', label: t('proxmox.diskColumn') },
+])
 
 // Only the ethX interface(s) are shown here — full interface/IP detail
 // (including non-eth interfaces) lives on the guest's own detail page.

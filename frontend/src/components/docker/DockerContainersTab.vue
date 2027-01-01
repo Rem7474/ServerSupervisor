@@ -20,13 +20,35 @@
     >
       {{ trackerFeedback }}
     </div>
+    <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
+      <label
+        v-if="canRunDocker"
+        class="form-check"
+      >
+        <input
+          class="form-check-input"
+          type="checkbox"
+          :checked="allVisibleSelected"
+          @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
+        >
+        {{ t('docker.selectAllVisibleAriaLabel') }}
+      </label>
+      <SortSelect
+        v-model:sort-key="sortBy"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+      />
+    </div>
     <div class="table-responsive">
-      <table class="table table-vcenter card-table">
+      <table
+        class="table table-vcenter card-table table-mobile-md"
+        role="table"
+      >
         <thead>
           <tr>
             <th
               v-if="canRunDocker"
-              class="docker-select-col"
+              class="w-1"
             >
               <label class="form-check mb-0">
                 <input
@@ -78,7 +100,7 @@
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <DockerContainerRow
             v-for="c in pagedContainers"
             :key="c.id"
@@ -121,6 +143,7 @@
 
   <BulkActionBar
     :count="selectedIds.size"
+    :label="t('common.bulkSelectedContainers', { count: selectedIds.size }, selectedIds.size)"
     @clear="clearSelection"
   >
     <button
@@ -185,6 +208,7 @@ import { useI18n } from 'vue-i18n'
 import { IconBox } from '@tabler/icons-vue'
 import { useRouter } from 'vue-router'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import EmptyState from '../EmptyState.vue'
 import PaginationNav from '../PaginationNav.vue'
 import BulkActionBar from '../BulkActionBar.vue'
@@ -255,6 +279,13 @@ const {
   selectedContainers,
 } = useDockerContainerList(toRef(props, 'containers'))
 
+const sortOptions = computed(() => [
+  { key: 'name' as keyof Container, label: t('docker.nameColumn') },
+  { key: 'hostname' as keyof Container, label: t('docker.hostColumn') },
+  { key: 'image' as keyof Container, label: 'Image' },
+  { key: 'state' as keyof Container, label: t('docker.stateColumn') },
+])
+
 const inspectTarget = ref<Container | null>(null)
 const selectedContainer = ref<Container | null>(null)
 
@@ -287,11 +318,3 @@ function openTracker(trackerId: string | undefined): void {
   router.push(`/release-trackers/${trackerId}`)
 }
 </script>
-
-<style scoped>
-.docker-select-col {
-  width: 1%;
-}
-</style>
-
-

@@ -27,7 +27,7 @@
           {{ t('apt.commandHistory') }}
         </router-link>
       </div>
-      <div class="text-secondary">
+      <div class="text-secondary d-none d-md-block">
         {{ t('apt.pageDescription') }}
       </div>
     </div>
@@ -44,12 +44,12 @@
     <div class="row row-cards mb-3">
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiPendingPackages') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.pendingPackages > 0 ? 'text-primary' : ''"
             >
               {{ fleetSummary.pendingPackages }}
@@ -59,12 +59,12 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiSecurityUpdates') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.securityUpdates > 0 ? 'text-warning' : ''"
             >
               {{ fleetSummary.securityUpdates }}
@@ -74,12 +74,12 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiCriticalCves') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.criticalCves > 0 ? 'text-danger' : ''"
             >
               {{ fleetSummary.criticalCves }}
@@ -89,12 +89,12 @@
       </div>
       <div class="col-6 col-lg-3">
         <div class="card card-sm h-100">
-          <div class="card-body">
+          <div class="card-body d-flex d-lg-block align-items-center justify-content-between gap-2">
             <div class="subheader">
               {{ t('apt.kpiRebootRequired') }}
             </div>
             <div
-              class="h1 mt-2 mb-0"
+              class="h1 mt-lg-2 mb-0"
               :class="fleetSummary.rebootRequired > 0 ? 'text-warning' : ''"
             >
               {{ fleetSummary.rebootRequired }}
@@ -119,10 +119,42 @@
       :agent-update-loading="bulkAgentUpdateLoading"
       @bulk-cmd="bulkAptCmd"
       @agent-update-cmd="bulkAgentUpdate"
+      @clear-selection="selectedHosts = []"
     />
 
-    <div class="side-layout">
-      <div class="side-main">
+    <div
+      v-if="bulkRun"
+      ref="bulkRunCard"
+      class="card mb-3 d-lg-none bulk-run"
+      data-test="bulk-run"
+    >
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title">
+          {{ t('apt.bulkRunTitle', { command: bulkRun.command }) }}
+        </h3>
+        <button
+          type="button"
+          class="btn-close"
+          :aria-label="t('common.close')"
+          @click="bulkRun = null"
+        />
+      </div>
+      <div class="list-group list-group-flush">
+        <button
+          v-for="run in bulkRun.launched"
+          :key="run.commandId"
+          type="button"
+          class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-2"
+          @click="watchBulkRun(run.hostId, run.commandId)"
+        >
+          <span class="text-truncate">{{ run.hostName }}</span>
+          <span class="text-primary small flex-shrink-0">{{ t('apt.bulkRunOutput') }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+      <div class="flex-lg-fill min-w-0">
         <div class="row row-cards">
           <template v-if="wsStatus === 'connecting' && hosts.length === 0">
             <div
@@ -179,7 +211,7 @@
         :show="showConsole"
         :title="t('apt.consoleLive')"
         :empty-text="t('apt.noActiveConsole')"
-        wrapper-class="side-panel"
+        wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
         @open="showConsole = true"
         @close="closeLiveConsole"
       />
@@ -194,7 +226,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, unref } from 'vue'
+import { computed, ref, unref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconList } from '@tabler/icons-vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
@@ -220,6 +252,8 @@ const {
   uuStatuses,
   latestAgentVersion,
   hostCmdLoading,
+  bulkRun,
+  watchBulkRun,
   enrichingHosts,
   canRunApt,
   selectAll,
@@ -273,8 +307,11 @@ const fleetSummary = computed(() => {
   return { pendingPackages, securityUpdates, criticalCves, rebootRequired }
 })
 
+// Sent from the bar far down the list: bring the outputs to the reader.
+const bulkRunCard = ref<HTMLElement | null>(null)
+watch(bulkRun, () => bulkRunCard.value?.scrollIntoView?.({ block: 'nearest' }), { flush: 'post' })
+
 function onScheduleCreated(): void {
   addToast(t('apt.scheduledTaskCreated'), 'success')
 }
 </script>
-

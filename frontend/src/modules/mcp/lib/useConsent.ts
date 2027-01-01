@@ -36,7 +36,10 @@ export function useConsent(requestId: string, leave: (url: string) => void) {
       // What may be changed is left for the account to check.
       accepted.value = readScopes(request.value.scope)
     } catch (e: unknown) {
-      if (!isApiAbort(e)) loadError.value = getApiErrorMessage(e, t('mcp.requestError'))
+      if (isApiAbort(e)) return
+      // A bare 404 carries no message worth showing: the request is gone.
+      const status = (e as { response?: { status?: number } }).response?.status
+      loadError.value = status === 404 ? t('mcp.requestExpired') : getApiErrorMessage(e, t('mcp.requestError'))
     } finally {
       loading.value = false
     }

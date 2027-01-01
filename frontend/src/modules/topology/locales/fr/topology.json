@@ -23,6 +23,7 @@
   "rateUnknownHint": "Le débit se calcule entre deux mesures de l'agent.",
   "shown": "{count} machine sur {total} | {count} machines sur {total}",
   "searchPlaceholder": "Machine, conteneur, port, domaine…",
+  "searchShortPlaceholder": "Rechercher…",
   "filterLabel": "Machines affichées",
   "filterAll": "Toutes les machines",
   "filter": {

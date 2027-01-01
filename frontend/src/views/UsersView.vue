@@ -18,6 +18,15 @@
         <div class="text-secondary">
           {{ t('account.rolesManagementSubtitle') }}
         </div>
+        <div class="text-secondary small">
+          {{ t('account.hostRightsHint') }}
+          <router-link
+            to="/"
+            class="text-decoration-none"
+          >
+            {{ t('account.hostRightsLink') }}
+          </router-link>
+        </div>
       </div>
       <PageRefreshBar
         v-model="autoRefresh"
@@ -33,8 +42,21 @@
         <h3 class="card-title">
           {{ t('account.addUserTitle') }}
         </h3>
+        <button
+          type="button"
+          class="btn btn-primary ms-auto d-md-none users-add-toggle"
+          :aria-expanded="showCreateForm"
+          :aria-controls="`${uid}-create`"
+          @click="showCreateForm = !showCreateForm"
+        >
+          {{ showCreateForm ? t('common.close') : t('account.addButtonLabel') }}
+        </button>
       </div>
-      <div class="card-body">
+      <div
+        :id="`${uid}-create`"
+        class="card-body"
+        :class="{ 'd-none d-md-block': !showCreateForm }"
+      >
         <form
           autocomplete="off"
           @submit.prevent="createUser"
@@ -57,6 +79,7 @@
                 spellcheck="false"
                 required
                 :disabled="creatingUser"
+                autocorrect="off"
               >
             </div>
             <div class="col-md-4">
@@ -70,7 +93,6 @@
                 name="new-password"
                 type="password"
                 class="form-control"
-                placeholder="••••••••"
                 autocomplete="new-password"
                 required
                 :disabled="creatingUser"
@@ -90,13 +112,13 @@
                 autocomplete="off"
               >
                 <option value="viewer">
-                  viewer
+                  {{ t('account.roleViewer') }}
                 </option>
                 <option value="operator">
-                  operator
+                  {{ t('account.roleOperator') }}
                 </option>
                 <option value="admin">
-                  admin
+                  {{ t('account.roleAdmin') }}
                 </option>
               </select>
             </div>
@@ -147,8 +169,14 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter table-striped card-table">
-          <thead>
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="sortOptions"
+          class="d-md-none m-2"
+        />
+        <table class="table table-vcenter table-striped card-table table-mobile-md">
+          <thead class="sticky-md-top">
             <tr>
               <th>
                 <SortableHeader
@@ -175,15 +203,16 @@
                 />
               </th>
               <th>{{ t('account.mcpColumnLabel') }}</th>
-              <th class="users-actions-col" />
+              <th class="w-1" />
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="user in sortedUsers"
               :key="user.id"
+              class="flex-row flex-wrap"
             >
-              <td class="fw-semibold">
+              <td class="fw-semibold text-break col-6 col-md-auto order-first">
                 <div>
                   {{ user.username }}
                   <span
@@ -202,7 +231,7 @@
                   {{ user.email }}
                 </div>
               </td>
-              <td>
+              <td class="col-7 col-md-auto">
                 <select
                   v-model="user.role"
                   class="form-select form-select-sm"
@@ -211,20 +240,20 @@
                   @change="saveRole(user)"
                 >
                   <option value="viewer">
-                    viewer
+                    {{ t('account.roleViewer') }}
                   </option>
                   <option value="operator">
-                    operator
+                    {{ t('account.roleOperator') }}
                   </option>
                   <option value="admin">
-                    admin
+                    {{ t('account.roleAdmin') }}
                   </option>
                 </select>
               </td>
-              <td class="text-secondary small">
+              <td class="text-secondary small d-none d-md-table-cell">
                 {{ formatDate(user.created_at) }}
               </td>
-              <td>
+              <td class="col-6 col-md-auto order-first text-end text-md-start">
                 <label class="form-check form-switch mb-0">
                   <input
                     type="checkbox"
@@ -234,23 +263,26 @@
                     :aria-label="t('account.mcpSwitchAria', { username: user.username })"
                     @click.prevent="toggleMCPAccess(user)"
                   >
-                  <span class="form-check-label text-secondary small">{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
+                  <span class="form-check-label text-secondary small"><span class="d-md-none">{{ t('account.mcpColumnLabel') }} : </span>{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
                 </label>
               </td>
-              <td class="text-end">
-                <button
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :disabled="saving || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin')"
-                  :title="getDeleteButtonTitle(user)"
-                  :aria-label="t('account.deleteUserAriaLabel')"
-                  @click="deleteUser(user)"
-                >
-                  <IconTrash
-                    :size="14"
-                    class="icon"
-                  />
-                </button>
+              <td class="text-md-end col-5 col-md-auto">
+                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost-danger"
+                    :disabled="saving || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin')"
+                    :title="getDeleteButtonTitle(user)"
+                    :aria-label="t('account.deleteUserAriaLabel')"
+                    @click="deleteUser(user)"
+                  >
+                    <IconTrash
+                      :size="14"
+                      class="icon"
+                    />
+                    <span class="d-md-none ms-1">{{ t('common.delete') }}</span>
+                  </button>
+                </div>
               </td>
             </tr>
             <tr v-if="!users.length && !loading">
@@ -273,6 +305,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import { compareValues } from '../utils/sort'
 import { useUsers } from '../composables/useUsers'
 
@@ -291,6 +324,14 @@ function toggleSort(key: 'username' | 'role' | 'created_at'): void {
     sortDir.value = 'asc'
   }
 }
+
+const showCreateForm = ref(false)
+
+const sortOptions = computed(() => [
+  { key: 'username' as const, label: t('account.userColumnLabel') },
+  { key: 'role' as const, label: t('account.roleLabel') },
+  { key: 'created_at' as const, label: t('account.creationColumnLabel') },
+])
 
 const {
   auth,
@@ -321,9 +362,3 @@ const sortedUsers = computed(() => {
   return [...users.value].sort((a, b) => compareValues(a[key] ?? '', b[key] ?? '', dir))
 })
 </script>
-
-<style scoped>
-.users-actions-col {
-  width: 200px;
-}
-</style>

@@ -13,7 +13,7 @@
         v-if="isAdmin"
         type="button"
         class="btn btn-primary btn-sm"
-        @click="showForm = !showForm"
+        @click="toggleForm"
       >
         <IconPlus
           :size="14"
@@ -38,8 +38,15 @@
               :id="`${uid}-1`"
               v-model="form.hostId"
               class="form-select"
+              required
             >
-              <option value="">
+              <option
+                value=""
+                disabled
+              >
+                {{ t('alerts.chooseScopeOption') }}
+              </option>
+              <option :value="ALL_HOSTS">
                 {{ t('alerts.allHostsAdminOption') }}
               </option>
               <option
@@ -79,6 +86,18 @@
               class="form-control"
               required
             >
+            <div class="d-flex gap-2 mt-2">
+              <button
+                v-for="hours in QUICK_DURATIONS"
+                :key="hours"
+                type="button"
+                class="btn btn-sm flex-fill"
+                :disabled="!form.startsAt"
+                @click="setDuration(hours)"
+              >
+                {{ t('alerts.durationHours', { hours }) }}
+              </button>
+            </div>
           </div>
           <div class="col-12">
             <label
@@ -144,7 +163,13 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+        class="d-md-none m-2"
+      />
+      <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
             <th>
@@ -204,30 +229,43 @@
           <tr
             v-for="w in sortedWindows"
             :key="w.id"
+            class="flex-row flex-wrap"
           >
-            <td>
+            <td class="text-break flex-fill order-first">
               <span
                 v-if="!w.host_id"
                 class="badge bg-orange-lt text-orange"
               >{{ t('alerts.allHostsBadge') }}</span>
               <span v-else>{{ w.host_name || w.host_id }}</span>
             </td>
-            <td>{{ w.reason }}</td>
-            <td>{{ formatLocaleDateTime(w.starts_at) }}</td>
-            <td>{{ formatLocaleDateTime(w.ends_at) }}</td>
-            <td class="text-muted">
+            <td class="text-break col-12 col-md-auto">
+              {{ w.reason }}
+            </td>
+            <td
+              class="flex-fill"
+              :data-label="t('alerts.startsAtLabel')"
+            >
+              {{ formatLocaleDateTime(w.starts_at) }}
+            </td>
+            <td class="flex-fill">
+              <span class="d-md-none me-1">{{ t('alerts.untilLabel') }}</span>{{ formatLocaleDateTime(w.ends_at) }}
+            </td>
+            <td class="text-muted d-none d-md-table-cell">
               {{ w.created_by }}
             </td>
-            <td class="text-end">
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-danger"
-                :title="t('alerts.deleteTooltip')"
-                :aria-label="t('alerts.deleteWindowAriaLabel')"
-                @click="remove(w)"
-              >
-                <IconTrash :size="16" />
-              </button>
+            <td class="text-md-end col-auto col-md-auto order-first">
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost-danger"
+                  :title="t('alerts.deleteTooltip')"
+                  :aria-label="t('alerts.deleteWindowAriaLabel')"
+                  @click="remove(w)"
+                >
+                  <IconTrash :size="16" />
+                  <span class="d-md-none ms-1">{{ t('alerts.deleteTooltip') }}</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -237,12 +275,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, useId } from 'vue'
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPlus, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useMaintenanceWindows } from '../../composables/useMaintenanceWindows'
 import { useDateFormatter } from '../../composables/useDateFormatter'
@@ -273,11 +312,37 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedWindows } = useTableSor
   'desc',
 )
 
+const sortOptions = computed(() => [
+  { key: 'scope', label: t('alerts.scopeColumn') },
+  { key: 'reason', label: t('alerts.reasonLabel') },
+  { key: 'starts_at', label: t('alerts.startsAtLabel') },
+  { key: 'ends_at', label: t('alerts.endsAtLabel') },
+  { key: 'created_by', label: t('alerts.createdByColumn') },
+])
+
+// Global silence is an explicit choice: the empty value is the unselected state.
+const ALL_HOSTS = '*'
+const QUICK_DURATIONS = [1, 4, 24]
+
 const showForm = ref(false)
 const form = reactive({ hostId: '', reason: '', startsAt: '', endsAt: '' })
 
+/** The value a datetime-local input expects: local time, to the minute. */
+function toInputValue(date: Date): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+function toggleForm(): void {
+  showForm.value = !showForm.value
+  if (showForm.value) form.startsAt = toInputValue(new Date())
+}
+
+function setDuration(hours: number): void {
+  form.endsAt = toInputValue(new Date(new Date(form.startsAt).getTime() + hours * 3_600_000))
+}
+
 async function onSubmit(): Promise<void> {
-  const ok = await create(form.hostId || null, {
+  const ok = await create(form.hostId === ALL_HOSTS ? null : form.hostId, {
     reason: form.reason,
     starts_at: new Date(form.startsAt).toISOString(),
     ends_at: new Date(form.endsAt).toISOString(),

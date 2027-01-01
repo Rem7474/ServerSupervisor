@@ -19,7 +19,7 @@ type fakeNotifier struct {
 }
 
 func (f *fakeNotifier) SendSMTP(*config.Config, string, string, string, string) error { return nil }
-func (f *fakeNotifier) SendNtfy(*config.Config, string, string, string) error         { return nil }
+func (f *fakeNotifier) SendNtfy(*config.Config, string, string, string, string) error { return nil }
 func (f *fakeNotifier) SendChat(provider, url string, msg notify.ChatMessage) error {
 	f.provider, f.url, f.msg = provider, url, msg
 	return f.err

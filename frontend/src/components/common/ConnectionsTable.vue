@@ -1,7 +1,10 @@
 <template>
   <div class="table-responsive scroll-table">
-    <table class="table table-vcenter card-table">
-      <thead>
+    <table
+      class="table table-vcenter card-table table-mobile-md"
+      role="table"
+    >
+      <thead class="sticky-md-top">
         <tr>
           <th>{{ t('common.dateTime') }}</th>
           <th v-if="showUsername">
@@ -13,7 +16,7 @@
           <th>{{ t('common.status') }}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="loading && !events.length">
           <td
             :colspan="columnCount"
@@ -33,26 +36,44 @@
         <tr
           v-for="ev in events"
           :key="ev.id"
+          class="flex-row flex-wrap"
+          role="row"
         >
-          <td class="text-secondary small">
+          <td
+            class="text-secondary small flex-fill"
+            role="cell"
+          >
             {{ formatDateTime(ev.created_at) }}
           </td>
           <td
             v-if="showUsername"
-            class="fw-semibold"
+            class="fw-semibold flex-fill order-first"
+            role="cell"
           >
             {{ ev.username }}
           </td>
-          <td class="text-secondary small font-monospace">
+          <td
+            class="text-secondary small font-monospace flex-fill"
+            role="cell"
+          >
             {{ ev.ip_address }}
           </td>
-          <td class="text-secondary small">
+          <td
+            class="text-secondary small d-none d-md-table-cell"
+            role="cell"
+          >
             {{ parseUserAgent(ev.user_agent).browser }}
           </td>
-          <td class="text-secondary small">
+          <td
+            class="text-secondary small d-none d-md-table-cell"
+            role="cell"
+          >
             {{ parseUserAgent(ev.user_agent).os }}
           </td>
-          <td>
+          <td
+            class="flex-fill text-end text-md-start order-first"
+            role="cell"
+          >
             <span
               class="badge"
               :class="ev.success ? 'bg-success-lt text-success' : 'bg-danger-lt text-danger'"

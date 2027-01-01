@@ -47,12 +47,12 @@
     >
       <!-- ── Onglet Profil ── -->
       <template #profile>
-        <div class="row g-4">
+        <div class="row row-cards">
           <!-- Profile info card -->
           <div class="col-12 col-lg-4">
             <div class="card">
               <div class="card-body text-center py-4">
-                <div class="avatar avatar-xl mb-3 account-avatar">
+                <div class="avatar avatar-xl rounded-circle bg-azure-lt mx-auto mb-3">
                   {{ auth.username?.slice(0, 2).toUpperCase() }}
                 </div>
                 <div class="h3 mb-1">
@@ -160,7 +160,6 @@
                       type="password"
                       class="form-control"
                       :class="{ 'is-invalid': pwErrors.current }"
-                      placeholder="••••••••"
                       required
                     >
                     <div
@@ -181,7 +180,6 @@
                       type="password"
                       class="form-control"
                       :class="{ 'is-invalid': pwErrors.next }"
-                      placeholder="••••••••"
                       required
                     >
                     <div
@@ -194,9 +192,9 @@
                       v-if="pwStrengthMeta"
                       class="mt-2"
                     >
-                      <div class="progress progress-thin">
+                      <div class="progress progress-sm">
                         <div
-                          class="progress-bar account-pw-bar"
+                          class="progress-bar"
                           :class="pwStrengthMeta.cls"
                           :style="{ width: pwStrengthMeta.width }"
                         />
@@ -223,7 +221,6 @@
                       type="password"
                       class="form-control"
                       :class="{ 'is-invalid': pwErrors.confirm }"
-                      placeholder="••••••••"
                       required
                     >
                     <div
@@ -283,9 +280,9 @@
 
       <!-- ── Onglet Historique ── -->
       <template #history>
-        <div class="side-layout">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
           <!-- Table principale -->
-          <div class="side-main">
+          <div class="flex-lg-fill min-w-0">
             <div class="card">
               <div class="card-header d-flex align-items-center justify-content-between">
                 <h3 class="card-title mb-0">
@@ -301,7 +298,7 @@
                 >{{ myCommands.length }}</span>
               </div>
               <div class="table-responsive">
-                <table class="table table-vcenter card-table">
+                <table class="table table-vcenter card-table table-mobile-md">
                   <thead>
                     <tr>
                       <th>{{ t('account.dateColumn') }}</th>
@@ -333,12 +330,13 @@
                     <tr
                       v-for="cmd in myCommands"
                       :key="cmd.id"
+                      class="flex-row flex-wrap"
                       :class="{ 'table-active': selectedCmd?.id === cmd.id }"
                     >
-                      <td class="text-secondary small">
+                      <td class="text-secondary small flex-fill">
                         {{ formatDateTime(cmd.created_at) }}
                       </td>
-                      <td>
+                      <td class="col-8 col-md-auto order-first">
                         <router-link
                           :to="`/hosts/${cmd.host_id}`"
                           class="text-decoration-none fw-semibold"
@@ -346,23 +344,32 @@
                           {{ cmd.host_name || cmd.host_id }}
                         </router-link>
                       </td>
-                      <td><span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span></td>
-                      <td><code class="small">{{ cmdLabel(cmd) }}</code></td>
-                      <td><span :class="statusClass(cmd.status)">{{ commandStatusLabel(cmd.status) }}</span></td>
-                      <td class="text-secondary small">
+                      <td class="d-none d-md-table-cell">
+                        <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
+                      </td>
+                      <td class="text-break flex-fill">
+                        <code class="small">{{ cmdLabel(cmd) }}</code>
+                      </td>
+                      <td class="col-4 col-md-auto order-first text-end text-md-start">
+                        <span :class="statusClass(cmd.status)">{{ commandStatusLabel(cmd.status) }}</span>
+                      </td>
+                      <td class="text-secondary small d-none d-md-table-cell">
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
-                      <td>
-                        <button
-                          type="button"
-                          class="btn btn-icon btn-sm btn-ghost-secondary"
-                          :disabled="!cmd.output && cmd.status === 'pending'"
-                          :title="t('account.viewLogsTooltip')"
-                          :aria-label="t('account.viewLogsTooltip')"
-                          @click="openLogViewer(cmd)"
-                        >
-                          <IconFileText :size="14" />
-                        </button>
+                      <td class="flex-fill">
+                        <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-ghost-secondary"
+                            :disabled="!cmd.output && cmd.status === 'pending'"
+                            :title="t('account.viewLogsTooltip')"
+                            :aria-label="t('account.viewLogsTooltip')"
+                            @click="openLogViewer(cmd)"
+                          >
+                            <IconFileText :size="14" />
+                            <span class="d-md-none ms-1">{{ t('account.viewLogsTooltip') }}</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -374,7 +381,7 @@
           <CommandLogPanel
             :command="selectedCmd"
             :show="showConsole"
-            wrapper-class="side-panel"
+            wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
             :title="t('account.consoleTitle')"
             :empty-text="t('account.noActiveConsoleText')"
             @close="closeLogViewer"
@@ -473,22 +480,3 @@ function onAccountTabChange(key: string): void {
   else activeTab.value = key
 }
 </script>
-
-<style scoped>
-.account-avatar {
-  width: 64px;
-  height: 64px;
-  font-size: 1.6rem;
-  background: var(--tblr-azure-lt);
-  color: var(--tblr-azure);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto;
-}
-
-.account-pw-bar {
-  transition: width 0.3s;
-}
-</style>

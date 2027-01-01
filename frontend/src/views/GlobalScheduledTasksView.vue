@@ -46,7 +46,8 @@
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <select
             v-model="filterHost"
-            class="form-select form-select-sm tasks-filter-select"
+            class="form-select form-select-sm w-auto flex-fill flex-sm-grow-0"
+            data-test="tasks-filter"
           >
             <option value="">
               {{ t('scheduledTasks.allHostsOption') }}
@@ -61,7 +62,8 @@
           </select>
           <select
             v-model="filterModule"
-            class="form-select form-select-sm tasks-filter-select"
+            class="form-select form-select-sm w-auto flex-fill flex-sm-grow-0"
+            data-test="tasks-filter"
           >
             <option value="">
               {{ t('scheduledTasks.allModulesOption') }}
@@ -90,7 +92,8 @@
           </select>
           <select
             v-model="filterStatus"
-            class="form-select form-select-sm tasks-filter-select"
+            class="form-select form-select-sm w-auto flex-fill flex-sm-grow-0"
+            data-test="tasks-filter"
           >
             <option value="">
               {{ t('scheduledTasks.allStatusesOption') }}
@@ -108,6 +111,24 @@
               {{ t('scheduledTasks.failedStatusOption') }}
             </option>
           </select>
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            class="d-md-none w-100"
+            :options="sortOptions"
+          />
+          <label
+            v-if="canManage && filteredTasks.length"
+            class="form-check d-md-none mb-0"
+          >
+            <input
+              class="form-check-input"
+              type="checkbox"
+              :checked="allVisibleSelected"
+              @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
+            >
+            <span class="form-check-label">{{ t('scheduledTasks.selectAllVisibleAriaLabel') }}</span>
+          </label>
           <span class="text-muted small text-nowrap">
             {{ t('scheduledTasks.taskCountLabel', { filtered: filteredTasks.length, total: tasks.length }, tasks.length) }}
           </span>
@@ -143,12 +164,16 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter table-hover card-table">
-          <thead>
+        <table
+          class="table table-vcenter table-hover card-table table-mobile-md"
+          role="table"
+        >
+          <thead class="sticky-md-top">
             <tr>
               <th
                 v-if="canManage"
-                class="tasks-select-col"
+                class="w-1"
+                data-test="tasks-select-col"
               >
                 <label class="form-check mb-0">
                   <input
@@ -199,13 +224,19 @@
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="task in filteredTasks"
               :key="task.id"
+              class="flex-row flex-wrap"
+              role="row"
               :class="{ 'table-active': selectedIds.has(task.id), 'opacity-60': !task.enabled }"
             >
-              <td v-if="canManage">
+              <td
+                v-if="canManage"
+                class="col-2 col-md-auto order-first"
+                role="cell"
+              >
                 <label class="form-check mb-0">
                   <input
                     class="form-check-input"
@@ -216,7 +247,10 @@
                   >
                 </label>
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <router-link
                   :to="`/hosts/${task.host_id}`"
                   class="text-decoration-none fw-medium"
@@ -224,8 +258,17 @@
                   {{ task.host_name }}
                 </router-link>
               </td>
-              <td>{{ task.name }}</td>
-              <td class="d-none d-sm-table-cell">
+              <td
+                class="order-first col-md-auto"
+                :class="isManualOnly(task) ? 'col-10' : 'col-7'"
+                role="cell"
+              >
+                {{ task.name }}
+              </td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
                 <span class="text-secondary small">{{ task.action }}</span>
                 <span
@@ -233,13 +276,19 @@
                   class="text-muted small ms-1"
                 >— {{ task.target }}</span>
               </td>
-              <td class="d-none d-md-table-cell">
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span
                   v-if="isManualOnly(task)"
                   class="badge bg-secondary-lt text-secondary"
                 >{{ t('scheduledTasks.manualBadge') }}</span>
                 <template v-else>
-                  <code class="small">{{ task.cron_expression }}</code>
+                  <code
+                    class="small"
+                    :class="{ 'd-none d-md-inline': describeCron(task.cron_expression) }"
+                  >{{ task.cron_expression }}</code>
                   <div
                     v-if="describeCron(task.cron_expression)"
                     class="text-muted small"
@@ -254,7 +303,11 @@
                   </div>
                 </template>
               </td>
-              <td class="d-none d-md-table-cell">
+              <td
+                class="flex-fill"
+                role="cell"
+                :data-label="t('scheduledTasks.lastResultColumn')"
+              >
                 <span
                   v-if="task.last_run_status"
                   :class="statusBadge(task.last_run_status)"
@@ -270,7 +323,12 @@
                   class="text-muted"
                 >{{ t('scheduledTasks.neverRunLabel') }}</span>
               </td>
-              <td>
+              <td
+                class="order-first col-3 col-md-auto text-end text-md-start"
+                data-test="task-enabled"
+                :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
+                role="cell"
+              >
                 <span
                   v-if="isManualOnly(task)"
                   class="text-muted small"
@@ -284,7 +342,7 @@
                 </span>
                 <label
                   v-else
-                  class="task-enabled-toggle"
+                  class="d-inline-flex m-0"
                 >
                   <!-- The box follows the server's answer, not the tap. -->
                   <input
@@ -296,8 +354,11 @@
                   >
                 </label>
               </td>
-              <td class="text-end">
-                <div class="d-flex gap-1 justify-content-end">
+              <td
+                class="text-md-end flex-fill"
+                role="cell"
+              >
+                <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
                   <button
                     type="button"
                     class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -365,6 +426,7 @@
 
     <BulkActionBar
       :count="selectedIds.size"
+      :label="t('common.bulkSelectedTasks', { count: selectedIds.size }, selectedIds.size)"
       @clear="clearSelection"
     >
       <button
@@ -409,9 +471,9 @@
         tabindex="-1"
         role="dialog"
         aria-modal="true"
-        @click.self="createModalOpen = false"
+        @click.self="requestCloseCreate"
       >
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">
@@ -421,10 +483,13 @@
                 type="button"
                 :aria-label="t('common.close')"
                 class="btn-close"
-                @click="createModalOpen = false"
+                @click="requestCloseCreate"
               />
             </div>
-            <form @submit.prevent="saveCreate">
+            <form
+              class="d-flex flex-column overflow-hidden"
+              @submit.prevent="saveCreate"
+            >
               <div class="modal-body">
                 <div
                   v-if="createError"
@@ -498,7 +563,7 @@
                   type="button"
                   class="btn link-secondary"
                   :disabled="createSaving"
-                  @click="createModalOpen = false"
+                  @click="requestCloseCreate"
                 >
                   {{ t('common.cancel') }}
                 </button>
@@ -529,9 +594,9 @@
         tabindex="-1"
         role="dialog"
         aria-modal="true"
-        @click.self="editTask = null"
+        @click.self="requestCloseEdit"
       >
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">
@@ -541,7 +606,7 @@
                 type="button"
                 :aria-label="t('common.close')"
                 class="btn-close"
-                @click="editTask = null"
+                @click="requestCloseEdit"
               />
             </div>
             <div class="modal-body">
@@ -610,7 +675,7 @@
               <button
                 type="button"
                 class="btn btn-secondary"
-                @click="editTask = null"
+                @click="requestCloseEdit"
               >
                 {{ t('common.cancel') }}
               </button>
@@ -643,7 +708,7 @@
         aria-modal="true"
         @click.self="historyTask = null"
       >
-        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <div>
@@ -679,7 +744,10 @@
               />
               <div v-else>
                 <div class="table-responsive">
-                  <table class="table table-vcenter table-hover mb-0">
+                  <table
+                    class="table table-vcenter table-hover mb-0 table-mobile-md"
+                    role="table"
+                  >
                     <thead>
                       <tr>
                         <th>Date</th>
@@ -689,38 +757,61 @@
                         <th class="text-end" />
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       <tr
                         v-for="ex in executions"
                         :key="ex.id"
+                        class="flex-row flex-wrap"
+                        role="row"
                       >
-                        <td class="text-nowrap">
+                        <td
+                          class="text-nowrap col-8 col-md-auto order-first"
+                          role="cell"
+                        >
                           {{ formatDate(ex.created_at) }}
                         </td>
-                        <td>
+                        <td
+                          class="col-4 col-md-auto order-first text-end text-md-start"
+                          role="cell"
+                        >
                           <span :class="statusBadge(ex.status)">{{ commandStatusLabel(ex.status) }}</span>
                         </td>
-                        <td class="text-nowrap">
+                        <td
+                          class="text-nowrap flex-fill"
+                          role="cell"
+                          :data-label="t('scheduledTasks.durationColumn')"
+                        >
                           <span v-if="ex.ended_at && ex.started_at">{{ durationSec(ex.started_at, ex.ended_at) }}s</span>
                           <span
                             v-else
                             class="text-muted"
                           >—</span>
                         </td>
-                        <td>{{ ex.triggered_by || '—' }}</td>
-                        <td class="text-end">
-                          <button
-                            type="button"
-                            class="btn btn-icon btn-sm btn-ghost-secondary"
-                            :title="t('scheduledTasks.viewLogsTooltip')"
-                            :aria-label="t('scheduledTasks.viewLogsTooltip')"
-                            @click="watchExecution(historyTask, ex)"
-                          >
-                            <IconList
-                              :size="16"
-                              class="icon icon-sm"
-                            />
-                          </button>
+                        <td
+                          class="flex-fill"
+                          role="cell"
+                          :data-label="t('scheduledTasks.triggeredByColumn')"
+                        >
+                          {{ ex.triggered_by || '—' }}
+                        </td>
+                        <td
+                          class="text-md-end flex-fill"
+                          role="cell"
+                        >
+                          <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                            <button
+                              type="button"
+                              class="btn btn-icon btn-sm btn-ghost-secondary"
+                              :title="t('scheduledTasks.viewLogsTooltip')"
+                              :aria-label="t('scheduledTasks.viewLogsTooltip')"
+                              @click="watchExecution(historyTask, ex)"
+                            >
+                              <IconList
+                                :size="16"
+                                class="icon icon-sm"
+                              />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     </tbody>
@@ -749,7 +840,7 @@
       :show="showConsole"
       :title="t('scheduledTasks.executionLogsTitle')"
       :empty-text="t('scheduledTasks.noActiveConsoleTitle')"
-      wrapper-class="side-panel"
+      wrapper-class="mt-3 vh-100"
       @open="showConsole = true"
       @close="closeExecutionConsole"
     />
@@ -762,6 +853,7 @@ import { useI18n } from 'vue-i18n'
 import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tabler/icons-vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import BulkActionBar from '../components/BulkActionBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -772,6 +864,7 @@ import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { availableScheduledTaskModules, scheduledTaskActions, scheduledTaskTargetConfig } from '../utils/scheduledTaskDispatch'
 import { useGlobalScheduledTasks } from '../composables/useGlobalScheduledTasks'
 import { useModalChrome } from '../composables/useModalChrome'
+import { useUnsavedGuard } from '../composables/useUnsavedGuard'
 
 const uid = useId()
 
@@ -843,11 +936,29 @@ const {
   handleBulkRun,
 } = useGlobalScheduledTasks()
 
+const sortOptions = computed(() => [
+  { key: 'host_name' as const, label: t('scheduledTasks.hostColumn') },
+  { key: 'name' as const, label: t('scheduledTasks.nameColumn') },
+  { key: 'next_run_at' as const, label: t('common.dispatchSchedulingLabel') },
+  { key: 'last_run_at' as const, label: t('scheduledTasks.lastResultColumn') },
+])
+
 const createModalRef = ref<HTMLElement | null>(null)
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)
-useModalChrome(createModalRef, () => createModalOpen.value, { onClose: () => { createModalOpen.value = false } })
-useModalChrome(editModalRef, () => !!editTask.value, { onClose: () => { editTask.value = null } })
+const createGuard = useUnsavedGuard(createModalRef, () => [createForm.value, createManualOnly.value])
+const editGuard = useUnsavedGuard(editModalRef, () => [editForm.value, editManualOnly.value])
+
+function requestCloseCreate(): void {
+  void createGuard.guardedClose(() => { createModalOpen.value = false })
+}
+
+function requestCloseEdit(): void {
+  void editGuard.guardedClose(() => { editTask.value = null })
+}
+
+useModalChrome(createModalRef, () => createModalOpen.value, { onClose: requestCloseCreate })
+useModalChrome(editModalRef, () => !!editTask.value, { onClose: requestCloseEdit })
 useModalChrome(historyModalRef, () => !!historyTask.value, { onClose: () => { historyTask.value = null } })
 
 // The scheduled-task-specific module list/actions/target config live in
@@ -872,35 +983,3 @@ watch(() => createForm.value.host_id, () => {
   createForm.value.target = ''
 })
 </script>
-
-<style scoped>
-.task-enabled-toggle {
-  display: inline-flex;
-  margin: 0;
-}
-
-@media (max-width: 991.98px), (pointer: coarse) {
-  .task-enabled-toggle {
-    min-width: 44px;
-    min-height: 44px;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
-.tasks-select-col {
-  width: 1%;
-}
-
-.tasks-filter-select {
-  width: auto;
-  min-width: 140px;
-}
-
-@media (max-width: 576px) {
-  .tasks-filter-select {
-    min-width: 0;
-    width: 100%;
-  }
-}
-</style>

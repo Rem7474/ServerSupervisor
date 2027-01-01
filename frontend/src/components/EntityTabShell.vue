@@ -1,41 +1,90 @@
 <template>
   <div>
     <div :class="{ 'card-header': cardHeader }">
-      <ul
-        role="tablist"
-        class="nav nav-tabs flex-nowrap overflow-x-auto ui-entity-tabs"
-        :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
-        @touchmove.passive="stripMoved = true"
-        @wheel.passive="stripMoved = true"
-      >
-        <li
-          v-for="(t, idx) in tabs"
-          :key="t.key"
-          role="presentation"
-          class="nav-item flex-shrink-0"
+      <div class="d-flex d-lg-contents align-items-start w-100 min-w-0">
+        <ul
+          ref="stripRef"
+          role="tablist"
+          class="nav nav-tabs flex-nowrap overflow-x-auto overflow-y-hidden flex-fill min-w-0"
+          :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
+          @touchmove.passive="stripMoved = true"
+          @wheel.passive="stripMoved = true"
+        >
+          <li
+            v-for="(t, idx) in tabs"
+            :key="t.key"
+            role="presentation"
+            class="nav-item flex-shrink-0"
+          >
+            <button
+              :id="tabId(t.key)"
+              :ref="(el) => setTabButtonRef(t.key, el)"
+              type="button"
+              role="tab"
+              class="nav-link text-nowrap"
+              :class="{ active: modelValue === t.key }"
+              :aria-selected="modelValue === t.key"
+              :aria-controls="panelId(t.key)"
+              :tabindex="modelValue === t.key ? 0 : -1"
+              @click="emit('update:modelValue', t.key)"
+              @keydown="onTabKeydown($event, idx)"
+            >
+              {{ t.label }}
+              <span
+                v-for="(b, i) in t.badges"
+                :key="i"
+                :class="b.badgeClass || 'badge bg-secondary-lt text-secondary ms-1'"
+              >{{ b.value }}</span>
+            </button>
+          </li>
+        </ul>
+        <div
+          v-if="overflowing"
+          ref="listRef"
+          class="dropdown d-lg-none flex-shrink-0"
         >
           <button
-            :id="tabId(t.key)"
-            :ref="(el) => setTabButtonRef(t.key, el)"
             type="button"
-            role="tab"
-            class="nav-link text-nowrap"
-            :class="{ active: modelValue === t.key }"
-            :aria-selected="modelValue === t.key"
-            :aria-controls="panelId(t.key)"
-            :tabindex="modelValue === t.key ? 0 : -1"
-            @click="emit('update:modelValue', t.key)"
-            @keydown="onTabKeydown($event, idx)"
+            class="btn btn-icon btn-ghost-secondary"
+            :aria-label="translate('common.allTabs')"
+            :title="translate('common.allTabs')"
+            aria-haspopup="menu"
+            :aria-expanded="listOpen"
+            @click="listOpen = !listOpen"
           >
-            {{ t.label }}
-            <span
-              v-for="(b, i) in t.badges"
-              :key="i"
-              :class="b.badgeClass || 'badge bg-secondary-lt text-secondary ms-1'"
-            >{{ b.value }}</span>
+            <IconLayoutList
+              :size="16"
+              class="icon"
+            />
           </button>
-        </li>
-      </ul>
+          <div
+            v-if="listOpen"
+            class="dropdown-menu dropdown-menu-end show"
+            data-bs-popper="static"
+            role="menu"
+          >
+            <button
+              v-for="tab in tabs"
+              :key="tab.key"
+              type="button"
+              role="menuitem"
+              class="dropdown-item d-flex justify-content-between align-items-center gap-3"
+              :class="{ active: modelValue === tab.key }"
+              :aria-current="modelValue === tab.key ? 'true' : undefined"
+              @click="choose(tab.key)"
+            >
+              <span>{{ tab.label }}</span>
+              <span class="d-flex gap-1">
+                <span
+                  v-for="(b, i) in tab.badges"
+                  :key="i"
+                  :class="b.badgeClass || 'badge bg-secondary-lt text-secondary'"
+                >{{ b.value }}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
     <div
       v-for="t in tabs"
@@ -55,7 +104,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { onMounted, onUnmounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { IconLayoutList } from '@tabler/icons-vue'
+import { useModalChrome } from '../composables/useModalChrome'
 
 export interface EntityTabBadge {
   value: number | string
@@ -100,6 +152,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+const { t: translate } = useI18n()
 const shellId = useId()
 const tabButtonRefs = new Map<string, HTMLButtonElement>()
 
@@ -165,16 +218,46 @@ function revealActive(): void {
   if (tab.right > view.right) strip.scrollLeft += tab.right - view.right
 }
 
+// A strip wider than the screen also gets the list of every tab.
+const stripRef = ref<HTMLElement | null>(null)
+const overflowing = ref(false)
+function measure(): void {
+  const strip = stripRef.value
+  if (!strip) return
+  overflowing.value = strip.scrollWidth > strip.clientWidth + 1
+}
+let resizes: ResizeObserver | null = null
+
+const listRef = ref<HTMLElement | null>(null)
+const listOpen = ref(false)
+useModalChrome(listRef, listOpen, {
+  onClose: () => { listOpen.value = false },
+  lockScroll: false,
+  trapFocus: false,
+  autoFocus: 'none',
+})
+function choose(key: string): void {
+  listOpen.value = false
+  emit('update:modelValue', key)
+}
+function closeOnOutsideClick(event: MouseEvent): void {
+  if (listOpen.value && !listRef.value?.contains(event.target as Node)) listOpen.value = false
+}
+
 // Badges and optional tabs come with the data and push the active tab away, so
 // it is followed until the reader moves the strip.
-onMounted(revealActive)
-watch(() => props.tabs, revealActive, { flush: 'post' })
+onMounted(() => {
+  revealActive()
+  measure()
+  if (typeof ResizeObserver !== 'undefined' && stripRef.value) {
+    resizes = new ResizeObserver(measure)
+    resizes.observe(stripRef.value)
+  }
+  document.addEventListener('click', closeOnOutsideClick, true)
+})
+onUnmounted(() => {
+  resizes?.disconnect()
+  document.removeEventListener('click', closeOnOutsideClick, true)
+})
+watch(() => props.tabs, () => { revealActive(); measure() }, { flush: 'post' })
 </script>
-
-<style scoped>
-.ui-entity-tabs {
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-</style>

@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -17,37 +17,37 @@
               type="button"
               :aria-label="t('common.close')"
               class="btn-close"
-              @click="close"
+              @click="requestClose"
             />
           </div>
           <div class="modal-body">
-            <div class="alert-steps mb-4">
-              <div
-                class="step-chip"
-                :class="{ active: step === 1, done: step > 1 }"
+            <ol class="steps steps-counter mb-4">
+              <li
+                class="step-item"
+                :class="{ active: step === 1 }"
+                :aria-current="step === 1 ? 'step' : undefined"
               >
-                <span class="step-chip-index">1</span>
-                <span>{{ t('alerts.stepWhatLabel') }}</span>
-              </div>
-              <div
-                class="step-chip"
-                :class="{ active: step === 2, done: step > 2 }"
+                {{ t('alerts.stepWhatLabel') }}
+              </li>
+              <li
+                class="step-item"
+                :class="{ active: step === 2 }"
+                :aria-current="step === 2 ? 'step' : undefined"
               >
-                <span class="step-chip-index">2</span>
-                <span>{{ t('alerts.stepConditionsLabel') }}</span>
-              </div>
-              <div
-                class="step-chip"
+                {{ t('alerts.stepConditionsLabel') }}
+              </li>
+              <li
+                class="step-item"
                 :class="{ active: step === 3 }"
+                :aria-current="step === 3 ? 'step' : undefined"
               >
-                <span class="step-chip-index">3</span>
-                <span>{{ t('alerts.notification') }}</span>
-              </div>
-            </div>
+                {{ t('alerts.notification') }}
+              </li>
+            </ol>
 
             <div
               v-if="!rule && step === 1"
-              class="alert-presets mb-3"
+              class="mb-3"
             >
               <div class="text-secondary small mb-2">
                 {{ t('alerts.presetsIntroLabel') }}
@@ -131,10 +131,17 @@
             {{ error }}
           </div>
           <div class="modal-footer">
+            <div
+              v-if="blockedReason"
+              class="form-hint w-100 text-end"
+              data-test="blocked-reason"
+            >
+              {{ blockedReason }}
+            </div>
             <button
               type="button"
               class="btn btn-secondary"
-              @click="close"
+              @click="requestClose"
             >
               {{ t('alerts.cancelButton') }}
             </button>
@@ -212,6 +219,7 @@ import type {
   AlertDockerCapabilities, AlertDockerHostScope, AlertHostCapabilities,
 } from '../../types/alert'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { ALERT_METRIC_ORDER, getAlertMetricMeta, isUPSMetric } from '../../utils/alertMetrics'
 import { ALERT_RULE_PRESETS, type AlertRulePreset } from '../../utils/alertRulePresets'
 import { getApiErrorMessage } from '../../api/client'
@@ -272,7 +280,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const modalRef = ref<HTMLElement | null>(null)
-useModalChrome(modalRef, () => props.visible, { onClose: close })
+useModalChrome(modalRef, () => props.visible, { onClose: requestClose })
 
 const browserPermission = ref<NotificationPermission | 'unsupported'>(
   typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
@@ -408,6 +416,29 @@ const canProceedStep = computed(() => {
   }
   return true
 })
+
+const blockedReason = computed(() => {
+  if (canProceedStep.value) return ''
+  if (step.value === 2) return t('alerts.blockedThresholds')
+  if (!form.value.name?.trim()) return t('alerts.blockedName')
+  return form.value.metric ? t('alerts.blockedTarget') : t('alerts.blockedMetric')
+})
+
+// A new step starts at its top, whichever of the two boxes scrolls.
+watch(step, () => {
+  modalRef.value?.scrollTo?.({ top: 0 })
+  modalRef.value?.querySelector('.modal-body')?.scrollTo?.({ top: 0 })
+}, { flush: 'post' })
+
+const { guardedClose } = useUnsavedGuard(modalRef, () => ({
+  form: form.value,
+  channels: [channelSmtp.value, channelNtfy.value, channelBrowser.value, channelChat.value],
+  command: commandTriggerEnabled.value,
+}))
+
+function requestClose(): void {
+  void guardedClose(close)
+}
 
 let autoTestTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -667,75 +698,3 @@ function getMetricUnit(metric: string): string {
 
 const currentMetricUnit = computed(() => getMetricUnit(form.value.metric))
 </script>
-
-<style scoped>
-.alert-steps {
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* This app is dark-only (data-bs-theme="dark" fixed in index.html), so a
-   single un-scoped rule set is the actual styling — no [data-bs-theme='dark']
-   selector needed (a prior light/dark split here left the two states out of
-   sync: the "light" values below were dead, always shadowed by a
-   higher-specificity dark override with different colors). */
-.step-chip {
-  align-items: center;
-  background: var(--ss-chip-idle-bg);
-  border: 1px solid var(--ss-chip-idle-border);
-  border-radius: 0.6rem;
-  color: var(--ss-chip-idle-text);
-  display: flex;
-  font-weight: 600;
-  gap: 0.5rem;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.4rem 0.6rem;
-}
-
-/* No --ss-* token matches this stepper's stronger-contrast highlight
-   (deliberately higher opacity than --ss-accent-blue-bg, which is tuned for
-   a subtler badge background) — a one-off exception rather than
-   introducing a new token for a single use site. */
-.step-chip.active {
-  background: rgba(33, 118, 210, 0.28);
-  border-color: var(--ss-accent-blue);
-  color: var(--ss-accent-blue-text);
-}
-
-/* Same rationale as .step-chip.active above, vs. --ss-success-bg. */
-.step-chip.done {
-  background: rgba(56, 142, 99, 0.24);
-  border-color: var(--ss-success-border);
-  color: var(--ss-success-text);
-}
-
-.step-chip-index {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: 0.85rem;
-  font-weight: 700;
-  height: 24px;
-  justify-content: center;
-  width: 24px;
-  /* stylelint-disable-next-line color-no-hex -- no existing --ss-* token
-     matches this pale-blue index-badge text; a one-off exception rather
-     than introducing a new token for a single use site. */
-  color: #d6e4fb;
-}
-
-
-@media (max-width: 768px) {
-  .alert-steps {
-    grid-template-columns: 1fr;
-  }
-}
-</style>
-
-
-
-
-
-

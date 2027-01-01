@@ -5,6 +5,11 @@ import { setLocale } from '../../i18n'
 import type { UptimeProbe, SSLCertificate } from '../../types/generated'
 import { signIn } from '../../shared/auth/testing'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const RouterLinkStub = { props: ['to'], template: '<a :href="to"><slot /></a>' }
 
 const probeFixture: UptimeProbe = {
@@ -29,6 +34,8 @@ vi.mock('../../api', () => ({
     getSSLCertificates: vi.fn(async () => ({ data: { certificates: [certFixture] } })),
   },
 }))
+
+vi.mock('../../modules/monitoring/public', () => ({ useDownSince: () => ({ value: {} }) }))
 
 import MonitoringOverviewPanel from './MonitoringOverviewPanel.vue'
 
@@ -115,5 +122,18 @@ describe('MonitoringOverviewPanel (characterization)', () => {
     for (const id of ['monitoring-create-cert-host', 'monitoring-create-cert-port', 'monitoring-create-cert-sni']) {
       expect(wrapper.find(`#${id}`).exists(), `#${id}`).toBe(true)
     }
+  })
+
+  it('filters on the problems a figure counts, and shows all again on a second tap', async () => {
+    const wrapper = await mountPanel()
+    const figure = () => wrapper.findAll('a[role="button"]')[0]
+    await figure().trigger('click')
+    // The only probe is up and the certificate has 42 days left: no problem to list.
+    expect(figure().attributes('aria-pressed')).toBe('true')
+    expect(wrapper.text()).toContain('Aucun résultat')
+
+    await figure().trigger('click')
+    expect(figure().attributes('aria-pressed')).toBe('false')
+    expect(wrapper.text()).not.toContain('Aucun résultat')
   })
 })

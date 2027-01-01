@@ -11,7 +11,7 @@
             <span class="text-secondary">{{ t('inventory.currentOf', currentCount) }}</span>
           </div>
           <div
-            class="inventory-bar mb-3"
+            class="progress progress-stacked mb-3"
             aria-hidden="true"
           >
             <button
@@ -19,9 +19,9 @@
               :key="s.status"
               type="button"
               tabindex="-1"
-              class="inventory-bar-segment"
-              :class="[inventoryStatusMeta(s.status).barClass, { 'is-dimmed': filter && filter !== s.status }]"
-              :style="{ flexGrow: s.count }"
+              class="progress-bar border-0 p-0"
+              :class="[inventoryStatusMeta(s.status).barClass, { 'opacity-25': filter && filter !== s.status }]"
+              :style="{ width: `${(s.count / total) * 100}%` }"
               :title="t(`inventory.status.${s.status}`)"
               @click="emit('toggle', s.status)"
             />
@@ -129,24 +129,3 @@ function iconClass(status: InventoryStatus): string {
   return inventoryStatusMeta(status).badgeClass.split(' ')[1] ?? ''
 }
 </script>
-
-<style scoped>
-.inventory-bar {
-  display: flex;
-  gap: 3px;
-  height: 0.75rem;
-}
-
-.inventory-bar-segment {
-  flex-basis: 0;
-  min-width: 0.5rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--tblr-border-radius-sm);
-  transition: filter 0.15s;
-}
-
-.inventory-bar-segment.is-dimmed {
-  filter: grayscale(0.9) brightness(0.5);
-}
-</style>

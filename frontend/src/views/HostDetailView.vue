@@ -8,6 +8,8 @@
       :has-guest-console="hasGuestConsole"
       :has-vnc-console="hasVncConsole"
       :console-active="hasVncConsole ? showVncConsole : showLxcConsole"
+      :can-link-proxmox="!proxmoxLink && showLinkButton && can('proxmox.links')"
+      @link-proxmox="openLinkForm"
       @edit="isEditing = true"
       @update-agent="sendAgentUpdate"
       @delete="deleteHost"
@@ -20,6 +22,14 @@
       :retry-count="retryCount"
       @reconnect="reconnect"
     />
+
+    <div
+      v-if="isOffline && host && !isNeverConnectedHost(host)"
+      class="alert alert-warning mb-3"
+      data-test="offline-banner"
+    >
+      {{ t('host.offlineStaleNotice') }} <RelativeTime :date="host.last_seen ?? ''" />.
+    </div>
 
     <HostDiagnosticsBanner
       :diagnostics="hostDiagnostics"
@@ -53,8 +63,8 @@
       @create-link="createManualLink"
     />
 
-    <div class="side-layout">
-      <div class="side-main">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+      <div class="flex-lg-fill min-w-0">
         <HostEditForm
           v-if="isEditing"
           :host-id="hostId"
@@ -66,7 +76,7 @@
         <EntityTabShell
           :model-value="topTab"
           :tabs="hostTabs"
-          nav-class="host-detail-tabs"
+          nav-class="flex-nowrap flex-lg-wrap overflow-x-auto overflow-y-hidden text-nowrap"
           @update:model-value="selectTopTab"
         >
           <template #overview>
@@ -81,6 +91,7 @@
               :alerts-link="hostAlertsLink"
               :effective-metrics="effectiveMetrics"
               :disk-metrics="(diskMetrics as DiskMetric[] | null)"
+              :offline="isOffline"
               :show-apt="tabVisibility.apt"
               :show-docker="tabVisibility.docker"
               @go-tab="navigateToTab"
@@ -91,7 +102,6 @@
           <template #metrics>
             <HostMetricsTab
               :host-id="hostId"
-              :host="host"
               :effective-metrics="effectiveMetrics"
               :effective-metrics-source="effectiveMetricsSource"
               :proxmox-link="proxmoxLink"
@@ -173,6 +183,7 @@
                 :containers="(containers as any)"
                 :version-comparisons="(versionComparisons as any)"
                 :can-run="canRunApt"
+                :offline-host="isOffline ? host?.hostname || host?.name : ''"
                 @open-command="openCommand"
                 @history-changed="loadCmdHistoryRefresh"
               />
@@ -519,7 +530,7 @@
         :show="showConsole"
         :title="t('host.consoleLive')"
         :empty-text="t('host.noActiveConsole')"
-        wrapper-class="side-panel"
+        wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
         :clearable="true"
         @open="showConsole = true"
         @close="closeConsoleAndStream"
@@ -576,6 +587,8 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { resolveHostTabVisibility } from '../utils/hostCapabilities'
 import { can } from '../shared/auth'
+import RelativeTime from '../components/RelativeTime.vue'
+import { isNeverConnectedHost } from '../utils/hosts'
 import { moduleHostTabs } from '../app/registry'
 import { useModuleCapabilities, useModuleHostTabs } from '../composables/useModuleHostTabs'
 
@@ -687,6 +700,7 @@ const moduleTabs = useModuleHostTabs(hostId)
 
 const aptSecurityUpdates = computed(() => aptStatus.value?.security_updates || 0)
 const aptPendingPackages = computed(() => aptStatus.value?.pending_packages || 0)
+const isOffline = computed(() => host.value?.status === 'offline')
 const exposureDomainCount = ref(0)
 const hostCollectors = computed(() => host.value?.collectors as Record<string, boolean> | undefined)
 const hostDiagnostics = computed(() => host.value?.diagnostics as DiagnosticIssue[] | undefined)
@@ -887,41 +901,3 @@ const hostTabs = useHostTabs({
   capabilitiesAlertCount,
 })
 </script>
-
-<style scoped>
-:deep(.host-detail-tabs) {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-}
-
-:deep(.host-detail-tabs .nav-item) {
-  flex: 0 0 auto;
-}
-
-/* With a mouse, a tab beyond the edge goes unnoticed: a second row shows them
-   all. !important because the shell sets the opposite with utility classes. */
-@media (min-width: 992px) {
-  :deep(.host-detail-tabs) {
-    flex-wrap: wrap !important;
-    overflow-x: visible !important;
-  }
-
-  :deep(.host-detail-tabs .nav-link) {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-  }
-}
-
-:deep(.side-panel) {
-  transition: width 0.3s ease-in-out;
-  overflow: hidden;
-}
-
-@media (max-width: 991px) {
-  :deep(.side-panel) {
-    width: 100%;
-  }
-}
-</style>

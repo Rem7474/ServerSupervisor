@@ -5,9 +5,9 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "theme_color": "#1e293b",
-  "background_color": "#ffffff",
+  "background_color": "#111827",
   "categories": [
     "productivity",
     "utilities"
@@ -43,9 +43,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Historique notifications",
-      "short_name": "Notifications",
-      "description": "Voir l'historique des alertes et trackers",
+      "name": "Alertes",
+      "short_name": "Alertes",
+      "description": "Voir les incidents en cours",
       "url": "/alerts?tab=incidents&source=pwa_shortcut_notifications",
       "icons": [
         {
@@ -56,9 +56,9 @@
       ]
     },
     {
-      "name": "Dashboard",
-      "short_name": "Dashboard",
-      "description": "View infrastructure dashboard",
+      "name": "Tableau de bord",
+      "short_name": "Accueil",
+      "description": "Voir l'état de l'infrastructure",
       "url": "/?source=pwa_shortcut_dashboard",
       "icons": [
         {
@@ -69,10 +69,10 @@
       ]
     },
     {
-      "name": "Add Host",
-      "short_name": "Add Host",
-      "description": "Add a new managed server",
-      "url": "/hosts/new?source=pwa_shortcut_addhost",
+      "name": "Mises à jour",
+      "short_name": "Mises à jour",
+      "description": "Voir les paquets à mettre à jour",
+      "url": "/apt?source=pwa_shortcut_updates",
       "icons": [
         {
           "src": "/assets/pwa/shortcut-96.png",
@@ -81,15 +81,5 @@
         }
       ]
     }
-  ],
-  "share_target": {
-    "action": "/share",
-    "method": "POST",
-    "enctype": "application/x-www-form-urlencoded",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url"
-    }
-  }
+  ]
 }

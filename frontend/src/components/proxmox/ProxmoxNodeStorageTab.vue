@@ -1,6 +1,9 @@
 <template>
   <div class="table-responsive">
-    <table class="table table-vcenter table-striped card-table">
+    <table
+      class="table table-vcenter table-striped card-table table-mobile-md"
+      role="table"
+    >
       <thead>
         <tr>
           <th>
@@ -69,7 +72,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <tr v-if="!storages.length">
           <td colspan="8">
             <EmptyState :title="t('proxmox.noStorageTitle')" />
@@ -78,27 +81,60 @@
         <tr
           v-for="s in sortedStorages"
           :key="s.id"
+          class="flex-row flex-wrap"
+          role="row"
         >
-          <td class="fw-medium">
+          <td
+            class="fw-medium flex-fill order-first"
+            role="cell"
+          >
             {{ s.storage_name }}
           </td>
-          <td><span class="badge bg-secondary-lt text-secondary">{{ s.storage_type }}</span></td>
-          <td>{{ formatBytes(s.total) }}</td>
-          <td>{{ formatBytes(s.used) }}</td>
-          <td>{{ formatBytes(s.avail) }}</td>
-          <td>
-            <div class="d-flex align-items-center gap-2">
-              <div class="progress progress-xs flex-grow-1 proxmox-progress-min-80">
+          <td
+            class="flex-fill"
+            role="cell"
+          >
+            <span class="badge bg-secondary-lt text-secondary">{{ s.storage_type }}</span>
+          </td>
+          <td
+            class="flex-fill"
+            role="cell"
+            :data-label="t('proxmox.totalColumn')"
+          >
+            {{ formatBytes(s.total) }}
+          </td>
+          <td
+            class="flex-fill"
+            role="cell"
+            :data-label="t('proxmox.usedColumn')"
+          >
+            {{ formatBytes(s.used) }}
+          </td>
+          <td
+            class="d-none d-md-table-cell"
+            role="cell"
+          >
+            {{ formatBytes(s.avail) }}
+          </td>
+          <td
+            class="col-12 col-md-auto"
+            role="cell"
+          >
+            <div class="d-flex align-items-center gap-2 flex-grow-1">
+              <div class="progress progress-sm flex-grow-1">
                 <div
                   class="progress-bar"
                   :class="storageColor(s.used, s.total)"
                   :style="`width:${storagePct(s)}%`"
                 />
               </div>
-              <span class="text-muted small">{{ storagePct(s) }}%</span>
+              <span class="text-muted small text-nowrap">{{ storagePct(s) }}%</span>
             </div>
           </td>
-          <td>
+          <td
+            class="d-none d-md-table-cell"
+            role="cell"
+          >
             <span
               v-if="s.shared"
               class="badge bg-azure-lt text-azure"
@@ -108,7 +144,10 @@
               class="text-muted"
             >—</span>
           </td>
-          <td>
+          <td
+            class="flex-fill text-end text-md-start order-first"
+            role="cell"
+          >
             <span
               v-if="s.active && s.enabled"
               class="badge bg-success-lt text-success"
@@ -166,9 +205,3 @@ function storageColor(used: number, total: number): string {
   return getMetricColorClass((used / total) * 100, 'bg')
 }
 </script>
-
-<style scoped>
-.proxmox-progress-min-80 {
-  min-width: 80px;
-}
-</style>

@@ -8,7 +8,7 @@
     <div class="card-body">
       <div class="row g-3">
         <div class="col-md-6">
-          <h4 class="text-sm mb-2">
+          <h4 class="fs-4 mb-2">
             {{ t('settings.metricsCleanupTitle') }}
           </h4>
           <p class="text-secondary small mb-3">
@@ -31,7 +31,7 @@
         </div>
 
         <div class="col-md-6">
-          <h4 class="text-sm mb-2">
+          <h4 class="fs-4 mb-2">
             {{ t('settings.auditCleanupTitle') }}
           </h4>
           <p class="text-secondary small mb-3">

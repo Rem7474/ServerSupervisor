@@ -178,4 +178,45 @@ describe('AuditLogsView', () => {
     expect(getCommandsHistory).toHaveBeenCalledTimes(1)
     expect(getAuditLogs).not.toHaveBeenCalled()
   })
+
+  it('opens a journal entry with its address and details, but not from its host link', async () => {
+    getAuditLogs.mockResolvedValue({
+      data: {
+        logs: [{ id: 1, action: 'alert_fired', category: 'security', username: 'demo', host_id: 'h1', host_name: 'db-01', ip_address: '10.0.0.7', details: '{"rule_id":2}', status: 'success', created_at: '2026-01-01T00:00:00Z' }],
+      },
+    })
+    const wrapper = mountAuditView()
+    await flushPromises()
+    await wrapper.findAll('button.nav-link')[2].trigger('click')
+    await flushPromises()
+    const row = wrapper.find('tr[role="button"]')
+    expect(row.text()).toContain('Veille sécurité')
+
+    await row.find('a').trigger('click')
+    expect(wrapper.find('.modal').exists()).toBe(false)
+
+    await row.trigger('click')
+    const modal = wrapper.find('.modal')
+    expect(modal.text()).toContain('10.0.0.7')
+    expect(modal.find('pre').text()).toBe('{\n  "rule_id": 2\n}')
+  })
+
+  it('sorts the commands from the phone sort control', async () => {
+    getCommandsHistory.mockResolvedValue({
+      data: {
+        commands: [
+          { id: 'old', host_id: 'h1', module: 'apt', action: 'update', status: 'completed', created_at: '2026-01-01T00:00:00Z' },
+          { id: 'new', host_id: 'h1', module: 'apt', action: 'upgrade', status: 'completed', created_at: '2026-01-02T00:00:00Z' },
+        ],
+        total: 2,
+      },
+    })
+    const wrapper = mountAuditView()
+    await flushPromises()
+    const titles = () => wrapper.findAll('td[data-test="command-label"] code, td[data-test="log-action"] code').map((c) => c.text())
+    expect(titles()).toEqual(['upgrade', 'update'])
+
+    await wrapper.find('.sort-select button').trigger('click')
+    expect(titles()).toEqual(['update', 'upgrade'])
+  })
 })

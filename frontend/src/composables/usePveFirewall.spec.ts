@@ -47,6 +47,16 @@ describe('usePveFirewall', () => {
     expect(fw.counts.value).toEqual({ high: 1, medium: 1, low: 1 })
   })
 
+  it('names the cluster scope, which has no ref of its own', async () => {
+    getOverview.mockResolvedValue({ data: [{
+      connection_id: 'c1', name: 'lab', scopes: [],
+      findings: [{ code: 'pve_firewall_disabled', severity: 'high', scope_kind: 'cluster', scope_ref: '' }],
+    }] })
+    const fw = usePveFirewall()
+    await fw.load()
+    expect(fw.findings.value[0].scopeLabel).toBe('Cluster')
+  })
+
   it('filters by connection and severity', async () => {
     const fw = usePveFirewall()
     await fw.load()

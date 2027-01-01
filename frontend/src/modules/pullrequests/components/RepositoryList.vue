@@ -74,7 +74,7 @@
           </label>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
+            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
             :title="t('pullrequests.stopTracking')"
             :aria-label="t('pullrequests.stopTrackingAria', { name: r.full_name })"
             data-test="remove"

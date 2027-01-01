@@ -23,6 +23,23 @@ describe('HostDockerTab', () => {
     useGlobalToast().toasts.splice(0)
   })
 
+  it('asks before starting a container of a host that does not answer', async () => {
+    const wrapper = mount(HostDockerTab, {
+      props: {
+        hostId: 'h1',
+        canRun: true,
+        offlineHost: 'web-01',
+        containers: [{ id: 'c1', name: 'app', image: 'app', image_tag: '1', state: 'exited', status: 'Exited' }],
+      },
+    })
+    await wrapper.find('button.btn-ghost-success').trigger('click')
+    const dialog = useConfirmDialog()
+    expect(dialog.message.value).toContain('Hors ligne : web-01')
+    dialog.onCancel()
+    await flushPromises()
+    expect(sendDockerCommand).not.toHaveBeenCalled()
+  })
+
   it('shows the version-comparison badges by status', () => {
     const wrapper = mount(HostDockerTab, {
       props: {

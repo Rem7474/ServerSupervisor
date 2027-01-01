@@ -14,21 +14,21 @@
     />
     <table
       v-else
-      class="table table-vcenter card-table vuln-table"
+      class="table card-table table-mobile-xl"
     >
       <thead>
         <tr>
-          <th class="col-priority">
+          <th>
             {{ t('vulnwatch.priority') }}
           </th>
           <th>{{ t('vulnwatch.vulnerability') }}</th>
-          <th class="col-machines">
+          <th>
             {{ t('vulnwatch.machine') }}
           </th>
-          <th class="col-versions">
+          <th>
             {{ t('vulnwatch.versions') }}
           </th>
-          <th class="col-due">
+          <th>
             {{ t('vulnwatch.dueDate') }}
           </th>
         </tr>
@@ -38,18 +38,18 @@
         :key="item.id"
         data-test="item"
       >
-        <tr class="vuln-row">
-          <td class="cell-priority">
+        <tr class="flex-row flex-wrap">
+          <td class="align-top order-first col-6 col-xl-auto">
             <VulnPriorityBadge :priority="item.priority" />
           </td>
-          <td class="cell-product">
+          <td class="align-top col-12 col-xl-auto">
             <button
               type="button"
-              class="btn btn-ghost-secondary vuln-expand"
+              class="list-group-item list-group-item-action border-0 rounded d-flex align-items-start gap-2 px-2 py-1"
               aria-haspopup="dialog"
               @click="emit('open', item.id)"
             >
-              <span class="min-w-0">
+              <span class="min-w-0 flex-fill">
                 <span class="d-block fw-medium text-body text-break">{{ item.product }}</span>
                 <span class="d-block small text-secondary text-break">
                   {{ item.identifiers[0] }}<template v-if="item.identifiers.length > 1"> +{{ item.identifiers.length - 1 }}</template>
@@ -57,13 +57,13 @@
               </span>
               <IconChevronRight
                 :size="16"
-                class="flex-shrink-0 ms-auto align-self-center text-secondary"
+                class="flex-shrink-0 align-self-center text-secondary"
                 aria-hidden="true"
               />
             </button>
             <VulnStatusBadge
               :status="shownStatus(item)"
-              class="vuln-status"
+              class="mt-2"
             />
             <VulnPulls
               v-if="item.pull_requests?.length"
@@ -75,7 +75,7 @@
               class="mt-2"
             />
           </td>
-          <td class="cell-machines text-break">
+          <td class="align-top text-break col-12 col-xl-auto">
             <div
               v-for="m in item.machines"
               :key="m.host_id ?? m.name"
@@ -84,7 +84,7 @@
               <router-link
                 v-if="machineRoute(m)"
                 :to="machineRoute(m)!"
-                class="text-decoration-none vuln-machine"
+                class="text-decoration-none d-inline-block py-1"
               >
                 {{ m.name }}
               </router-link>
@@ -101,13 +101,19 @@
               class="text-secondary"
             >—</span>
           </td>
-          <td class="cell-versions text-break">
+          <td
+            class="align-top text-break col-12 col-xl-auto"
+            data-test="cell-versions"
+          >
             <span class="visually-hidden">{{ t('vulnwatch.versions') }} : </span>
             {{ (installedVersion(item) ?? t('vulnwatch.versionPerMachine')) || t('vulnwatch.unknownVersion') }}
             →
             {{ item.fixed_version || t('vulnwatch.unknownVersion') }}
           </td>
-          <td class="cell-due">
+          <td
+            class="align-top order-first col-6 col-xl-auto text-end text-xl-start text-nowrap"
+            data-test="cell-due"
+          >
             <VulnDue
               :due-at="item.due_at"
               :now="now"
@@ -137,118 +143,3 @@ const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 const { t } = useI18n()
 </script>
 
-<style scoped>
-.vuln-table {
-  table-layout: fixed;
-}
-
-.col-priority {
-  width: 6rem;
-}
-
-.col-machines,
-.col-versions {
-  width: 20%;
-}
-
-.col-due {
-  width: 9rem;
-}
-
-.vuln-row > td {
-  vertical-align: top;
-}
-
-.min-w-0 {
-  min-width: 0;
-}
-
-.vuln-expand {
-  /* The default hover hides the muted identifier. */
-  --tblr-btn-hover-bg: rgba(var(--tblr-secondary-rgb), 0.12);
-  --tblr-btn-hover-color: inherit;
-  --tblr-btn-active-bg: rgba(var(--tblr-secondary-rgb), 0.12);
-  --tblr-btn-active-color: inherit;
-
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 2rem;
-  padding: 0.25rem 0.5rem;
-  margin: -0.25rem -0.5rem;
-  text-align: left;
-  white-space: normal;
-}
-
-.vuln-status {
-  margin-top: 0.5rem;
-}
-
-.vuln-machine {
-  display: inline-flex;
-  min-height: 2rem;
-  align-items: center;
-}
-
-/* Below this width the sidebar leaves no room for five columns: one card per line. */
-@media (max-width: 1199.98px) {
-  .vuln-table,
-  .vuln-table tbody {
-    display: block;
-  }
-
-  .vuln-table thead {
-    display: none;
-  }
-
-  .vuln-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'priority due'
-      'product product'
-      'machines machines'
-      'versions versions';
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-  }
-
-  .vuln-table tbody + tbody {
-    border-top: 1px solid var(--tblr-border-color);
-  }
-
-  /* Beats the outer padding .card-table gives the first and last cells. */
-  .vuln-table tr > td.cell-priority,
-  .vuln-table tr > td.cell-product,
-  .vuln-table tr > td.cell-machines,
-  .vuln-table tr > td.cell-versions,
-  .vuln-table tr > td.cell-due {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  .cell-priority {
-    grid-area: priority;
-  }
-
-  .cell-product {
-    grid-area: product;
-  }
-
-  .cell-machines {
-    grid-area: machines;
-  }
-
-  .cell-versions {
-    grid-area: versions;
-  }
-
-  .cell-due {
-    grid-area: due;
-    text-align: right;
-  }
-}
-</style>

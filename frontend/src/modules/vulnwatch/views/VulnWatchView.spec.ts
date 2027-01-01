@@ -84,8 +84,8 @@ describe('list', () => {
     ] })
     const rows = (await mountView()).findAll('[data-test=item]')
     expect(rows.map((r) => r.find('.fw-medium').text())).toEqual(['urgent', 'retard', 'plus-tard', 'sans-echeance'])
-    expect(rows.map((r) => r.get('.cell-due').text())).toEqual(['dans 14 h', 'En retard de 2 j', 'dans 2 j', 'Aucune'])
-    expect(rows[1]!.get('.cell-due span').classes()).toContain('text-danger')
+    expect(rows.map((r) => r.get('[data-test="cell-due"]').text())).toEqual(['dans 14 h', 'En retard de 2 j', 'dans 2 j', 'Aucune'])
+    expect(rows[1]!.get('[data-test="cell-due"] span').classes()).toContain('text-danger')
   })
 
   it('shows what the watch wrote as text and links only https sources', async () => {
@@ -140,7 +140,7 @@ describe('list', () => {
     const machines = w.findAll('[data-test=machine]')
     expect(machines.map((m) => m.find('a').exists() && m.get('a').attributes('href')))
       .toEqual(['/hosts/h1', '/inventory/pve%3An1', false])
-    expect(w.get('.cell-versions').text()).toContain('inconnue → 4.2')
+    expect(w.get('[data-test="cell-versions"]').text()).toContain('inconnue → 4.2')
     expect(w.text()).toContain('À vérifier')
   })
 
@@ -150,7 +150,7 @@ describe('list', () => {
       vuln({ id: 1, machines: [on('a', '1.0'), on('b', '2.0')], fixed_version: '3.0' }),
       vuln({ id: 2, machines: [on('a', '1.0'), on('b', '1.0')], fixed_version: '3.0' }),
     ] })
-    const cells = (await mountView()).findAll('.cell-versions').map((c) => c.text())
+    const cells = (await mountView()).findAll('[data-test="cell-versions"]').map((c) => c.text())
     expect(cells[0]).toContain('selon la machine → 3.0')
     expect(cells[1]).toContain('1.0 → 3.0')
   })
@@ -277,6 +277,22 @@ describe('decision', () => {
     ] })
     const notices = (await mountView()).findAll('[data-test=decision-notice]').map((n) => n.text())
     expect(notices).toEqual(['Risque accepté en P2, priorité relevée depuis', 'Décision à revoir depuis le 5 mars 2026'])
+  })
+
+  it('offers to accept from the foot of the window on a phone and brings the form into view', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), addEventListener: () => {}, removeEventListener: () => {} }))
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    api.getItems.mockResolvedValue({ data: [vuln({ priority: 'P2' })] })
+    const { w } = await at()
+    expect(w.find('[data-test=accept]').exists()).toBe(false)
+    expect(w.get('[data-test=delete]').classes()).toContain('btn-ghost-danger')
+    await w.get('.modal-footer [data-test=accept-footer]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=decision-form]').exists()).toBe(true)
+    expect(scroll).toHaveBeenCalled()
+    expect(w.find('[data-test=accept-footer]').exists()).toBe(false)
+    vi.unstubAllGlobals()
   })
 
   it('accepts at the priority shown, and keeps what was typed when refused', async () => {

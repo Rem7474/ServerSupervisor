@@ -7,6 +7,7 @@ import { parseTagsInput } from '../utils/tags'
 import { buildInstallCommand, buildAgentConfig } from '../utils/agentInstall'
 import type { NetworkProxmoxGuestIP } from '../types/network'
 import { copyText } from '../utils/copyText'
+import { useConfirmDialog } from './useConfirmDialog'
 
 interface HostResult {
   id?: string
@@ -24,6 +25,7 @@ const AGENT_POLL_TIMEOUT_MS = 120_000
 export function useAddHost() {
   const router = useRouter()
   const { t } = useI18n()
+  const dialog = useConfirmDialog()
 
   const form = ref({ name: '', ip_address: '', tags: '' })
   const error = ref('')
@@ -98,15 +100,20 @@ export function useAddHost() {
   const copiedInstall = ref(false)
   const installAutoCopied = ref(false)
   const agentConnected = ref(false)
+  const waitExpired = ref(false)
+  // Whether anything reached the clipboard: the key is shown only once.
+  let somethingCopied = false
 
   let agentPollTimer: ReturnType<typeof setInterval> | null = null
   let agentPollStarted: number | null = null
 
   function startAgentPolling(hostId: string): void {
     agentPollStarted = Date.now()
+    waitExpired.value = false
     agentPollTimer = setInterval(async () => {
       if (agentPollStarted !== null && Date.now() - agentPollStarted > AGENT_POLL_TIMEOUT_MS) {
         stopAgentPolling()
+        waitExpired.value = true
         return
       }
       try {
@@ -167,12 +174,14 @@ export function useAddHost() {
   async function autoCopyInstallCmd(): Promise<void> {
     if (!installCmd.value) return
     installAutoCopied.value = await copyText(installCmd.value, { silent: true })
+    if (installAutoCopied.value) somethingCopied = true
   }
 
   async function copyApiKey(): Promise<void> {
     if (!result.value?.api_key) return
     if (!await copyText(result.value.api_key)) return
     installAutoCopied.value = false
+    somethingCopied = true
     copiedApiKey.value = true
     setTimeout(() => { copiedApiKey.value = false }, 1500)
   }
@@ -181,6 +190,7 @@ export function useAddHost() {
     if (!agentConfig.value) return
     if (!await copyText(agentConfig.value)) return
     installAutoCopied.value = false
+    somethingCopied = true
     copiedConfig.value = true
     setTimeout(() => { copiedConfig.value = false }, 1500)
   }
@@ -188,11 +198,24 @@ export function useAddHost() {
   async function copyInstallCmd(): Promise<void> {
     if (!installCmd.value) return
     if (!await copyText(installCmd.value)) return
+    somethingCopied = true
     copiedInstall.value = true
     setTimeout(() => { copiedInstall.value = false }, 1500)
   }
 
-  function finishAdd(): void {
+  function checkAgain(): void {
+    if (result.value?.id) startAgentPolling(result.value.id)
+  }
+
+  async function finishAdd(): Promise<void> {
+    if (!agentConnected.value && !somethingCopied) {
+      const leave = await dialog.confirm({
+        title: t('host.leaveUncopiedTitle'),
+        message: t('host.leaveUncopiedMessage'),
+        okLabel: t('host.leaveButton'),
+      })
+      if (!leave) return
+    }
     if (result.value?.id) {
       router.push(`/hosts/${result.value.id}`)
     } else {
@@ -220,6 +243,8 @@ export function useAddHost() {
     copiedInstall,
     installAutoCopied,
     agentConnected,
+    waitExpired,
+    checkAgain,
     installCmd,
     agentConfig,
     handleSubmit,

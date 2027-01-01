@@ -151,7 +151,7 @@ describe('HostTimelineTab', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(getHostTimeline).toHaveBeenCalledTimes(2)
 
-    await wrapper.find('.page-refresh-bar button').trigger('click')
+    await wrapper.find('[data-test="refresh-bar"] button').trigger('click')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(getHostTimeline).toHaveBeenCalledTimes(2)
 
@@ -168,5 +168,23 @@ describe('HostTimelineTab', () => {
 
     const commandButton = wrapper.findAll('button').find((b) => b.text() === 'Commandes')
     expect(commandButton?.classes()).toContain('btn-primary')
+  })
+
+  it('leaves a raw payload out of the phone card, and keeps a sentence', async () => {
+    getHostTimeline.mockResolvedValue({
+      data: {
+        events: [
+          { id: 'a', type: 'audit', timestamp: new Date().toISOString(), title: 'x', detail: '{"packages":1}' },
+          { id: 'b', type: 'audit', timestamp: new Date(Date.now() - 1000).toISOString(), title: 'y', detail: 'Paquets mis à jour' },
+        ],
+      },
+    })
+
+    const wrapper = mount(HostTimelineTab, { props: { hostId: 'h1' } })
+    await flushPromises()
+
+    const cells = wrapper.findAll('[data-test="timeline-detail"]')
+    expect(cells[0].classes()).toContain('d-none')
+    expect(cells[1].classes()).not.toContain('d-none')
   })
 })

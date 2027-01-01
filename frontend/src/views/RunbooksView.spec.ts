@@ -198,7 +198,7 @@ describe('RunbooksView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Terminé')
 
-    await wrapper.find('tr.clickable-row').trigger('click')
+    await wrapper.find('tr[role="button"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('docker/restart')
     expect(wrapper.text()).toContain('en attente')

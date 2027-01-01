@@ -172,6 +172,7 @@
   "INVENTORY_SINCE_INVALID": "date de début invalide",
   "SECOND_FACTOR_INVALID": "code de vérification incorrect",
   "SECOND_FACTOR_BLOCKED": "trop de tentatives échouées : réessayez dans quelques minutes",
+  "PROXMOX_CONNECTION_UNAVAILABLE": "connexion Proxmox introuvable ou désactivée",
   "OAUTH_REQUEST_GONE": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application",
   "OAUTH_NOT_ALLOWED": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur",
   "OAUTH_MFA_REQUIRED": "activez d'abord la double authentification sur votre compte",

@@ -229,7 +229,7 @@ describe('AlertRuleStepSource — field writes emit a whole-object update:form, 
       }),
     })
 
-    const checkboxes = wrapper.findAll('.docker-container-checklist input[type="checkbox"]')
+    const checkboxes = wrapper.findAll('[data-test="docker-containers"] input[type="checkbox"]')
     expect(checkboxes).toHaveLength(2)
     await checkboxes[1].setValue(true) // check c2, c1 already selected in the form
 

@@ -211,6 +211,6 @@ describe('HostAptTab — pending packages list parity with the /apt page', () =>
     const wrapper = mount(HostAptTab, {
       props: { aptStatus: { pending_packages: 0, security_updates: 0 } },
     })
-    expect(wrapper.find('.apt-package-item').exists()).toBe(false)
+    expect(wrapper.find('[data-test="apt-package"]').exists()).toBe(false)
   })
 })

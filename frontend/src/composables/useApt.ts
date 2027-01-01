@@ -13,6 +13,7 @@ import { usePendingCommand } from './usePendingCommand'
 import type { Host } from '../types/host'
 import { can } from '../shared/auth'
 import { normalizeCveSeverity } from '../utils/cveSeverity'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 // API-facing shapes (the server transforms the Go AptStatus.cve_list JSON
 // string into a parsed array, so the generated model doesn't apply here).
@@ -81,6 +82,8 @@ export function useApt() {
   const uuStatuses = ref<Record<string, UnattendedUpgradesDB | undefined>>({})
   const latestAgentVersion = ref('')
   const hostCmdLoading = ref<Record<string, string | null>>({})
+  // The last command sent to several hosts, so each output can be opened.
+  const bulkRun = ref<{ command: string; launched: { hostId: string; hostName: string; commandId: string }[] } | null>(null)
   const bulkAgentUpdateLoading = ref(false)
 
   // ── Enrichissement CVE en arrière-plan (post-commande) ──────────────────────
@@ -157,8 +160,8 @@ export function useApt() {
   const aptBulkLoading = ref<string | null>(null)
 
   // ── Filtres / tri des hôtes ───────────────────────────────────────────────────
-  const hostSearch = ref('')
-  const hostQuickFilter = ref('all')
+  const hostSearch = useQueryParam<string>('q', '')
+  const hostQuickFilter = useQueryParam('filter', 'all', ['all', 'critical', 'security', 'reboot', 'outdated_agent'])
   const hostSortKey = ref<'name' | 'pending' | 'security' | 'cve'>('name')
   const hostSortDir = ref<'asc' | 'desc'>('asc')
 
@@ -309,7 +312,8 @@ export function useApt() {
   async function runAptCmdForHost(host: Host, command: string): Promise<void> {
     if (!canRunApt.value) return
 
-    const confirmed = await confirmAptCommand(command, host.name || host.hostname || host.id)
+    const label = host.name || host.hostname || host.id
+    const confirmed = await confirmAptCommand(command, label, 1, host.status === 'offline' ? [label] : [])
     if (!confirmed) return
 
     hostCmdLoading.value = { ...hostCmdLoading.value, [host.id]: command }
@@ -362,7 +366,10 @@ export function useApt() {
       .map((h: Host) => h.name || h.hostname)
       .join(', ')
 
-    const confirmed = await confirmAptCommand(command, hostnames || t('apt.selectedHostsFallback'), selectedHosts.value.length)
+    const offline = hosts.value
+      .filter((h: Host) => selectedHosts.value.includes(h.id) && h.status === 'offline')
+      .map((h: Host) => h.name || h.hostname || h.id)
+    const confirmed = await confirmAptCommand(command, hostnames || t('apt.selectedHostsFallback'), selectedHosts.value.length, offline)
     if (!confirmed) return
 
     aptBulkLoading.value = command
@@ -373,6 +380,16 @@ export function useApt() {
       const launchedCommands = commandResults.filter((item: AptCommandResult) => item.command_id)
       const failedCommands = commandResults.filter((item: AptCommandResult) => item.error)
       const createdAt = new Date().toISOString()
+      bulkRun.value = launchedCommands.length > 1
+        ? {
+            command,
+            launched: launchedCommands.map((item: AptCommandResult) => ({
+              hostId: item.host_id ?? '',
+              hostName: hostNameById.get(item.host_id ?? '') || (item.host_id ?? ''),
+              commandId: item.command_id!,
+            })),
+          }
+        : null
 
       launchedCommands.forEach((item: AptCommandResult) => {
         upsertAptHistory(item.host_id ?? '', {
@@ -419,6 +436,13 @@ export function useApt() {
     } finally {
       aptBulkLoading.value = null
     }
+  }
+
+  function watchBulkRun(hostId: string, commandId: string): void {
+    const host = hosts.value.find((h: Host) => h.id === hostId)
+    const past = aptHistories.value[hostId]?.find((c) => c.id === commandId)
+    if (!host || !bulkRun.value) return
+    watchCommand({ id: commandId, action: bulkRun.value.command, status: past?.status || 'pending', output: past?.output || '' }, host)
   }
 
   // ── Mise à jour des agents ────────────────────────────────────────────────────
@@ -530,6 +554,8 @@ export function useApt() {
     aptHistories,
     uuStatuses,
     latestAgentVersion,
+    bulkRun,
+    watchBulkRun,
     hostCmdLoading,
     enrichingHosts,
     auth,

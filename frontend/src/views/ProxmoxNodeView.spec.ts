@@ -106,7 +106,7 @@ describe('ProxmoxNodeView (characterization)', () => {
     await flushPromises()
     await flushPromises()
 
-    const disksBtn = wrapper.findAll('.proxmox-node-tabs .nav-link').find((b) => b.text().includes('Disques'))
+    const disksBtn = wrapper.findAll('.nav-tabs .nav-link').find((b) => b.text().includes('Disques'))
     expect(disksBtn).toBeTruthy()
     await disksBtn!.trigger('click')
     expect(disksBtn!.classes()).toContain('active')
@@ -141,7 +141,7 @@ describe('ProxmoxNodeView (characterization)', () => {
     await flushPromises()
     await flushPromises()
 
-    const backupsBtn = wrapper.findAll('.proxmox-node-tabs .nav-link').find((b) => b.text().includes('Sauvegardes'))
+    const backupsBtn = wrapper.findAll('.nav-tabs .nav-link').find((b) => b.text().includes('Sauvegardes'))
     expect(backupsBtn).toBeTruthy()
     await backupsBtn!.trigger('click')
 
@@ -203,8 +203,8 @@ describe('ProxmoxNodeView (characterization)', () => {
     await flushPromises()
     await flushPromises()
 
-    const storageTab = wrapper.findAll('.proxmox-node-tabs .nav-link').find((b) => b.text().includes('Stockage'))
-    const disksTab = wrapper.findAll('.proxmox-node-tabs .nav-link').find((b) => b.text().includes('Disques'))
+    const storageTab = wrapper.findAll('.nav-tabs .nav-link').find((b) => b.text().includes('Stockage'))
+    const disksTab = wrapper.findAll('.nav-tabs .nav-link').find((b) => b.text().includes('Disques'))
     expect(storageTab!.text()).toContain('1')
     expect(disksTab!.text()).toContain('1')
   })

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
+import { stubTouchScreen } from '../../test/touchScreen'
 import { FakeRFB, FakeVncSocket, resetFakeNoVnc } from '../../test/fakeNoVnc'
 
 vi.mock('@novnc/novnc', () => ({ default: FakeRFB }))
@@ -47,8 +48,8 @@ describe('ProxmoxVncConsole', () => {
     expect(dialog.attributes('aria-modal')).toBe('true')
     const title = wrapper.find(`#${dialog.attributes('aria-labelledby')}`)
     expect(title.text()).toContain('Console VNC — win11')
-    expect(rfb.target).toBe(wrapper.find('.vnc-screen').element)
-    expect(wrapper.find('.vnc-screen').attributes('aria-label')).toBe('Écran de la VM')
+    expect(rfb.target).toBe(wrapper.find('[data-test="vnc-screen"]').element)
+    expect(wrapper.find('[data-test="vnc-screen"]').attributes('aria-label')).toBe('Écran de la VM')
     // The page behind must not scroll while the dialog is open.
     expect(document.body.style.overflow).toBe('hidden')
   })
@@ -60,7 +61,7 @@ describe('ProxmoxVncConsole', () => {
 
     rfb.emit('connect')
     await flushPromises()
-    expect(wrapper.find('.vnc-overlay').exists()).toBe(false)
+    expect(wrapper.find('[data-test="vnc-overlay"]').exists()).toBe(false)
     expect(wrapper.find('.badge').text()).toBe('Connecté')
     const cad = buttonByText(wrapper, 'Ctrl+Alt+Suppr')!
     expect(cad.attributes('disabled')).toBeUndefined()
@@ -154,5 +155,45 @@ describe('ProxmoxVncConsole', () => {
     await buttonByText(wrapper, 'Plein écran')!.trigger('click')
     await flushPromises()
     expect(buttonByText(wrapper, 'Plein écran')!.attributes('aria-pressed')).toBe('false')
+  })
+
+  it('relays the on-screen keyboard to the VM and keeps it open while the screen is touched', async () => {
+    stubTouchScreen()
+    const { wrapper, rfb } = await mountOpen()
+    rfb.emit('connect')
+    await flushPromises()
+    const field = wrapper.find('textarea')
+
+    await wrapper.find('button[aria-label="Clavier"]').trigger('click')
+    expect(document.activeElement).toBe(field.element)
+    expect(rfb.focusOnClick).toBe(false)
+    await field.trigger('keydown', { key: 'Enter' })
+    expect(rfb.keys).toEqual([[0xff0d, 'Enter', undefined]])
+
+    await wrapper.find('button[aria-label="Clavier"]').trigger('click')
+    expect(rfb.focusOnClick).toBe(true)
+  })
+
+  it('switches between the fitted screen and its actual size, dragged with a finger', async () => {
+    stubTouchScreen()
+    const { wrapper, rfb } = await mountOpen()
+    rfb.emit('connect')
+    await flushPromises()
+
+    await wrapper.find('button[aria-label="Taille réelle"]').trigger('click')
+    expect([rfb.scaleViewport, rfb.clipViewport, rfb.dragViewport]).toEqual([false, true, true])
+
+    await wrapper.find('button[aria-label="Ajuster à l\'écran"]').trigger('click')
+    expect([rfb.scaleViewport, rfb.clipViewport, rfb.dragViewport]).toEqual([true, false, false])
+  })
+
+  it('offers the on-screen keys to a touch screen only', async () => {
+    const desktop = await mountOpen()
+    expect(desktop.wrapper.find('button[aria-label="Gauche"]').exists()).toBe(false)
+    desktop.wrapper.unmount()
+
+    stubTouchScreen()
+    const touch = await mountOpen()
+    expect(touch.wrapper.find('button[aria-label="Gauche"]').exists()).toBe(true)
   })
 })

@@ -18,6 +18,8 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'proxy-1' } }),
 }))
 
+vi.mock('../modules/monitoring/public', () => ({ useDownSince: () => ({ value: {} }) }))
+
 vi.mock('../api/npm', () => ({
   npmApi: { listAllProxyHosts },
 }))

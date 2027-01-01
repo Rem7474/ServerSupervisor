@@ -1,5 +1,5 @@
 <template>
-  <dl class="datagrid vuln-details">
+  <dl class="d-flex flex-column gap-3 mb-0">
     <div class="datagrid-item">
       <dt class="datagrid-title">
         {{ t('vulnwatch.identifiers') }}
@@ -16,7 +16,7 @@
         {{ t('vulnwatch.action') }}
       </dt>
       <dd
-        class="datagrid-content text-break vuln-action"
+        class="datagrid-content text-break text-pre-wrap"
         data-test="action"
       >
         {{ item.action }}
@@ -40,7 +40,7 @@
             :href="source"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-decoration-none vuln-link"
+            class="text-decoration-none d-inline-flex align-items-center py-1"
           >{{ sourceHost(source) }}</a>
           <span v-else>{{ source }}</span>
         </div>
@@ -80,7 +80,7 @@
           <router-link
             v-if="machineRoute(m)"
             :to="machineRoute(m)!"
-            class="text-decoration-none vuln-link"
+            class="text-decoration-none d-inline-flex align-items-center py-1"
           >
             {{ m.name }}
           </router-link>
@@ -144,19 +144,3 @@ defineProps<{ item: Vulnerability; now: number }>()
 const { t } = useI18n()
 </script>
 
-<style scoped>
-.vuln-details {
-  --tblr-datagrid-item-width: 100%;
-  --tblr-datagrid-padding: 0.75rem;
-}
-
-.vuln-action {
-  white-space: pre-wrap;
-}
-
-.vuln-link {
-  display: inline-flex;
-  min-height: 2rem;
-  align-items: center;
-}
-</style>

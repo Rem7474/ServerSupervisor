@@ -25,6 +25,7 @@ vi.mock('../../composables/usePendingCommand', () => ({
 }))
 
 import HostCustomTasksTab from './HostCustomTasksTab.vue'
+import { useGlobalToast } from '../../composables/useGlobalToast'
 
 const baseTask = { id: 'task-1', name: 'Renew certs' }
 
@@ -95,8 +96,7 @@ describe('HostCustomTasksTab', () => {
       status: 'pending',
     })
     expect(wrapper.emitted('history-changed')).toBeTruthy()
-    expect(document.body.textContent).toContain('Renew certs')
-    expect(document.body.textContent).toContain('cmd-7')
+    expect(useGlobalToast().toasts.slice(-1)[0]?.message).toBe('Renew certs lancée')
   })
 
   it('hides the run button when canRunApt is false', async () => {

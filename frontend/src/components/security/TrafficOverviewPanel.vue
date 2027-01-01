@@ -119,8 +119,7 @@
               <span class="small text-secondary">{{ t('security.humanVsBotLabel') }}</span>
             </div>
             <div
-              class="card-body chart-body"
-              style="height: 260px;"
+              class="card-body chart-lg position-relative"
             >
               <TrafficRequestsChart
                 :timeseries="timeseries"
@@ -139,8 +138,7 @@
               </h3>
             </div>
             <div
-              class="card-body chart-body"
-              style="height: 260px;"
+              class="card-body chart-lg position-relative"
             >
               <TrafficStatusChart
                 :status-distribution="statusDistribution"
@@ -161,7 +159,10 @@
               </h3>
             </div>
             <div class="table-responsive">
-              <table class="table table-vcenter card-table">
+              <table
+                class="table table-hover table-vcenter card-table table-mobile-md"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('security.methodColumn') }}</th>
@@ -174,7 +175,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!topEndpoints.length">
                     <td colspan="4">
                       <EmptyState :title="t('security.noEndpointDataTitle')" />
@@ -183,19 +184,40 @@
                   <tr
                     v-for="(row, idx) in topEndpoints.slice(0, 12)"
                     :key="`${row.method}-${row.path}-${idx}`"
+                    class="flex-row flex-wrap"
+                    role="row"
                   >
-                    <td><span class="badge bg-blue-lt text-blue">{{ row.method }}</span></td>
                     <td
-                      class="font-monospace small text-truncate endpoint-path"
-                      :title="row.path"
-                      style="max-width: 24rem;"
+                      class="col-3 col-md-auto"
+                      role="cell"
                     >
-                      {{ row.path }}
+                      <span class="badge bg-blue-lt text-blue">{{ row.method }}</span>
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="font-monospace small col-9 col-md-auto"
+                      :title="row.path"
+                      role="cell"
+                    >
+                      <div class="d-md-none text-break">
+                        {{ row.path }}
+                      </div>
+                      <div
+                        class="d-none d-md-block text-break"
+                      >
+                        {{ row.path }}
+                      </div>
+                    </td>
+                    <td
+                      class="text-md-end col-6 col-md-auto"
+                      :data-label="t('security.reqAbbrColumn')"
+                      role="cell"
+                    >
                       {{ numberFormat(row.hits || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end col-6 col-md-auto text-end text-md-start"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="statusClass(row.status)"
@@ -225,7 +247,7 @@
                 v-else
                 :key="ip.ip"
                 type="button"
-                class="btn clickable-row d-flex justify-content-between align-items-center px-3 py-2 border-bottom w-100 rounded-0 text-start"
+                class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
                 @click="openIP(ip.ip)"
               >
                 <div>
@@ -268,7 +290,7 @@
                   v-for="h in topProxyHosts.slice(0, 8)"
                   :key="h.vhost || h.host_id || h.host_name"
                   class="mb-2 rounded p-1"
-                  :class="{ 'clickable-row': h.vhost }"
+                  :class="{ 'cursor-pointer': h.vhost }"
                   :tabindex="h.vhost ? 0 : undefined"
                   :role="h.vhost ? 'button' : undefined"
                   @click="h.vhost && openDomain(h.vhost)"
@@ -280,8 +302,7 @@
                     <span>{{ numberFormat(h.hits || 0) }}</span>
                   </div>
                   <div
-                    class="progress"
-                    style="height: 6px;"
+                    class="progress progress-sm"
                   >
                     <div
                       class="progress-bar bg-blue"
@@ -302,7 +323,10 @@
               </h3>
             </div>
             <div class="table-responsive">
-              <table class="table table-vcenter card-table">
+              <table
+                class="table table-hover table-vcenter card-table table-mobile-md"
+                role="table"
+              >
                 <thead>
                   <tr>
                     <th>{{ t('security.domainColumn') }}</th>
@@ -317,7 +341,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!topDomains.length">
                     <td colspan="4">
                       <EmptyState :title="t('security.noTrafficDataTitle')" />
@@ -326,23 +350,39 @@
                   <tr
                     v-for="item in topDomains.slice(0, 10)"
                     :key="item.domain"
-                    :class="{ 'clickable-row': item.domain }"
+                    class="flex-row flex-wrap"
+                    :class="{ 'cursor-pointer': item.domain }"
                     :tabindex="item.domain ? 0 : undefined"
                     :role="item.domain ? 'button' : undefined"
                     @click="item.domain && openDomain(item.domain)"
                     @keydown.enter="item.domain && openDomain(item.domain)"
                     @keydown.space.prevent="item.domain && openDomain(item.domain)"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small col-12 col-md-auto"
+                      role="cell"
+                    >
                       {{ item.domain || t('security.unknownDomainLabel') }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end col-4 col-md-auto"
+                      data-label="Hits"
+                      role="cell"
+                    >
                       {{ numberFormat(item.hits || 0) }}
                     </td>
-                    <td class="text-end text-warning">
+                    <td
+                      class="text-md-end text-warning col-4 col-md-auto"
+                      data-label="4xx"
+                      role="cell"
+                    >
                       {{ numberFormat(item.errors_4xx || 0) }}
                     </td>
-                    <td class="text-end text-danger">
+                    <td
+                      class="text-md-end text-danger col-4 col-md-auto"
+                      data-label="5xx"
+                      role="cell"
+                    >
                       {{ numberFormat(item.errors_5xx || 0) }}
                     </td>
                   </tr>
@@ -361,7 +401,10 @@
           <span class="small text-secondary">{{ t('security.autoRefreshStatusLabel', { status: autoRefresh ? 'ON' : 'OFF' }) }}</span>
         </div>
         <div class="table-responsive">
-          <table class="table table-sm table-vcenter card-table">
+          <table
+            class="table table-sm table-vcenter card-table table-mobile-md"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('security.timeColumn') }}</th>
@@ -373,7 +416,7 @@
                 <th>{{ t('common.bytes') }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr v-if="!liveRequests.length">
                 <td colspan="7">
                   <EmptyState :title="t('security.noRecentRequestTitle')" />
@@ -382,11 +425,19 @@
               <tr
                 v-for="(r, idx) in liveRequests.slice(0, 16)"
                 :key="`${r.timestamp}-${idx}`"
+                class="flex-row flex-wrap"
+                role="row"
               >
-                <td class="small">
+                <td
+                  class="small flex-fill"
+                  role="cell"
+                >
                   {{ formatDate(r.timestamp) }}
                 </td>
-                <td class="font-monospace small">
+                <td
+                  class="font-monospace small flex-fill order-first"
+                  role="cell"
+                >
                   <button
                     type="button"
                     class="btn btn-link btn-sm p-0 font-monospace text-decoration-none"
@@ -395,7 +446,10 @@
                     {{ r.ip }}
                   </button>
                 </td>
-                <td class="small">
+                <td
+                  class="small flex-fill"
+                  role="cell"
+                >
                   <router-link
                     v-if="r.host_id"
                     :to="`/hosts/${r.host_id}`"
@@ -405,21 +459,39 @@
                   </router-link>
                   <span v-else>{{ r.domain || r.host || r.host_name || '-' }}</span>
                 </td>
-                <td><span class="badge bg-blue-lt text-blue">{{ r.method }}</span></td>
                 <td
-                  class="font-monospace small text-truncate live-path"
-                  :title="r.path"
-                  style="max-width: 28rem;"
+                  class="col-3 col-md-auto"
+                  role="cell"
                 >
-                  {{ r.path }}
+                  <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
                 </td>
-                <td>
+                <td
+                  class="font-monospace small col-9 col-md-auto"
+                  :title="r.path"
+                  role="cell"
+                >
+                  <div class="d-md-none text-break">
+                    {{ r.path }}
+                  </div>
+                  <div
+                    class="d-none d-md-block text-break"
+                  >
+                    {{ r.path }}
+                  </div>
+                </td>
+                <td
+                  class="flex-fill order-first text-end text-md-start"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="statusClass(r.status)"
                   >{{ r.status }}</span>
                 </td>
-                <td class="small">
+                <td
+                  class="small d-none d-md-table-cell"
+                  role="cell"
+                >
                   {{ formatBytes(r.bytes || 0) }}
                 </td>
               </tr>
@@ -527,27 +599,3 @@ const {
   handleSearch,
 } = useTraffic()
 </script>
-
-<style scoped>
-@media (max-width: 768px) {
-  .endpoint-path,
-  .live-path {
-    max-width: 12rem !important;
-  }
-}
-
-/* Chart placeholder positioning */
-.chart-body {
-  position: relative;
-}
-
-.skeleton-fade-enter-active,
-.skeleton-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.skeleton-fade-enter-from,
-.skeleton-fade-leave-to {
-  opacity: 0;
-}
-</style>

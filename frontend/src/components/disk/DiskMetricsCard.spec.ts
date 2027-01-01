@@ -46,4 +46,16 @@ describe('DiskMetricsCard', () => {
     await headers[2].trigger('click')
     expect(wrapper.findAll('tbody tr')[0].text()).toContain('/var')
   })
+
+  it('keeps inode usage off the phone card unless it is high', () => {
+    const wrapper = mount(DiskMetricsCard, {
+      props: {
+        hostId: 'h1',
+        initialMetrics: [sampleMetrics[1], { ...sampleMetrics[0], inodes_percent: 92 }],
+      },
+    })
+    const inodes = wrapper.findAll('tbody tr').map(row => row.find('td[data-label="Inodes"]').classes())
+    expect(inodes[0]).toContain('d-none')
+    expect(inodes[1]).not.toContain('d-none')
+  })
 })

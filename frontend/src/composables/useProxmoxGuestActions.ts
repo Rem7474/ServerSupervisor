@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { getCurrentScope, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { getApiErrorMessage } from '../api/client'
@@ -12,6 +12,15 @@ interface GuestActionTarget {
   name?: string
   vmid?: number
 }
+
+interface FollowOptions {
+  /** The node the task runs on; without it the outcome cannot be read. */
+  nodeId?: string
+  onTask?: (upid: string) => void
+}
+
+const TASK_POLL_MS = 2000
+const TASK_POLL_MAX_ERRORS = 5
 
 // Shared by ProxmoxGuestView (one guest, admin-only power actions) and
 // ProxmoxNodeGuestsTab (the node's VM/LXC list — the buttons used to only
@@ -31,6 +40,31 @@ export function useProxmoxGuestActions() {
   // other row's buttons.
   const actionLoading = ref<Record<string, GuestPowerAction | undefined>>({})
 
+  const nouns: Record<GuestPowerAction, string> = {
+    start: t('proxmox.guestActionNounStart'),
+    shutdown: t('proxmox.guestActionNounShutdown'),
+    reboot: t('proxmox.guestActionNounReboot'),
+  }
+
+  let disposed = false
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true })
+
+  // True or false once the PVE task has ended, null if its outcome cannot be read.
+  async function waitForTask(nodeId: string, upid: string): Promise<boolean | null> {
+    let errors = 0
+    while (!disposed && errors < TASK_POLL_MAX_ERRORS) {
+      try {
+        const { data } = await api.getProxmoxTaskLog(nodeId, upid)
+        if (data.finished) return data.exit_status === 'OK'
+        errors = 0
+      } catch {
+        errors++
+      }
+      await new Promise((resolve) => setTimeout(resolve, TASK_POLL_MS))
+    }
+    return null
+  }
+
   function isLoading(guestId: string | undefined): GuestPowerAction | null {
     if (!guestId) return null
     return actionLoading.value[guestId] ?? null
@@ -42,7 +76,8 @@ export function useProxmoxGuestActions() {
   async function performGuestAction(
     guest: GuestActionTarget,
     action: GuestPowerAction,
-    onDone?: () => void | Promise<void>
+    onDone?: () => void | Promise<void>,
+    { nodeId, onTask }: FollowOptions = {}
   ): Promise<void> {
     if (action !== 'start') {
       const confirmed = await dialog.confirm({
@@ -57,8 +92,22 @@ export function useProxmoxGuestActions() {
     }
     actionLoading.value = { ...actionLoading.value, [guest.id]: action }
     try {
-      await api.proxmoxGuestAction(guest.id, action)
-      addToast(t('proxmox.guestActionSentToast', { action: actionLabels[action] }), 'success')
+      const res = await api.proxmoxGuestAction(guest.id, action)
+      const noun = nouns[action]
+      addToast(t('proxmox.guestActionRequestedToast', { noun }), 'info')
+      const upid = res.data?.upid
+      if (upid && nodeId) {
+        onTask?.(upid)
+        const ok = await waitForTask(nodeId, upid)
+        if (ok !== null) {
+          addToast(
+            t(ok ? 'proxmox.guestActionDoneToast' : 'proxmox.guestActionTaskFailedToast', { noun, name: guest.name || `#${guest.vmid}` }),
+            ok ? 'success' : 'error',
+            10000,
+            { to: `/proxmox/nodes/${nodeId}?tab=tasks`, label: t('proxmox.guestActionLogLink') },
+          )
+        }
+      }
       await onDone?.()
     } catch (e: unknown) {
       addToast(getApiErrorMessage(e, t('proxmox.guestActionFailedToast', { action: actionLabels[action] })), 'error')

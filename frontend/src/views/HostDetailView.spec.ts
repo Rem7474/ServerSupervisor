@@ -317,13 +317,22 @@ describe('HostDetailView — overview KPIs and alerts', () => {
     expect(wrapper.text()).toContain('CPU high')
   })
 
-  it('shows the agent-offline warning on the metrics tab when the host is not online', async () => {
+  it.each(['overview', 'apt', 'docker'])('says above the %s tab that an offline host shows its last known values', (tab) => {
     const api = baseUseHostDetail()
     api.host = ref({ id: 'h1', name: 'web-01', status: 'offline' } as never)
-    api.activeTab = ref('metrics')
+    api.activeTab = ref(tab)
+    api.effectiveMetrics = ref({ cpu_usage_percent: 22, uptime: 90000 } as never)
     useHostDetailMock.mockReturnValue(api)
     const wrapper = mount(HostDetailView, { global: { stubs } })
-    expect(wrapper.text()).toContain('Agent hors ligne')
+
+    expect(wrapper.find('[data-test="offline-banner"]').text()).toContain('dernières connues')
+    // The uptime of a host that stopped answering is not running any more.
+    expect(wrapper.text()).not.toContain('1j 1h')
+  })
+
+  it('shows no offline notice for a host that answers', () => {
+    const wrapper = mount(HostDetailView, { global: { stubs } })
+    expect(wrapper.find('[data-test="offline-banner"]').exists()).toBe(false)
   })
 })
 

@@ -3,11 +3,11 @@
     v-if="visible"
     ref="modalRef"
     class="modal modal-blur show d-block"
-    style="background: var(--ss-panel-medium)"
     role="dialog"
     aria-modal="true"
   >
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-backdrop fade show z-n1 pe-none" />
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title">
@@ -86,11 +86,11 @@
               </div>
             </div>
 
-            <div class="table-responsive containers-scroll">
+            <div class="table-responsive">
               <table class="table table-sm table-vcenter">
-                <thead>
+                <thead class="sticky-top">
                   <tr>
-                    <th style="width:32px">
+                    <th class="w-1">
                       <input
                         class="form-check-input m-0"
                         type="checkbox"
@@ -304,15 +304,3 @@ function close(): void {
   emit('close')
 }
 </script>
-
-<style scoped>
-/* The scroll container here is .modal-body (via .modal-dialog-scrollable),
-   not this table — so pin the header to that ancestor's scroll instead of
-   giving the table its own nested max-height/overflow. */
-.containers-scroll thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--tblr-bg-surface);
-}
-</style>

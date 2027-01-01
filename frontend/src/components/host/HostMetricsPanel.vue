@@ -31,7 +31,7 @@
             class="mt-2 pt-2 border-top d-flex align-items-center gap-2"
           >
             <span class="text-muted small">Temp:</span>
-            <span :class="['text-sm fw-semibold', getTemperatureColorClass(metrics.cpu_temperature)]">
+            <span :class="['fs-4 fw-semibold', getTemperatureColorClass(metrics.cpu_temperature)]">
               {{ `${(metrics.cpu_temperature ?? 0).toFixed(1)}°C` }}
             </span>
           </div>
@@ -121,7 +121,7 @@
             CPU
           </h3>
         </div>
-        <div class="card-body host-chart-body">
+        <div class="card-body chart-lg">
           <ApexChart
             v-if="cpuSeries && cpuChartOptions"
             ref="cpuChartRef"
@@ -150,7 +150,7 @@
             {{ t('host.metricsMemoryTitle') }}
           </h3>
         </div>
-        <div class="card-body host-chart-body">
+        <div class="card-body chart-lg">
           <ApexChart
             v-if="memSeries && memChartOptions"
             ref="memChartRef"
@@ -414,9 +414,3 @@ watch(toRef(props, 'metricsSource'), () => loadHistory(chartHours.value))
 
 onMounted(() => loadHistory(24))
 </script>
-
-<style scoped>
-.host-chart-body {
-  height: 13rem;
-}
-</style>

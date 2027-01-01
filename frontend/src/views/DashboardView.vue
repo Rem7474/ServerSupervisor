@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <!-- A flex column: on narrow screens the hosts come before the figures (order-*). -->
+  <div class="d-flex flex-column">
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
     <div
       class="page-header d-flex flex-column flex-md-row align-items-md-center
@@ -94,11 +95,13 @@
     <!-- ─── KPIs ─────────────────────────────────────────────────────────────── -->
     <LoadingSkeleton
       v-if="loading"
+      class="order-2 order-lg-1"
       variant="kpi"
       :lines="4"
     />
     <DashboardKPIs
       v-else
+      class="order-2 order-lg-1"
       :cve-summary="(cveSummary as any)"
       :active-status-filter="statusFilter"
       :attention-count="bannerItems.length"
@@ -107,7 +110,7 @@
     />
 
     <!-- ─── Posture + cluster Proxmox ───────────────────────────────────────── -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4 order-3 order-lg-2">
       <div
         v-if="loading && hasProxmox"
         class="col-lg-8"
@@ -131,7 +134,10 @@
     </div>
 
     <!-- ─── Hosts table ──────────────────────────────────────────────────── -->
-    <div class="card mb-4">
+    <div
+      ref="hostsCardEl"
+      class="card mb-4 order-1 order-lg-3"
+    >
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h3 class="card-title mb-0">
           {{ t('dashboard.hostsLabel') }}
@@ -142,18 +148,22 @@
             id="dashboard-search"
             v-model="searchQuery"
             type="text"
-            class="form-control form-control-sm dashboard-search-input"
+            class="form-control form-control-sm w-auto mw-100"
             :placeholder="t('dashboard.searchHostPlaceholder')"
             :aria-label="t('dashboard.searchHostLabel')"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="search"
           >
           <select
             id="dashboard-status-filter"
             v-model="statusFilter"
-            class="form-select form-select-sm dashboard-filter-select"
+            class="form-select form-select-sm w-auto"
             :aria-label="t('dashboard.statusFilterLabel')"
           >
             <option value="all">
-              {{ t('common.all') }}
+              {{ t('dashboard.allStates') }}
             </option>
             <option value="online">
               {{ t('common.statusOnline') }}
@@ -162,18 +172,18 @@
               {{ t('common.statusOffline') }}
             </option>
             <option value="warning">
-              Warning
+              {{ formatHostStatus('warning') }}
             </option>
           </select>
           <select
             v-if="allTags.length > 0"
             id="dashboard-tag-filter"
             v-model="tagFilter"
-            class="form-select form-select-sm dashboard-filter-select"
+            class="form-select form-select-sm w-auto"
             :aria-label="t('dashboard.tagLabel')"
           >
             <option value="all">
-              {{ t('common.all') }}
+              {{ t('dashboard.allTags') }}
             </option>
             <option
               v-for="tag in allTags"
@@ -185,11 +195,30 @@
           </select>
         </div>
       </div>
+      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
+        <label class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            :checked="allVisibleHostsSelected"
+            @change="toggleSelectAllVisibleHosts(($event.target as HTMLInputElement).checked)"
+          >
+          {{ t('dashboard.selectAllVisible') }}
+        </label>
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="hostSortOptions"
+        />
+      </div>
       <div class="table-responsive">
-        <table class="table table-vcenter table-striped card-table">
+        <table
+          class="table table-vcenter table-striped card-table table-mobile-md"
+          role="table"
+        >
           <thead>
             <tr>
-              <th class="host-selection-col">
+              <th class="w-1">
                 <label class="form-check mb-0">
                   <input
                     class="form-check-input"
@@ -264,7 +293,7 @@
                   @toggle="toggleSort('uptime')"
                 />
               </th>
-              <th class="last-activity-col">
+              <th class="text-nowrap">
                 <SortableHeader
                   :label="t('dashboard.lastActivityColumn')"
                   :active="sortKey === 'last_seen'"
@@ -274,32 +303,44 @@
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <template v-if="metricsReady">
               <tr
                 v-for="host in paginatedHosts"
                 :key="host.id"
+                class="flex-row flex-wrap"
                 :class="{ 'table-active': selectedHostIds.includes(host.id) }"
+                role="row"
               >
-                <td>
+                <td
+                  class="col-2 col-md-auto"
+                  role="cell"
+                >
                   <label class="form-check">
                     <input
                       v-model="selectedHostIds"
                       class="form-check-input"
                       type="checkbox"
                       :value="host.id"
+                      :aria-label="host.name || host.hostname || t('dashboard.unnamed')"
                     >
                     <span class="form-check-label" />
                   </label>
                 </td>
-                <td>
+                <td
+                  class="col-5 col-md-auto"
+                  role="cell"
+                >
                   <router-link
                     :to="`/hosts/${host.id}`"
                     class="fw-semibold text-decoration-none"
                   >
                     {{ host.name || host.hostname || t('dashboard.unnamed') }}
                   </router-link>
-                  <div class="text-secondary small">
+                  <div
+                    class="text-secondary small"
+                    :class="{ 'd-none d-md-block': repeatsName(host) }"
+                  >
                     {{ host.hostname || t('dashboard.notConnected') }}
                   </div>
                   <div
@@ -309,7 +350,7 @@
                     <router-link
                       v-if="isNeverConnectedHost(host)"
                       :to="`/hosts/${host.id}`"
-                      class="badge bg-warning-lt text-warning text-decoration-none badge-link"
+                      class="badge bg-warning-lt text-warning text-decoration-none"
                       :title="t('dashboard.neverConnectedTooltip')"
                     >
                       {{ t('dashboard.installPending') }}
@@ -317,7 +358,7 @@
                     <router-link
                       v-if="proxmoxGuestPath(host.id)"
                       :to="proxmoxGuestPath(host.id)"
-                      class="badge bg-orange-lt text-orange text-decoration-none badge-link"
+                      class="badge bg-orange-lt text-orange text-decoration-none"
                     >
                       {{ t('dashboard.proxmoxStats') }}
                     </router-link>
@@ -328,13 +369,19 @@
                     >{{ tag }}</span>
                   </div>
                 </td>
-                <td class="status-col">
+                <td
+                  class="text-nowrap col-4 col-md-auto flex-fill"
+                  role="cell"
+                >
                   <span :class="hostStatusClass(host.status || '')">
                     <span :class="['status-dot', host.status === 'online' ? 'status-dot-animated' : '']" />
                     {{ formatHostStatus(host.status || '') }}
                   </span>
                 </td>
-                <td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
                   <div class="text-body">
                     {{ host.ip_address }}
                   </div>
@@ -342,7 +389,11 @@
                     {{ host.os || 'N/A' }}
                   </div>
                 </td>
-                <td>
+                <td
+                  class="flex-fill"
+                  data-label="CPU"
+                  role="cell"
+                >
                   <span
                     :class="cpuColor(effectiveMetricsByHost[host.id]?.cpu)"
                     :title="effectiveMetricsByHost[host.id]?.source === 'proxmox' ? 'proxmox' : ''"
@@ -350,7 +401,11 @@
                     {{ effectiveMetricsByHost[host.id]?.cpu != null ? effectiveMetricsByHost[host.id]!.cpu!.toFixed(1) + '%' : '-' }}
                   </span>
                 </td>
-                <td>
+                <td
+                  class="flex-fill"
+                  data-label="RAM"
+                  role="cell"
+                >
                   <span
                     :class="memColor(effectiveMetricsByHost[host.id]?.memPct)"
                     :title="effectiveMetricsByHost[host.id]?.source === 'proxmox' ? 'proxmox' : ''"
@@ -358,12 +413,21 @@
                     {{ effectiveMetricsByHost[host.id]?.memPct != null ? effectiveMetricsByHost[host.id]!.memPct!.toFixed(1) + '%' : '-' }}
                   </span>
                 </td>
-                <td>
+                <td
+                  class="flex-fill"
+                  :data-label="t('dashboard.diskColumn')"
+                  role="cell"
+                >
                   <span :class="diskColor(diskUsage[host.id])">
                     {{ diskUsage[host.id] != null ? diskUsage[host.id].toFixed(1) + '%' : '-' }}
                   </span>
                 </td>
-                <td>
+                <td
+                  class="flex-fill"
+                  data-label="APT"
+                  role="cell"
+                  :class="{ 'd-none d-md-table-cell': !aptPendingHosts[host.id] }"
+                >
                   <span
                     v-if="aptPendingHosts[host.id]"
                     class="badge bg-warning-lt text-warning"
@@ -373,8 +437,18 @@
                     class="text-secondary"
                   >—</span>
                 </td>
-                <td>{{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}</td>
-                <td class="last-activity-col">
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  {{ hostMetrics[host.id] ? formatUptime(hostMetrics[host.id]!.uptime) : '-' }}
+                </td>
+                <td
+                  class="text-nowrap flex-fill"
+                  :class="{ 'd-none d-md-table-cell': host.status === 'online' }"
+                  :data-label="isNeverConnectedHost(host) ? undefined : t('dashboard.lastActivityColumn')"
+                  role="cell"
+                >
                   <span
                     v-if="isNeverConnectedHost(host)"
                     class="text-secondary small"
@@ -385,8 +459,14 @@
                   />
                 </td>
               </tr>
-              <tr v-if="hosts.length > 0 && sortedHosts.length === 0">
-                <td colspan="10">
+              <tr
+                v-if="hosts.length > 0 && sortedHosts.length === 0"
+                role="row"
+              >
+                <td
+                  colspan="10"
+                  role="cell"
+                >
                   <EmptyState :title="t('dashboard.noHostsMatchSearch')" />
                 </td>
               </tr>
@@ -430,9 +510,9 @@
     </div>
 
     <!-- ─── Trend chart (collapsible, collapsed by default) ──────────── -->
-    <div class="card mb-4">
+    <div class="card mb-4 order-4">
       <div
-        class="card-header dashboard-chart-header clickable-row"
+        class="card-header dashboard-chart-header cursor-pointer"
         role="button"
         tabindex="0"
         :aria-expanded="chartOpen"
@@ -443,10 +523,10 @@
       >
         <h3 class="card-title mb-0">
           {{ t('dashboard.trendTitle') }}
-          <IconChevronDown
+          <component
+            :is="chartOpen ? IconChevronUp : IconChevronDown"
             :size="16"
-            class="ms-auto chart-chevron"
-            :class="{ 'is-open': chartOpen }"
+            class="ms-auto flex-shrink-0"
           />
         </h3>
       </div>
@@ -458,7 +538,7 @@
           <div class="text-secondary small">
             <template v-if="hasProxmox">
               <div
-                class="summary-source-switch"
+                class="d-inline-flex gap-2 mt-2"
                 role="group"
                 :aria-label="t('dashboard.chartSourceAriaLabel')"
               >
@@ -492,7 +572,7 @@
         </div>
         <div
           ref="chartContainerRef"
-          class="card-body summary-chart-body"
+          class="card-body chart-lg"
         >
           <LoadingSkeleton
             v-if="(summaryLoading && !summaryChartSeries) || !chartVisible"
@@ -516,12 +596,16 @@
     </div>
 
     <!-- ─── Versions Docker (collapsible) ───────────────────────────────────── -->
-    <DashboardDockerVersions :versions="(versionComparisons as any)" />
+    <DashboardDockerVersions
+      class="order-4"
+      :versions="(versionComparisons as any)"
+    />
 
     <!-- ─── Bulk action bar ──────────────────────────────────────────── -->
     <BulkActionBar
       v-if="canRunApt"
       :count="selectedCount"
+      :label="t('common.bulkSelectedHosts', { count: selectedCount }, selectedCount)"
       @clear="clearSelection"
     >
       <button
@@ -560,7 +644,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { isNarrowScreen, reveal } from '../composables/useReveal'
 import { useI18n } from 'vue-i18n'
 import RelativeTime from '../components/RelativeTime.vue'
 import WsStatusBar from '../components/WsStatusBar.vue'
@@ -571,8 +656,9 @@ import DashboardPosture from '../components/dashboard/DashboardPosture.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { IconAlertTriangle, IconPlus, IconListCheck, IconChevronRight, IconChevronDown, IconCircleCheck } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconPlus, IconListCheck, IconChevronRight, IconChevronDown, IconChevronUp, IconCircleCheck } from '@tabler/icons-vue'
 import BulkActionBar from '../components/BulkActionBar.vue'
 import { formatHostStatus, hostStatusClass } from '../utils/formatHostStatus'
 import { isNeverConnectedHost } from '../utils/hosts'
@@ -583,6 +669,8 @@ import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
+const hostsCardEl = ref<HTMLElement | null>(null)
 const VALID_STATUS_FILTERS = new Set(['all', 'online', 'offline', 'warning'])
 
 const {
@@ -707,15 +795,25 @@ watch(
   { immediate: true }
 )
 
+// The filtered list sits below the fold on a narrow screen.
+function revealHosts() {
+  if (isNarrowScreen()) void reveal(() => hostsCardEl.value)
+}
+
+watch(statusFilter, (status) => {
+  const current = route.query?.status
+  const inAddress = typeof current === 'string' && VALID_STATUS_FILTERS.has(current) ? current : 'all'
+  if (status === inAddress) return
+  void router.replace({ query: { ...route.query, status: status === 'all' ? undefined : status } })
+})
+
+// Also once loaded: the first load moves the card down.
 watch(
-  () => route.query?.tag,
-  (q) => {
-    const val = typeof q === 'string' && q.trim() ? q.trim() : 'all'
-    if (tagFilter.value !== val) {
-      tagFilter.value = val
-    }
+  [() => route.query?.status, loading],
+  ([status, isLoading]) => {
+    if (!isLoading && typeof status === 'string' && status !== 'all') revealHosts()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function bannerBadgeClass(severity: BannerItem['severity']): string {
@@ -779,6 +877,23 @@ function toggleSelectAllVisibleHosts(checked: boolean): void {
   selectedHostIds.value = Array.from(next)
 }
 
+/** On a phone the hostname is left out when it only repeats the name above it. */
+function repeatsName(host: { name?: string; hostname?: string }): boolean {
+  return !host.name || !host.hostname || host.hostname === host.name || host.hostname.startsWith(`${host.name}.`)
+}
+
+const hostSortOptions = computed(() => [
+  { key: 'name', label: t('dashboard.nameColumn') },
+  { key: 'status', label: t('dashboard.stateColumn') },
+  { key: 'ip_os', label: 'IP / OS' },
+  { key: 'cpu', label: 'CPU' },
+  { key: 'ram', label: 'RAM' },
+  { key: 'disk', label: t('dashboard.diskColumn') },
+  { key: 'apt', label: 'APT' },
+  { key: 'uptime', label: t('common.uptime') },
+  { key: 'last_seen', label: t('dashboard.lastActivityColumn') },
+])
+
 function toggleSort(key: string): void {
   if (sortKey.value === key) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
@@ -830,57 +945,3 @@ onBeforeUnmount(() => {
   chartObserver = null
 })
 </script>
-
-<style scoped>
-.chart-chevron {
-  flex-shrink: 0;
-  transition: transform 0.2s;
-}
-
-.chart-chevron.is-open {
-  transform: rotate(180deg);
-}
-
-.summary-source-switch {
-  display: inline-flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.summary-chart-body {
-  height: 14rem;
-}
-
-.host-selection-col {
-  width: 1%;
-}
-
-.empty-state-icon {
-  opacity: 0.35;
-}
-
-/* text-decoration-none on these badge-as-link removes the only native hover
-   hint a link has; restore it on hover instead of leaving zero feedback. */
-.badge-link:hover {
-  text-decoration: underline;
-}
-
-.last-activity-col {
-  min-width: 13rem;
-  white-space: nowrap;
-}
-
-.status-col {
-  min-width: 110px;
-}
-
-.dashboard-search-input {
-  width: 14rem;
-  max-width: 100%;
-}
-
-.dashboard-filter-select {
-  width: auto;
-  min-width: 7.5rem;
-}
-</style>

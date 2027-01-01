@@ -112,19 +112,19 @@
                   <div class="mb-2 small">
                     <div class="d-flex gap-2 mb-1">
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cardRepoLabel') }}</span>
                       <span class="text-truncate">{{ webhook.repo_filter || t('webhooks.allReposPlaceholder') }}</span>
                     </div>
                     <div class="d-flex gap-2 mb-1">
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cardBranchLabel') }}</span>
                       <span>{{ webhook.branch_filter || t('webhooks.allBranchesPlaceholder') }}</span>
                     </div>
                     <div class="d-flex gap-2 mb-1">
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cardVmLabel') }}</span>
                       <router-link
                         v-if="webhook.host_id"
@@ -140,7 +140,7 @@
                     </div>
                     <div class="d-flex gap-2 mb-1">
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cardTaskLabel') }}</span>
                       <code class="small text-truncate">{{ webhook.custom_task_id }}</code>
                     </div>
@@ -269,7 +269,7 @@
                     <template v-if="tracker.tracker_type === 'docker'">
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardImageLabel') }}</span>
                         <code class="text-truncate">{{ tracker.docker_image }}:{{ tracker.docker_tag || 'latest' }}</code>
                       </div>
@@ -278,7 +278,7 @@
                         class="d-flex gap-2 mb-1"
                       >
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardRepoLabel') }}</span>
                         <a
                           :href="repoURL(tracker)"
@@ -291,7 +291,7 @@
                     <template v-else>
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardRepoLabel') }}</span>
                         <a
                           :href="repoURL(tracker)"
@@ -303,7 +303,7 @@
                     <template v-if="tracker.host_id && tracker.update_action === 'compose' && tracker.compose_project">
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardVmLabel') }}</span>
                         <router-link
                           :to="`/hosts/${tracker.host_id}`"
@@ -314,7 +314,7 @@
                       </div>
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardComposeLabel') }}</span>
                         <code class="small text-truncate">{{ tracker.compose_project }}{{ tracker.compose_service ? ' / ' + tracker.compose_service : '' }}</code>
                       </div>
@@ -322,7 +322,7 @@
                     <template v-else-if="tracker.host_id && tracker.custom_task_id">
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardVmLabel') }}</span>
                         <router-link
                           :to="`/hosts/${tracker.host_id}`"
@@ -333,7 +333,7 @@
                       </div>
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.cardTaskLabel') }}</span>
                         <code class="small text-truncate">{{ tracker.custom_task_id }}</code>
                       </div>
@@ -341,7 +341,7 @@
                     <template v-else>
                       <div class="d-flex gap-2 mb-1">
                         <span
-                          class="text-muted webhook-kv-label"
+                          class="text-muted col-3"
                         >{{ t('webhooks.modeLabel') }}</span>
                         <span class="badge bg-blue-lt text-blue">{{ t('webhooks.monitoringOnlyBadge') }}</span>
                       </div>
@@ -351,13 +351,13 @@
                       class="d-flex gap-2 mb-1"
                     >
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cardLastLabel') }}</span>
                       <span class="badge bg-success-lt text-success">{{ tracker.last_release_tag }}</span>
                     </div>
                     <div class="d-flex gap-2 mb-1">
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cardCheckedLabel') }}</span>
                       <span>{{ formatDateOnly(tracker.last_checked_at || tracker.last_triggered_at || tracker.last_execution?.triggered_at) }}</span>
                     </div>
@@ -366,7 +366,7 @@
                       class="d-flex gap-2 mb-1"
                     >
                       <span
-                        class="text-muted webhook-kv-label"
+                        class="text-muted col-3"
                       >{{ t('webhooks.cooldownLabel') }}</span>
                       <span>{{ `${tracker.cooldown_hours}h` }}</span>
                     </div>
@@ -513,7 +513,7 @@
         role="dialog"
         aria-modal="true"
       >
-        <div class="modal-dialog modal-md">
+        <div class="modal-dialog modal-md modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">
@@ -644,11 +644,3 @@ async function onBulkCreated(): Promise<void> {
   await loadTrackers()
 }
 </script>
-
-<style scoped>
-.webhook-kv-label {
-  min-width: 60px;
-  flex-shrink: 0;
-}
-</style>
-

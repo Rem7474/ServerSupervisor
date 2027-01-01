@@ -18,6 +18,10 @@
             type="text"
             class="form-control"
             placeholder="mail.example.com"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-4">
@@ -45,6 +49,9 @@
             class="form-control"
             placeholder="user@example.com"
             autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">

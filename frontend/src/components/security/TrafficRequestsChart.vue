@@ -1,14 +1,12 @@
 <template>
-  <Transition name="skeleton-fade">
-    <LoadingSkeleton
-      v-if="!chartReady || loading"
-      variant="chart"
-      class="position-absolute inset-0"
-    />
-  </Transition>
+  <LoadingSkeleton
+    v-if="!chartReady || loading"
+    variant="chart"
+    class="position-absolute inset-0"
+  />
   <div
-    class="apex-chart-wrap"
-    :style="{ opacity: (chartReady && !loading) ? 1 : 0, transition: 'opacity 0.3s' }"
+    class="h-100"
+    :class="chartReady && !loading ? 'opacity-100' : 'opacity-0'"
   >
     <ApexChart
       v-if="chartOptions"
@@ -105,13 +103,3 @@ watch(categories, (cats) => {
   }
 }, { immediate: true })
 </script>
-
-<style scoped>
-.apex-chart-wrap {
-  height: 100%;
-}
-
-:deep(.apexcharts-legend-series) {
-  cursor: pointer;
-}
-</style>

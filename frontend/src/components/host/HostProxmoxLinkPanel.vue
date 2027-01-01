@@ -74,8 +74,7 @@
         >{{ t('host.metricsSourceLabel') }}</label>
         <select
           :id="`${uid}-1`"
-          class="form-select form-select-sm"
-          style="width:auto"
+          class="form-select form-select-sm w-auto"
           :value="proxmoxLink.metrics_source"
           @change="$emit('change-metrics-source', ($event.target as HTMLSelectElement).value as 'agent' | 'proxmox' | 'auto')"
         >
@@ -131,7 +130,7 @@
   <!-- No link banner + manual link button -->
   <div
     v-else-if="!proxmoxLink && showLinkButton && canEdit"
-    class="d-flex align-items-center gap-2 mb-3"
+    class="d-none d-lg-flex align-items-center gap-2 mb-3"
   >
     <button
       type="button"
@@ -175,7 +174,7 @@
           :id="`${uid}-4`"
           v-model="selectedCandidate"
           :aria-label="t('host.linkHostToGuestLabel')"
-          class="form-select form-select-sm candidate-select"
+          class="form-select form-select-sm w-auto mw-100"
         >
           <option value="">
             {{ t('host.chooseGuestOption') }}
@@ -258,9 +257,3 @@ const linkDiskPct = computed(() => {
   return (link.disk_usage / link.disk_alloc) * 100
 })
 </script>
-
-<style scoped>
-.candidate-select {
-  max-width: 320px;
-}
-</style>

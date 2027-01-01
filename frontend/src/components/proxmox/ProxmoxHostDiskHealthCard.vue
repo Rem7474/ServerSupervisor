@@ -36,7 +36,7 @@
       </div>
       <div class="table-responsive scroll-table">
         <table class="table table-vcenter card-table table-sm">
-          <thead>
+          <thead class="sticky-md-top">
             <tr>
               <th>{{ t('proxmox.deviceColumn') }}</th>
               <th>{{ t('proxmox.statusColumn') }}</th>
@@ -78,7 +78,7 @@
               <td>
                 <template v-if="disk.wearout >= 0">
                   <div class="d-flex align-items-center gap-2">
-                    <div class="progress progress-xs flex-grow-1 disk-wear-progress-min-60">
+                    <div class="progress progress-sm flex-grow-1">
                       <div
                         class="progress-bar"
                         :class="getWearoutColorClass(disk.wearout)"
@@ -128,9 +128,3 @@ function formatBytes(bytes: number): string {
   return bytes > 0 ? formatBytesShared(bytes) : 'N/A'
 }
 </script>
-
-<style scoped>
-.disk-wear-progress-min-60 {
-  min-width: 60px;
-}
-</style>

@@ -29,7 +29,7 @@
         >
           <IconRefresh
             :size="16"
-            :class="{ 'rotate-spinner': loading }"
+            :class="{ 'icon-rotate': loading }"
           />
           {{ t('config.actions.refresh') }}
         </button>
@@ -38,7 +38,7 @@
 
     <!-- Overview Metrics Cards -->
     <div class="row row-cards mb-4">
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
             <div class="row align-items-center">
@@ -60,7 +60,7 @@
         </div>
       </div>
 
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
             <div class="row align-items-center">
@@ -82,7 +82,7 @@
         </div>
       </div>
 
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div class="card card-sm">
           <div class="card-body">
             <div class="row align-items-center">
@@ -104,7 +104,7 @@
         </div>
       </div>
 
-      <div class="col-sm-6 col-lg-3">
+      <div class="col-6 col-lg-3">
         <div
           class="card card-sm"
           :class="{ 'border-danger': localMetrics.conflict > 0 }"
@@ -113,7 +113,7 @@
             <div class="row align-items-center">
               <div class="col-auto">
                 <span
-                  :class="localMetrics.conflict > 0 ? 'bg-danger text-white' : 'bg-secondary text-white'"
+                  :class="localMetrics.conflict > 0 ? 'bg-danger text-white' : 'bg-secondary-lt'"
                   class="avatar"
                 >
                   <IconAlertTriangle :size="24" />
@@ -171,6 +171,10 @@
                 class="form-control"
                 :placeholder="t('config.actions.searchPlaceholder')"
                 :aria-label="t('config.actions.searchPlaceholder')"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
               >
             </div>
           </div>
@@ -288,22 +292,19 @@
         </div>
 
         <div class="table-responsive">
-          <table class="table table-vcenter card-table table-striped">
+          <table class="table table-vcenter card-table table-striped table-mobile-md">
             <thead>
               <tr>
-                <th style="width: 38%;">
+                <th class="w-33">
                   {{ t('config.table.parameter') }}
                 </th>
-                <th style="width: 14%;">
+                <th>
                   {{ t('config.table.source') }}
                 </th>
-                <th style="width: 36%;">
+                <th class="w-33">
                   {{ t('config.table.value') }}
                 </th>
-                <th
-                  style="width: 12%;"
-                  class="text-end"
-                >
+                <th class="w-1 text-end">
                   {{ t('config.table.actions') }}
                 </th>
               </tr>
@@ -315,7 +316,7 @@
                 :class="{ 'table-danger-subtle': entry.has_conflict }"
               >
                 <!-- Parameter Info -->
-                <td>
+                <td class="text-break">
                   <div class="d-flex align-items-baseline gap-2 flex-wrap mb-1">
                     <span class="fw-bold">{{ paramLabel(entry) }}</span>
                     <code class="text-muted small">{{ entry.key }}</code>
@@ -356,7 +357,7 @@
 
                 <!-- Source Badge -->
                 <td>
-                  <div class="d-flex flex-column gap-1 align-items-start">
+                  <div class="d-flex flex-md-column gap-1 align-items-start">
                     <span
                       v-if="entry.source === 'env'"
                       class="badge bg-azure text-white d-inline-flex align-items-center gap-1"
@@ -445,6 +446,9 @@
                       :placeholder="entry.effective_value ? '••••••••' : t('config.values.notSet')"
                       :disabled="!entry.is_editable"
                       :aria-label="paramLabel(entry) || entry.key"
+                      autocapitalize="none"
+                      autocorrect="off"
+                      spellcheck="false"
                     >
                     <button
                       type="button"
@@ -469,6 +473,9 @@
                       :placeholder="entry.default_value || '-'"
                       :disabled="!entry.is_editable"
                       :aria-label="paramLabel(entry) || entry.key"
+                      autocapitalize="none"
+                      autocorrect="off"
+                      spellcheck="false"
                     >
                   </div>
 
@@ -485,7 +492,7 @@
                   </div>
                   <div
                     v-else-if="entry.has_env_override"
-                    class="text-muted small mt-1"
+                    class="text-muted small mt-1 d-none d-md-block"
                   >
                     <IconInfoCircle
                       :size="14"
@@ -496,8 +503,11 @@
                 </td>
 
                 <!-- Actions Column -->
-                <td class="text-end">
-                  <div class="d-inline-flex align-items-center gap-1">
+                <td
+                  class="text-md-end"
+                  :class="entry.is_editable ? '' : 'd-none d-md-table-cell'"
+                >
+                  <div class="d-inline-flex align-items-center gap-1 flex-wrap">
                     <button
                       type="button"
                       class="btn btn-sm btn-outline-primary"
@@ -529,6 +539,7 @@
                         v-else
                         :size="14"
                       />
+                      <span class="d-md-none ms-1">{{ t('config.actions.reset') }}</span>
                     </button>
                   </div>
                 </td>
@@ -811,15 +822,3 @@ onMounted(() => {
   void loadConfig()
 })
 </script>
-
-<style scoped>
-.rotate-spinner {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  100% {
-    transform: rotate(360deg);
-  }
-}
-</style>

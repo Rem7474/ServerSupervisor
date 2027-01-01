@@ -36,7 +36,7 @@
               <button
                 v-if="line.machine"
                 type="button"
-                class="btn btn-link p-0 topology-target text-decoration-none"
+                class="btn btn-link px-0 py-1 min-w-0 text-decoration-none"
                 @click="emit('select', line.machine.id)"
               >
                 {{ line.machine.name }}
@@ -101,10 +101,3 @@ const lines = computed(() => {
     .sort((a, b) => Number(!b.machine && b.enabled) - Number(!a.machine && a.enabled))
 })
 </script>
-
-<style scoped>
-.topology-target {
-  min-width: 0;
-  min-height: 2rem;
-}
-</style>

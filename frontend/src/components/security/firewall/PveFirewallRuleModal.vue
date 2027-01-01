@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <form
           class="modal-content"
           @submit.prevent="submit"
@@ -115,6 +115,10 @@
                   :list="`${uid}-addresses`"
                   type="text"
                   class="form-control font-monospace"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  inputmode="url"
                 >
                 <div class="form-hint">
                   {{ t('firewall.hintAddr') }}
@@ -134,6 +138,10 @@
                   :list="`${uid}-addresses`"
                   type="text"
                   class="form-control font-monospace"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  inputmode="url"
                 >
               </div>
               <div
@@ -170,6 +178,9 @@
                   type="text"
                   class="form-control"
                   data-test="rule-macro"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
                 <div class="form-hint">
                   {{ t('firewall.hintMacro') }}
@@ -215,6 +226,9 @@
                   type="text"
                   class="form-control font-monospace"
                   :disabled="!!form.macro"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
               </div>
               <div
@@ -231,6 +245,9 @@
                   type="text"
                   class="form-control font-monospace"
                   :disabled="!!form.macro"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
               </div>
               <div

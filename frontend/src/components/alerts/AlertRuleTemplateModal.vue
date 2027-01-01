@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -20,7 +20,10 @@
               @click="$emit('close')"
             />
           </div>
-          <form @submit.prevent="submit">
+          <form
+            class="d-flex flex-column overflow-hidden"
+            @submit.prevent="submit"
+          >
             <div class="modal-body">
               <div class="mb-3">
                 <label

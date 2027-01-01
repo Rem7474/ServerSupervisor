@@ -11,7 +11,7 @@ describe('formatHostStatus', () => {
     expect(formatHostStatus('online')).toBe('En ligne')
     expect(formatHostStatus('offline')).toBe('Hors ligne')
     expect(formatHostStatus('unknown-status')).toBe('Inconnu')
-    expect(formatHostStatus('warning')).toBe('Warning')
+    expect(formatHostStatus('warning')).toBe('Avertissement')
 
     setLocale('en')
     expect(formatHostStatus('online')).toBe('Online')

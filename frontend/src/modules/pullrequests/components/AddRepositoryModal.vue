@@ -20,6 +20,9 @@
         placeholder="https://github.com/owner/repository"
         autocomplete="off"
         required
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
     </div>
     <div class="mb-3">

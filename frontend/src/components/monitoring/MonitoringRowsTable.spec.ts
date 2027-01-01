@@ -85,11 +85,27 @@ describe('MonitoringRowsTable', () => {
 
     const certOnly = mountTable([certRow()])
     const cells = certOnly.findAll('tbody tr td')
-    expect(cells[1].text()).toBe('—') // status
+    expect(cells[1].find('.d-none').text()).toBe('—') // no probe status on desktop
     expect(cells[2].text()).toBe('—') // availability
     expect(cells[3].text()).toBe('—') // uptime
     const probeOnly = mountTable([probeRow()])
     expect(probeOnly.findAll('tbody tr td')[4].text()).toBe('—') // ssl
+  })
+
+  it('gives an expired certificate its state next to the name on a phone', () => {
+    const expired: MonitoringRow = { id: 'r4', name: 'Old', cert: mkCert({ days_remaining: -3 }) }
+    const w = mountTable([expired], { daysLabel: () => 'Expiré (3j)', daysBadge: () => 'bg-red' })
+    const state = w.get('td [data-test="cert-state"]')
+    expect(state.text()).toBe('Expiré (3j)')
+    expect(state.classes()).toContain('bg-red')
+    expect(mountTable([mergedRow()]).find('[data-test="cert-state"]').exists()).toBe(false)
+  })
+
+  it('sorts from the selector a phone shows instead of the headers', async () => {
+    const w = mountTable([probeRow()])
+    await w.get('.sort-select select').setValue('ssl_days')
+    await w.get('.sort-select button').trigger('click')
+    expect(w.emitted('toggleSort')?.map(e => e[0])).toEqual(['ssl_days', 'name'])
   })
 
   it('renders one tick per history entry, colored by success', () => {
@@ -129,9 +145,9 @@ describe('MonitoringRowsTable', () => {
 
   it('marks only the active sort column with a direction arrow', () => {
     const w = mountTable([probeRow()], { sort: { col: 'uptime', dir: 'desc' } })
-    const headers = w.findAll('thead button').map(b => b.text())
-    expect(headers.filter(h => h.includes('↓'))).toHaveLength(1)
-    expect(headers[2]).toContain('↓')
+    const headers = w.findAll('thead button').map(b => b.classes())
+    expect(headers.filter(h => h.includes('desc') || h.includes('asc'))).toHaveLength(1)
+    expect(headers[2]).toContain('desc')
   })
 
   it('emits per-action events with the row payloads', async () => {
@@ -182,5 +198,19 @@ describe('MonitoringRowsTable', () => {
 
     const last = mountTable([probeRow()], { page: 3, totalPages: 3, pageSize: 25, filteredCount: 60 })
     expect(last.find('.card-footer').text()).toContain('51–60 sur 60')
+  })
+})
+
+describe('MonitoringRowsTable — ongoing outage', () => {
+  it('dates the outage of a down probe only', () => {
+    const rows: MonitoringRow[] = [
+      { id: 'r1', name: 'down', probe: mkProbe({ id: 'p1', last_status: 'down' }) },
+      { id: 'r2', name: 'up', probe: mkProbe({ id: 'p2' }) },
+    ]
+    const since = '2026-01-01T10:00:00Z'
+    const wrapper = mountTable(rows, { downSince: { p1: since, p2: since } })
+    const notes = wrapper.findAll('[data-test="down-since"]')
+    expect(notes).toHaveLength(1)
+    expect(notes[0].text()).toContain('En panne depuis le')
   })
 })

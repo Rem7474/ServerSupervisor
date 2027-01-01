@@ -8,7 +8,7 @@
     aria-modal="true"
     @click.self="$emit('close')"
   >
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title">
@@ -46,8 +46,7 @@
             {{ t('webhooks.payloadTruncatedWarning') }}
           </div>
           <pre
-            class="bg-dark text-light rounded p-3 small mb-0"
-            style="max-height: 60vh; overflow: auto;"
+            class="bg-dark text-light rounded p-3 small mb-0 navbar-nav-scroll"
           >{{ formattedPayload }}</pre>
         </div>
         <div class="modal-footer">

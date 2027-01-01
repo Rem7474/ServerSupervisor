@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import App from './App.vue'
+import { watchForNewVersion } from './utils/newVersion'
 import router from './router'
 import { queryClient } from './shared/data/queryClient'
 import { currentLocale, ensureLocaleMessages, i18n } from './i18n'
@@ -151,6 +152,7 @@ function isBenignRejection(reason: unknown): boolean {
     msg.includes('aborted') ||
     msg.includes('abort') ||
     msg.includes('failed to fetch') ||
+    msg.includes('unable to preload') ||
     msg.includes('load failed') ||
     msg.includes('networkerror') ||
     msg.includes('network error') ||
@@ -198,38 +200,6 @@ ensureLocaleMessages(currentLocale())
   .catch((e) => console.warn('[i18n] could not load the active locale, falling back', e))
   .finally(() => app.mount('#app'))
 
-// Register service worker for PWA support
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/service-worker.js')
-      .then((registration) => {
-        console.log('[PWA] Service worker registered successfully:', registration)
-
-        // Check for updates every hour. A failed check (network not fully
-        // back yet after device wake, transient DNS/TLS hiccup, ...) has no
-        // impact — the current service worker keeps running and the next
-        // hourly tick retries — so it must never surface as an unhandled
-        // rejection (see router/index.ts's purgeChunkRelatedCaches for the
-        // same .catch() on the same call).
-        setInterval(() => {
-          registration.update().catch((error) => {
-            console.warn('[PWA] Service worker update check failed (ignored):', error)
-          })
-        }, 60 * 60 * 1000)
-      })
-      .catch((error) => {
-        console.error('[PWA] Service worker registration failed:', error)
-      })
-
-    // Guard against double-reload (controllerchange can fire multiple times during SW swap)
-    let reloadPending = false
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloadPending) return
-      reloadPending = true
-      console.log('[PWA] Nouvelle version disponible, rechargement dans 300ms...')
-      // Small delay so the new SW finishes activating before the page reloads
-      setTimeout(() => window.location.reload(), 300)
-    })
-  })
+  window.addEventListener('load', () => { void watchForNewVersion() })
 }

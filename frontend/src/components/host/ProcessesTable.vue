@@ -9,20 +9,22 @@
         id="process-table-filter"
         v-model="filter"
         type="text"
-        class="form-control form-control-sm"
+        class="form-control form-control-sm w-auto"
         :placeholder="t('host.filterPlaceholder')"
-        style="width: 160px;"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
       >
     </div>
     <div
       v-if="filteredProcesses.length"
-      class="table-responsive scroll-table"
+      :class="['table-responsive', { 'scroll-table': !inPanel }]"
     >
       <table
         class="table table-vcenter card-table mb-0"
-        style="font-size: 0.82rem;"
       >
-        <thead>
+        <thead class="sticky-md-top">
           <tr>
             <th>
               <SortableHeader
@@ -135,6 +137,8 @@ const { t } = useI18n()
 
 const props = defineProps<{
   processes: HostProcess[]
+  // Inside the console panel, which is already the scroll box.
+  inPanel?: boolean
 }>()
 
 const filter = ref('')

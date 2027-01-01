@@ -26,8 +26,7 @@
       />
       <div class="card mb-3">
         <div
-          class="card-body"
-          style="height: 220px"
+          class="card-body chart-lg"
         >
           <LoadingSkeleton variant="chart" />
         </div>

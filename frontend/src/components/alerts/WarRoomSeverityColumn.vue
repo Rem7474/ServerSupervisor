@@ -30,7 +30,8 @@
         :key="item.id"
         :ref="(el) => setRow(item, el)"
         class="list-group-item"
-        :class="{ 'war-room-highlight': isHighlighted(item) }"
+        :class="{ 'border border-2 border-primary': isHighlighted(item) }"
+        :data-highlighted="isHighlighted(item) || undefined"
       >
         <div class="d-flex align-items-start justify-content-between gap-2">
           <div class="flex-fill min-w-0">
@@ -38,13 +39,13 @@
               <router-link
                 v-if="notificationRoute(item)"
                 :to="notificationRoute(item)"
-                class="fw-semibold text-decoration-none text-truncate"
+                class="fw-semibold text-decoration-none text-break"
               >
                 {{ notificationTitle(item) }}
               </router-link>
               <span
                 v-else
-                class="fw-semibold text-truncate"
+                class="fw-semibold text-break"
               >{{ notificationTitle(item) }}</span>
               <BadgePill
                 v-if="notificationAcknowledged(item)"
@@ -116,7 +117,7 @@
           <button
             v-if="!notificationAcknowledged(item)"
             type="button"
-            class="btn btn-warning flex-fill war-room-action"
+            class="btn btn-warning flex-fill"
             :disabled="acknowledgingId === item.id"
             @click="$emit('acknowledge', item)"
           >
@@ -128,7 +129,7 @@
           </button>
           <button
             type="button"
-            class="btn flex-fill war-room-action"
+            class="btn flex-fill"
             :disabled="resolvingId === item.id"
             @click="$emit('resolve', item)"
           >
@@ -213,14 +214,3 @@ function correlatedCount(item: NotificationItem): number {
   return props.correlatedCounts.get(Number(id)) || 0
 }
 </script>
-
-<style scoped>
-.war-room-highlight {
-  background: rgba(var(--tblr-primary-rgb), 0.16);
-  box-shadow: inset 0 0 0 2px var(--tblr-primary);
-}
-
-.war-room-action {
-  min-height: 44px;
-}
-</style>

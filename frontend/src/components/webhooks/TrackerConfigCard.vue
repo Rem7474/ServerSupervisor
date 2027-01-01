@@ -1,10 +1,10 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header d-flex flex-wrap flex-xxl-nowrap gap-2 align-items-center justify-content-between">
       <h3 class="card-title">
         {{ t('webhooks.configurationTitle') }}
       </h3>
-      <div class="d-flex gap-2">
+      <div class="d-flex flex-wrap gap-2">
         <button
           type="button"
           class="btn btn-sm btn-ghost-secondary"
@@ -37,6 +37,13 @@
         >
           {{ t('webhooks.editButton') }}
         </button>
+        <div
+          v-if="!canRunManually && runDisabledReason"
+          class="w-100 small text-secondary d-md-none"
+          data-test="run-disabled-reason"
+        >
+          {{ runDisabledReason }}
+        </div>
       </div>
     </div>
     <div class="card-body">

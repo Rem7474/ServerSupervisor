@@ -53,7 +53,7 @@
       >
         <div class="d-flex justify-content-between">
           <span class="fw-medium">
-            {{ t(`firewall.kind.${ch.scope_kind}`) }} · {{ ch.scope_ref }}
+            {{ [t(`firewall.kind.${ch.scope_kind}`), ch.scope_ref].filter(Boolean).join(' · ') }}
           </span>
           <span class="text-muted small">{{ formatDateTime(ch.changed_at) }}</span>
         </div>

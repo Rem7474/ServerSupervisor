@@ -17,7 +17,11 @@
     >
       {{ error }}
     </div>
-    <div v-else-if="node">
+    <!-- Under 992 px the guests come before the history and the settings (order-*). -->
+    <div
+      v-else-if="node"
+      class="d-flex flex-column"
+    >
       <PageRefreshBar
         v-model="autoRefresh"
         :label="t('proxmox.nodeRefreshLabel')"
@@ -69,7 +73,7 @@
       </div>
 
       <!-- Shared sensor source mapping (CPU temp + fan RPM) -->
-      <div class="card mb-3">
+      <div class="card mb-3 order-3 order-lg-0 mt-3 mt-lg-0">
         <div class="card-body d-flex flex-wrap align-items-center gap-2">
           <div class="subheader mb-0 me-2">
             {{ t('proxmox.sensorSourceTitle') }}
@@ -77,7 +81,7 @@
           <select
             v-if="can('proxmox.nodes')"
             v-model="sensorSourceHostId"
-            class="form-select form-select-sm proxmox-source-select"
+            class="form-select form-select-sm w-auto mw-100"
           >
             <option value="">
               {{ t('proxmox.noSensorSourceOption') }}
@@ -126,7 +130,7 @@
               <div class="h3 mb-1">
                 {{ (node.cpu_usage * 100).toFixed(1) }}%
               </div>
-              <div class="progress progress-xs mb-1">
+              <div class="progress progress-sm mb-1">
                 <div
                   class="progress-bar"
                   :class="cpuColor(node.cpu_usage)"
@@ -175,7 +179,7 @@
               <div class="h3 mb-1">
                 {{ formatBytes(node.mem_used) }}
               </div>
-              <div class="progress progress-xs mb-1">
+              <div class="progress progress-sm mb-1">
                 <div
                   class="progress-bar"
                   :class="ramColor(node.mem_used, node.mem_total)"
@@ -240,7 +244,7 @@
                 </div>
                 <div
                   v-if="liveStatus.swap.total"
-                  class="progress progress-xs mb-1"
+                  class="progress progress-sm mb-1"
                 >
                   <div
                     class="progress-bar"
@@ -261,7 +265,7 @@
                 <div class="h3 mb-1">
                   {{ formatBytes(liveStatus.rootfs.used) }}
                 </div>
-                <div class="progress progress-xs mb-1">
+                <div class="progress progress-sm mb-1">
                   <div
                     class="progress-bar"
                     :class="storageColor(liveStatus.rootfs.used, liveStatus.rootfs.total)"
@@ -285,16 +289,16 @@
 
           <!-- Live refresh error + in-flight indicator (absolute, no added height) -->
           <!-- last-updated timestamp itself now lives in the page-level PageRefreshBar above -->
-          <div class="position-absolute bottom-0 end-0 pb-2 pe-3 d-flex align-items-center gap-2 node-live-meta">
+          <div class="position-md-absolute bottom-0 end-0 pb-md-2 pe-md-3 mt-3 mt-md-0 d-flex align-items-center justify-content-end gap-2">
             <span
               v-if="liveStatusError"
-              class="text-danger node-live-meta-text"
+              class="text-danger small"
             >{{ liveStatusError }}</span>
             <span
               v-if="liveStatus && liveStatusLoading"
-              class="text-muted node-live-meta-text"
+              class="text-muted small"
             >
-              <span class="spinner-border me-1 node-live-meta-spinner" />
+              <span class="spinner-border spinner-border-sm me-1" />
               {{ t('proxmox.refreshingLabel') }}
             </span>
           </div>
@@ -303,6 +307,7 @@
 
       <!-- RRD Charts -->
       <ProxmoxNodeChartsPanel
+        class="order-2 order-lg-0 mt-3 mt-lg-0"
         :cpu-chart="rrdCpuChart"
         :ram-chart="rrdRamChart"
         :iowait-chart="rrdIowaitChart"
@@ -359,13 +364,13 @@
       </div>
 
       <!-- Tabs + side console -->
-      <div class="side-layout">
-        <div class="side-main">
+      <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3 order-1 order-lg-0">
+        <div class="flex-lg-fill min-w-0">
           <div class="card">
             <EntityTabShell
               :model-value="tab"
               :tabs="proxmoxTabs"
-              nav-class="proxmox-node-tabs"
+              nav-class="flex-nowrap flex-lg-wrap overflow-x-auto overflow-y-hidden text-nowrap"
               card-header
               @update:model-value="onTabClick"
             >
@@ -468,17 +473,17 @@
               </template>
             </EntityTabShell>
           </div>
-        </div> <!-- /side-main -->
+        </div> <!-- /main column -->
         <CommandLogPanel
           :command="liveTask"
           :show="showConsole"
           :title="t('proxmox.taskLogsTitle')"
           :empty-text="t('proxmox.taskLogsEmptyText')"
-          wrapper-class="side-panel"
+          wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
           @open="showConsole = true"
           @close="closeConsole"
         />
-      </div> <!-- /side-layout -->
+      </div> <!-- /main and console -->
     </div> <!-- /v-else-if node -->
 
     <!-- Migration modal -->
@@ -762,54 +767,3 @@ function formatDate(iso: string | undefined): string {
   return formatDateTime(iso, '—')
 }
 </script>
-
-<style scoped>
-/* .proxmox-node-tabs is applied via a prop to EntityTabShell's own <ul>, so
-   these selectors target markup owned by a child component's template —
-   :deep() is required for scoped CSS to reach it. */
-:deep(.proxmox-node-tabs) {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-}
-
-:deep(.proxmox-node-tabs .nav-item) {
-  flex: 0 0 auto;
-}
-
-.proxmox-source-select {
-  max-width: 22.5rem;
-}
-
-.proxmox-chart-body {
-  height: 11rem;
-}
-
-.node-live-meta-text {
-  font-size: 0.7rem;
-}
-
-.node-live-meta-spinner {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-width: 0.1em;
-}
-
-@media (max-width: 992px) {
-  .node-live-meta {
-    position: static !important;
-    margin-top: 0.75rem;
-    padding: 0;
-    justify-content: flex-end;
-    width: 100%;
-  }
-}
-
-@media (max-width: 768px) {
-  :deep(.proxmox-node-tabs .nav-link) {
-    white-space: nowrap;
-    padding-inline: 0.6rem;
-  }
-}
-</style>

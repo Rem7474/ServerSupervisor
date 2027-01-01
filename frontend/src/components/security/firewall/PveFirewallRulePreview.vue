@@ -38,6 +38,10 @@
           class="form-control form-control-sm"
           placeholder="203.0.113.10"
           data-test="preview-src"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          inputmode="url"
           @keydown.enter.prevent="run"
         >
       </div>

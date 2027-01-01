@@ -27,6 +27,7 @@
   "triggeredByColumn": "Triggered by",
   "startedColumn": "Started",
   "completedColumn": "Completed",
+  "endedLabel": "End",
   "hostColumn": "Host",
   "pendingLowerLabel": "pending",
   "viewStepLogsTooltip": "View this step's logs",

@@ -5,7 +5,7 @@
         {{ title }}
       </h3>
     </div>
-    <div class="card-body proxmox-chart-body">
+    <div class="card-body">
       <ApexChart
         v-if="series && series.length"
         type="area"

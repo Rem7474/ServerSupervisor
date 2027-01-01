@@ -124,6 +124,10 @@
             :placeholder="t('common.search')"
             :aria-label="t('inventory.searchPlaceholder')"
             data-test="component-search"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="search"
           >
         </div>
         <div class="table-responsive">

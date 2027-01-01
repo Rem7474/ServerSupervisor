@@ -10,7 +10,10 @@ import type { WSDashboardSnapshot } from '../types/ws'
 import type { DashboardHostMetrics } from '../types/generated'
 import type { Host } from '../types/host'
 import { useConfirmDialog } from './useConfirmDialog'
+import { addToast } from './useGlobalToast'
 import { confirmBulkAction } from '../utils/bulkActionHelpers'
+import { confirmAptCommand } from '../utils/aptConfirm'
+import { offlineCommandNotice } from '../utils/offlineNotice'
 import { translateError } from '../utils/translateError'
 import { formatRelativeTime } from './useDateFormatter'
 import dayjs from '../utils/dayjs'
@@ -19,6 +22,14 @@ import { clampTimestamp, getMinPointTimestamp, getMaxPointTimestamp, formatChart
 import { getMetricColorClass } from '../utils/metricColor'
 import { formatUptime } from '../utils/formatters'
 import { can } from '../shared/auth'
+import { isNarrowScreen } from './useReveal'
+import { useQueryParam } from '../shared/lib/useQueryParam'
+
+interface AptCommandResult {
+  host_id?: string
+  command_id?: string
+  error?: string
+}
 
 interface DashboardCveSummary {
   critical_count?: number
@@ -99,11 +110,13 @@ export function useDashboard() {
   const diskUsage = ref<Record<string, number>>({})
   const loading = ref(true)
 
-  const searchQuery = ref('')
+  const searchQuery = useQueryParam<string>('q', '')
   const statusFilter = ref('all')
-  const tagFilter = ref('all')
-  const sortKey = ref(localStorage.getItem('dashboard.sortKey') || 'name')
-  const sortDir = ref<SortDirection>((localStorage.getItem('dashboard.sortDir') as SortDirection) || 'asc')
+  const tagFilter = useQueryParam<string>('tag', 'all')
+  // On a narrow screen, hosts that stopped answering are listed first until another order is chosen.
+  const offlineFirst = !localStorage.getItem('dashboard.sortKey') && isNarrowScreen()
+  const sortKey = ref(localStorage.getItem('dashboard.sortKey') || (offlineFirst ? 'status' : 'name'))
+  const sortDir = ref<SortDirection>((localStorage.getItem('dashboard.sortDir') as SortDirection) || (offlineFirst ? 'desc' : 'asc'))
   watch(sortKey, (v) => localStorage.setItem('dashboard.sortKey', v))
   watch(sortDir, (v) => localStorage.setItem('dashboard.sortDir', v))
 
@@ -124,11 +137,8 @@ export function useDashboard() {
 
   const selectedCount = computed(() => selectedHostIds.value.length)
   const canRunApt = computed(() => can('apt.run'))
-  const metricsReady = computed(() => {
-    const keys = Object.keys(hostMetrics.value)
-    if (keys.length === 0) return false
-    return hosts.value.some((h: DashboardHostRecord) => keys.includes(h.id))
-  })
+  // Ready once a snapshot is applied: a fleet with no recent metrics still has hosts to list.
+  const metricsReady = computed(() => !loading.value)
 
   const proxmoxLinkByHostId = computed(() => {
     const m: Record<string, DashboardProxmoxLinkRecord> = {}
@@ -421,27 +431,56 @@ export function useDashboard() {
     selectedHostIds.value = []
   }
 
+  function reportBulkApt(command: string, results: unknown) {
+    const list = (Array.isArray(results) ? results : []) as AptCommandResult[]
+    const count = list.filter((r) => r.command_id).length
+    const failed = list
+      .filter((r) => r.error)
+      .map((r) => {
+        const host = hosts.value.find((h: DashboardHostRecord) => h.id === r.host_id) as DashboardHostRecord | undefined
+        return host?.name || host?.hostname || r.host_id
+      })
+    const message = count > 0
+      ? t('apt.commandLaunchedOnHosts', { command, count }, count)
+      : t('apt.commandNoneLaunched', { command })
+    addToast(
+      failed.length ? `${message}${t('apt.commandFailedOnList', { list: failed.join(', ') })}` : message,
+      count > 0 && !failed.length ? 'success' : 'warning',
+      10000,
+      count > 0 && can('commands.read') ? { to: '/audit?tab=commands', label: t('dashboard.bulkAptFollowLink') } : undefined,
+    )
+    if (count > 0) clearSelection()
+  }
+
   async function sendBulkApt(command: string) {
     if (!selectedHostIds.value.length || aptLoading.value) return
     const hostnames = hosts.value
       .filter((h: DashboardHostRecord) => selectedHostIds.value.includes(h.id))
       .map((h: DashboardHostRecord) => h.hostname || h.name)
       .join(', ')
+    const offline = hosts.value
+      .filter((h: DashboardHostRecord) => selectedHostIds.value.includes(h.id) && h.status === 'offline')
+      .map((h: DashboardHostRecord) => h.hostname || h.name || h.id)
     // `apt update` only refreshes the package index — non-destructive, unlike
     // upgrade/dist-upgrade which stay confirmed.
-    if (command !== 'update') {
+    if (command === 'update') {
+      if (!(await confirmAptCommand(command, hostnames, selectedHostIds.value.length, offline))) return
+    } else {
+      const warning = hostnames
+        ? t('dashboard.bulkAptWarningWithHosts', { hostnames }, selectedHostIds.value.length)
+        : t('dashboard.bulkAptWarning')
+      const notice = offlineCommandNotice(offline)
       const confirmed = await confirmBulkAction(
         `apt ${command}`,
         selectedHostIds.value.length,
-        hostnames
-          ? t('dashboard.bulkAptWarningWithHosts', { hostnames }, selectedHostIds.value.length)
-          : t('dashboard.bulkAptWarning')
+        notice ? `${warning}\n\n${notice}` : warning
       )
       if (!confirmed) return
     }
     aptLoading.value = command
     try {
-      await apiClient.sendAptCommand(selectedHostIds.value, command)
+      const response = await apiClient.sendAptCommand(selectedHostIds.value, command)
+      reportBulkApt(command, response.data?.commands)
     } catch (e: unknown) {
       await dialog.confirm({ title: t('common.error'), message: translateError(e), variant: 'danger' })
     } finally {

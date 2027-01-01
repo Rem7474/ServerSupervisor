@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <!-- lang matches the i18n fallback locale; src/i18n.ts rewrites it to the
      active one as soon as the app boots. -->
-<html lang="fr" class="dark">
+<html lang="fr" class="dark overflow-x-hidden">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/assets/pwa/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1e293b" />
     <meta name="description" content="Supervision d'infrastructure : VMs, conteneurs Docker, mises à jour APT, services systemd, Proxmox VE et sondes de monitoring" />
@@ -15,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="ServerSupervisor" />
     <title>ServerSupervisor</title>
   </head>
-  <body class="theme-dark" data-bs-theme="dark">
+  <body class="theme-dark overflow-x-hidden" data-bs-theme="dark">
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

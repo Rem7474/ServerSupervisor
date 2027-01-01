@@ -5,9 +5,22 @@
         {{ t('host.dockerContainersTitle') }} <span v-if="containers.length">({{ containers.length }})</span>
       </h3>
     </div>
+    <div
+      v-if="containers.length"
+      class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom"
+    >
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+      />
+    </div>
     <div class="table-responsive scroll-table">
-      <table class="table table-vcenter table-striped card-table">
-        <thead>
+      <table
+        class="table table-vcenter table-striped card-table table-mobile-md"
+        role="table"
+      >
+        <thead class="sticky-md-top">
           <tr>
             <th>
               <SortableHeader
@@ -56,31 +69,50 @@
             <th v-if="canRun" />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="c in sortedContainers"
             :key="c.id"
+            class="flex-row flex-wrap"
+            role="row"
           >
-            <td class="fw-semibold">
+            <td
+              class="fw-semibold flex-fill order-first"
+              role="cell"
+            >
               {{ c.name }}
             </td>
-            <td>
+            <td
+              class="d-none d-md-table-cell"
+              role="cell"
+            >
               <DockerComposeBadge :labels="c.labels" />
             </td>
-            <td class="text-secondary">
+            <td
+              class="text-secondary col-12 col-md-auto"
+              role="cell"
+            >
               {{ c.image }}
             </td>
-            <td>
+            <td
+              class="flex-fill"
+              role="cell"
+            >
               <code>{{ c.image_tag }}</code>
               <template v-if="containerVersion(c)">
-                <br>
+                <br class="d-none d-md-inline">
                 <DockerVersionBadge
                   :version="containerVersion(c)!"
                   class="mt-1"
                 />
               </template>
             </td>
-            <td>
+            <td
+              class="flex-fill"
+              :class="{ 'd-none d-md-table-cell': !containerVersion(c)?.running_version && !containerVersion(c)?.running_built_at }"
+              :data-label="containerVersion(c)?.running_version ? t('host.dockerRunningVersionColumn') : undefined"
+              role="cell"
+            >
               <code v-if="containerVersion(c)?.running_version">{{ containerVersion(c)?.running_version }}</code>
               <span
                 v-else-if="containerVersion(c)?.running_built_at"
@@ -91,21 +123,33 @@
                 class="text-muted"
               >—</span>
             </td>
-            <td>
+            <td
+              class="flex-fill text-end text-md-start order-first"
+              role="cell"
+            >
               <span :class="getEntityStateClass(c.state)">
                 {{ getEntityStateLabel(c.state) }}
               </span>
             </td>
-            <td class="text-secondary small">
+            <td
+              class="text-secondary small d-none d-md-table-cell"
+              role="cell"
+            >
               {{ c.status }}
             </td>
-            <td>
+            <td
+              class="d-none d-md-table-cell"
+              role="cell"
+            >
               <DockerPortBadges
                 :ports="normalizedPortsForContainer(c)"
                 kind="internal"
               />
             </td>
-            <td>
+            <td
+              class="d-none d-md-table-cell"
+              role="cell"
+            >
               <DockerPortBadges
                 :ports="normalizedPortsForContainer(c)"
                 kind="exposed"
@@ -113,9 +157,10 @@
             </td>
             <td
               v-if="canRun"
-              class="text-end text-nowrap"
+              class="text-md-end text-nowrap col-12 col-md-auto"
+              role="cell"
             >
-              <div class="d-flex align-items-center justify-content-end gap-1">
+              <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
                 <button
                   v-if="['exited', 'dead', 'created', 'paused'].includes(c.state || '')"
                   type="button"
@@ -194,8 +239,14 @@
               </div>
             </td>
           </tr>
-          <tr v-if="!containers.length">
-            <td :colspan="canRun ? 10 : 9">
+          <tr
+            v-if="!containers.length"
+            role="row"
+          >
+            <td
+              :colspan="canRun ? 10 : 9"
+              role="cell"
+            >
               <EmptyState :title="t('host.dockerNoContainersTitle')" />
             </td>
           </tr>
@@ -214,11 +265,13 @@ import DockerComposeBadge from '../docker/DockerComposeBadge.vue'
 import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useDockerContainerPorts } from '../../composables/useDockerContainerPorts'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { addToast } from '../../composables/useGlobalToast'
 import apiClient, { getApiErrorMessage } from '../../api'
+import { offlineCommandNotice } from '../../utils/offlineNotice'
 import { findVersion, indexVersions, useImageVersionLabels } from '../../composables/useImageVersion'
 import type { VersionComparison } from '../../types/dockerContainersTab'
 import { getEntityStateClass, getEntityStateLabel } from '../../utils/statusClasses'
@@ -240,10 +293,13 @@ const props = withDefaults(defineProps<{
   containers?: Container[]
   versionComparisons?: VersionComparison[]
   canRun?: boolean
+  // Name of the host when it does not answer.
+  offlineHost?: string
 }>(), {
   containers: () => [],
   versionComparisons: () => [],
   canRun: false,
+  offlineHost: '',
 })
 
 const emit = defineEmits<{
@@ -270,6 +326,14 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedContainers } = useTable
   },
 )
 
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('host.nameColumn') },
+  { key: 'image' as const, label: t('host.dockerImageColumn') },
+  { key: 'image_tag' as const, label: t('host.dockerTagColumn') },
+  { key: 'state' as const, label: t('host.dockerStateColumn') },
+  { key: 'status' as const, label: t('host.dockerRawStatusColumn') },
+])
+
 // This tab already shows a single host.
 const versionMap = computed(() => indexVersions(props.versionComparisons, true))
 
@@ -285,16 +349,20 @@ async function runAction(container: Container, action: string): Promise<void> {
   const name = containerKey(container)
   if (actionLoading.value[name]) return
 
+  const notice = offlineCommandNotice(props.offlineHost ? [props.offlineHost] : [])
   if (action === 'stop' || action === 'restart') {
+    const message = t('host.dockerConfirmMessage', {
+      action: action === 'stop' ? t('host.dockerStopActionVerb') : t('host.dockerRestartActionVerb'),
+      name,
+    })
     const ok = await dialog.confirm({
       title: action === 'stop' ? t('host.dockerStopConfirmTitle') : t('host.dockerRestartConfirmTitle'),
-      message: t('host.dockerConfirmMessage', {
-        action: action === 'stop' ? t('host.dockerStopActionVerb') : t('host.dockerRestartActionVerb'),
-        name,
-      }),
+      message: notice ? `${message}\n\n${notice}` : message,
       variant: 'warning',
     })
     if (!ok) return
+  } else if (notice) {
+    if (!(await dialog.confirm({ title: name, message: notice, variant: 'warning' }))) return
   }
 
   actionLoading.value = { ...actionLoading.value, [name]: action }

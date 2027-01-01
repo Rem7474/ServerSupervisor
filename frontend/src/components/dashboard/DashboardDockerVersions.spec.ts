@@ -42,6 +42,20 @@ describe('DashboardDockerVersions', () => {
     expect(wrapper.find('[title="1 conteneur utilise cette image"]').exists()).toBe(true)
   })
 
+  it('flags outdated rows so they come first on a phone', () => {
+    const wrapper = mount(DashboardDockerVersions, {
+      props: {
+        versions: [
+          { docker_image: 'redis', host_id: 'h2', status: 'up_to_date' },
+          { docker_image: 'nginx', host_id: 'h1', status: 'update_available' },
+        ],
+      },
+    })
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0].classes()).not.toContain('is-outdated')
+    expect(rows[1].classes()).toContain('is-outdated')
+  })
+
   it('does not count a rebuilt image as outdated, and dates an unnamed version', () => {
     const wrapper = mount(DashboardDockerVersions, {
       props: {

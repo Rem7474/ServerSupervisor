@@ -33,7 +33,7 @@ export function publicStatusClass(status: string): string {
     case 'operational': return 'bg-success text-white'
     case 'partial_outage': return 'bg-warning text-white'
     case 'major_outage': return 'bg-danger text-white'
-    default: return 'bg-secondary text-white'
+    default: return 'bg-secondary-lt'
   }
 }
 
@@ -42,10 +42,10 @@ export function publicStatusClass(status: string): string {
  * minor blips, or a real outage.
  */
 export function uptimeDayClass(pct: number | null | undefined): string {
-  if (pct == null) return 'uptime-day-none'
-  if (pct >= 99.9) return 'uptime-day-ok'
-  if (pct >= 95) return 'uptime-day-warn'
-  return 'uptime-day-down'
+  if (pct == null) return 'bg-secondary-lt'
+  if (pct >= 99.9) return 'bg-success'
+  if (pct >= 95) return 'bg-warning'
+  return 'bg-danger'
 }
 
 /** Whole minutes between two instants (never negative). */

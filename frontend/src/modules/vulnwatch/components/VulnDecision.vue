@@ -6,6 +6,7 @@
 
     <form
       v-if="form"
+      ref="formRef"
       data-test="decision-form"
       @submit.prevent="submit"
     >
@@ -78,7 +79,7 @@
             user: item.decision.accepted_by,
           }) }}
         </div>
-        <div class="vuln-text text-break">
+        <div class="text-pre-wrap text-break">
           {{ item.decision.reason }}
         </div>
         <div
@@ -126,7 +127,7 @@
           </button>
         </template>
         <button
-          v-else
+          v-else-if="!acceptElsewhere"
           type="button"
           class="btn"
           data-test="accept"
@@ -179,7 +180,7 @@
       <div class="form-label">
         {{ t('vulnwatch.comment') }}
       </div>
-      <div class="vuln-text text-break">
+      <div class="text-pre-wrap text-break">
         {{ item.owner_comment }}
       </div>
     </div>
@@ -187,15 +188,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { revealOnOpen } from '../../../composables/useReveal'
 import { can } from '../../../shared/auth'
 import type { Vulnerability } from '../../../types/generated'
 import { formatDateLong } from '../../../utils/formatters'
 import { COMMENT_MAX, REASON_MAX, useVulnDecision } from '../lib/useVulnDecision'
 import { calendarDay, isOpen } from '../lib/vulnwatch'
 
-const props = defineProps<{ item: Vulnerability }>()
+/** `acceptElsewhere`: the window around this offers to accept the risk, through `open`. */
+const props = defineProps<{ item: Vulnerability; acceptElsewhere?: boolean }>()
 const uid = useId()
 const { t } = useI18n()
 const manage = computed(() => can('vulnwatch.manage'))
@@ -203,10 +206,9 @@ const {
   today, form, failure, open, cancel, submit, revoke, saving,
   draft, comment, commentDirty, commentFailure, saveComment, savingComment,
 } = useVulnDecision(() => props.item)
+
+const formRef = ref<HTMLElement | null>(null)
+revealOnOpen(() => !!form.value, () => formRef.value)
+defineExpose({ open, editing: computed(() => !!form.value) })
 </script>
 
-<style scoped>
-.vuln-text {
-  white-space: pre-wrap;
-}
-</style>

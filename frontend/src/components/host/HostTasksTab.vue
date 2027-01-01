@@ -20,6 +20,13 @@
         {{ t('host.tasksNewButton') }}
       </button>
     </div>
+    <SortSelect
+      v-if="tasks.length"
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="d-md-none mb-2"
+      :options="sortOptions"
+    />
     <div class="card">
       <div
         v-if="tasksLoading && !tasks.length"
@@ -43,7 +50,10 @@
         v-else
         class="table-responsive"
       >
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-vcenter card-table table-mobile-md"
+          role="table"
+        >
           <thead>
             <tr>
               <th>
@@ -69,14 +79,24 @@
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="task in sortedTasks"
               :key="task.id"
+              class="flex-row flex-wrap"
               :class="{ 'opacity-60': !task.enabled && !isManualOnly(task) }"
+              role="row"
             >
-              <td>{{ task.name }}</td>
-              <td>
+              <td
+                class="col-8 col-md-auto order-first"
+                role="cell"
+              >
+                {{ task.name }}
+              </td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
                 <span class="text-secondary small">{{ task.action }}</span>
                 <span
@@ -84,27 +104,42 @@
                   class="text-muted small ms-1"
                 >- {{ task.target }}</span>
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span
                   v-if="isManualOnly(task)"
                   class="badge bg-secondary-lt text-secondary"
                 >{{ t('host.tasksManualBadge') }}</span>
                 <template v-else>
-                  <code class="small">{{ task.cron_expression }}</code>
+                  <code
+                    class="small"
+                    :class="{ 'd-none d-md-inline': describeCron(task.cron_expression) }"
+                  >{{ task.cron_expression }}</code>
                   <span
                     v-if="describeCron(task.cron_expression)"
                     class="text-muted small ms-1"
-                  >- {{ describeCron(task.cron_expression) }}</span>
+                  ><span class="d-none d-md-inline">- </span>{{ describeCron(task.cron_expression) }}</span>
                 </template>
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                :class="{ 'd-none d-md-table-cell': !task.next_run_at || isManualOnly(task) }"
+                role="cell"
+                :data-label="t('host.tasksNextRunColumn')"
+              >
                 <span v-if="task.next_run_at && !isManualOnly(task)">{{ formatTaskDate(task.next_run_at) }}</span>
                 <span
                   v-else
                   class="text-muted"
                 >-</span>
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                role="cell"
+                :data-label="t('host.tasksLastResultColumn')"
+              >
                 <span
                   v-if="task.last_run_status"
                   :class="getExecutionStateClass(task.last_run_status)"
@@ -120,22 +155,35 @@
                   class="text-muted"
                 >{{ t('host.tasksNeverLabel') }}</span>
               </td>
-              <td>
-                <input
+              <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
+                :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
+                :data-label="t('host.tasksEnabledColumn')"
+                role="cell"
+              >
+                <label
                   v-if="canRunApt && !isManualOnly(task)"
-                  type="checkbox"
-                  class="form-check-input"
-                  :checked="task.enabled"
-                  @change="toggleTask(task)"
+                  class="mb-0"
                 >
+                  <input
+                    type="checkbox"
+                    class="form-check-input"
+                    :aria-label="t('host.tasksEnabledColumn')"
+                    :checked="task.enabled"
+                    @change="toggleTask(task)"
+                  >
+                </label>
                 <span
                   v-else-if="isManualOnly(task)"
                   class="text-muted small"
                 >-</span>
                 <span v-else>{{ task.enabled ? t('host.tasksEnabledYes') : t('host.tasksEnabledNo') }}</span>
               </td>
-              <td class="text-end">
-                <div class="d-flex gap-1 justify-content-end">
+              <td
+                class="text-md-end flex-fill"
+                role="cell"
+              >
+                <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
                   <button
                     v-if="task.last_command_id"
                     type="button"
@@ -212,7 +260,7 @@
         role="dialog"
         aria-modal="true"
       >
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title">
@@ -315,26 +363,6 @@
       </div>
       <div class="modal-backdrop fade show" />
     </template>
-
-    <div
-      v-if="taskRunResult"
-      class="position-fixed bottom-0 end-0 p-3"
-      style="z-index: var(--tblr-zindex-toast, 1090);"
-    >
-      <div class="toast show align-items-center text-bg-success border-0">
-        <div class="d-flex">
-          <div class="toast-body">
-            <strong>{{ taskRunResult.name }}</strong> {{ t('host.taskTriggeredPrefix') }} <code>{{ taskRunResult.id }}</code>
-          </div>
-          <button
-            type="button"
-            :aria-label="t('common.close')"
-            class="btn-close me-2 m-auto"
-            @click="taskRunResult = null"
-          />
-        </div>
-      </div>
-    </div>
   </Teleport>
 </template>
 
@@ -345,12 +373,13 @@ import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tab
 import CronBuilder from '../CronBuilder.vue'
 import DispatchStepEditor from '../DispatchStepEditor.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import apiClient from '../../api'
 import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { useDateFormatter } from '../../composables/useDateFormatter'
-import { useToast } from '../../composables/useToast'
+import { addToast } from '../../composables/useGlobalToast'
 import { useModalChrome } from '../../composables/useModalChrome'
 import { usePendingCommand } from '../../composables/usePendingCommand'
 import { MANUAL_SENTINEL, isManualOnly, describeCron } from '../../utils/cron'
@@ -382,11 +411,6 @@ interface TaskForm {
   target: string
   cron_expression: string
   enabled: boolean
-}
-
-interface TaskRunResult {
-  id: string | number
-  name: string
 }
 
 const emit = defineEmits<{
@@ -424,6 +448,11 @@ function toggleSort(key: TaskSortKey): void {
   sortDir.value = 'asc'
 }
 
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('host.nameColumn') },
+  { key: 'next_run_at' as const, label: t('host.tasksNextRunColumn') },
+])
+
 const sortedTasks = computed(() => {
   const dir = sortDir.value === 'asc' ? 1 : -1
   return [...tasks.value].sort((a, b) => {
@@ -439,7 +468,6 @@ const sortedTasks = computed(() => {
 const tasksLoading = ref(false)
 const tasksError = ref('')
 const taskRunningId = ref<string | number | null>(null)
-const { value: taskRunResult, showToast: showTaskRunResult } = useToast<TaskRunResult | null>(null)
 const showTaskModal = ref(false)
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => showTaskModal.value, { onClose: closeTaskModal })
@@ -567,7 +595,7 @@ async function runTaskNow(task: Task): Promise<void> {
   taskRunningId.value = task.id
   try {
     const { data } = await apiClient.runScheduledTask(String(task.id))
-    showTaskRunResult({ id: data.command_id, name: task.name }, 5000)
+    addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name }), 'success')
     emit('open-command', {
       id: data.command_id,
       module: task.module,

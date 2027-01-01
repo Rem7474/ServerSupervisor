@@ -1,17 +1,18 @@
 <template>
   <div
     ref="worldMapWrap"
-    class="world-map-wrap"
+    class="position-relative"
   >
     <svg
       ref="worldMapSvg"
-      class="world-map"
+      class="world-map d-block w-100"
       role="img"
       :aria-label="t('security.worldMapAriaLabel')"
     />
     <div
       v-if="tooltip"
-      class="world-map-tooltip"
+      class="card position-absolute z-3 pe-none px-2 py-1 shadow-sm text-nowrap"
+      data-test="map-tooltip"
       :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
     >
       <div class="fw-bold">
@@ -33,6 +34,7 @@ import { scaleSequential } from 'd3-scale'
 import { interpolateYlOrRd } from 'd3-scale-chromatic'
 import { select } from 'd3-selection'
 import { feature } from 'topojson-client'
+import { countryName } from '../../utils/countryName'
 import { formatNumber } from '../../utils/formatters'
 
 const { t } = useI18n()
@@ -102,10 +104,17 @@ async function renderWorldMap() {
   svg.attr('viewBox', `0 0 ${width} ${height}`)
 
   const countryHits = new Map<string, number>()
+  const localNames = new Map<string, string>()
   for (const row of props.countryDistribution) {
     const key = mapCountryKey(String(row?.country || ''))
     if (!key) continue
     countryHits.set(key, Number(row?.hits) || 0)
+    localNames.set(key, countryName(row?.country_code, String(row?.country)))
+  }
+  // The atlas only names countries in English: those with requests take the reader's language.
+  const label = (d: AnyRecord): string => {
+    const name = String(d?.properties?.name || '')
+    return localNames.get(mapCountryKey(name)) || name || t('security.unknownCountryLabel')
   }
 
   const maxHits = Math.max(1, d3Max(props.countryDistribution, (d: AnyRecord) => Number(d?.hits) || 0) || 1)
@@ -132,24 +141,16 @@ async function renderWorldMap() {
   // aria-label (not a <title>) so screen readers still get per-country
   // context without also triggering the browser's native hover tooltip —
   // that stacked visually with the custom one below.
-  countries.attr('aria-label', (d: AnyRecord) => {
-    const country = String(d?.properties?.name || t('security.unknownCountryLabel'))
-    const key = mapCountryKey(country)
-    const hits = countryHits.get(key) || 0
-    return `${country}: ${t('security.worldMapHitsCount', { count: numberFormat(hits) }, hits)}`
-  })
+  const hitsOf = (d: AnyRecord): number => countryHits.get(mapCountryKey(String(d?.properties?.name || ''))) || 0
+  countries.attr('aria-label', (d: AnyRecord) => `${label(d)}: ${t('security.worldMapHitsCount', { count: numberFormat(hitsOf(d)) }, hitsOf(d))}`)
 
   countries
     .on('mouseenter', function (this: SVGPathElement, event: MouseEvent, d: AnyRecord) {
       select(this).raise().classed('country-hover', true)
-      const country = String(d?.properties?.name || t('security.unknownCountryLabel'))
-      const key = mapCountryKey(country)
-      updateTooltip(event, country, countryHits.get(key) || 0)
+      updateTooltip(event, label(d), hitsOf(d))
     })
     .on('mousemove', function (event: MouseEvent, d: AnyRecord) {
-      const country = String(d?.properties?.name || t('security.unknownCountryLabel'))
-      const key = mapCountryKey(country)
-      updateTooltip(event, country, countryHits.get(key) || 0)
+      updateTooltip(event, label(d), hitsOf(d))
     })
     .on('mouseleave', function (this: SVGPathElement) {
       select(this).classed('country-hover', false)
@@ -157,7 +158,15 @@ async function renderWorldMap() {
     })
 }
 
+// A finger leaves no "mouseleave": the tooltip would stay over the page as it moves.
+function closeTooltip(): void {
+  if (!tooltip.value) return
+  tooltip.value = null
+  worldMapSvg.value?.querySelector('.country-hover')?.classList.remove('country-hover')
+}
+
 onMounted(() => {
+  window.addEventListener('scroll', closeTooltip, { capture: true, passive: true })
   void renderWorldMap()
   resizeHandler = () => {
     void renderWorldMap()
@@ -166,6 +175,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('scroll', closeTooltip, { capture: true })
   if (resizeHandler) window.removeEventListener('resize', resizeHandler)
 })
 
@@ -179,20 +189,14 @@ watch(
 </script>
 
 <style scoped>
-.world-map-wrap {
-  position: relative;
-}
-
+/* The map takes its height from the screen; D3 draws it and Tabler has no map. */
 .world-map {
-  width: 100%;
   height: 340px;
-  display: block;
 }
 
 .world-map :deep(.country) {
-  fill: var(--ss-panel-solid);
-  stroke: var(--ss-border-default);
-  transition: filter 0.1s ease-in-out, stroke-width 0.1s ease-in-out;
+  fill: var(--tblr-bg-surface-secondary);
+  stroke: var(--tblr-border-color);
 }
 
 .world-map :deep(.country-hover) {
@@ -202,25 +206,13 @@ watch(
   stroke-width: 1.4;
 }
 
-.world-map-tooltip {
-  position: absolute;
-  z-index: 5;
-  pointer-events: none;
-  background: var(--tblr-bg-surface);
-  border: 1px solid var(--tblr-border-color);
-  border-radius: 0.35rem;
-  padding: 0.35rem 0.6rem;
-  box-shadow: var(--tblr-box-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.2));
-  white-space: nowrap;
-}
-
-@media (max-width: 992px) {
+@media (max-width: 991.98px) {
   .world-map {
     height: 260px;
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .world-map {
     height: 220px;
   }

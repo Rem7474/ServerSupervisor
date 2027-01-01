@@ -36,8 +36,8 @@ describe('DomainDetailsModal', () => {
     expect(wrapper.text()).toContain('app.example.com')
     expect(wrapper.text()).toContain('Fenêtre de logs détaillée sur 24h')
     expect(wrapper.text()).toContain('Fermer')
-    expect(wrapper.find('.kpi-btn[title="Filtrer sur les statuts 4xx"]').exists()).toBe(true)
-    expect(wrapper.find('.kpi-btn[title="Filtrer sur les statuts 5xx"]').exists()).toBe(true)
+    expect(wrapper.find('button[title="Filtrer sur les statuts 4xx"]').exists()).toBe(true)
+    expect(wrapper.find('button[title="Filtrer sur les statuts 5xx"]').exists()).toBe(true)
   })
 
   it('shows the translated empty states for top paths/clients and the requests table', () => {

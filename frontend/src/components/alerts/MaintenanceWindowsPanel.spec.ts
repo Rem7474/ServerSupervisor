@@ -3,17 +3,18 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 
-const { getAllMaintenanceWindows, createMaintenanceWindow, deleteMaintenanceWindow, getHosts } = vi.hoisted(() => ({
+const { createGlobalMaintenanceWindow, getAllMaintenanceWindows, createMaintenanceWindow, deleteMaintenanceWindow, getHosts } = vi.hoisted(() => ({
   getAllMaintenanceWindows: vi.fn(),
   createMaintenanceWindow: vi.fn(),
   deleteMaintenanceWindow: vi.fn(),
   getHosts: vi.fn(),
+  createGlobalMaintenanceWindow: vi.fn(),
 }))
 
 vi.mock('../../api', () => ({
   default: {
     getAllMaintenanceWindows, createMaintenanceWindow, deleteMaintenanceWindow,
-    createGlobalMaintenanceWindow: vi.fn(),
+    createGlobalMaintenanceWindow,
     getHosts,
   },
   getApiErrorMessage: (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback),
@@ -64,6 +65,29 @@ describe('MaintenanceWindowsPanel', () => {
 
     expect(createMaintenanceWindow).toHaveBeenCalledWith('h1', expect.objectContaining({ reason: 'Kernel update' }))
     expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('preselects no scope, starts now and fills the end from a quick duration', async () => {
+    createGlobalMaintenanceWindow.mockResolvedValue({ data: {} })
+    const wrapper = mount(MaintenanceWindowsPanel, { props: { isAdmin: true } })
+    await flushPromises()
+    await wrapper.find('button.btn-primary').trigger('click')
+
+    const scope = wrapper.find('select').element as HTMLSelectElement
+    expect(scope.value).toBe('')
+    expect(scope.required).toBe(true)
+
+    await wrapper.findAll('button').find(b => b.text() === '4 h')!.trigger('click')
+    await wrapper.find('select').setValue('*')
+    await wrapper.find('input[type="text"]').setValue('Kernel update')
+    await wrapper.find('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(createMaintenanceWindow).not.toHaveBeenCalled()
+    const payload = createGlobalMaintenanceWindow.mock.calls[0]?.[0] as { starts_at: string; ends_at: string }
+    const start = new Date(payload.starts_at).getTime()
+    expect(new Date(payload.ends_at).getTime() - start).toBe(4 * 3_600_000)
+    expect(Math.abs(Date.now() - start)).toBeLessThan(120_000)
   })
 
   it('renders a row per window, badging a global (no host) window', async () => {

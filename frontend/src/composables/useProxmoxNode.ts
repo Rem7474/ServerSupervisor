@@ -193,7 +193,10 @@ export function useProxmoxNode() {
   }
 
   async function handleGuestAction(guest: ProxmoxGuest, action: GuestPowerAction): Promise<void> {
-    await guestActions.performGuestAction(guest, action, refreshGuests)
+    await guestActions.performGuestAction(guest, action, refreshGuests, {
+      nodeId,
+      onTask: (upid) => void startPollingTask(upid, { action, label: guest.name || `#${guest.vmid}` }),
+    })
   }
   const failedTaskCount = computed(() =>
     (node.value?.tasks ?? []).filter((task: ProxmoxTask) => task.status === 'stopped' && task.exit_status && task.exit_status !== 'OK').length

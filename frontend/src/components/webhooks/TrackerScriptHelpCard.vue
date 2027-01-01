@@ -78,8 +78,7 @@
             {{ t('webhooks.currentTasksYamlPrefix') }} <code>tasks.yaml</code> {{ t('webhooks.currentTasksYamlSuffix') }}
           </p>
           <pre
-            class="bg-dark text-light rounded p-2 small"
-            style="max-height:160px;overflow-y:auto;font-size:0.72rem;"
+            class="bg-dark text-light rounded p-2 small dropdown-menu-scrollable overflow-y-auto"
           >{{ tasksYaml }}</pre>
         </div>
         <div class="px-3 pt-2 pb-3">
@@ -97,7 +96,6 @@
           </p>
           <pre
             class="bg-dark text-light rounded p-2 small mb-0"
-            style="font-size:0.72rem;"
           >{{ generatedSnippet }}</pre>
         </div>
       </template>

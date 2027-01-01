@@ -30,8 +30,8 @@
     >
       <!-- ── Commandes tab ────────────────────────────────────────────────────── -->
       <template #commands>
-        <div class="side-layout">
-          <div class="side-main">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+          <div class="flex-lg-fill min-w-0">
             <DataToolbar
               searchable
               :search="cmdSearch"
@@ -40,9 +40,16 @@
             >
               <template #right>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <SortSelect
+                    v-model:sort-key="cmdSortBy"
+                    class="d-md-none w-100"
+                    :direction="cmdDirection"
+                    :options="sortOptions"
+                    @update:direction="cmdSortDir = $event"
+                  />
                   <select
                     v-model="cmdStatusFilter"
-                    class="form-select form-select-sm audit-filter-select"
+                    class="form-select form-select-sm w-auto"
                     @change="onFilterChange"
                   >
                     <option value="">
@@ -63,7 +70,7 @@
                   </select>
                   <select
                     v-model="cmdModuleFilter"
-                    class="form-select form-select-sm audit-filter-select"
+                    class="form-select form-select-sm w-auto"
                     @change="onFilterChange"
                   >
                     <option value="">
@@ -83,8 +90,11 @@
 
             <div class="card">
               <div class="table-responsive scroll-table">
-                <table class="table table-vcenter card-table">
-                  <thead>
+                <table
+                  class="table table-vcenter card-table table-mobile-md"
+                  role="table"
+                >
+                  <thead class="sticky-md-top">
                     <tr>
                       <th>
                         <SortableHeader
@@ -138,7 +148,7 @@
                       <th />
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     <tr v-if="cmdsLoading && !sortedCmds.length">
                       <td
                         colspan="8"
@@ -158,12 +168,20 @@
                     <tr
                       v-for="cmd in sortedCmds"
                       :key="cmd.id"
+                      class="flex-row flex-wrap"
                       :class="{ 'table-active': selectedCmd?.id === cmd.id }"
+                      role="row"
                     >
-                      <td class="text-secondary small text-nowrap">
+                      <td
+                        class="text-secondary small text-nowrap flex-fill"
+                        role="cell"
+                      >
                         {{ formatDate(cmd.created_at) }}
                       </td>
-                      <td>
+                      <td
+                        class="order-first col-8 col-md-auto"
+                        role="cell"
+                      >
                         <router-link
                           :to="`/hosts/${cmd.host_id}`"
                           class="text-decoration-none fw-semibold"
@@ -171,54 +189,75 @@
                           {{ cmd.host_name || cmd.host_id }}
                         </router-link>
                       </td>
-                      <td>
+                      <td
+                        class="d-none d-md-table-cell"
+                        role="cell"
+                      >
                         <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
                       </td>
-                      <td>
+                      <td
+                        class="flex-fill"
+                        data-test="command-label"
+                        role="cell"
+                      >
                         <code class="small">{{ cmdLabel(cmd) }}</code>
                       </td>
-                      <td class="text-secondary small">
+                      <td
+                        class="text-secondary small d-none d-md-table-cell"
+                        role="cell"
+                      >
                         {{ cmd.triggered_by || '—' }}
                       </td>
-                      <td>
+                      <td
+                        class="order-first col-4 col-md-auto text-end text-md-start"
+                        role="cell"
+                      >
                         <span :class="statusClass(cmd.status)">{{ statusLabel(cmd.status) }}</span>
                       </td>
-                      <td class="text-secondary small">
+                      <td
+                        class="text-secondary small d-none d-md-table-cell"
+                        role="cell"
+                      >
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
-                      <td class="text-end">
-                        <button
-                          type="button"
-                          class="btn btn-icon btn-sm btn-ghost-secondary"
-                          :disabled="!cmd.output && cmd.status === 'pending'"
-                          :title="t('account.viewLogsTooltip')"
-                          :aria-label="t('account.viewLogsTooltip')"
-                          @click="openLogViewer(cmd)"
-                        >
-                          <IconList
-                            :size="16"
-                            class="icon icon-sm"
-                          />
-                        </button>
-                        <button
-                          v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
-                          type="button"
-                          class="btn btn-icon btn-sm btn-ghost-danger cancel-cmd-btn ms-1"
-                          :disabled="cancellingId === cmd.id"
-                          :title="t('common.cancel')"
-                          :aria-label="t('account.cancelCommandAriaLabel')"
-                          @click="cancelCmd(cmd)"
-                        >
-                          <span
-                            v-if="cancellingId === cmd.id"
-                            class="spinner-border spinner-border-sm"
-                          />
-                          <IconX
-                            v-else
-                            :size="16"
-                            class="icon icon-sm"
-                          />
-                        </button>
+                      <td
+                        class="text-md-end flex-fill"
+                        role="cell"
+                      >
+                        <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                          <button
+                            type="button"
+                            class="btn btn-icon btn-sm btn-ghost-secondary"
+                            :disabled="!cmd.output && cmd.status === 'pending'"
+                            :title="t('account.viewLogsTooltip')"
+                            :aria-label="t('account.viewLogsTooltip')"
+                            @click="openLogViewer(cmd)"
+                          >
+                            <IconList
+                              :size="16"
+                              class="icon icon-sm"
+                            />
+                          </button>
+                          <button
+                            v-if="(cmd.status === 'pending' || cmd.status === 'running') && can('commands.cancel', { hostId: cmd.host_id })"
+                            type="button"
+                            class="btn btn-icon btn-sm btn-ghost-danger"
+                            :disabled="cancellingId === cmd.id"
+                            :title="t('common.cancel')"
+                            :aria-label="t('account.cancelCommandAriaLabel')"
+                            @click="cancelCmd(cmd)"
+                          >
+                            <span
+                              v-if="cancellingId === cmd.id"
+                              class="spinner-border spinner-border-sm"
+                            />
+                            <IconX
+                              v-else
+                              :size="16"
+                              class="icon icon-sm"
+                            />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -240,7 +279,7 @@
           <CommandLogPanel
             :command="selectedCmd"
             :show="showLogViewer"
-            wrapper-class="side-panel"
+            wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
             :title="t('common.commandLogTitle')"
             :empty-text="t('common.commandLogEmptyText')"
             @close="closeLogViewer"
@@ -315,7 +354,7 @@
             <div class="d-flex flex-wrap gap-2 align-items-center">
               <select
                 v-model="journalCategoryFilter"
-                class="form-select form-select-sm audit-filter-select"
+                class="form-select form-select-sm w-auto"
               >
                 <option
                   v-for="opt in journalCategoryFilterOptions"
@@ -325,23 +364,30 @@
                   {{ opt.label }}
                 </option>
               </select>
-              <input
-                v-model="journalFrom"
-                type="date"
-                class="form-control form-control-sm audit-filter-date"
-                :aria-label="t('account.sinceFilterAriaLabel')"
-              >
-              <input
-                v-model="journalTo"
-                type="date"
-                class="form-control form-control-sm audit-filter-date"
-                :aria-label="t('account.untilFilterAriaLabel')"
-              >
+              <label class="d-flex align-items-center gap-1 mb-0">
+                <span class="small text-secondary">{{ t('account.sinceFilterLabel') }}</span>
+                <input
+                  v-model="journalFrom"
+                  type="date"
+                  class="form-control form-control-sm w-auto"
+                >
+              </label>
+              <label class="d-flex align-items-center gap-1 mb-0">
+                <span class="small text-secondary">{{ t('account.untilFilterLabel') }}</span>
+                <input
+                  v-model="journalTo"
+                  type="date"
+                  class="form-control form-control-sm w-auto"
+                >
+              </label>
             </div>
           </div>
           <div class="table-responsive scroll-table">
-            <table class="table table-vcenter card-table">
-              <thead>
+            <table
+              class="table table-hover table-vcenter card-table table-mobile-md"
+              role="table"
+            >
+              <thead class="sticky-md-top">
                 <tr>
                   <th>{{ t('account.dateColumn') }}</th>
                   <th>{{ t('account.categoryColumn') }}</th>
@@ -351,7 +397,7 @@
                   <th>{{ t('common.status') }}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 <tr v-if="journalLoading && !journalLogs.length">
                   <td
                     colspan="6"
@@ -371,30 +417,57 @@
                 <tr
                   v-for="log in journalLogs"
                   :key="log.id"
+                  class="cursor-pointer flex-row flex-wrap"
+                  role="button"
+                  tabindex="0"
+                  @click="detailLog = log"
+                  @keydown.enter.self="detailLog = log"
+                  @keydown.space.self.prevent="detailLog = log"
                 >
-                  <td class="text-secondary small text-nowrap">
+                  <td
+                    class="text-secondary small text-nowrap flex-fill"
+                    role="cell"
+                  >
                     {{ formatDate(log.created_at) }}
                   </td>
-                  <td>
-                    <span class="badge bg-secondary-lt text-secondary">{{ log.category }}</span>
+                  <td
+                    class="flex-fill"
+                    role="cell"
+                  >
+                    <span class="badge bg-secondary-lt text-secondary">{{ categoryLabel(log.category) }}</span>
                   </td>
-                  <td>
-                    <code class="small">{{ log.action }}</code>
+                  <td
+                    class="col-8 col-md-auto order-first"
+                    data-test="log-action"
+                    role="cell"
+                  >
+                    {{ auditActionLabel(log.action) }}
                   </td>
-                  <td class="text-secondary small">
+                  <td
+                    class="text-secondary small flex-fill"
+                    role="cell"
+                  >
                     {{ log.username || '—' }}
                   </td>
-                  <td>
+                  <td
+                    class="flex-fill"
+                    role="cell"
+                    :class="{ 'd-none d-md-table-cell': !log.host_id }"
+                  >
                     <router-link
                       v-if="log.host_id"
                       :to="`/hosts/${log.host_id}`"
                       class="text-decoration-none"
+                      @click.stop
                     >
                       {{ log.host_name || log.host_id }}
                     </router-link>
                     <span v-else>—</span>
                   </td>
-                  <td>
+                  <td
+                    class="col-4 col-md-auto order-first text-end text-md-start"
+                    role="cell"
+                  >
                     <span :class="statusClass(log.status)">{{ statusLabel(log.status) }}</span>
                   </td>
                 </tr>
@@ -427,21 +500,33 @@
         </div>
       </template>
     </EntityTabShell>
+
+    <AuditLogDetailModal
+      :log="detailLog"
+      :category-label="detailLog ? categoryLabel(detailLog.category) : ''"
+      :status-class="statusClass(detailLog?.status)"
+      :status-label="detailLog ? statusLabel(detailLog.status) : ''"
+      @close="detailLog = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconDownload, IconList, IconX } from '@tabler/icons-vue'
 import { useDateFormatter } from '../composables/useDateFormatter'
 import { useAuditLogs } from '../composables/useAuditLogs'
+import { auditActionLabel } from '../utils/auditActions'
 import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'
 import PaginationNav from '../components/PaginationNav.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
+import AuditLogDetailModal from '../components/security/AuditLogDetailModal.vue'
+import { AuditCategorySecurity, type AuditLog } from '../types/generated'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import AuditSecurityPanel from '../components/security/AuditSecurityPanel.vue'
 import ConnectionsTable from '../components/common/ConnectionsTable.vue'
@@ -508,6 +593,24 @@ const {
   statusClass,
 } = useAuditLogs()
 
+const cmdDirection = computed(() => (cmdSortDir.value === 'asc' ? 'asc' : 'desc'))
+
+const sortOptions = computed(() => [
+  { key: 'created_at', label: t('account.dateColumn') },
+  { key: 'host_name', label: t('account.hostColumnLabel') },
+  { key: 'module', label: t('account.typeColumn') },
+  { key: 'command', label: t('account.commandColumn') },
+  { key: 'triggered_by', label: t('common.user') },
+  { key: 'status', label: t('common.status') },
+])
+
+const detailLog = ref<AuditLog | null>(null)
+
+function categoryLabel(category: string): string {
+  if (category === AuditCategorySecurity) return t('account.securityCategory')
+  return journalCategoryFilterOptions.value.find((o) => o.value === category)?.label ?? category
+}
+
 const auditTabs = computed<EntityTab[]>(() => {
   const tabs: EntityTab[] = []
   if (canViewCommands.value) {
@@ -528,17 +631,3 @@ function onAuditTabChange(key: string): void {
   else if (key === 'audit-log') void switchToJournal()
 }
 </script>
-
-<style scoped>
-/* Cancelling sits under the log button once the cell wraps: keep them apart. */
-@media (max-width: 991.98px) {
-  .cancel-cmd-btn {
-    margin-top: 0.75rem;
-  }
-}
-.audit-filter-select,
-.audit-filter-date {
-  width: auto;
-  min-width: 150px;
-}
-</style>

@@ -2,7 +2,7 @@
   <div class="card">
     <!-- Header: identity + status + per-host actions -->
     <div class="card-header">
-      <div class="d-flex align-items-center gap-3 flex-wrap w-100">
+      <div class="d-flex align-items-center gap-2 gap-lg-3 flex-wrap w-100">
         <label class="form-check m-0">
           <input
             type="checkbox"
@@ -12,7 +12,7 @@
           >
           <span class="form-check-label" />
         </label>
-        <div class="flex-fill min-w-0">
+        <div class="col col-lg-auto flex-lg-fill min-w-0">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <router-link
               :to="`/hosts/${host.id}`"
@@ -36,14 +36,14 @@
         <router-link
           v-if="problems.length"
           :to="`/hosts/${host.id}?tab=apt`"
-          class="badge bg-warning-lt text-warning flex-shrink-0 text-decoration-none"
+          class="badge bg-warning-lt text-warning flex-shrink-0 text-decoration-none order-1 order-lg-0"
           data-test="apt-repositories-badge"
         >
           {{ t('apt.repositories.badge', { count: problems.length }, problems.length) }}
         </router-link>
         <span
           v-if="activeCommand"
-          class="badge bg-primary-lt text-primary d-inline-flex align-items-center gap-1 flex-shrink-0"
+          class="badge bg-primary-lt text-primary d-inline-flex align-items-center gap-1 flex-shrink-0 order-1 order-lg-0"
         >
           <span
             class="spinner-border spinner-border-sm"
@@ -53,7 +53,7 @@
         </span>
         <span
           v-else-if="enriching"
-          class="badge bg-secondary-lt text-secondary d-inline-flex align-items-center gap-1 flex-shrink-0"
+          class="badge bg-secondary-lt text-secondary d-inline-flex align-items-center gap-1 flex-shrink-0 order-1 order-lg-0"
           :title="t('apt.refreshingDataTooltip')"
         >
           <span
@@ -64,7 +64,7 @@
         </span>
         <span
           v-if="uuStatus?.installed"
-          class="badge flex-shrink-0"
+          class="badge flex-shrink-0 order-1 order-lg-0"
           :class="uuStatus.enabled ? 'bg-success-lt text-success' : 'bg-secondary-lt text-secondary'"
           :title="t('apt.autoUpdatesTooltip')"
         >
@@ -72,22 +72,27 @@
         </span>
         <span
           v-if="uuStatus?.reboot_required"
-          class="badge bg-warning-lt text-warning flex-shrink-0"
+          class="badge bg-warning-lt text-warning flex-shrink-0 order-1 order-lg-0"
           :title="t('apt.rebootRequiredTooltip')"
         >
           {{ t('apt.rebootRequired') }}
         </span>
         <span
           v-if="agentOutdated"
-          class="badge bg-primary-lt text-primary flex-shrink-0"
+          class="badge bg-primary-lt text-primary flex-shrink-0 order-1 order-lg-0"
           :title="t('apt.agentOutdatedTooltip', { version: host.agent_version || '?', latest: latestAgentVersion })"
         >
           {{ t('apt.filterOutdatedAgent') }}
         </span>
+        <span
+          v-if="agentOutdated"
+          class="small text-secondary d-md-none"
+        >{{ t('apt.agentOutdatedTooltip', { version: host.agent_version || '?', latest: latestAgentVersion }) }}</span>
         <button
           v-if="activeCommand"
           type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary flex-shrink-0"
+          class="btn btn-icon btn-ghost-secondary flex-shrink-0 order-1 order-lg-0"
+          :class="compact ? '' : 'btn-sm'"
           :title="t('apt.viewLiveLogs')"
           :aria-label="t('apt.viewLiveLogs')"
           @click="$emit('watch-command', activeCommand)"
@@ -99,12 +104,16 @@
         </button>
         <div
           v-if="canRunApt"
-          class="d-flex gap-1 flex-shrink-0"
+          class="d-flex flex-wrap flex-lg-nowrap gap-1 flex-shrink-0 col-12 col-lg-auto order-2 order-lg-0"
         >
-          <div class="btn-group btn-group-sm">
+          <div
+            class="btn-group flex-fill"
+            :class="compact ? '' : 'btn-group-sm'"
+          >
             <button
               type="button"
               class="btn"
+              :class="{ 'px-2': compact }"
               :disabled="isCmdLoading"
               @click="$emit('run-cmd', 'update')"
             >
@@ -118,6 +127,7 @@
             <button
               type="button"
               class="btn btn-outline-primary"
+              :class="{ 'px-2': compact }"
               :disabled="isCmdLoading"
               @click="$emit('run-cmd', 'upgrade')"
             >
@@ -131,6 +141,7 @@
             <button
               type="button"
               class="btn btn-outline-danger"
+              :class="{ 'px-2': compact }"
               :disabled="isCmdLoading"
               @click="$emit('run-cmd', 'dist-upgrade')"
             >
@@ -144,7 +155,8 @@
           </div>
           <button
             type="button"
-            class="btn btn-icon btn-sm"
+            class="btn btn-icon"
+            :class="compact ? '' : 'btn-sm'"
             :title="t('apt.scheduleModalTitle')"
             :aria-label="t('apt.scheduleModalTitle')"
             @click="$emit('schedule')"
@@ -157,11 +169,12 @@
         </div>
         <span
           v-else
-          class="text-secondary small flex-shrink-0"
+          class="text-secondary small flex-shrink-0 order-2 order-lg-0"
         >{{ t('apt.readOnlyMode') }}</span>
         <button
           type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary flex-shrink-0"
+          class="btn btn-icon btn-ghost-secondary flex-shrink-0"
+          :class="compact ? '' : 'btn-sm'"
           :title="expanded ? t('apt.collapse') : t('apt.expandTooltip')"
           :aria-label="expanded ? t('apt.collapse') : t('apt.expandTooltip')"
           @click="$emit('update:expanded', !expanded)"
@@ -184,7 +197,7 @@
       <template v-else>
         <!-- KPI stats (always visible) -->
         <div class="row g-2 mb-1">
-          <div class="col-3">
+          <div class="col-4 col-lg-3">
             <div
               class="text-center p-2 rounded"
               :class="(aptStatus.pending_packages ?? 0) > 0 ? 'bg-warning-lt' : 'bg-success-lt'"
@@ -200,7 +213,7 @@
               </div>
             </div>
           </div>
-          <div class="col-3">
+          <div class="col-4 col-lg-3">
             <div
               class="text-center p-2 rounded"
               :class="(aptStatus.security_updates ?? 0) > 0 ? 'bg-danger-lt' : 'bg-secondary-lt'"
@@ -220,7 +233,7 @@
               </div>
             </div>
           </div>
-          <div class="col-3">
+          <div class="col-4 col-lg-3">
             <div
               class="text-center p-2 rounded"
               :class="cveList.length
@@ -240,19 +253,23 @@
               </div>
             </div>
           </div>
-          <div class="col-3">
-            <div class="text-center p-2 rounded bg-secondary-lt">
-              <div class="text-secondary small">
-                {{ t('apt.lastAptUpdate') }}
+          <div class="col-12 col-lg-3">
+            <div class="d-flex d-lg-block justify-content-around gap-2 text-center p-2 rounded bg-secondary-lt">
+              <div class="mb-lg-2">
+                <div class="text-secondary small">
+                  {{ t('apt.lastAptUpdate') }}
+                </div>
+                <div class="fw-semibold small lh-1">
+                  {{ aptStatus.last_update ? formatDate(aptStatus.last_update) : t('common.never') }}
+                </div>
               </div>
-              <div class="fw-semibold small lh-1 mb-2 text-truncate">
-                {{ aptStatus.last_update ? formatDate(aptStatus.last_update) : t('common.never') }}
-              </div>
-              <div class="text-secondary small">
-                {{ t('apt.lastUpgrade') }}
-              </div>
-              <div class="fw-semibold small lh-1 text-truncate">
-                {{ aptStatus.last_upgrade ? formatDate(aptStatus.last_upgrade) : t('common.never') }}
+              <div>
+                <div class="text-secondary small">
+                  {{ t('apt.lastUpgrade') }}
+                </div>
+                <div class="fw-semibold small lh-1">
+                  {{ aptStatus.last_upgrade ? formatDate(aptStatus.last_upgrade) : t('common.never') }}
+                </div>
               </div>
             </div>
           </div>
@@ -351,6 +368,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconChevronDown, IconList, IconCalendar } from '@tabler/icons-vue'
 import CVEList from './CVEList.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { getEntityStateLabel, getExecutionStateLabel } from '../../utils/statusClasses'
@@ -402,6 +420,8 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+// Finger-sized buttons under 992 px, the small ones with a mouse.
+const compact = useMediaQuery('(max-width: 991.98px)')
 const { formatRelativeDate } = useDateFormatter()
 const { getStatusBadgeClass } = useStatusBadge()
 

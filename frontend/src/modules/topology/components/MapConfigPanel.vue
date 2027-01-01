@@ -118,7 +118,7 @@
 
     <div
       v-if="dirty || error || saved"
-      class="card topology-save-bar"
+      class="card sticky-bottom shadow"
       data-test="save-bar"
     >
       <div class="card-body d-flex flex-wrap align-items-center gap-2 py-2">
@@ -193,12 +193,3 @@ async function remove(service: ManualService): Promise<void> {
   if (ok) dropService(draft.value, service.id)
 }
 </script>
-
-<style scoped>
-.topology-save-bar {
-  position: sticky;
-  bottom: 0.75rem;
-  z-index: var(--z-index-sticky);
-  box-shadow: var(--ss-shadow-floating);
-}
-</style>

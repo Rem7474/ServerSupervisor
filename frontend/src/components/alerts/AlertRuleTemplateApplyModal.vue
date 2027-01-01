@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -39,11 +39,14 @@
                     type="text"
                     class="form-control"
                     :placeholder="t('alerts.filterHostsPlaceholder')"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="search"
                   >
                 </div>
                 <div
-                  class="border rounded p-2"
-                  style="max-height: 260px; overflow-y: auto;"
+                  class="border rounded p-2 dropdown-menu-scrollable overflow-y-auto"
                 >
                   <label
                     v-for="h in filteredHosts"

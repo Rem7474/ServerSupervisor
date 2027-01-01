@@ -25,7 +25,7 @@
         class="table-responsive scroll-table"
       >
         <table class="table table-sm table-vcenter mb-0">
-          <thead>
+          <thead class="sticky-md-top">
             <tr>
               <th>{{ t('webhooks.versionColumn') }}</th>
               <th>{{ t('webhooks.detailsColumn') }}</th>

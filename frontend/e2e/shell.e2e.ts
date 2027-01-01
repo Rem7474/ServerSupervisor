@@ -84,7 +84,7 @@ describe('server data', () => {
       await page.goto('/login')
       await openInventory()
       expect(reads(requests)).toHaveLength(1)
-      await page.locator('.user-menu > .btn').click()
+      await page.locator('[data-test="user-menu-button"]').click()
       await page.locator('.dropdown-item.text-danger').click()
       await page.waitForURL('**/login')
       await openInventory()

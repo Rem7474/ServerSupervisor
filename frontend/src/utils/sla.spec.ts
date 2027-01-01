@@ -32,13 +32,13 @@ describe('sla utils', () => {
   })
 
   it('colours a day of the uptime bar at the thresholds', () => {
-    expect(uptimeDayClass(null)).toBe('uptime-day-none')
-    expect(uptimeDayClass(undefined)).toBe('uptime-day-none')
-    expect(uptimeDayClass(100)).toBe('uptime-day-ok')
-    expect(uptimeDayClass(99.9)).toBe('uptime-day-ok')
-    expect(uptimeDayClass(99.89)).toBe('uptime-day-warn')
-    expect(uptimeDayClass(95)).toBe('uptime-day-warn')
-    expect(uptimeDayClass(94.99)).toBe('uptime-day-down')
+    expect(uptimeDayClass(null)).toBe('bg-secondary-lt')
+    expect(uptimeDayClass(undefined)).toBe('bg-secondary-lt')
+    expect(uptimeDayClass(100)).toBe('bg-success')
+    expect(uptimeDayClass(99.9)).toBe('bg-success')
+    expect(uptimeDayClass(99.89)).toBe('bg-warning')
+    expect(uptimeDayClass(95)).toBe('bg-warning')
+    expect(uptimeDayClass(94.99)).toBe('bg-danger')
   })
 
   it('counts whole minutes, up to now for an ongoing period', () => {

@@ -192,6 +192,10 @@
                   class="form-control"
                   :placeholder="memberDraft(z.key).kind === 'cidr' ? '192.168.1.0/24' : '192.168.1.20'"
                   :aria-label="t('netpolicy.memberRef')"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  inputmode="url"
                 >
                 <button
                   type="submit"
@@ -211,13 +215,13 @@
         v-if="tab === 'flows'"
         class="card"
       >
-        <div class="card-header">
+        <div class="card-header flex-wrap gap-2">
           <h3 class="card-title">
             {{ t('netpolicy.flowsTitle') }}
           </h3>
           <div
             v-if="isAdmin"
-            class="card-actions d-flex gap-2"
+            class="card-actions d-flex flex-wrap gap-2"
           >
             <button
               type="button"
@@ -380,7 +384,10 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table">
+          <table
+            class="table table-vcenter card-table table-mobile-md"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('netpolicy.source') }}</th>
@@ -392,13 +399,19 @@
                 <th class="w-1" />
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="f in flows"
                 :key="f.id"
+                class="flex-row flex-wrap"
                 :data-test="`flow-${f.id}`"
+                role="row"
               >
-                <td>
+                <td
+                  class="col-6 col-md-auto"
+                  :data-label="t('netpolicy.source')"
+                  role="cell"
+                >
                   <template v-if="f.src_kind === 'ip' && ipOwner(f.src_ref)">
                     {{ f.src_ref }} ·
                     <router-link
@@ -412,7 +425,11 @@
                     {{ endpointLabel(f.src_kind, f.src_ref) }}
                   </template>
                 </td>
-                <td>
+                <td
+                  class="col-6 col-md-auto"
+                  :data-label="t('netpolicy.destination')"
+                  role="cell"
+                >
                   <template v-if="f.dst_kind === 'ip' && ipOwner(f.dst_ref)">
                     {{ f.dst_ref }} ·
                     <router-link
@@ -426,43 +443,61 @@
                     {{ endpointLabel(f.dst_kind, f.dst_ref) }}
                   </template>
                 </td>
-                <td class="text-nowrap">
+                <td
+                  class="text-nowrap flex-fill"
+                  role="cell"
+                >
                   {{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span>
                 </td>
-                <td class="text-break">
+                <td
+                  class="text-break col-12 col-md-auto"
+                  role="cell"
+                >
                   {{ f.reason }}
                 </td>
-                <td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
                   <span class="badge bg-secondary-lt">{{ t(`netpolicy.origins.${f.origin}`) }}</span>
                 </td>
-                <td>
+                <td
+                  class="flex-fill text-end text-md-start"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="f.status === 'pending' ? 'bg-yellow-lt text-yellow' : (f.enabled ? 'bg-green-lt text-green' : 'bg-secondary-lt')"
                   >{{ f.status === 'pending' ? t('netpolicy.statusPending') : (f.enabled ? t('netpolicy.statusActive') : t('netpolicy.statusDisabled')) }}</span>
                 </td>
-                <td class="text-nowrap">
-                  <template v-if="isAdmin">
-                    <button
-                      v-if="f.status === 'pending'"
-                      type="button"
-                      class="btn btn-sm btn-primary me-1"
-                      :disabled="busy"
-                      @click="approveFlow(f.id)"
-                    >
-                      {{ t('netpolicy.approve') }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-icon btn-sm btn-ghost-danger"
-                      :title="t('netpolicy.deleteFlow')"
-                      :aria-label="t('netpolicy.deleteFlow')"
-                      :disabled="busy"
-                      @click="removeFlow(f.id)"
-                    >
-                      <IconTrash :size="14" />
-                    </button>
-                  </template>
+                <td
+                  class="text-nowrap col-12 col-md-auto"
+                  :class="isAdmin ? '' : 'd-none d-md-table-cell'"
+                  role="cell"
+                >
+                  <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                    <template v-if="isAdmin">
+                      <button
+                        v-if="f.status === 'pending'"
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        :disabled="busy"
+                        @click="approveFlow(f.id)"
+                      >
+                        {{ t('netpolicy.approve') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-icon btn-sm btn-ghost-danger"
+                        :title="t('netpolicy.deleteFlow')"
+                        :aria-label="t('netpolicy.deleteFlow')"
+                        :disabled="busy"
+                        @click="removeFlow(f.id)"
+                      >
+                        <IconTrash :size="14" />
+                      </button>
+                    </template>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -497,7 +532,10 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table">
+          <table
+            class="table table-vcenter card-table table-mobile-md"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('netpolicy.severity') }}</th>
@@ -512,16 +550,24 @@
                 :key="f.code + f.subject"
               >
                 <tr
+                  class="flex-row flex-wrap"
                   :class="{ 'text-secondary': f.ack }"
                   :data-test="`finding-${f.subject}`"
+                  role="row"
                 >
-                  <td>
+                  <td
+                    class="col-4 col-md-auto order-1 text-end text-md-start"
+                    role="cell"
+                  >
                     <span
                       class="badge"
                       :class="severityClass(f.severity)"
                     >{{ t(`netpolicy.severities.${f.severity}`) }}</span>
                   </td>
-                  <td>
+                  <td
+                    class="col-8 col-md-auto order-first"
+                    role="cell"
+                  >
                     {{ describeFinding(f) }}
                     <div
                       v-if="f.ack"
@@ -530,36 +576,48 @@
                       {{ t('netpolicy.ackedBy', { by: f.ack.acked_by, reason: f.ack.reason }) }}
                     </div>
                   </td>
-                  <td>
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
                     {{ f.host_name }}<span
                       v-if="f.zone"
                       class="text-secondary"
                     > · {{ endpointLabel('zone', f.zone) }}</span>
                   </td>
-                  <td class="text-nowrap">
-                    <template v-if="isAdmin">
-                      <button
-                        v-if="f.ack"
-                        type="button"
-                        class="btn btn-sm"
-                        :disabled="busy"
-                        @click="unackFinding(f)"
-                      >
-                        {{ t('netpolicy.unack') }}
-                      </button>
-                      <button
-                        v-else
-                        type="button"
-                        class="btn btn-sm"
-                        @click="startAck(f)"
-                      >
-                        {{ t('netpolicy.ack') }}
-                      </button>
-                    </template>
+                  <td
+                    class="text-nowrap flex-fill order-2"
+                    :class="isAdmin ? '' : 'd-none d-md-table-cell'"
+                    role="cell"
+                  >
+                    <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                      <template v-if="isAdmin">
+                        <button
+                          v-if="f.ack"
+                          type="button"
+                          class="btn btn-sm"
+                          :disabled="busy"
+                          @click="unackFinding(f)"
+                        >
+                          {{ t('netpolicy.unack') }}
+                        </button>
+                        <button
+                          v-else
+                          type="button"
+                          class="btn btn-sm"
+                          @click="startAck(f)"
+                        >
+                          {{ t('netpolicy.ack') }}
+                        </button>
+                      </template>
+                    </div>
                   </td>
                 </tr>
                 <tr v-if="ackTarget === f">
-                  <td colspan="4">
+                  <td
+                    colspan="4"
+                    role="cell"
+                  >
                     <form
                       class="input-group input-group-sm"
                       @submit.prevent="submitAck"

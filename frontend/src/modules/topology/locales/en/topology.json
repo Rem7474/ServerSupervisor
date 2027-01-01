@@ -23,6 +23,7 @@
   "rateUnknownHint": "The rate is computed between two measures of the agent.",
   "shown": "{count} machine of {total} | {count} machines of {total}",
   "searchPlaceholder": "Machine, container, port, domain…",
+  "searchShortPlaceholder": "Search…",
   "filterLabel": "Machines shown",
   "filterAll": "All machines",
   "filter": {

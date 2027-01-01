@@ -9,15 +9,15 @@
           >
             {{ t('webhooks.versionTrackingTab') }}
           </router-link>
-          <span class="text-muted mx-1">/</span>
-          <span>{{ tracker?.name || id }}</span>
+          <span class="text-muted mx-1 d-none d-sm-inline">/</span>
+          <span class="d-none d-sm-inline">{{ tracker?.name || id }}</span>
         </div>
-        <h1 class="page-title d-flex align-items-center gap-2">
+        <h1 class="page-title d-flex flex-wrap align-items-center gap-2 text-break">
           {{ tracker?.name }}
           <template v-if="tracker">
             <span
               v-if="tracker.tracker_type === 'docker'"
-              class="badge bg-cyan-lt text-cyan"
+              class="badge bg-cyan-lt text-cyan flex-shrink-0"
             >docker</span>
             <span
               v-else
@@ -27,7 +27,7 @@
           </template>
           <span
             v-if="tracker && !tracker.enabled"
-            class="badge bg-secondary-lt text-secondary"
+            class="badge bg-secondary-lt text-secondary flex-shrink-0"
           >{{ t('webhooks.disabledBadge') }}</span>
           <span
             v-if="tracker && cooldownActive"

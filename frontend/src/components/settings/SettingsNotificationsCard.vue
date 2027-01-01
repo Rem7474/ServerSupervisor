@@ -18,11 +18,14 @@
           class="form-control"
           placeholder="https://ntfy.sh/mon-topic"
           aria-describedby="ntfy-hint"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          inputmode="url"
         >
         <div
           id="ntfy-hint"
-          class="form-hint"
-          style="display:none;"
+          class="form-hint d-none"
         >
           {{ t('settings.ntfyHint') }}
         </div>
@@ -41,6 +44,9 @@
             :placeholder="githubTokenConfigured ? '••••••••' : 'ghp_...'"
             autocomplete="new-password"
             aria-describedby="github-token-hint"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
           <button
             class="btn"

@@ -19,6 +19,10 @@ vi.mock('../../api', () => ({
   isApiAbort: () => false,
 }))
 
+vi.mock('../../modules/monitoring/public', () => ({
+  useDownSince: () => ({ value: { 'probe-1': '2026-01-01T10:00:00Z' } }),
+}))
+
 import UptimeDetailSection from './UptimeDetailSection.vue'
 
 describe('UptimeDetailSection — autoRefresh when mounted without override props', () => {
@@ -50,7 +54,7 @@ describe('UptimeDetailSection — autoRefresh when mounted without override prop
 
     await flushPromises()
     expect(getUptimeProbe).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('.page-refresh-bar').exists()).toBe(true)
+    expect(wrapper.find('[data-test="refresh-bar"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Auto (30s)')
     expect(wrapper.text()).not.toContain('Pause')
 
@@ -107,6 +111,10 @@ describe('UptimeDetailSection — heartbeat bar and latency chart', () => {
     expect(buckets[0].attributes('title')).toContain('aucun check')
     // All checks succeeded -> success color.
     expect(buckets[1].classes()).toContain('bg-success')
+
+    // A finger has no hover: the tapped block is written out.
+    await buckets[1].trigger('click')
+    expect(wrapper.find('[data-test="picked-bucket"]').text()).toBe(buckets[1].attributes('title'))
     expect(buckets[1].attributes('title')).toContain('5 OK')
     // At least one failure in the bucket -> danger color, even though some succeeded.
     expect(buckets[2].classes()).toContain('bg-danger')
@@ -114,7 +122,7 @@ describe('UptimeDetailSection — heartbeat bar and latency chart', () => {
 
     // The chart placeholder (stubbed) replaces the loading skeleton once
     // chartData/chartOptions are both populated.
-    expect(wrapper.find('.chart-body').html()).not.toContain('loading-skeleton')
+    expect(wrapper.find('[data-test="latency-chart"]').html()).not.toContain('loading-skeleton')
   })
 
   it('plots the latency on a time axis whose labels follow the selected window', async () => {
@@ -194,6 +202,52 @@ describe('UptimeDetailSection — background refresh', () => {
     expect(wrapper.text()).toContain('UP')
     const kpiSkeletons = wrapper.findAllComponents({ name: 'LoadingSkeleton' }).filter((c) => c.props('variant') === 'kpi')
     expect(kpiSkeletons).toHaveLength(0)
+    wrapper.unmount()
+  })
+})
+
+describe('UptimeDetailSection — ongoing outage', () => {
+  beforeEach(() => {
+    setLocale('fr')
+    getUptimeHistory.mockResolvedValue({ data: { results: [] } })
+    getUptimeStats.mockResolvedValue({ data: null })
+    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
+  })
+
+  it('says since when a down probe is down, with its last error', async () => {
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'down', last_error: 'connexion refusée' } })
+    const wrapper = shallowMount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+
+    const since = wrapper.find('[data-test="down-since"]')
+    expect(since.text()).toContain('En panne depuis le')
+    expect(since.text()).toContain('connexion refusée')
+  })
+
+  it('drops the date once the probe answers again', async () => {
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up' } })
+    const wrapper = shallowMount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="down-since"]').exists()).toBe(false)
+  })
+})
+
+describe('UptimeDetailSection — recent history', () => {
+  it('writes the day once for a period that does not leave it', async () => {
+    setLocale('fr')
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up', consecutive_failures: 0 } })
+    getUptimeStats.mockResolvedValue({ data: { uptime_percent: 100 } })
+    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
+    const check = (checked_at: string) => ({ checked_at, success: true, status_code: 200, latency_ms: 10, error: '' })
+    getUptimeHistory.mockResolvedValue({
+      data: { results: [check('2026-03-04T12:05:00'), check('2026-03-04T12:00:00')] },
+    })
+
+    const wrapper = mount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+
+    const period = wrapper.get('tbody td').text()
+    expect(period.match(/04\/03\/2026/g)).toHaveLength(1)
     wrapper.unmount()
   })
 })

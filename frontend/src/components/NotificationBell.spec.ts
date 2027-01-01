@@ -48,7 +48,7 @@ describe('NotificationBell', () => {
 
   it('shows the plain "Notifications" title when there are no unread items', async () => {
     const wrapper = await mountBell()
-    expect(wrapper.get('.notification-bell-btn').attributes('title')).toBe('Notifications')
+    expect(wrapper.get('[data-test="bell"]').attributes('title')).toBe('Notifications')
   })
 
   it('shows the pluralized unread count in the bell title and aria-label', async () => {
@@ -56,14 +56,14 @@ describe('NotificationBell', () => {
       data: { notifications: [baseNotification, { ...baseNotification, id: '2' }, { ...baseNotification, id: '3' }], read_at: null },
     })
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     await wrapper.vm.$nextTick()
-    expect(wrapper.get('.notification-bell-btn').attributes('title')).toBe('3 notifications non lues')
+    expect(wrapper.get('[data-test="bell"]').attributes('title')).toBe('3 notifications non lues')
   })
 
   it('shows the empty state when opened with no notifications', async () => {
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     expect(wrapper.text()).toContain('Aucune notification')
   })
 
@@ -71,14 +71,14 @@ describe('NotificationBell', () => {
     getNotifications.mockResolvedValue({ data: { notifications: [baseNotification], read_at: null } })
     resolveAlertIncident.mockResolvedValue({ data: {} })
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('Tout marquer comme lu')
     expect(wrapper.text()).toContain('Valeur :')
     expect(wrapper.text()).toContain('Voir toutes les notifications')
 
-    const resolveBtn = wrapper.get('.notification-resolve-btn')
+    const resolveBtn = wrapper.get('[data-test="resolve"]')
     expect(resolveBtn.attributes('title')).toBe('Résoudre')
     await resolveBtn.trigger('click')
     const { useConfirmDialog } = await import('../composables/useConfirmDialog')
@@ -92,7 +92,7 @@ describe('NotificationBell', () => {
       data: { notifications: [{ ...baseNotification, type: 'release_tracker_detected', version: '4.4.1' }], read_at: null },
     })
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('Version :')
     expect(wrapper.text()).toContain('4.4.1')
@@ -101,14 +101,14 @@ describe('NotificationBell', () => {
   it('translates chrome to English when the locale is switched', async () => {
     setLocale('en')
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     expect(wrapper.text()).toContain('No notifications')
   })
 
   it('offers to enable browser notifications while permission is undecided', async () => {
     vi.mocked(Notification.requestPermission).mockResolvedValueOnce('denied')
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     const enable = wrapper.findAll('button').find((b) => b.text() === 'Activer')
     expect(enable).toBeDefined()
     expect(wrapper.text()).toContain('Recevoir les alertes même quand l’onglet est fermé')
@@ -123,9 +123,9 @@ describe('NotificationBell', () => {
   it('makes the whole row lead to what the notification is about', async () => {
     getNotifications.mockResolvedValue({ data: { notifications: [baseNotification], read_at: null } })
     const wrapper = await mountBell()
-    await wrapper.get('.notification-bell-btn').trigger('click')
+    await wrapper.get('[data-test="bell"]').trigger('click')
     await flushPromises()
-    const link = wrapper.get('.notification-item a.stretched-link')
+    const link = wrapper.get('[data-test="notification-item"] a.stretched-link')
     expect(link.text()).toBe('CPU haut')
     expect(link.attributes('href')).toContain('/hosts/h1')
   })

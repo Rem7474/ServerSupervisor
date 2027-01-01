@@ -23,6 +23,7 @@
     <!-- Add / Edit form -->
     <div
       v-if="showForm && authIsAdmin"
+      ref="formEl"
       class="card-body border-bottom"
     >
       <div class="row g-3">
@@ -50,6 +51,10 @@
             type="text"
             class="form-control"
             placeholder="https://pve.example.com:8006/api2/json"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -63,6 +68,9 @@
             type="text"
             class="form-control"
             placeholder="root@pam!supervision"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
@@ -132,6 +140,9 @@
             type="text"
             class="form-control"
             placeholder="root@pam"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
@@ -231,7 +242,7 @@
         </div>
         <div
           v-if="authIsAdmin"
-          class="text-nowrap"
+          class="d-flex gap-2 gap-md-0"
         >
           <button
             type="button"
@@ -244,25 +255,27 @@
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
+            class="btn btn-icon btn-sm px-2 px-md-0 btn-ghost-secondary"
             :title="t('settings.testTooltip')"
             :aria-label="t('settings.testTooltip')"
             @click="testById(inst)"
           >
             <IconClock :size="16" />
+            <span class="d-md-none ms-1">{{ t('settings.testShort') }}</span>
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-primary"
+            class="btn btn-icon btn-sm px-2 px-md-0 btn-ghost-primary"
             :title="t('settings.pollNowTooltip')"
             :aria-label="t('settings.pollNowTooltip')"
             @click="pollNow(inst)"
           >
             <IconRefresh :size="16" />
+            <span class="d-md-none ms-1">{{ t('settings.pollShort') }}</span>
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
+            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
             :title="t('settings.delete')"
             :aria-label="t('settings.delete')"
             @click="remove(inst)"
@@ -290,6 +303,7 @@ import api from '../../api/index'
 import type { ProxmoxConnection, ProxmoxTestResult } from '../../types/proxmox'
 import { getApiErrorMessage } from '../../api/client'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
+import { revealOnOpen } from '../../composables/useReveal'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { connectionStatus } from '../../utils/connectionStatus'
@@ -356,6 +370,9 @@ const crud = useConnectionCrud<ProxmoxInstance, ProxmoxForm>({
 const {
   items: instances, loading, showForm, editingId, form, saving, formMsg, formOk, listMsg, listOk,
 } = crud
+
+const formEl = ref<HTMLElement | null>(null)
+revealOnOpen(() => showForm.value && (editingId.value ?? 'new'), () => formEl.value)
 
 const testing = ref(false)
 // Set alongside formOk only by test-result paths (formatTestResult's

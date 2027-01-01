@@ -48,7 +48,7 @@ describe('ProxmoxNodeTasksTab', () => {
     expect(badge.text()).toBe('Échoué')
     expect(badge.classes()).toContain('bg-danger-lt')
     // The reason stays visible — it is what tells the operator what broke.
-    expect(wrapper.find('.task-status-detail').text()).toBe('unable to parse')
+    expect(wrapper.find('[data-test="task-status-detail"]').text()).toBe('unable to parse')
   })
 
   it('badges a task that ended with warnings as a warning, not a failure', () => {
@@ -65,7 +65,7 @@ describe('ProxmoxNodeTasksTab', () => {
       props: { tasks: [task({ status: 'stopped', exit_status: 'OK' })] },
     })
     expect(wrapper.find('.task-status-badge').text()).toBe('OK')
-    expect(wrapper.find('.task-status-detail').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-status-detail"]').exists()).toBe(false)
   })
 
   it('falls back to the raw status (with a neutral badge) when neither running nor a known exit_status applies', () => {

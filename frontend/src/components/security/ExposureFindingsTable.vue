@@ -9,7 +9,10 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table">
+      <table
+        class="table table-vcenter card-table table-mobile-md"
+        role="table"
+      >
         <thead>
           <tr>
             <th>{{ t('exposure.colSeverity') }}</th>
@@ -21,24 +24,38 @@
             <th class="w-1" />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <template
             v-for="f in findings"
             :key="f.id"
           >
-            <tr :data-test="`finding-${f.id}`">
-              <td>
+            <tr
+              class="flex-row flex-wrap"
+              :data-test="`finding-${f.id}`"
+              role="row"
+            >
+              <td
+                class="flex-fill order-first"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="severityBadgeClass(f.severity)"
                 >{{ t(`exposure.severity.${f.severity}`) }}</span>
               </td>
-              <td v-if="showHost">
+              <td
+                v-if="showHost"
+                class="flex-fill text-end text-md-start order-first"
+                role="cell"
+              >
                 <router-link :to="`/hosts/${f.host_id}`">
                   {{ f.host_name || f.host_id }}
                 </router-link>
               </td>
-              <td>
+              <td
+                class="col-12 col-md-auto"
+                role="cell"
+              >
                 <div class="fw-medium">
                   {{ ruleTitle(f.rule_key) }}
                 </div>
@@ -64,53 +81,65 @@
                   <span class="text-secondary">{{ f.acknowledged_by }} — {{ f.ack_reason }}</span>
                 </div>
               </td>
-              <td class="text-secondary small text-nowrap">
+              <td
+                class="text-secondary small text-nowrap flex-fill"
+                role="cell"
+              >
                 {{ formatDate(f.first_seen) }}
                 <span
                   v-if="f.resolved_at"
                   class="badge bg-secondary-lt text-secondary ms-1"
                 >{{ t('exposure.resolved') }}</span>
               </td>
-              <td class="text-end text-nowrap">
-                <router-link
-                  v-if="f.rule_key === 'new_listener'"
-                  :to="logsRoute(f)"
-                  class="btn btn-sm btn-ghost-secondary"
-                  data-test="finding-logs"
-                >
-                  {{ t('exposure.viewLogs') }}
-                </router-link>
-                <template v-if="canAck && !f.resolved_at">
-                  <button
-                    v-if="f.acknowledged_at"
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busy"
-                    data-test="unack"
-                    @click="emit('unack', f.id)"
+              <td
+                class="text-md-end text-nowrap flex-fill"
+                :class="f.rule_key === 'new_listener' || (canAck && !f.resolved_at) ? '' : 'd-none d-md-table-cell'"
+                role="cell"
+              >
+                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                  <router-link
+                    v-if="f.rule_key === 'new_listener'"
+                    :to="logsRoute(f)"
+                    class="btn btn-sm btn-ghost-secondary"
+                    data-test="finding-logs"
                   >
-                    {{ t('exposure.unacknowledge') }}
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="btn btn-sm"
-                    :disabled="busy"
-                    data-test="ack-open"
-                    @click="startAck(f.id)"
-                  >
-                    {{ t('exposure.acknowledge') }}
-                  </button>
-                </template>
+                    {{ t('exposure.viewLogs') }}
+                  </router-link>
+                  <template v-if="canAck && !f.resolved_at">
+                    <button
+                      v-if="f.acknowledged_at"
+                      type="button"
+                      class="btn btn-sm"
+                      :disabled="busy"
+                      data-test="unack"
+                      @click="emit('unack', f.id)"
+                    >
+                      {{ t('exposure.unacknowledge') }}
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      class="btn btn-sm"
+                      :disabled="busy"
+                      data-test="ack-open"
+                      @click="startAck(f.id)"
+                    >
+                      {{ t('exposure.acknowledge') }}
+                    </button>
+                  </template>
+                </div>
               </td>
             </tr>
             <tr
               v-if="ackingId === f.id"
               :data-test="`ack-form-${f.id}`"
             >
-              <td :colspan="showHost ? 5 : 4">
+              <td
+                :colspan="showHost ? 5 : 4"
+                role="cell"
+              >
                 <form
-                  class="d-flex gap-2 align-items-center"
+                  class="d-flex flex-column flex-md-row gap-2 align-items-stretch align-items-md-center"
                   @submit.prevent="submitAck(f.id)"
                 >
                   <input

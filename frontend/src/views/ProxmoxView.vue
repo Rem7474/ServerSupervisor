@@ -16,7 +16,7 @@
           <h1 class="page-title">
             {{ t('proxmox.breadcrumbTitle') }}
           </h1>
-          <div class="text-secondary">
+          <div class="text-secondary d-none d-md-block">
             {{ t('proxmox.overviewPageDescription') }}
           </div>
         </div>
@@ -31,7 +31,7 @@
 
     <!-- Summary cards -->
     <div class="row row-cards mb-4">
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="d-flex align-items-center">
@@ -45,7 +45,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -54,10 +54,16 @@
             <div class="h1 mt-2 mb-0">
               {{ summary.node_count ?? '—' }}
             </div>
+            <div
+              v-if="(summary.nodes_down ?? 0) > 0"
+              class="text-danger small"
+            >
+              {{ t('proxmox.nodesDownText', { n: summary.nodes_down }) }}
+            </div>
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -70,7 +76,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -85,7 +91,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -103,7 +109,7 @@
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl-2">
+      <div class="col-4 col-xl-2">
         <div class="card card-sm h-100">
           <div class="card-body">
             <div class="subheader">
@@ -137,7 +143,7 @@
           class="card card-sm h-100 border-danger cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.nodesDownLabel') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.nodesDownLabel') }"
           @click="toggleHealthFilter(summary.nodes_down_ids, t('proxmox.nodesDownLabel'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.nodes_down_ids, t('proxmox.nodesDownLabel'))"
         >
@@ -159,7 +165,7 @@
           class="card card-sm h-100 border-warning cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.storageOver80Label') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.storageOver80Label') }"
           @click="toggleHealthFilter(summary.storage_near_full_node_ids, t('proxmox.storageOver80Label'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.storage_near_full_node_ids, t('proxmox.storageOver80Label'))"
         >
@@ -181,7 +187,7 @@
           class="card card-sm h-100 border-danger cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.storageOfflineLabel') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.storageOfflineLabel') }"
           @click="toggleHealthFilter(summary.storage_offline_node_ids, t('proxmox.storageOfflineLabel'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.storage_offline_node_ids, t('proxmox.storageOfflineLabel'))"
         >
@@ -203,7 +209,7 @@
           class="card card-sm h-100 border-warning cursor-pointer"
           role="button"
           tabindex="0"
-          :class="{ 'health-card-active': healthFilterLabel === t('proxmox.failedTasks24hLabel') }"
+          :class="{ 'bg-surface-secondary': healthFilterLabel === t('proxmox.failedTasks24hLabel') }"
           @click="toggleHealthFilter(summary.failed_task_node_ids, t('proxmox.failedTasks24hLabel'))"
           @keydown.enter.prevent="toggleHealthFilter(summary.failed_task_node_ids, t('proxmox.failedTasks24hLabel'))"
         >
@@ -249,10 +255,10 @@
             />
           </span>
         </div>
-        <div class="d-flex gap-2 proxmox-toolbar-controls">
+        <div class="d-flex gap-2 col-12 col-md-auto">
           <select
             v-model="filterConnection"
-            class="form-select form-select-sm proxmox-filter-select"
+            class="form-select form-select-sm w-auto flex-fill"
           >
             <option value="">
               {{ t('proxmox.allConnectionsOption') }}
@@ -279,9 +285,18 @@
           </button>
         </div>
       </div>
+      <SortSelect
+        v-model:sort-key="nodeSortKey"
+        v-model:direction="nodeSortDir"
+        class="d-md-none px-3 py-2 border-bottom"
+        :options="nodeSortOptions"
+      />
       <div class="table-responsive scroll-table">
-        <table class="table table-vcenter card-table">
-          <thead>
+        <table
+          class="table table-vcenter card-table table-mobile-md"
+          role="table"
+        >
+          <thead class="sticky-md-top">
             <tr>
               <th>
                 <SortableHeader
@@ -315,7 +330,7 @@
                   @toggle="toggleNodeSort('lxc_count')"
                 />
               </th>
-              <th class="proxmox-metric-col">
+              <th class="w-25">
                 <SortableHeader
                   :label="t('proxmox.cpuColumn')"
                   :active="nodeSortKey === 'cpu_usage'"
@@ -323,7 +338,7 @@
                   @toggle="toggleNodeSort('cpu_usage')"
                 />
               </th>
-              <th class="proxmox-metric-col">
+              <th class="w-25">
                 <SortableHeader
                   :label="t('proxmox.ramColumn')"
                   :active="nodeSortKey === 'mem_used'"
@@ -350,7 +365,7 @@
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr v-if="loading && !sortedNodes.length && !healthFilterLabel">
               <td
                 colspan="9"
@@ -384,16 +399,31 @@
             <tr
               v-for="node in sortedNodes"
               :key="node.id"
+              class="position-relative flex-row flex-wrap"
+              role="row"
             >
-              <td>
-                <div class="fw-medium">
+              <td
+                class="col-8 col-md-auto order-first"
+                role="cell"
+              >
+                <router-link
+                  :to="`/proxmox/nodes/${node.id}`"
+                  class="d-md-none text-reset text-decoration-none fw-medium stretched-link"
+                >
+                  {{ node.node_name }}
+                </router-link>
+                <div class="d-none d-md-block fw-medium">
                   {{ node.node_name }}
                 </div>
                 <div class="text-muted small text-break">
                   {{ node.ip_address }}
                 </div>
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto"
+                role="cell"
+                :class="{ 'd-none d-md-table-cell': !node.cluster_name }"
+              >
                 <span
                   v-if="node.cluster_name"
                   class="text-secondary"
@@ -403,11 +433,15 @@
                   class="text-muted"
                 >—</span>
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto"
+                role="cell"
+                :data-label="t('proxmox.vmsColumn')"
+              >
                 <router-link
                   v-if="(node.vm_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=vms`"
-                  class="badge bg-azure-lt text-azure text-decoration-none"
+                  class="badge bg-azure-lt text-azure text-decoration-none position-relative z-2"
                 >
                   {{ node.vm_count }}
                 </router-link>
@@ -416,11 +450,15 @@
                   class="text-muted"
                 >0</span>
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto"
+                role="cell"
+                :data-label="t('proxmox.lxcColumn')"
+              >
                 <router-link
                   v-if="(node.lxc_count ?? 0) > 0"
                   :to="`/proxmox/nodes/${node.id}?tab=lxc`"
-                  class="badge bg-azure-lt text-azure text-decoration-none"
+                  class="badge bg-azure-lt text-azure text-decoration-none position-relative z-2"
                 >
                   {{ node.lxc_count }}
                 </router-link>
@@ -429,21 +467,29 @@
                   class="text-muted"
                 >0</span>
               </td>
-              <td>
-                <div class="d-flex align-items-center gap-2">
-                  <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
+              <td
+                class="col-5 col-md-auto"
+                role="cell"
+                :data-label="t('proxmox.cpuColumn')"
+              >
+                <div class="d-flex align-items-center gap-2 flex-grow-1">
+                  <div class="progress progress-sm flex-grow-1">
                     <div
                       class="progress-bar"
                       :class="cpuColor(node.cpu_usage ?? 0)"
                       :style="`width:${((node.cpu_usage ?? 0) * 100).toFixed(1)}%`"
                     />
                   </div>
-                  <span class="text-muted small">{{ ((node.cpu_usage ?? 0) * 100).toFixed(1) }}%</span>
+                  <span class="text-muted small text-nowrap">{{ ((node.cpu_usage ?? 0) * 100).toFixed(1) }}%</span>
                 </div>
               </td>
-              <td>
-                <div class="d-flex align-items-center gap-2">
-                  <div class="progress progress-xs flex-grow-1 proxmox-metric-bar">
+              <td
+                class="flex-fill"
+                role="cell"
+                :data-label="t('proxmox.ramColumn')"
+              >
+                <div class="d-flex align-items-center gap-2 flex-grow-1">
+                  <div class="progress progress-sm flex-grow-1">
                     <div
                       class="progress-bar"
                       :class="ramColor(node.mem_used ?? 0, node.mem_total ?? 0)"
@@ -453,7 +499,10 @@
                   <span class="text-muted small text-nowrap">{{ formatBytes(node.mem_used) }} / {{ formatBytes(node.mem_total) }}</span>
                 </div>
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
+                role="cell"
+              >
                 <span
                   v-if="node.status === 'online'"
                   class="status status-success"
@@ -469,10 +518,18 @@
                   <span data-translation-id="offline">{{ t('common.statusOffline') }}</span>
                 </span>
               </td>
-              <td class="text-muted small">
+              <td
+                class="text-muted small col-12 col-md-auto"
+                :class="{ 'd-none d-md-table-cell': node.status === 'online' }"
+                role="cell"
+                :data-label="t('proxmox.lastContactColumn')"
+              >
                 {{ formatDate(node.last_seen_at) }}
               </td>
-              <td>
+              <td
+                class="d-none d-md-table-cell"
+                role="cell"
+              >
                 <router-link
                   :to="`/proxmox/nodes/${node.id}`"
                   class="btn btn-sm btn-outline-primary"
@@ -492,9 +549,11 @@
 import { useI18n } from 'vue-i18n'
 import { IconRefresh } from '@tabler/icons-vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
+import { computed } from 'vue'
 import { useProxmox } from '../composables/useProxmox'
 import { getMetricColorClass } from '../utils/metricColor'
 import type { ProxmoxNode } from '../types/proxmox'
@@ -523,6 +582,14 @@ const {
   clearHealthFilter,
   load,
 } = useProxmox()
+
+const nodeSortOptions = computed(() => [
+  { key: 'node_name' as const, label: t('proxmox.nodeColumn') },
+  { key: 'status' as const, label: t('proxmox.statusColumn') },
+  { key: 'cpu_usage' as const, label: t('proxmox.cpuColumn') },
+  { key: 'mem_used' as const, label: t('proxmox.ramColumn') },
+  { key: 'last_seen_at' as const, label: t('proxmox.lastContactColumn') },
+])
 
 function toggleHealthFilter(ids: string[] | undefined, label: string): void {
   if (healthFilterLabel.value === label) {
@@ -563,49 +630,3 @@ function formatDate(iso: string | undefined): string {
   return formatDateTime(iso, '—')
 }
 </script>
-
-<style scoped>
-.cursor-pointer {
-  cursor: pointer;
-}
-
-/* These KPI cards are real click targets (role="button" + @click + keydown)
-   but had zero hover feedback beyond the cursor — same treatment as the
-   shared .clickable-row convention (style.css) so hovering any of the 3
-   inactive cards reads as interactive, not just the active one. */
-.cursor-pointer:hover {
-  background-color: var(--tblr-bg-surface-secondary);
-}
-
-.health-card-active {
-  box-shadow: 0 0 0 2px var(--tblr-primary);
-}
-
-.proxmox-filter-select {
-  width: auto;
-}
-
-.proxmox-metric-col {
-  width: 200px;
-}
-
-.proxmox-metric-bar {
-  min-width: 60px;
-}
-
-@media (max-width: 768px) {
-  .proxmox-toolbar-controls {
-    width: 100%;
-  }
-
-  .proxmox-filter-select {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: auto !important;
-  }
-
-  .proxmox-refresh-btn {
-    flex: 0 0 auto;
-  }
-}
-</style>

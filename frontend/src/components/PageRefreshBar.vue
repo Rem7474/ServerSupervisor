@@ -1,12 +1,13 @@
 <template>
   <div
-    class="page-refresh-bar"
-    :class="{ 'page-refresh-bar--compact': compact }"
+    class="d-flex align-items-center justify-content-between flex-wrap gap-3"
+    :class="compact ? 'mb-0' : 'mb-3'"
+    data-test="refresh-bar"
   >
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span
-        class="live-dot"
-        :class="{ paused: !modelValue }"
+        class="status-dot"
+        :class="modelValue ? 'status-dot-animated bg-success' : 'bg-secondary'"
       />
       <span
         v-if="label"
@@ -51,45 +52,3 @@ const lastUpdatedLabel = computed(() => {
   return formatTime(props.lastUpdatedAt, true)
 })
 </script>
-
-<style scoped>
-.page-refresh-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.75rem;
-}
-
-.page-refresh-bar--compact {
-  margin-bottom: 0;
-}
-
-.live-dot {
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: var(--ss-status-online);
-  animation: pulse-dot 1.6s infinite;
-}
-
-.live-dot.paused {
-  animation: none;
-  background: var(--tblr-secondary);
-}
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .live-dot {
-    animation: none;
-  }
-}
-
-.cursor-pointer { cursor: pointer; }
-</style>

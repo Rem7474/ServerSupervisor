@@ -7,7 +7,7 @@
     >
       <button
         type="button"
-        class="card card-sm h-100 w-100 vuln-counter"
+        class="card card-sm card-link h-100 w-100 text-start cursor-pointer"
         :class="{ 'border-primary': selected === p }"
         :aria-pressed="selected === p"
         :data-test="`count-${p}`"
@@ -31,18 +31,3 @@ defineProps<{ counts: VulnCounts; selected: Priority | '' }>()
 const emit = defineEmits<{ toggle: [priority: Priority] }>()
 </script>
 
-<style scoped>
-.vuln-counter {
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.vuln-counter:hover {
-  background-color: rgba(var(--tblr-secondary-rgb), 0.12);
-}
-
-.vuln-counter:focus-visible {
-  outline: 2px solid var(--tblr-primary);
-}
-</style>

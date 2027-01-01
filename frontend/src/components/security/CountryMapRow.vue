@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import TrafficWorldMap from './TrafficWorldMap.vue'
+import { countryName } from '../../utils/countryName'
 import { formatNumber } from '../../utils/formatters'
 
 interface CountryHit {
@@ -10,7 +12,7 @@ interface CountryHit {
   hits?: number | string
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   countryDistribution: CountryHit[]
   mapTitle: string
   tableTitle: string
@@ -18,11 +20,17 @@ withDefaults(defineProps<{
 }>(), { limit: 20 })
 
 const { t } = useI18n()
+
+/** With private addresses only, the map would be blank. */
+const located = computed(() => props.countryDistribution.some((row) => row.country_code))
 </script>
 
 <template>
   <div class="row row-cards align-items-start">
-    <div class="col-xl-8">
+    <div
+      v-if="located"
+      class="col-xl-8 order-2 order-md-1"
+    >
       <div class="card">
         <div class="card-header">
           <h3 class="card-title mb-0">
@@ -35,7 +43,10 @@ const { t } = useI18n()
       </div>
     </div>
 
-    <div class="col-xl-4">
+    <div
+      class="order-1 order-md-2"
+      :class="located ? 'col-xl-4' : 'col-12'"
+    >
       <div class="card">
         <div class="card-header d-flex align-items-center justify-content-between">
           <h3 class="card-title mb-0">
@@ -45,7 +56,7 @@ const { t } = useI18n()
         </div>
         <div class="table-responsive scroll-table">
           <table class="table table-vcenter card-table">
-            <thead>
+            <thead class="sticky-md-top">
               <tr>
                 <th>{{ t('security.countryColumn') }}</th>
                 <th>{{ t('security.codeColumn') }}</th>
@@ -65,7 +76,7 @@ const { t } = useI18n()
                 :key="`country-${item.country}`"
               >
                 <td class="small">
-                  {{ item.country || t('security.unknownCountryLabel') }}
+                  {{ countryName(item.country_code, item.country) || t('security.unknownCountryLabel') }}
                 </td>
                 <td>
                   <span class="badge bg-azure-lt text-azure">{{ item.country_code || '--' }}</span>

@@ -34,6 +34,10 @@
             type="text"
             class="form-control"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -47,6 +51,10 @@
             type="text"
             class="form-control"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -73,6 +81,9 @@
             type="text"
             class="form-control"
             placeholder="prod, site-lyon"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
           <div class="form-hint">
             {{ t('host.tagsHint') }}

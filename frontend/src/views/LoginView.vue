@@ -61,6 +61,10 @@
                 autocomplete="username webauthn"
                 required
                 :disabled="loading || needsMFA"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="next"
               >
             </div>
             <div class="mb-3">
@@ -73,75 +77,72 @@
                 v-model="password"
                 type="password"
                 class="form-control"
-                placeholder="••••••••"
                 name="password"
                 autocomplete="current-password"
+                enterkeyhint="go"
                 required
                 :disabled="loading || needsMFA"
               >
             </div>
           </div>
-
-          <Transition name="slide-down">
-            <div
-              v-if="needsMFA"
-              class="mb-3"
+          <div
+            v-if="needsMFA"
+            class="mb-3"
+          >
+            <label
+              v-if="mfaMethods?.totp"
+              :for="`${uid}-3`"
+              class="form-label"
+            >{{ t('auth.totpCode') }}</label>
+            <input
+              v-if="mfaMethods?.totp"
+              :id="`${uid}-3`"
+              ref="totpInput"
+              v-model="totpCode"
+              type="text"
+              class="form-control"
+              placeholder="123456"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              required
             >
-              <label
-                v-if="mfaMethods?.totp"
-                :for="`${uid}-3`"
-                class="form-label"
-              >{{ t('auth.totpCode') }}</label>
-              <input
-                v-if="mfaMethods?.totp"
-                :id="`${uid}-3`"
-                ref="totpInput"
-                v-model="totpCode"
-                type="text"
-                class="form-control"
-                placeholder="123456"
-                inputmode="numeric"
-                maxlength="6"
-                autocomplete="one-time-code"
-                required
-              >
-              <div
-                v-if="mfaMethods?.totp"
-                class="text-secondary small mt-1"
-              >
-                {{ t('auth.totpHint') }}
-              </div>
-
-              <div
-                v-if="mfaMethods?.totp && mfaMethods?.webauthn"
-                class="text-secondary small text-center my-2"
-              >
-                {{ t('auth.or') }}
-              </div>
-
-              <button
-                v-if="mfaMethods?.webauthn && webauthnAvailable"
-                type="button"
-                class="btn btn-outline-primary w-100"
-                :disabled="webauthnLoading"
-                @click="loginWithWebAuthn"
-              >
-                <span
-                  v-if="webauthnLoading"
-                  class="spinner-border spinner-border-sm me-2"
-                  aria-hidden="true"
-                />
-                {{ webauthnLoading ? t('auth.verifying') : t('auth.useSecurityKey') }}
-              </button>
-              <div
-                v-if="mfaMethods?.webauthn && (webauthnLoading || !webauthnAvailable)"
-                class="text-secondary small text-center mt-2"
-                role="status"
-              >
-                {{ webauthnAvailable ? t('auth.securityKeyPrompt') : t('auth.securityKeyUnsupported') }}
-              </div>
+            <div
+              v-if="mfaMethods?.totp"
+              class="text-secondary small mt-1"
+            >
+              {{ t('auth.totpHint') }}
             </div>
-          </Transition>
+
+            <div
+              v-if="mfaMethods?.totp && mfaMethods?.webauthn"
+              class="text-secondary small text-center my-2"
+            >
+              {{ t('auth.or') }}
+            </div>
+
+            <button
+              v-if="mfaMethods?.webauthn && webauthnAvailable"
+              type="button"
+              class="btn btn-outline-primary w-100"
+              :disabled="webauthnLoading"
+              @click="loginWithWebAuthn"
+            >
+              <span
+                v-if="webauthnLoading"
+                class="spinner-border spinner-border-sm me-2"
+                aria-hidden="true"
+              />
+              {{ webauthnLoading ? t('auth.verifying') : t('auth.useSecurityKey') }}
+            </button>
+            <div
+              v-if="mfaMethods?.webauthn && (webauthnLoading || !webauthnAvailable)"
+              class="text-secondary small text-center mt-2"
+              role="status"
+            >
+              {{ webauthnAvailable ? t('auth.securityKeyPrompt') : t('auth.securityKeyUnsupported') }}
+            </div>
+          </div>
 
           <div
             v-if="error"
@@ -214,15 +215,3 @@ watch(totpFocusRequest, async () => {
   totpInput.value?.focus()
 })
 </script>
-
-<style scoped>
-.slide-down-enter-active,
-.slide-down-leave-active {
-  transition: all 0.25s ease;
-}
-.slide-down-enter-from,
-.slide-down-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

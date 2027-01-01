@@ -37,7 +37,16 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        class="d-md-none px-3 py-2 border-bottom"
+        :options="sortOptions"
+      />
+      <table
+        class="table table-vcenter table-striped card-table table-mobile-md"
+        role="table"
+      >
         <thead>
           <tr>
             <th>
@@ -86,13 +95,18 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="probe in sortedProbes"
             :key="probe.probe_id"
+            class="flex-row flex-wrap"
             :data-probe="probe.probe_id"
+            role="row"
           >
-            <td>
+            <td
+              class="col-12 col-md-auto"
+              role="cell"
+            >
               <router-link :to="`/monitoring/probes/${probe.probe_id}`">
                 {{ probe.name }}
               </router-link>
@@ -101,13 +115,19 @@
                 class="badge bg-secondary-lt text-secondary ms-2"
               >{{ t('monitoring.sla.disabledBadge') }}</span>
             </td>
-            <td class="text-end text-nowrap">
+            <td
+              class="text-md-end text-nowrap flex-fill"
+              role="cell"
+              :data-label="t('monitoring.sla.colTarget')"
+            >
               {{ formatPercent(probe.slo_target, 3) }} %
             </td>
             <td
               v-for="w in probe.windows"
               :key="w.days"
-              class="text-end text-nowrap"
+              class="text-md-end text-nowrap flex-fill"
+              role="cell"
+              :data-label="t('monitoring.sla.colWindow', { days: w.days })"
             >
               <span
                 v-if="w.uptime_percent != null"
@@ -127,10 +147,13 @@
                 {{ t('monitoring.sla.coverage', { covered: w.covered_days, days: w.days }) }}
               </div>
             </td>
-            <td style="min-width: 10rem">
+            <td
+              class="col-12 col-md-2"
+              role="cell"
+            >
               <template v-if="budgetWindow(probe)?.budget_remaining_percent != null">
                 <div
-                  class="d-flex justify-content-between small"
+                  class="d-flex justify-content-between gap-2 small flex-grow-1"
                   :title="t('monitoring.sla.budgetTitle', { minutes: formatPercent(budgetWindow(probe)?.allowed_downtime_minutes, 1) })"
                 >
                   <span>{{ t('monitoring.sla.budgetLeft', { pct: formatPercent(budgetWindow(probe)?.budget_remaining_percent, 0) }) }}</span>
@@ -140,7 +163,7 @@
                   >{{ t(`monitoring.sla.${slaStatusKey(budgetWindow(probe)?.status ?? '')}`) }}</span>
                 </div>
                 <div
-                  class="progress progress-sm mt-1"
+                  class="progress progress-sm mt-1 w-100"
                   role="progressbar"
                   :aria-label="t('monitoring.sla.colBudget')"
                   :aria-valuenow="Math.round(budgetWindow(probe)?.budget_remaining_percent ?? 0)"
@@ -159,7 +182,10 @@
                 class="text-secondary"
               >{{ t('monitoring.sla.noData') }}</span>
             </td>
-            <td class="text-nowrap small text-secondary">
+            <td
+              class="text-nowrap small text-secondary d-none d-md-table-cell"
+              role="cell"
+            >
               {{ probe.data_since ? t('monitoring.sla.dataSince', { date: formatDay(probe.data_since) }) : t('monitoring.sla.noDataYet') }}
             </td>
           </tr>
@@ -178,6 +204,7 @@ import { useI18n } from 'vue-i18n'
 import api, { getApiErrorMessage } from '../../api'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import type { ProbeSLA, SLAReport, SLAWindow } from '../../types/uptime'
 import { formatPercent, slaStatusClass, slaStatusKey } from '../../utils/sla'
 import { compareValues } from '../../utils/sort'
@@ -190,6 +217,13 @@ const loading = ref(false)
 const error = ref('')
 const sortKey = ref<string>('name')
 const sortDir = ref<'asc' | 'desc'>('asc')
+
+const sortOptions = computed(() => [
+  { key: 'name', label: t('monitoring.sla.colService') },
+  { key: 'slo_target', label: t('monitoring.sla.colTarget') },
+  ...(report.value?.window_days ?? []).map((days) => ({ key: `window:${days}`, label: t('monitoring.sla.colWindow', { days }) })),
+  { key: 'budget', label: t('monitoring.sla.colBudget') },
+])
 
 function toggleSort(key: string): void {
   if (sortKey.value === key) {

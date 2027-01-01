@@ -43,7 +43,8 @@ export function usePveFirewall(fallbackError = 'Error') {
       const name = guestNames.value.get(`${connectionId}:${ref}`)
       return name ? `${name} (${ref})` : ref
     }
-    return ref
+    // The cluster scope has no name of its own.
+    return ref || (kind === 'cluster' ? 'Cluster' : ref)
   }
 
   const visibleConnections = computed(() =>

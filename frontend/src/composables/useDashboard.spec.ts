@@ -3,6 +3,11 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const {
   getAptCVESummary, getMetricsSummary, getProxmoxNodeMetrics,
   getProxmoxSummary, getSettings, sendAptCommand, getDashboardInit,
@@ -41,6 +46,8 @@ import { useDashboard } from './useDashboard'
 import { useConfirmDialog } from './useConfirmDialog'
 import { useHostsStore } from '../stores/hosts'
 import { setLocale } from '../i18n'
+import { signIn } from '../shared/auth/testing'
+import { useGlobalToast } from './useGlobalToast'
 
 function mountUseDashboard() {
   let api!: ReturnType<typeof useDashboard>
@@ -252,6 +259,24 @@ describe('useDashboard — sendBulkApt', () => {
     expect(sendAptCommand).toHaveBeenCalledWith(['h1'], 'update')
   })
 
+  it('says on how many hosts the command went out, offers to follow it and clears the selection', async () => {
+    signIn('admin')
+    useHostsStore().setHosts([{ id: 'h1', name: 'web-01' } as never, { id: 'h2', name: 'web-02' } as never])
+    sendAptCommand.mockResolvedValue({ data: { commands: [{ host_id: 'h1', command_id: 'c1' }, { host_id: 'h2', error: 'x' }] } })
+    const { api } = mountUseDashboard()
+    await flushPromises()
+    api.selectedHostIds.value = ['h1', 'h2']
+
+    await api.sendBulkApt('update')
+
+    expect(useGlobalToast().toasts.slice(-1)[0]).toMatchObject({
+      type: 'warning',
+      message: 'apt update lancée sur 1 hôte — échec sur : web-02',
+      link: { to: '/audit?tab=commands' },
+    })
+    expect(api.selectedHostIds.value).toEqual([])
+  })
+
   it('shows a translated error dialog when the apt command fails', async () => {
     useHostsStore().setHosts([{ id: 'h1', hostname: 'web-01', status: 'online' } as never])
     sendAptCommand.mockRejectedValue({ response: { data: { error: 'boom' } } })
@@ -322,5 +347,42 @@ describe('useDashboard — REST hydration', () => {
     handler({ path: '/api/v1/ws/dashboard', timestamp: Date.now() })
     await flushPromises()
     expect(getMetricsSummary).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useDashboard — hosts list', () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    getAptCVESummary.mockResolvedValue({ data: null })
+    getProxmoxSummary.mockResolvedValue({ data: {} })
+    getSettings.mockResolvedValue({ data: { settings: {} } })
+    getMetricsSummary.mockResolvedValue({ data: [] })
+  })
+  afterEach(() => { window.matchMedia = realMatchMedia })
+
+  it('is ready once a snapshot is in, even when no host has recent metrics', async () => {
+    getDashboardInit.mockResolvedValueOnce({ data: { hosts: [{ id: 'h1', status: 'offline' }], host_metrics: {} } })
+    const { wrapper, api } = mountUseDashboard()
+    expect(api.metricsReady.value).toBe(false)
+    await flushPromises()
+    expect(api.metricsReady.value).toBe(true)
+    expect(api.sortedHosts.value).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('lists offline hosts first on a narrow screen until another order is chosen', async () => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('max-width'), media: query })) as never
+    getDashboardInit.mockResolvedValueOnce({ data: { hosts: [{ id: 'a', name: 'a', status: 'online' }, { id: 'b', name: 'b', status: 'offline' }] } })
+    const { wrapper, api } = mountUseDashboard()
+    await flushPromises()
+    expect(api.sortedHosts.value.map((h) => h.id)).toEqual(['b', 'a'])
+    wrapper.unmount()
+
+    localStorage.setItem('dashboard.sortKey', 'name')
+    const chosen = mountUseDashboard()
+    expect(chosen.api.sortKey.value).toBe('name')
+    chosen.wrapper.unmount()
   })
 })

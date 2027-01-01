@@ -1,5 +1,7 @@
 {
   "pageTitle": "APT — System updates",
+  "bulkRunTitle": "apt {command} started",
+  "bulkRunOutput": "Show output",
   "commandHistory": "Command history",
   "pageDescription": "Manage APT updates across all hosts",
   "noHostsMatchFilters": "No host matches the filters.",

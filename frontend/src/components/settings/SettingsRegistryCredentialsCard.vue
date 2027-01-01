@@ -26,6 +26,7 @@
     <!-- Add / Edit form -->
     <div
       v-if="showForm && authIsAdmin"
+      ref="formEl"
       class="card-body border-bottom"
     >
       <div class="row g-3">
@@ -53,6 +54,10 @@
             type="text"
             class="form-control"
             placeholder="ghcr.io"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-6">
@@ -66,6 +71,9 @@
             type="text"
             class="form-control"
             autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
@@ -136,7 +144,7 @@
         </div>
         <div
           v-if="authIsAdmin"
-          class="text-nowrap"
+          class="d-flex gap-2 gap-md-0"
         >
           <button
             type="button"
@@ -149,7 +157,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
+            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
             :title="t('settings.delete')"
             :aria-label="t('settings.deleteCredentialAriaLabel')"
             @click="remove(cred)"
@@ -170,12 +178,13 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconPencil, IconPlugConnected, IconPlus, IconTrash } from '@tabler/icons-vue'
 import api from '../../api/index'
 import type { RegistryCredential } from '../../types/tracker'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
+import { revealOnOpen } from '../../composables/useReveal'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 
@@ -222,4 +231,7 @@ const {
     deleteMessage: 'settings.deleteCredentialMsg',
   },
 })
+
+const formEl = ref<HTMLElement | null>(null)
+revealOnOpen(() => showForm.value && (editingId.value ?? 'new'), () => formEl.value)
 </script>

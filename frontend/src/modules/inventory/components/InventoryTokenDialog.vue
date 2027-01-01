@@ -9,7 +9,7 @@
     :aria-labelledby="`${uid}-title`"
     @click.self="!token && emit('close')"
   >
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <form
         class="modal-content"
         @submit.prevent="emit('submit')"

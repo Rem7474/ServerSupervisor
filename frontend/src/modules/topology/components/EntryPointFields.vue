@@ -81,6 +81,10 @@
         v-model="point.ip"
         type="text"
         class="form-control"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        inputmode="url"
       >
     </div>
   </fieldset>

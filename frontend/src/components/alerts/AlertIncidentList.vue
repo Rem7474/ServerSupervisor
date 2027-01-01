@@ -1,6 +1,7 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between gap-3">
+    <!-- The tab already names this card: a phone keeps the screen for the filters and the list. -->
+    <div class="card-header d-none d-md-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between gap-3">
       <div>
         <h3 class="card-title mb-1">
           {{ t('alerts.notificationHistoryPageTitle') }}
@@ -25,11 +26,11 @@
     </div>
 
     <div class="card-body border-bottom py-3">
-      <div class="row g-3 align-items-end">
+      <div class="row g-2 g-md-3 align-items-end">
         <div class="col-12 col-xl-4">
           <label
             :for="`${uid}-1`"
-            class="form-label text-muted small mb-2"
+            class="form-label text-muted small mb-2 d-none d-md-block"
           >
             {{ t('alerts.searchLabel') }}
           </label>
@@ -46,6 +47,11 @@
               type="text"
               class="form-control"
               :placeholder="t('alerts.incidentSearchPlaceholder')"
+              :aria-label="t('alerts.searchLabel')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
             >
             <button
               v-if="searchQuery"
@@ -62,7 +68,37 @@
           </div>
         </div>
         <div class="col-12 col-xl-8">
-          <div class="d-flex flex-wrap align-items-center justify-content-xl-end gap-3">
+          <div class="d-flex flex-wrap gap-2 d-md-none">
+            <select
+              class="form-select w-auto flex-fill"
+              :value="filterType"
+              :aria-label="t('alerts.typeFilterLabel')"
+              @change="setTypeFilter(($event.target as HTMLSelectElement).value)"
+            >
+              <option
+                v-for="opt in TYPE_FILTERS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.value === 'all' ? `${t('alerts.typeFilterLabel')} ${t(opt.labelKey)}` : t(opt.labelKey) }}
+              </option>
+            </select>
+            <select
+              class="form-select w-auto flex-fill"
+              :value="filterStatus"
+              :aria-label="t('alerts.statusFilterLabel')"
+              @change="setStatusFilter(($event.target as HTMLSelectElement).value)"
+            >
+              <option
+                v-for="opt in STATUS_FILTERS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ t(opt.labelKey) }}
+              </option>
+            </select>
+          </div>
+          <div class="d-none d-md-flex flex-wrap align-items-center justify-content-xl-end gap-3">
             <div class="d-flex flex-wrap align-items-center gap-2">
               <span class="text-muted small me-1 fw-semibold">{{ t('alerts.typeFilterLabel') }}</span>
               <button
@@ -76,7 +112,7 @@
                 {{ t(opt.labelKey) }}
               </button>
             </div>
-            <div class="vr opacity-50 incident-filter-divider" />
+            <div class="vr opacity-50 d-none d-xl-block" />
             <div class="d-flex flex-wrap align-items-center gap-2">
               <span class="text-muted small me-1 fw-semibold">{{ t('alerts.statusFilterLabel') }}</span>
               <button
@@ -93,7 +129,7 @@
           </div>
         </div>
         <div class="col-12 d-flex flex-wrap align-items-center gap-2">
-          <span class="text-muted small me-1">
+          <span class="text-muted small me-1 d-none d-md-inline">
             {{ t('alerts.quickActionsLabel') }}
           </span>
           <button
@@ -175,235 +211,287 @@
         @cta="resetFilters"
       />
     </div>
-    <div
-      v-else
-      class="table-responsive scroll-table"
-    >
-      <table class="table table-vcenter card-table">
-        <thead>
-          <tr>
-            <th class="incident-col-compact">
-              {{ t('alerts.stateColumn') }}
-            </th>
-            <th>{{ t('alerts.typeColumn') }}</th>
-            <th>{{ t('alerts.elementColumn') }}</th>
-            <th>{{ t('alerts.sourceColumn') }}</th>
-            <th>{{ t('alerts.detailsColumn') }}</th>
-            <th>
-              <SortableHeader
-                :label="t('alerts.triggeredColumn')"
-                :active="sortKey === 'triggered_at'"
-                :direction="sortDir"
-                @toggle="toggleSort('triggered_at')"
-              />
-            </th>
-            <th>
-              <SortableHeader
-                :label="t('alerts.completedColumn')"
-                :active="sortKey === 'resolved_at'"
-                :direction="sortDir"
-                @toggle="toggleSort('resolved_at')"
-              />
-            </th>
-            <th class="incident-col-compact" />
-          </tr>
-        </thead>
-        <tbody>
-          <template
-            v-for="row in displayRows"
-            :key="row.kind === 'group-header' ? `host-${row.hostKey}` : row.item.id"
-          >
-            <tr v-if="row.kind === 'group-header'">
-              <td
-                colspan="8"
-                class="bg-body-tertiary"
-              >
-                <button
-                  type="button"
-                  class="btn btn-link btn-sm text-decoration-none d-flex align-items-center gap-2 p-0 w-100 text-start"
-                  @click="toggleHostGroup(row.hostKey)"
-                >
-                  <IconChevronRight
-                    :size="16"
-                    class="icon transition-transform"
-                    :class="{ 'rotate-90': !isHostCollapsed(row.hostKey) }"
-                  />
-                  <span class="fw-medium text-body">{{ row.hostName }}</span>
-                  <BadgePill
-                    :text="String(row.count)"
-                    tone="secondary"
-                    compact
-                  />
-                  <BadgePill
-                    v-if="row.activeCount > 0"
-                    :text="t('alerts.activeIncidentsBadge', { count: row.activeCount }, row.activeCount)"
-                    tone="danger"
-                    compact
-                  />
-                </button>
-              </td>
+    <template v-else>
+      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="sortOptions"
+        />
+      </div>
+      <div class="table-responsive scroll-table">
+        <table
+          class="table table-vcenter card-table table-mobile-md"
+          role="table"
+        >
+          <thead class="sticky-md-top">
+            <tr>
+              <th class="w-1">
+                {{ t('alerts.stateColumn') }}
+              </th>
+              <th>{{ t('alerts.typeColumn') }}</th>
+              <th>{{ t('alerts.elementColumn') }}</th>
+              <th>{{ t('alerts.sourceColumn') }}</th>
+              <th>{{ t('alerts.detailsColumn') }}</th>
+              <th>
+                <SortableHeader
+                  :label="t('alerts.triggeredColumn')"
+                  :active="sortKey === 'triggered_at'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('triggered_at')"
+                />
+              </th>
+              <th>
+                <SortableHeader
+                  :label="t('alerts.completedColumn')"
+                  :active="sortKey === 'resolved_at'"
+                  :direction="sortDir"
+                  @toggle="toggleSort('resolved_at')"
+                />
+              </th>
+              <th class="w-1" />
             </tr>
-            <template v-else>
-              <tr v-if="!groupByHost && row.item._showSeparator">
+          </thead>
+          <tbody role="rowgroup">
+            <template
+              v-for="row in displayRows"
+              :key="row.kind === 'group-header' ? `host-${row.hostKey}` : row.item.id"
+            >
+              <tr
+                v-if="row.kind === 'group-header'"
+                role="row"
+              >
                 <td
+                  role="cell"
                   colspan="8"
-                  class="text-center text-muted small py-1 border-top"
+                  class="bg-body-tertiary"
                 >
-                  {{ t('alerts.olderThan7DaysSeparator') }}
-                </td>
-              </tr>
-              <tr :class="{ 'text-muted': row.item._isOld }">
-                <td>
-                  <BadgePill
-                    :tone="notificationStateTone(row.item)"
-                    :text="notificationStateLabel(row.item)"
-                    compact
-                  />
-                </td>
-                <td>
-                  <BadgePill
-                    :tone="notificationTypeTone(row.item)"
-                    :text="notificationTypeLabel(row.item)"
-                    compact
-                  />
-                  <IconLink
-                    v-if="row.item.correlated_with"
-                    :size="14"
-                    class="icon text-muted ms-1"
-                    :title="t('alerts.correlatedIncidentTitle')"
-                  />
-                </td>
-                <td>
-                  <div
-                    class="fw-semibold text-truncate incident-title-cell"
-                    :title="row.item.rule_name"
-                  >
-                    {{ notificationTitle(row.item) }}
-                  </div>
-                  <div
-                    v-if="row.item.metric"
-                    class="text-muted small"
-                  >
-                    {{ metricLabel(row.item.metric) }}
-                  </div>
-                </td>
-                <td>
-                  <router-link
-                    v-if="notificationRoute(row.item)"
-                    :to="notificationRoute(row.item)"
-                    class="text-decoration-none"
-                  >
-                    {{ row.item.host_name || t('alerts.warRoomUnknownSource') }}
-                  </router-link>
-                  <span v-else>{{ row.item.host_name || t('alerts.warRoomUnknownSource') }}</span>
-                  <div
-                    v-if="row.item.source_label && row.item.source_label !== row.item.host_name"
-                    class="text-muted small text-truncate incident-source-cell"
-                    :title="row.item.source_label"
-                  >
-                    {{ row.item.source_label }}
-                  </div>
-                </td>
-                <td>
-                  <template v-if="isTrackerType(row.item)">
-                    <div>
-                      {{ t('alerts.versionPrefixLabel') }} <code>{{ row.item.version || '-' }}</code>
-                    </div>
-                    <div class="text-muted small">
-                      {{ trackerStatusLabel(row.item.status) }}
-                    </div>
-                  </template>
-                  <template v-else>
-                    <code>{{ formatIncidentValue({ value: row.item.value, metric: row.item.metric, value_label: row.item.value_label }) }}</code>
-                    <div
-                      v-if="!isCompleted(row.item) && row.item.current_value != null"
-                      class="text-muted small mt-1"
-                    >
-                      {{ t('alerts.currentValuePrefixLabel') }}
-                      <span class="fw-medium">{{ formatIncidentValue({ value: row.item.current_value, metric: row.item.metric, value_label: row.item.value_label }) }}</span>
-                      <span
-                        v-if="resolveHint(row.item)"
-                        class="ms-1"
-                      >· {{ resolveHint(row.item) }}</span>
-                    </div>
-                    <div
-                      v-if="row.item.command_status"
-                      class="text-muted small mt-1"
-                    >
-                      {{ t('alerts.remediationPrefixLabel') }}
-                      <span :class="getExecutionStateClass(row.item.command_status)">{{ commandStatusLabel(row.item.command_status) }}</span>
-                    </div>
-                  </template>
-                </td>
-                <td class="text-muted small">
-                  {{ formatDate(row.item.triggered_at) }}
-                </td>
-                <td class="text-muted small">
-                  <template v-if="row.item.resolved_at">
-                    {{ formatDate(row.item.resolved_at) }}
-                    <span v-if="!isTrackerType(row.item)">({{ incidentDuration(row.item) }})</span>
-                  </template>
-                  <span
-                    v-else
-                    class="text-secondary"
-                  >-</span>
-                </td>
-                <td class="text-nowrap">
-                  <router-link
-                    v-if="incidentLogsRoute(row.item)"
-                    :to="incidentLogsRoute(row.item)!"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('logs.viewLogsAround')"
-                    :aria-label="t('logs.viewLogsAround')"
-                    data-test="incident-logs-link"
-                  >
-                    <IconFileText :size="14" />
-                  </router-link>
                   <button
-                    v-if="isAdmin && !isCompleted(row.item) && !isTrackerType(row.item) && !isAcknowledged(row.item) && row.item.id"
                     type="button"
-                    class="btn btn-icon btn-sm btn-ghost-warning"
-                    :disabled="acknowledgingId === row.item.id"
-                    :title="t('alerts.warRoomAckTooltip')"
-                    :aria-label="t('alerts.warRoomAckAriaLabel')"
-                    @click="$emit('acknowledge', row.item)"
+                    class="btn btn-link btn-sm text-decoration-none d-flex align-items-center gap-2 p-0 w-100 text-start"
+                    @click="toggleHostGroup(row.hostKey)"
                   >
-                    <span
-                      v-if="acknowledgingId === row.item.id"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconEye
-                      v-else
-                      :size="14"
+                    <component
+                      :is="isHostCollapsed(row.hostKey) ? IconChevronRight : IconChevronDown"
+                      :size="16"
                       class="icon"
                     />
-                  </button>
-                  <button
-                    v-if="isAdmin && !isCompleted(row.item) && row.item.id"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-success"
-                    :disabled="resolvingId === row.item.id"
-                    :title="t('alerts.warRoomCloseTooltip')"
-                    :aria-label="t('alerts.warRoomCloseTooltip')"
-                    @click="$emit('resolve', row.item)"
-                  >
-                    <span
-                      v-if="resolvingId === row.item.id"
-                      class="spinner-border spinner-border-sm"
+                    <span class="fw-medium text-body">{{ row.hostName }}</span>
+                    <BadgePill
+                      :text="String(row.count)"
+                      tone="secondary"
+                      compact
                     />
-                    <IconCheck
-                      v-else
-                      :size="14"
-                      class="icon"
+                    <BadgePill
+                      v-if="row.activeCount > 0"
+                      :text="t('alerts.activeIncidentsBadge', { count: row.activeCount }, row.activeCount)"
+                      tone="danger"
+                      compact
                     />
                   </button>
                 </td>
               </tr>
+              <template v-else>
+                <tr
+                  v-if="!groupByHost && row.item._showSeparator"
+                  role="row"
+                >
+                  <td
+                    role="cell"
+                    colspan="8"
+                    class="text-md-center text-muted small py-1 border-top"
+                  >
+                    {{ t('alerts.olderThan7DaysSeparator') }}
+                  </td>
+                </tr>
+                <tr
+                  class="flex-row flex-wrap"
+                  :class="{ 'text-muted': row.item._isOld }"
+                  role="row"
+                >
+                  <td
+                    class="flex-fill text-end text-md-start order-1"
+                    role="cell"
+                  >
+                    <BadgePill
+                      :tone="notificationStateTone(row.item)"
+                      :text="notificationStateLabel(row.item)"
+                      compact
+                    />
+                  </td>
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
+                    <BadgePill
+                      :tone="notificationTypeTone(row.item)"
+                      :text="notificationTypeLabel(row.item)"
+                      compact
+                    />
+                    <IconLink
+                      v-if="row.item.correlated_with"
+                      :size="14"
+                      class="icon text-muted ms-1"
+                      :title="t('alerts.correlatedIncidentTitle')"
+                    />
+                  </td>
+                  <td
+                    class="flex-fill order-first"
+                    role="cell"
+                  >
+                    <div
+                      class="fw-semibold text-break"
+                      :title="row.item.rule_name"
+                    >
+                      {{ notificationTitle(row.item) }}
+                    </div>
+                    <div
+                      v-if="row.item.metric"
+                      class="text-muted small d-none d-md-block"
+                    >
+                      {{ metricLabel(row.item.metric) }}
+                    </div>
+                  </td>
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
+                    <router-link
+                      v-if="notificationRoute(row.item)"
+                      :to="notificationRoute(row.item)"
+                      class="text-decoration-none"
+                    >
+                      {{ row.item.host_name || t('alerts.warRoomUnknownSource') }}
+                    </router-link>
+                    <span v-else>{{ row.item.host_name || t('alerts.warRoomUnknownSource') }}</span>
+                    <div
+                      v-if="row.item.source_label && row.item.source_label !== row.item.host_name"
+                      class="text-muted small text-break d-none d-md-block"
+                      :title="row.item.source_label"
+                    >
+                      {{ row.item.source_label }}
+                    </div>
+                  </td>
+                  <td
+                    class="flex-fill order-2"
+                    role="cell"
+                  >
+                    <template v-if="isTrackerType(row.item)">
+                      <div>
+                        {{ t('alerts.versionPrefixLabel') }} <code>{{ row.item.version || '-' }}</code>
+                      </div>
+                      <div class="text-muted small">
+                        {{ trackerStatusLabel(row.item.status) }}
+                      </div>
+                    </template>
+                    <template v-else>
+                      <code>{{ formatIncidentValue({ value: row.item.value, metric: row.item.metric, value_label: row.item.value_label }) }}</code>
+                      <div
+                        v-if="!isCompleted(row.item) && row.item.current_value != null"
+                        class="text-muted small mt-1"
+                      >
+                        {{ t('alerts.currentValuePrefixLabel') }}
+                        <span class="fw-medium">{{ formatIncidentValue({ value: row.item.current_value, metric: row.item.metric, value_label: row.item.value_label }) }}</span>
+                        <span
+                          v-if="resolveHint(row.item)"
+                          class="ms-1"
+                        >· {{ resolveHint(row.item) }}</span>
+                      </div>
+                      <div
+                        v-if="row.item.command_status"
+                        class="text-muted small mt-1"
+                      >
+                        {{ t('alerts.remediationPrefixLabel') }}
+                        <span :class="getExecutionStateClass(row.item.command_status)">{{ commandStatusLabel(row.item.command_status) }}</span>
+                      </div>
+                    </template>
+                  </td>
+                  <td
+                    class="text-muted small flex-fill order-2"
+                    role="cell"
+                  >
+                    {{ formatDate(row.item.triggered_at) }}
+                  </td>
+                  <td
+                    class="text-muted small flex-fill order-2"
+                    :class="{ 'd-none d-md-table-cell': !row.item.resolved_at }"
+                    :data-label="t('alerts.completedColumn')"
+                    role="cell"
+                  >
+                    <template v-if="row.item.resolved_at">
+                      {{ formatDate(row.item.resolved_at) }}
+                      <span v-if="!isTrackerType(row.item)">({{ incidentDuration(row.item) }})</span>
+                    </template>
+                    <span
+                      v-else
+                      class="text-secondary"
+                    >-</span>
+                  </td>
+                  <td
+                    class="text-nowrap col-12 col-md-auto order-2"
+                    :class="hasRowActions(row.item) ? '' : 'd-none d-md-table-cell'"
+                    role="cell"
+                  >
+                    <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                      <router-link
+                        v-if="incidentLogsRoute(row.item)"
+                        :to="incidentLogsRoute(row.item)!"
+                        class="btn btn-icon btn-sm btn-ghost-secondary"
+                        :title="t('logs.viewLogsAround')"
+                        :aria-label="t('logs.viewLogsAround')"
+                        data-test="incident-logs-link"
+                      >
+                        <IconFileText :size="14" />
+                      </router-link>
+                      <button
+                        v-if="isAdmin && !isCompleted(row.item) && !isTrackerType(row.item) && !isAcknowledged(row.item) && row.item.id"
+                        type="button"
+                        class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-warning"
+                        :disabled="acknowledgingId === row.item.id"
+                        :title="t('alerts.warRoomAckTooltip')"
+                        :aria-label="t('alerts.warRoomAckAriaLabel')"
+                        @click="$emit('acknowledge', row.item)"
+                      >
+                        <span
+                          v-if="acknowledgingId === row.item.id"
+                          class="spinner-border spinner-border-sm"
+                        />
+                        <IconEye
+                          v-else
+                          :size="14"
+                          class="icon d-none d-md-inline"
+                        />
+                        <span class="d-md-none">{{ t('alerts.ackShort') }}</span>
+                      </button>
+                      <button
+                        v-if="isAdmin && !isCompleted(row.item) && row.item.id"
+                        type="button"
+                        class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-success"
+                        :disabled="resolvingId === row.item.id"
+                        :title="t('alerts.warRoomCloseTooltip')"
+                        :aria-label="t('alerts.warRoomCloseTooltip')"
+                        @click="$emit('resolve', row.item)"
+                      >
+                        <span
+                          v-if="resolvingId === row.item.id"
+                          class="spinner-border spinner-border-sm"
+                        />
+                        <IconCheck
+                          v-else
+                          :size="14"
+                          class="icon d-none d-md-inline"
+                        />
+                        <span class="d-md-none">{{ t('alerts.closeShort') }}</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </template>
             </template>
-          </template>
-        </tbody>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+    </template>
 
     <div
       v-if="!groupByHost && totalPages > 1"
@@ -424,9 +512,10 @@
 <script setup lang="ts">
 import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconBell, IconCheck, IconFileText, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
+import { IconBell, IconCheck, IconFileText, IconChevronDown, IconChevronRight, IconEye, IconLink, IconList, IconSearch, IconStack2, IconX } from '@tabler/icons-vue'
 import BadgePill from '../common/BadgePill.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PaginationNav from '../PaginationNav.vue'
@@ -600,6 +689,15 @@ function toggleSort(key: 'triggered_at' | 'resolved_at'): void {
   sortDir.value = 'desc'
 }
 
+const sortOptions = computed(() => [
+  { key: 'triggered_at' as const, label: t('alerts.triggeredColumn') },
+  { key: 'resolved_at' as const, label: t('alerts.completedColumn') },
+])
+
+function hasRowActions(item: Incident): boolean {
+  return !!incidentLogsRoute(item) || (props.isAdmin && !isCompleted(item) && !!item.id)
+}
+
 const sortedIncidents = computed(() => {
   const dir = sortDir.value === 'asc' ? 1 : -1
   return [...filteredIncidents.value].sort((a, b) => {
@@ -712,28 +810,3 @@ function formatDate(dateStr: string | undefined | null): string {
   return formatDateTimeSeconds(dateStr, '')
 }
 </script>
-
-<style scoped>
-.transition-transform {
-  transition: transform 0.15s ease;
-}
-.rotate-90 {
-  transform: rotate(90deg);
-}
-
-.incident-filter-divider {
-  height: 24px;
-}
-
-.incident-col-compact {
-  width: 90px;
-}
-
-.incident-title-cell {
-  max-width: 220px;
-}
-
-.incident-source-cell {
-  max-width: 260px;
-}
-</style>

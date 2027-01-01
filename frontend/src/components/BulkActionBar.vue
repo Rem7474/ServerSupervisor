@@ -1,110 +1,57 @@
 <template>
   <Teleport to="body">
-    <Transition name="bulk-bar">
+    <!-- On a phone, last child of the page and sticky: it floats over the list,
+         and takes its own room once the end is reached. -->
+    <div
+      v-if="count > 0"
+      class="d-flex justify-content-center p-2 pe-none"
+      :class="isPhone ? 'sticky-bottom' : 'fixed-bottom mb-3'"
+    >
       <div
-        v-if="count > 0"
-        class="bulk-action-bar"
+        class="card shadow-lg pe-auto"
         role="toolbar"
-        :aria-label="t('common.bulkActionsAriaLabel', { count }, count)"
+        :aria-label="t('common.bulkActionsAriaLabel', { label: countLabel })"
       >
-        <span class="bulk-action-bar__count">
-          <IconCheck
-            :size="16"
-            :stroke-width="2.5"
-          />
-          {{ t('common.bulkSelectedCountLabel', { count }, count) }}
-        </span>
+        <div class="card-body d-flex flex-wrap align-items-center gap-2 p-2">
+          <span class="d-flex align-items-center gap-1 fw-semibold me-auto">
+            <IconCheck
+              :size="16"
+              class="icon"
+            />
+            {{ countLabel }}
+          </span>
 
-        <div class="bulk-action-bar__actions">
-          <slot />
+          <button
+            type="button"
+            class="btn-close order-md-2"
+            :aria-label="t('common.bulkClearSelectionAriaLabel')"
+            @click="$emit('clear')"
+          />
+
+          <div class="btn-list justify-content-center col-12 col-md-auto order-md-1">
+            <slot />
+          </div>
         </div>
-
-        <button
-          class="bulk-action-bar__close"
-          type="button"
-          :aria-label="t('common.bulkClearSelectionAriaLabel')"
-          @click="$emit('clear')"
-        >
-          <IconX
-            :size="16"
-            :stroke-width="2.5"
-          />
-        </button>
       </div>
-    </Transition>
+    </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconCheck, IconX } from '@tabler/icons-vue'
+import { IconCheck } from '@tabler/icons-vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
-defineProps<{ count: number }>()
+const props = defineProps<{
+  count: number
+  /** What is selected, counted ("2 hôtes sélectionnés"); items by default. */
+  label?: string
+}>()
 defineEmits<{ clear: [] }>()
+
+const countLabel = computed(() => props.label ?? t('common.bulkSelectedCountLabel', { count: props.count }, props.count))
 </script>
-
-<style scoped>
-.bulk-action-bar {
-  position: fixed;
-  bottom: 1.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1040;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 1rem;
-  background: var(--tblr-bg-surface);
-  border: 1px solid var(--tblr-border-color);
-  border-radius: 0.5rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  max-width: calc(100vw - 2rem);
-  flex-wrap: wrap;
-}
-
-.bulk-action-bar__count {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--tblr-body-color);
-  white-space: nowrap;
-}
-
-.bulk-action-bar__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.bulk-action-bar__close {
-  background: none;
-  border: none;
-  padding: 0.2rem;
-  cursor: pointer;
-  color: var(--tblr-muted);
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-}
-.bulk-action-bar__close:hover {
-  color: var(--tblr-body-color);
-}
-
-/* Transitions */
-.bulk-bar-enter-active {
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.bulk-bar-leave-active {
-  transition: all 0.15s ease;
-}
-.bulk-bar-enter-from,
-.bulk-bar-leave-to {
-  opacity: 0;
-  transform: translateX(-50%) translateY(1rem);
-}
-</style>

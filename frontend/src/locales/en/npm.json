@@ -13,6 +13,7 @@
   "domainColumn": "Domain",
   "forwardColumn": "Forward",
   "npmActiveColumn": "Active in NPM",
+  "notMonitored": "Not monitored",
   "toggleNpmHeaderTooltip": "Enable/disable the proxy host in NPM",
   "monitoringHeaderTooltip": "Uptime and SSL certificate monitoring for this proxy host",
   "blindSpotTooltip": "Proxy host active in NPM but with no uptime probe — an outage would go unnoticed.",

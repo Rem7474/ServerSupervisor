@@ -61,7 +61,7 @@
   "runTaskConfirmTitle": "Run now?",
   "runTaskConfirmMessage": "Run “{name}” on {host} now?",
   "runTaskConfirmOk": "Run",
-  "taskTriggeredToast": "{name} triggered — command {id}",
+  "taskTriggeredToast": "{name} started",
   "tasksProcessedToast": "{count} task processed | {count} tasks processed",
   "partialResultToast": "{processed}, {failed}",
   "partialProcessedCount": "{count} processed | {count} processed",

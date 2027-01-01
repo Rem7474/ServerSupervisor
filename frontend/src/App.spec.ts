@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, useRoute } from 'vue-router'
 import { h, ref } from 'vue'
+import { newVersionReady } from './utils/newVersion'
 
 const { logout, unsubscribePush } = vi.hoisted(() => ({
   logout: vi.fn().mockResolvedValue(undefined),
@@ -40,7 +41,7 @@ vi.mock('./composables/useAttentionCenter', () => ({
 import App from './App.vue'
 import { useAuthStore } from './stores/auth'
 import { useHostsStore } from './stores/hosts'
-import { emitHttpError, emitNetworkOk } from './utils/httpErrorBus'
+import { emitCachedData, emitHttpError, emitNetworkOk } from './utils/httpErrorBus'
 import { setLocale } from './i18n'
 import { signIn } from './shared/auth/testing'
 
@@ -77,6 +78,7 @@ function mountApp() {
         NotificationBell: true,
         AppFooter: true,
         CommandPalette: true,
+        AppBottomNav: true,
       },
     },
   })
@@ -97,7 +99,7 @@ describe('App.vue — offline hosts badge', () => {
     ])
     await wrapper.vm.$nextTick()
 
-    const badge = wrapper.find('a.hosts-down-badge')
+    const badge = wrapper.find('[data-test="hosts-down"]')
     expect(badge.exists()).toBe(true)
     expect(badge.attributes('href')).toBe('/?status=offline')
     expect(badge.classes()).toContain('text-decoration-none')
@@ -106,7 +108,7 @@ describe('App.vue — offline hosts badge', () => {
     hostsStore.setHosts([{ id: '1', status: 'online' } as never])
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.find('a.hosts-down-badge').exists()).toBe(false)
+    expect(wrapper.find('[data-test="hosts-down"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })
@@ -121,12 +123,32 @@ describe('App.vue — connectivity/HTTP error banners', () => {
 
     emitHttpError(null, 'Network Error')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.app-network-alert').exists()).toBe(true)
+    expect(wrapper.find('[data-test="network-alert"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Serveur injoignable')
 
     emitNetworkOk()
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.app-network-alert').exists()).toBe(false)
+    expect(wrapper.find('[data-test="network-alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('dates the saved data, until the page has been read again', async () => {
+    const { wrapper, router } = mountApp()
+
+    emitCachedData(new Date(2026, 11, 29, 13, 5))
+    await wrapper.vm.$nextTick()
+    const banner = () => wrapper.find('[data-test="network-alert"]')
+    expect(banner().text()).toContain('données du 29/12/2026')
+
+    // The server is back: what is on screen is still the old copy.
+    emitNetworkOk()
+    await wrapper.vm.$nextTick()
+    expect(banner().text()).toContain('Certaines données datent du 29/12/2026')
+    expect(banner().find('button').text()).toBe('Actualiser')
+
+    await router.push('/alerts')
+    await flushPromises()
+    expect(banner().exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -135,12 +157,12 @@ describe('App.vue — connectivity/HTTP error banners', () => {
 
     emitHttpError(403, 'Accès refusé')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.app-http-alert').exists()).toBe(true)
+    expect(wrapper.find('[data-test="http-alert"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Accès refusé')
 
-    await wrapper.find('.app-http-alert .btn-close').trigger('click')
+    await wrapper.find('[data-test="http-alert"] .btn-close').trigger('click')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.app-http-alert').exists()).toBe(false)
+    expect(wrapper.find('[data-test="http-alert"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -149,11 +171,29 @@ describe('App.vue — connectivity/HTTP error banners', () => {
 
     emitHttpError(502, 'Un service externe est injoignable')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.app-http-alert').exists()).toBe(true)
+    expect(wrapper.find('[data-test="http-alert"]').exists()).toBe(true)
 
     await router.push('/alerts')
     await flushPromises()
-    expect(wrapper.find('.app-http-alert').exists()).toBe(false)
+    expect(wrapper.find('[data-test="http-alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('App.vue — new version', () => {
+  it('offers to reload, and leaves the page alone once dismissed', async () => {
+    const { wrapper, router } = mountApp()
+    await router.push('/')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Une nouvelle version est disponible.')
+
+    newVersionReady.value = true
+    await flushPromises()
+    const banner = wrapper.findAll('.alert').find((a) => a.text().includes('Une nouvelle version est disponible.'))!
+    expect(banner.find('.btn-primary').text()).toBe('Recharger')
+
+    await banner.find('.btn-close').trigger('click')
+    expect(wrapper.text()).not.toContain('Une nouvelle version est disponible.')
     wrapper.unmount()
   })
 })
@@ -181,14 +221,52 @@ describe('App.vue — vertical sidebar structure & active state', () => {
     const sectionTitles = sidebar.findAll('li.nav-section-title').map((el) => el.text())
     expect(sectionTitles).toEqual(['Parc', 'Observer', 'Sécurité', 'Réseau', 'Automatisation', 'Administration'])
 
-    // Mobile burger toggles #sidebar-menu visibility
-    const toggler = sidebar.find('button.navbar-toggler')
+    // The header's burger toggles #sidebar-menu visibility
+    const toggler = wrapper.find('header button[aria-controls="sidebar-menu"]')
     expect(toggler.attributes('aria-expanded')).toBe('false')
     expect(sidebar.find('#sidebar-menu').classes()).not.toContain('show')
     await toggler.trigger('click')
     expect(toggler.attributes('aria-expanded')).toBe('true')
     expect(sidebar.find('#sidebar-menu').classes()).toContain('show')
 
+    wrapper.unmount()
+  })
+})
+
+describe('App.vue — small screens', () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('max-width'), media: query })) as never
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    document.body.style.overflow = ''
+  })
+
+  it('leads to the page of the only offline host', async () => {
+    const { wrapper, hostsStore } = mountApp()
+    hostsStore.setHosts([{ id: 'abc', status: 'offline' } as never, { id: '2', status: 'online' } as never])
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('[data-test="hosts-down"]').attributes('href')).toBe('/hosts/abc')
+    wrapper.unmount()
+  })
+
+  it('has one bell, locks the page under the open menu and closes it on a link of the current page', async () => {
+    const { wrapper, router } = mountApp()
+    await router.push('/alerts')
+    await flushPromises()
+    expect(wrapper.findAllComponents({ name: 'NotificationBell' })).toHaveLength(1)
+
+    const toggler = wrapper.find('header button[aria-controls="sidebar-menu"]')
+    await toggler.trigger('click')
+    await flushPromises()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await wrapper.find('#sidebar-menu a[href="/alerts"]').trigger('click')
+    await flushPromises()
+    expect(toggler.attributes('aria-expanded')).toBe('false')
+    expect(document.body.style.overflow).toBe('')
     wrapper.unmount()
   })
 })
@@ -261,13 +339,13 @@ describe('App.vue — user menu outside-click handling', () => {
   it('closes the user menu when clicking outside it', async () => {
     const { wrapper } = mountApp()
 
-    await wrapper.find('.user-menu > .btn').trigger('click')
-    expect(wrapper.find('.user-dropdown').exists()).toBe(true)
+    await wrapper.find('[data-test="user-menu-button"]').trigger('click')
+    expect(wrapper.find('[data-test="user-dropdown"]').exists()).toBe(true)
 
     // Clicking outside the user menu closes it.
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.user-dropdown').exists()).toBe(false)
+    expect(wrapper.find('[data-test="user-dropdown"]').exists()).toBe(false)
 
     wrapper.unmount()
   })
@@ -278,7 +356,7 @@ describe('App.vue — logout', () => {
     const { wrapper, auth } = mountApp()
     const load = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
 
-    await wrapper.find('.user-menu > .btn').trigger('click')
+    await wrapper.find('[data-test="user-menu-button"]').trigger('click')
     await wrapper.find('.dropdown-item.text-danger').trigger('click')
     await flushPromises()
 
@@ -293,7 +371,7 @@ describe('App.vue — logout', () => {
     logout.mockRejectedValueOnce(new Error('network down'))
     const { wrapper, auth } = mountApp()
 
-    await wrapper.find('.user-menu > .btn').trigger('click')
+    await wrapper.find('[data-test="user-menu-button"]').trigger('click')
     await wrapper.find('.dropdown-item.text-danger').trigger('click')
     await flushPromises()
 
@@ -306,7 +384,7 @@ describe('App.vue — language switcher', () => {
   it('switches the UI language and persists the choice', async () => {
     const { wrapper } = mountApp()
 
-    await wrapper.find('.user-menu > .btn').trigger('click')
+    await wrapper.find('[data-test="user-menu-button"]').trigger('click')
     expect(wrapper.text()).toContain('Mon compte')
 
     await wrapper.find('[aria-label="English"]').trigger('click')

@@ -1,7 +1,10 @@
 <template>
   <div class="table-responsive scroll-table">
-    <table class="table table-vcenter card-table">
-      <thead>
+    <table
+      class="table table-vcenter card-table table-mobile-md"
+      role="table"
+    >
+      <thead class="sticky-md-top">
         <tr>
           <th>
             <SortableHeader
@@ -54,7 +57,7 @@
           <th />
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         <template v-if="!tasks.length">
           <tr>
             <td colspan="7">
@@ -66,22 +69,45 @@
           v-for="task in sortedTasks"
           v-else
           :key="task.id"
+          class="flex-row flex-wrap"
           :class="activeUpid === task.upid ? 'table-active' : ''"
+          role="row"
         >
-          <td><span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span></td>
-          <td class="text-muted">
+          <td
+            class="col-8 col-md-auto order-first"
+            role="cell"
+          >
+            <span class="badge bg-azure-lt text-azure font-monospace">{{ task.task_type }}</span>
+          </td>
+          <td
+            class="text-muted flex-fill"
+            :class="{ 'd-none d-md-table-cell': !task.object_id }"
+            role="cell"
+          >
             {{ task.object_id || '—' }}
           </td>
-          <td class="text-muted small">
+          <td
+            class="text-muted small flex-fill"
+            role="cell"
+          >
             {{ task.user_name }}
           </td>
-          <td class="text-muted small">
+          <td
+            class="text-muted small flex-fill"
+            role="cell"
+          >
             {{ formatDate(task.start_time) }}
           </td>
-          <td class="text-muted small">
+          <td
+            class="text-muted small flex-fill"
+            role="cell"
+          >
             {{ taskDuration(task) }}
           </td>
-          <td>
+          <td
+            class="col-4 col-md-auto order-first text-end text-md-start"
+            role="cell"
+          >
             <span
               class="badge task-status-badge"
               :class="taskStatusBadgeClass(task)"
@@ -89,25 +115,38 @@
             >{{ taskStatusLabel(task) }}</span>
             <div
               v-if="taskStatusDetail(task)"
-              class="text-secondary small task-status-detail"
+              class="d-none d-md-block text-secondary small text-break"
+              data-test="task-status-detail"
               :title="taskStatusDetail(task)"
             >
               {{ taskStatusDetail(task) }}
             </div>
           </td>
-          <td>
-            <button
-              type="button"
-              class="btn btn-icon btn-sm btn-ghost-secondary"
-              :title="t('proxmox.viewLogsTooltip')"
-              :aria-label="t('proxmox.viewLogsTooltip')"
-              @click="emit('view-logs', { upid: task.upid, action: task.task_type, label: task.object_id })"
-            >
-              <IconList
-                :size="16"
-                class="icon icon-sm"
-              />
-            </button>
+          <td
+            v-if="taskStatusDetail(task)"
+            class="d-md-none text-secondary small col-12 col-md-auto"
+            role="cell"
+          >
+            {{ taskStatusDetail(task) }}
+          </td>
+          <td
+            class="flex-fill"
+            role="cell"
+          >
+            <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+              <button
+                type="button"
+                class="btn btn-icon btn-sm btn-ghost-secondary"
+                :title="t('proxmox.viewLogsTooltip')"
+                :aria-label="t('proxmox.viewLogsTooltip')"
+                @click="emit('view-logs', { upid: task.upid, action: task.task_type, label: task.object_id })"
+              >
+                <IconList
+                  :size="16"
+                  class="icon icon-sm"
+                />
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>
@@ -231,14 +270,3 @@ function taskStatusDetail(task: ProxmoxTask): string {
   return outcome === 'OK' ? '' : outcome
 }
 </script>
-
-<style scoped>
-/* The badge now holds a short state; the raw PVE outcome sits below it and is
-   what needs capping — it can be a full storage error. */
-.task-status-detail {
-  max-width: 22rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

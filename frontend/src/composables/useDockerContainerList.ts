@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { usePagination } from './usePagination'
 import { getComposeInfo, isComposeContainer } from '../utils/dockerCompose'
 import type { Container } from '../types/dockerContainersTab'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 export const PAGE_SIZE = 25
 
@@ -26,16 +27,16 @@ export function stateRank(state: string | undefined): number {
  * and row selection for the containers table.
  */
 export function useDockerContainerList(containers: Ref<Container[]>) {
-  const searchInput = ref('')
-  const search = ref('')
+  const search = useQueryParam<string>('q', '')
+  const searchInput = ref<string>(search.value)
   let searchDebounce: ReturnType<typeof setTimeout> | null = null
   watch(searchInput, (val) => {
     if (searchDebounce) clearTimeout(searchDebounce)
     searchDebounce = setTimeout(() => { search.value = val }, 300)
   })
-  const stateFilter = ref('')
-  const hostFilter = ref('')
-  const composeFilter = ref('')
+  const stateFilter = useQueryParam<string>('state', '')
+  const hostFilter = useQueryParam<string>('host', '')
+  const composeFilter = useQueryParam<string>('compose', '')
   const sortBy = ref<keyof Container>('hostname')
   const sortDir = ref<'asc' | 'desc'>('asc')
 

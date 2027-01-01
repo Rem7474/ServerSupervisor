@@ -101,61 +101,64 @@
 
     <!-- Real content -->
     <template v-else>
-      <div class="row row-cards mb-4">
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.suspiciousRequestsLabel') }}
+      <div class="d-flex flex-column">
+        <div class="row row-cards mb-4 order-2 order-md-1">
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.suspiciousRequestsLabel') }}
+                </div>
+                <div class="h2 mb-0 text-warning">
+                  {{ formatNumber(threats.suspicious_requests || 0) }}
+                </div>
               </div>
-              <div class="h2 mb-0 text-warning">
-                {{ formatNumber(threats.suspicious_requests || 0) }}
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.suspiciousIpsLabel') }}
+                </div>
+                <div class="h2 mb-0 text-warning">
+                  {{ formatNumber(threats.suspicious_ips || 0) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.targetedDomainsLabel') }}
+                </div>
+                <div class="h2 mb-0 text-warning">
+                  {{ formatNumber(threats.targeted_hosts || 0) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="card card-sm h-100">
+              <div class="card-body text-center">
+                <div class="text-secondary small mb-1">
+                  {{ t('security.blockedIpsTitle') }}
+                </div>
+                <div class="h2 mb-0 text-success">
+                  {{ formatNumber(threats.blocked_ips || 0) }}
+                </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.suspiciousIpsLabel') }}
-              </div>
-              <div class="h2 mb-0 text-warning">
-                {{ formatNumber(threats.suspicious_ips || 0) }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.targetedDomainsLabel') }}
-              </div>
-              <div class="h2 mb-0 text-warning">
-                {{ formatNumber(threats.targeted_hosts || 0) }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-12 col-sm-3">
-          <div class="card card-sm h-100">
-            <div class="card-body text-center">
-              <div class="text-secondary small mb-1">
-                {{ t('security.blockedIpsTitle') }}
-              </div>
-              <div class="h2 mb-0 text-success">
-                {{ formatNumber(threats.blocked_ips || 0) }}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <ThreatsTodoCard
-        :ips="topIPs"
-        @open-timeline="openTimeline"
-      />
+        <ThreatsTodoCard
+          class="order-1 order-md-2"
+          :ips="topIPs"
+          @open-timeline="openTimeline"
+        />
+      </div>
 
       <div class="row row-cards">
         <div class="col-lg-7">
@@ -166,8 +169,11 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
+              <table
+                class="table table-vcenter card-table table-mobile-md"
+                role="table"
+              >
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('security.ipColumn') }}</th>
                     <th class="text-end">
@@ -199,7 +205,7 @@
                     <th />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!topIPs.length">
                     <td colspan="7">
                       <EmptyState :title="t('security.noSuspiciousIpTitle')" />
@@ -208,26 +214,49 @@
                   <tr
                     v-for="ip in pagedTopIPs"
                     :key="ip.ip"
+                    class="flex-row flex-wrap"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small flex-fill order-first"
+                      role="cell"
+                    >
                       {{ ip.ip }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end flex-fill"
+                      :data-label="t('common.hits')"
+                      role="cell"
+                    >
                       {{ formatNumber(ip.hits || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end d-none d-md-table-cell"
+                      :data-label="t('security.pathsColumn')"
+                      role="cell"
+                    >
                       {{ formatNumber(ip.unique_paths || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end d-none d-md-table-cell"
+                      :data-label="t('security.domainsColumn')"
+                      role="cell"
+                    >
                       {{ formatNumber(ip.host_count || 0) }}
                     </td>
-                    <td>
+                    <td
+                      class="flex-fill text-end text-md-start order-first"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="levelClass(ip.level)"
                       >{{ ip.level || 'LOW' }}</span>
                     </td>
-                    <td>
+                    <td
+                      class="flex-fill"
+                      :class="{ 'd-none d-md-table-cell': !(ip.blocked || ip.blocked_type || ip.blocked_source) }"
+                      role="cell"
+                    >
                       <template v-if="ip.blocked || ip.blocked_type || ip.blocked_source">
                         <span
                           class="badge"
@@ -244,14 +273,19 @@
                         —
                       </span>
                     </td>
-                    <td class="text-end">
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-primary"
-                        @click="openTimeline(ip.ip)"
-                      >
-                        {{ t('security.timelineButton') }}
-                      </button>
+                    <td
+                      class="text-md-end col-12 col-md-auto"
+                      role="cell"
+                    >
+                      <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-primary"
+                          @click="openTimeline(ip.ip)"
+                        >
+                          {{ t('security.timelineButton') }}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -289,9 +323,13 @@
                 v-for="p in pagedTopPaths"
                 v-else
                 :key="`${p.path}-${p.category}`"
-                class="d-flex justify-content-between border-bottom px-3 py-2 top-path-row"
+                class="d-flex justify-content-between align-items-start gap-2 border-bottom px-3 py-2"
+                data-test="top-path-row"
               >
-                <div class="top-path-label">
+                <div
+                  class="min-w-0 text-break"
+                  data-test="top-path-label"
+                >
                   <div class="font-monospace small">
                     {{ p.path }}
                   </div>
@@ -336,8 +374,14 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
+              <SortSelect
+                v-model:sort-key="ipSortKey"
+                v-model:direction="ipSortDir"
+                class="d-md-none px-3 py-2 border-bottom"
+                :options="ipSortOptions"
+              />
+              <table class="table table-hover table-vcenter card-table">
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('security.targetDomainColumn') }}</th>
                     <th class="text-end">
@@ -359,7 +403,7 @@
                   <tr
                     v-for="h in sortedMostTargetedHosts"
                     :key="h.host_id"
-                    :class="{ 'clickable-row': h.host_id }"
+                    :class="{ 'cursor-pointer': h.host_id }"
                     :tabindex="h.host_id ? 0 : undefined"
                     :role="h.host_id ? 'button' : undefined"
                     @click="h.host_id && openDomain(h.host_id)"
@@ -369,7 +413,7 @@
                     <td class="font-monospace small">
                       {{ h.host_name || h.host_id || '—' }}
                     </td>
-                    <td class="text-end">
+                    <td class="text-md-end">
                       {{ formatNumber(h.hits || 0) }}
                     </td>
                   </tr>
@@ -386,8 +430,17 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
+              <SortSelect
+                v-model:sort-key="matrixSortKey"
+                v-model:direction="matrixSortDir"
+                class="d-md-none px-3 py-2 border-bottom"
+                :options="matrixSortOptions"
+              />
+              <table
+                class="table table-vcenter card-table table-mobile-md"
+                role="table"
+              >
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('security.ipColumn') }}</th>
                     <th class="text-end">
@@ -409,7 +462,7 @@
                     <th />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr v-if="!ipHostMatrix.length">
                     <td colspan="4">
                       <EmptyState :title="t('security.noCoordinatedScanTitle')" />
@@ -418,24 +471,41 @@
                   <tr
                     v-for="m in sortedIpHostMatrix"
                     :key="m.ip"
+                    class="flex-row flex-wrap"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small col-12 col-md-auto"
+                      role="cell"
+                    >
                       {{ m.ip }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end col-6 col-md-auto"
+                      :data-label="t('security.domainsColumn')"
+                      role="cell"
+                    >
                       {{ formatNumber(m.host_count || 0) }}
                     </td>
-                    <td class="text-end">
+                    <td
+                      class="text-md-end col-6 col-md-auto"
+                      :data-label="t('common.hits')"
+                      role="cell"
+                    >
                       {{ formatNumber(m.hits || 0) }}
                     </td>
-                    <td class="text-end">
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-primary"
-                        @click="openTimeline(m.ip)"
-                      >
-                        {{ t('security.timelineButton') }}
-                      </button>
+                    <td
+                      class="text-md-end col-12 col-md-auto"
+                      role="cell"
+                    >
+                      <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-primary"
+                          @click="openTimeline(m.ip)"
+                        >
+                          {{ t('security.timelineButton') }}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -460,8 +530,17 @@
               </span>
             </div>
             <div class="table-responsive scroll-table">
-              <table class="table table-vcenter card-table">
-                <thead>
+              <SortSelect
+                v-model:sort-key="crowdSecSortKey"
+                v-model:direction="crowdSecSortDir"
+                class="d-md-none px-3 py-2 border-bottom"
+                :options="crowdSecSortOptions"
+              />
+              <table
+                class="table table-vcenter card-table table-mobile-md"
+                role="table"
+              >
+                <thead class="sticky-md-top">
                   <tr>
                     <th>
                       <SortableHeader
@@ -494,43 +573,67 @@
                     <th />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <tr
                     v-for="entry in sortedCrowdSecIPs"
                     :key="entry.ip"
+                    class="flex-row flex-wrap"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small col-8 col-md-auto order-first"
+                      role="cell"
+                    >
                       {{ entry.ip }}
                     </td>
-                    <td>
+                    <td
+                      class="col-4 col-md-auto order-first text-end text-md-start"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="decisionBadgeClass(entry.type, entry.blocked_until)"
                       >{{ decisionLabel(entry.type) }}</span>
                     </td>
-                    <td class="small text-secondary">
+                    <td
+                      class="small text-secondary col-12 col-md-auto"
+                      role="cell"
+                    >
                       {{ entry.reason || '—' }}
                     </td>
-                    <td>
+                    <td
+                      class="d-none d-md-table-cell"
+                      role="cell"
+                    >
                       <span
                         class="badge"
                         :class="entry.origin === 'CAPI' ? 'bg-azure-lt text-azure' : 'bg-purple-lt text-purple'"
                       >{{ entry.origin || '—' }}</span>
                     </td>
-                    <td class="small">
+                    <td
+                      class="small d-none d-md-table-cell"
+                      role="cell"
+                    >
                       {{ entry.country || '—' }}
                     </td>
                     <td
-                      class="small text-secondary"
+                      class="small text-secondary d-none d-md-table-cell"
                       :title="entry.as_name"
+                      role="cell"
                     >
                       {{ entry.as_name ? truncate(entry.as_name, 28) : '—' }}
                     </td>
-                    <td class="small">
+                    <td
+                      class="small flex-fill"
+                      :data-label="t('security.expirationColumn')"
+                      role="cell"
+                    >
                       {{ formatBlockedUntil(entry.blocked_until) }}
                     </td>
-                    <td class="text-end">
-                      <div class="d-flex gap-1 justify-content-end">
+                    <td
+                      class="text-md-end flex-fill"
+                      role="cell"
+                    >
+                      <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
                         <button
                           type="button"
                           class="btn btn-icon btn-sm"
@@ -614,7 +717,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent } from 'vue'
+import { computed, ref, watch, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLockOpen } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -624,9 +727,11 @@ import TrafficThreatsFilterBar from './TrafficThreatsFilterBar.vue'
 import CountryMapRow from './CountryMapRow.vue'
 import ThreatsTodoCard from './ThreatsTodoCard.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
 import { useBot } from '../../composables/useBot'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 import { usePagination } from '../../composables/usePagination'
 import { compareValues } from '../../utils/sort'
 import { formatNumber } from '../../utils/formatters'
@@ -682,6 +787,11 @@ const {
   handleBanFromModal,
   unblockCrowdSecEntry,
 } = useBot()
+
+// /security/threats?ip=… opens that address, as linked from the security overview.
+const linkedIP = useQueryParam<string>('ip', '')
+watch(linkedIP, (ip) => { if (ip) void openTimeline(ip) }, { immediate: true })
+watch(showTimeline, (open) => { if (!open && linkedIP.value) linkedIP.value = '' })
 
 // Client-side sort/pagination over each table's already-loaded data — every
 // list here (topIPs, mostTargetedHosts, ipHostMatrix, crowdSecIPs) is server-
@@ -747,19 +857,19 @@ function toggleCrowdSecSort(key: typeof crowdSecSortKey.value): void {
 const sortedCrowdSecIPs = computed(() =>
   [...crowdSecIPs.value].sort((a: AnyRecord, b: AnyRecord) => compareValues(a[crowdSecSortKey.value], b[crowdSecSortKey.value], crowdSecSortDir.value))
 )
+
+const ipSortOptions = computed(() => [
+  { key: 'hits' as const, label: t('common.hits') },
+  { key: 'unique_paths' as const, label: t('security.pathsColumn') },
+  { key: 'host_count' as const, label: t('security.domainsColumn') },
+])
+const matrixSortOptions = computed(() => [
+  { key: 'hits' as const, label: t('common.hits') },
+  { key: 'host_count' as const, label: t('security.domainsColumn') },
+])
+const crowdSecSortOptions = computed(() => [
+  { key: 'blocked_until' as const, label: t('security.expirationColumn') },
+  { key: 'ip' as const, label: t('security.ipColumn') },
+  { key: 'country' as const, label: t('security.countryColumn') },
+])
 </script>
-
-<style scoped>
-.top-path-row {
-  gap: 0.5rem;
-  align-items: flex-start;
-}
-
-.top-path-label {
-  min-width: 0;
-}
-
-.top-path-row .font-monospace {
-  overflow-wrap: anywhere;
-}
-</style>

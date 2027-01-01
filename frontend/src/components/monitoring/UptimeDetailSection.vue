@@ -28,6 +28,23 @@
               >
                 {{ statusLabel }}
               </div>
+              <div
+                v-if="downSince"
+                class="small"
+                data-test="down-since"
+              >
+                <div>{{ t('monitoring.downSince', { date: formatDateTime(downSince) }) }}</div>
+                <RelativeTime
+                  class="text-secondary"
+                  :date="downSince"
+                />
+                <div
+                  v-if="probe.last_error"
+                  class="text-danger text-break"
+                >
+                  {{ probe.last_error }}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -109,26 +126,17 @@
           </div>
         </div>
         <div class="card-body">
-          <!--
-            .tracking for the flex/gap layout, but items stay plain
-            flex-fill + bg-* rather than .tracking-block: in Tabler's
-            compiled CSS .tracking-block's own `background` rule is
-            defined after the bg-* utilities, so it would win over
-            bg-success/bg-danger at equal specificity and paint every
-            block gray.
-          -->
           <div
             v-if="heartbeatBar.length"
             class="tracking"
-            style="height: 40px;"
           >
             <div
               v-for="b in heartbeatBar"
               :key="b.bucket_start"
-              class="flex-fill rounded-1"
+              class="tracking-block min-w-0 cursor-pointer"
               :class="bucketColorClass(b)"
-              style="height: 100%; min-width: 3px;"
               :title="bucketTitle(b)"
+              @click="pickedBucket = b"
             />
           </div>
           <div
@@ -140,6 +148,14 @@
           <div class="d-flex justify-content-between text-secondary small mt-1">
             <span>{{ heartbeatBar.length ? formatDateTime(heartbeatBar[0].bucket_start) : '' }}</span>
             <span>{{ t('monitoring.nowLabel') }}</span>
+          </div>
+          <div
+            v-if="pickedBucket"
+            class="small mt-1"
+            data-test="picked-bucket"
+            aria-live="polite"
+          >
+            {{ bucketTitle(pickedBucket) }}
           </div>
         </div>
       </div>
@@ -169,8 +185,8 @@
           </div>
         </div>
         <div
-          class="card-body chart-body position-relative"
-          style="height: 220px;"
+          class="card-body chart-lg position-relative"
+          data-test="latency-chart"
         >
           <ApexChart
             v-if="chartData"
@@ -197,8 +213,11 @@
           </small>
         </div>
         <div class="table-responsive scroll-table">
-          <table class="table table-vcenter card-table">
-            <thead>
+          <table
+            class="table table-vcenter card-table table-mobile-md"
+            role="table"
+          >
+            <thead class="sticky-md-top">
               <tr>
                 <th>{{ t('monitoring.periodColumn') }}</th>
                 <th>{{ t('monitoring.resultColumn') }}</th>
@@ -208,27 +227,47 @@
                 <th>{{ t('monitoring.errorColumn') }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="g in groupedResults"
                 :key="g.key"
+                class="flex-row flex-wrap"
+                role="row"
               >
-                <td class="text-secondary small">
-                  <div>{{ formatDateTime(g.from) }}</div>
+                <td
+                  class="text-secondary small col-8 col-md-auto order-first"
+                  role="cell"
+                >
+                  <div class="d-inline d-md-block">
+                    {{ formatDateTime(g.from) }}
+                  </div>
                   <div
                     v-if="g.count > 1"
-                    class="text-muted"
+                    class="d-inline d-md-block text-muted ms-1 ms-md-0"
                   >
-                    → {{ formatDateTime(g.to) }}
+                    → {{ periodEnd(g) }}
                   </div>
                 </td>
-                <td>
+                <td
+                  class="col-4 col-md-auto order-first text-end text-md-start"
+                  role="cell"
+                >
                   <span :class="['badge', g.success ? 'bg-success-lt text-success' : 'bg-danger-lt text-danger']">
                     {{ g.success ? t('monitoring.tickOkLabel') : t('monitoring.tickKoLabel') }}
                   </span>
                 </td>
-                <td>{{ g.statusCode ?? '—' }}</td>
-                <td>
+                <td
+                  class="col-4 col-md-auto"
+                  role="cell"
+                  data-label="HTTP"
+                >
+                  {{ g.statusCode ?? '—' }}
+                </td>
+                <td
+                  class="col-4 col-md-auto"
+                  role="cell"
+                  :data-label="t('monitoring.latencyColumn')"
+                >
                   <template v-if="g.minLatency === g.maxLatency">
                     {{ g.minLatency }} ms
                   </template>
@@ -238,10 +277,18 @@
                     </span>
                   </template>
                 </td>
-                <td>
+                <td
+                  class="col-4 col-md-auto"
+                  role="cell"
+                  :data-label="t('monitoring.checksColumn')"
+                >
                   <span class="badge bg-secondary-lt text-secondary">×{{ g.count }}</span>
                 </td>
-                <td class="text-secondary small">
+                <td
+                  class="small col-12 col-md-auto"
+                  :class="[g.success ? 'text-secondary' : 'text-danger', { 'd-none d-md-table-cell': !g.error }]"
+                  role="cell"
+                >
                   {{ g.error || '' }}
                 </td>
               </tr>
@@ -266,14 +313,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, watch, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApexOptions } from 'apexcharts'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
+import RelativeTime from '../RelativeTime.vue'
+import { useDownSince } from '../../modules/monitoring/public'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
-import { formatDateTime } from '../../utils/formatters'
+import { formatDate, formatDateTime, formatTime } from '../../utils/formatters'
 import { formatChartTimestamp } from '../../utils/chartTimeAxis'
 import { getApexChartPalette, AsyncApexChart as ApexChart } from '../../utils/apexChartTheme'
 import { useUptimeProbeDetail, STATS_WINDOWS } from '../../composables/useUptimeProbeDetail'
@@ -293,6 +342,9 @@ const props = defineProps<{
   /** Shares the width with the other section. */
   compact?: boolean
 }>()
+const downSinceByProbe = useDownSince()
+// The board may lag behind a probe that has just recovered.
+const downSince = computed(() => (probe.value?.last_status === 'down' ? downSinceByProbe.value[probe.value.id] : undefined))
 const kpiColumn = computed(() => (props.compact ? 'col-6' : 'col-6 col-md-3'))
 const emit = defineEmits<{
   (e: 'loaded', probe: UptimeProbe | null): void
@@ -315,6 +367,11 @@ function bucketColorClass(b: UptimeHistoryBucket): string {
   return b.down_checks > 0 ? 'bg-danger' : 'bg-success'
 }
 
+// The day is written once when the period does not leave it.
+function periodEnd(g: { from: string; to: string }): string {
+  return formatDate(g.from) === formatDate(g.to) ? formatTime(g.to) : formatDateTime(g.to)
+}
+
 function bucketTitle(b: UptimeHistoryBucket): string {
   const when = formatDateTime(b.bucket_start)
   if (b.total_checks === 0) return `${when} — ${t('monitoring.noCheckYetTitle')}`
@@ -324,6 +381,9 @@ function bucketTitle(b: UptimeHistoryBucket): string {
   const latency = b.up_checks > 0 ? ` — ${Math.round(b.avg_latency_ms)} ms ${t('monitoring.avgSuffix')}` : ''
   return `${when} — ${outcome}${latency}`
 }
+
+// The block last tapped: a finger has no hover.
+const pickedBucket = ref<UptimeHistoryBucket | null>(null)
 
 const currentWindowLabel = computed(() => {
   const win = STATS_WINDOWS.find((w) => w.hours === statsWindow.value)

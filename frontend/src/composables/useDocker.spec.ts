@@ -85,7 +85,7 @@ describe('useDocker — handleContainerAction', () => {
     const promise = api.handleContainerAction({ hostId: 'h1', name: 'web', action: 'stop' })
     expect(dialog.isOpen.value).toBe(true)
     expect(dialog.title.value).toBe('Arrêter le conteneur')
-    expect(dialog.message.value).toBe('Confirmer : stop du conteneur « web » ?')
+    expect(dialog.message.value).toBe('Arrêter le conteneur « web » ?')
     dialog.onCancel()
     await promise
 
@@ -187,7 +187,7 @@ describe('useDocker — handleComposeAction', () => {
 
     const promise = api.handleComposeAction({ hostId: 'h1', name: 'stack', action: 'compose_down' })
     expect(dialog.title.value).toBe('Arrêter le projet')
-    expect(dialog.message.value).toBe('Confirmer : down du projet « stack » ?')
+    expect(dialog.message.value).toBe('Arrêter le projet « stack » ?')
     dialog.onCancel()
     await promise
 

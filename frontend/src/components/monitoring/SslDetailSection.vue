@@ -217,7 +217,7 @@
           class="table-responsive scroll-table"
         >
           <table class="table table-vcenter card-table">
-            <thead>
+            <thead class="sticky-md-top">
               <tr>
                 <th>{{ t('monitoring.detectedOnColumn') }}</th>
                 <th>{{ t('monitoring.validFromColumn') }}</th>

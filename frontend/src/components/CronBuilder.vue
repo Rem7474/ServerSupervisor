@@ -34,13 +34,16 @@
         class="form-control font-monospace"
         placeholder="0 3 * * 1"
         aria-describedby="cron-format-hint"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       >
       <div
         id="cron-format-hint"
         class="form-hint"
       >
-        {{ t('common.cronBuilderFormatHintPrefix') }}<code>TZ</code>{{ t('common.cronBuilderTzHintSuffix') }}
+        {{ t('common.cronBuilderFormatHint') }}
       </div>
     </div>
 
@@ -173,7 +176,7 @@
         <code class="ms-2 text-muted small">{{ modelValue }}</code>
       </div>
       <div class="form-hint">
-        {{ t('common.cronBuilderTzHintPrefix') }}<code>TZ</code>{{ t('common.cronBuilderTzHintSuffix') }}
+        {{ t('common.cronBuilderTzHint') }}
       </div>
     </div>
   </div>

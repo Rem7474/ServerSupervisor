@@ -3,6 +3,7 @@
   <div
     v-if="effectiveMetrics || primaryDiskPct != null"
     class="card card-sm mb-3"
+    :class="{ 'opacity-50': offline }"
   >
     <div class="card-body py-2">
       <div class="row g-3 align-items-center">
@@ -70,7 +71,7 @@
             >{{ t('host.seeLabel') }}</a>
           </div>
           <div class="fw-semibold text-primary">
-            {{ effectiveMetrics?.uptime ? formatUptime(effectiveMetrics.uptime) : '—' }}
+            {{ !offline && effectiveMetrics?.uptime ? formatUptime(effectiveMetrics.uptime) : '—' }}
           </div>
         </div>
       </div>
@@ -103,6 +104,7 @@
             <a
               href="#"
               class="ms-1 text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-tab', 'apt')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -126,6 +128,7 @@
             <a
               href="#"
               class="ms-1 text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-tab', 'docker')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -145,6 +148,7 @@
             <a
               href="#"
               class="text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-tab', 'planifiees')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -164,6 +168,7 @@
             <a
               href="#"
               class="text-decoration-none"
+              :class="cardLink"
               @click.prevent="$emit('go-commands')"
             >{{ t('host.seeLabel') }}</a>
           </div>
@@ -227,6 +232,7 @@ import { repositoryProblems } from '../../utils/aptRepositories'
 import { computed } from 'vue'
 import { IconAlertTriangle } from '@tabler/icons-vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import RelativeTime from '../RelativeTime.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
@@ -246,11 +252,14 @@ const props = withDefaults(defineProps<{
   alertsLink: { path: string; query: Record<string, string> }
   effectiveMetrics?: HostRecord | null
   diskMetrics?: DiskMetric[] | null
+  // The host does not answer: the figures are the last known ones.
+  offline?: boolean
   showApt?: boolean
   showDocker?: boolean
 }>(), {
   effectiveMetrics: null,
   diskMetrics: null,
+  offline: false,
   showApt: true,
   showDocker: true,
 })
@@ -261,6 +270,10 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// Under 992 px the whole card opens its tab, not the small word alone.
+const isCompact = useMediaQuery('(max-width: 991.98px)')
+const cardLink = computed(() => ({ 'stretched-link': isCompact.value }))
 
 const cpuPct = computed<number | null>(() => {
   const val = props.effectiveMetrics?.cpu_usage_percent
@@ -284,3 +297,4 @@ const primaryDiskPct = computed<number | null>(() => {
   return Math.max(...valid.map((d) => d.used_percent))
 })
 </script>
+

@@ -1,10 +1,10 @@
 <template>
   <div
     v-if="services.length"
-    class="table-responsive scroll-table"
+    :class="['table-responsive', { 'scroll-table': !inPanel }]"
   >
     <table class="table table-vcenter table-striped card-table">
-      <thead>
+      <thead class="sticky-md-top">
         <tr>
           <th>
             <SortableHeader
@@ -58,8 +58,7 @@
             {{ svc.sub_state }}
           </td>
           <td
-            class="text-secondary small text-truncate"
-            style="max-width: 250px;"
+            class="td-truncate text-secondary small text-truncate"
             :title="svc.description"
           >
             {{ svc.description || '—' }}
@@ -178,6 +177,8 @@ const props = withDefaults(defineProps<{
   // output (CommandLogPanel.vue) rather than the live host-detail panel,
   // where start/stop/restart wouldn't make sense against a historical log.
   readonly?: boolean
+  // Inside the console panel, which is already the scroll box.
+  inPanel?: boolean
   actionPending?: Record<string, string | null>
 }>(), {
   readonly: false,

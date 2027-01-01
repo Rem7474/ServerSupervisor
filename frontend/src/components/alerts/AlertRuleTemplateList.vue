@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header">
       <div>
         <h3 class="card-title mb-1">
           {{ t('alerts.templatesTitle') }}
@@ -9,18 +9,6 @@
           {{ t('alerts.templatesSubtitle') }}
         </div>
       </div>
-      <button
-        v-if="isAdmin"
-        type="button"
-        class="btn btn-primary btn-sm"
-        @click="$emit('add')"
-      >
-        <IconPlus
-          :size="14"
-          class="icon me-1"
-        />
-        {{ t('alerts.newTemplateButton') }}
-      </button>
     </div>
 
     <LoadingSkeleton
@@ -42,7 +30,13 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter table-striped card-table">
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        :options="sortOptions"
+        class="d-md-none m-2"
+      />
+      <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
             <th>
@@ -78,47 +72,55 @@
           <tr
             v-for="tpl in sortedTemplates"
             :key="tpl.id"
+            class="flex-row flex-wrap"
           >
-            <td class="fw-semibold">
+            <td class="fw-semibold text-break col-12 col-md-auto">
               {{ tpl.name }}
             </td>
-            <td>
+            <td class="flex-fill">
               <code class="small">{{ tpl.metric }} {{ tpl.operator }}</code>
             </td>
-            <td class="text-muted small">
+            <td class="text-muted small flex-fill">
               {{ t('alerts.thresholdsSummary', { warn: tpl.threshold_warn, crit: tpl.threshold_crit }) }}
             </td>
-            <td class="text-end">
-              <button
-                v-if="isAdmin"
-                type="button"
-                class="btn btn-sm btn-ghost-secondary"
-                :title="t('alerts.applyToHostsTooltip')"
-                @click="$emit('apply', tpl)"
-              >
-                <IconTargetArrow :size="14" />
-                {{ t('alerts.applyButton') }}
-              </button>
-              <button
-                v-if="isAdmin"
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('alerts.editTooltip')"
-                :aria-label="t('alerts.editTemplateAriaLabel')"
-                @click="$emit('edit', tpl)"
-              >
-                <IconPencil :size="14" />
-              </button>
-              <button
-                v-if="isAdmin"
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-danger"
-                :title="t('alerts.deleteTooltip')"
-                :aria-label="t('alerts.deleteTemplateAriaLabel')"
-                @click="$emit('delete', tpl)"
-              >
-                <IconTrash :size="14" />
-              </button>
+            <td
+              class="text-md-end col-12 col-md-auto"
+              :class="isAdmin ? '' : 'd-none d-md-table-cell'"
+            >
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
+                  :title="t('alerts.applyToHostsTooltip')"
+                  @click="$emit('apply', tpl)"
+                >
+                  <IconTargetArrow :size="14" />
+                  {{ t('alerts.applyButton') }}
+                </button>
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
+                  :title="t('alerts.editTooltip')"
+                  :aria-label="t('alerts.editTemplateAriaLabel')"
+                  @click="$emit('edit', tpl)"
+                >
+                  <IconPencil :size="14" />
+                  <span class="d-md-none">{{ t('alerts.editTooltip') }}</span>
+                </button>
+                <button
+                  v-if="isAdmin"
+                  type="button"
+                  class="btn btn-sm btn-ghost-danger d-inline-flex align-items-center justify-content-center gap-1"
+                  :title="t('alerts.deleteTooltip')"
+                  :aria-label="t('alerts.deleteTemplateAriaLabel')"
+                  @click="$emit('delete', tpl)"
+                >
+                  <IconTrash :size="14" />
+                  <span class="d-md-none">{{ t('alerts.deleteTooltip') }}</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -128,11 +130,13 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconPencil, IconPlus, IconTargetArrow, IconTrash } from '@tabler/icons-vue'
+import { IconPencil, IconTargetArrow, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import type { AlertRuleTemplate } from '../../types/generated'
 
@@ -160,8 +164,13 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedTemplates } = useTableS
   },
 )
 
+const sortOptions = computed(() => [
+  { key: 'name', label: t('alerts.nameColumn') },
+  { key: 'metric', label: t('alerts.metricColumn') },
+  { key: 'threshold_warn', label: t('alerts.thresholdsColumn') },
+])
+
 defineEmits<{
-  (e: 'add'): void
   (e: 'edit', template: AlertRuleTemplate): void
   (e: 'delete', template: AlertRuleTemplate): void
   (e: 'apply', template: AlertRuleTemplate): void

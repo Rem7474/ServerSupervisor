@@ -151,6 +151,9 @@
         class="form-control"
         placeholder="admin@example.com, ops@example.com"
         aria-describedby="smtp-hint"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
       <small
         id="smtp-hint"
@@ -172,6 +175,9 @@
         type="text"
         class="form-control"
         placeholder="mon-serveur-alerts"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
       >
     </div>
 

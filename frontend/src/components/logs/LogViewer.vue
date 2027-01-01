@@ -10,7 +10,10 @@
     />
     <template v-else>
       <div class="card mb-3">
-        <div class="card-body">
+        <form
+          class="card-body"
+          @submit.prevent="submit"
+        >
           <div class="row g-2 align-items-end">
             <div
               v-if="!hostId"
@@ -51,7 +54,10 @@
                 class="form-control form-control-sm"
                 :placeholder="t('logs.searchPlaceholder')"
                 data-test="q-filter"
-                @keydown.enter="submit"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
               >
             </div>
             <div class="col-6 col-md-2">
@@ -65,7 +71,10 @@
                 class="form-control form-control-sm"
                 :placeholder="t('logs.unitPlaceholder')"
                 data-test="unit-filter"
-                @keydown.enter="submit"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
               >
             </div>
             <div class="col-6 col-md-2">
@@ -119,7 +128,13 @@
           >
             {{ t('logs.customWindow', { start: formatDateTimeSeconds(filters.start), end: formatDateTimeSeconds(filters.end) }) }}
           </div>
-        </div>
+          <button
+            type="submit"
+            class="btn btn-primary w-100 mt-2 d-md-none"
+          >
+            {{ t('logs.submit') }}
+          </button>
+        </form>
       </div>
 
       <div
@@ -135,8 +150,7 @@
         class="card mb-3"
       >
         <div
-          class="card-body d-flex align-items-end gap-1"
-          style="height: 72px"
+          class="card-body chart-square d-flex align-items-end gap-1"
           data-test="hits"
           role="img"
           :aria-label="t('logs.histogram', { n: total })"
@@ -144,10 +158,18 @@
           <div
             v-for="b in bars"
             :key="b.time"
-            class="bg-primary flex-fill"
-            :style="{ height: b.pct + '%', minHeight: '2px', opacity: 0.8 }"
+            class="bg-primary flex-fill opacity-75"
+            :style="{ height: b.pct + '%', minHeight: '2px' }"
             :title="`${formatDateTimeSeconds(b.time)} — ${b.count}`"
           />
+        </div>
+        <div
+          class="card-footer d-flex flex-wrap justify-content-between gap-2 py-2 small text-secondary"
+          data-test="hits-scale"
+        >
+          <span>{{ formatDateTime(bars[0].time) }}</span>
+          <span>{{ t('logs.histogram', { n: total }) }}</span>
+          <span>{{ formatDateTime(bars[bars.length - 1].time) }}</span>
         </div>
       </div>
 
@@ -169,7 +191,10 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table table-sm">
+          <table
+            class="table table-vcenter card-table table-sm table-mobile-md"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>{{ t('logs.colTime') }}</th>
@@ -181,29 +206,65 @@
                 <th>{{ t('logs.colMessage') }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="(e, i) in entries"
                 :key="i"
                 data-test="log-row"
+                class="flex-row flex-wrap"
+                role="row"
               >
-                <td class="text-nowrap text-secondary">
-                  {{ formatDateTimeSeconds(e.time) }}
+                <td
+                  class="flex-fill text-nowrap text-secondary"
+                  role="cell"
+                >
+                  <span class="d-none d-md-inline">{{ formatDateTimeSeconds(e.time) }}</span>
+                  <span
+                    class="d-md-none"
+                    data-test="log-time-short"
+                  >{{ shortTime(i) }}</span>
                 </td>
-                <td>
+                <td
+                  class="flex-fill"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="priorityBadgeClass(logPriority(e))"
                   >{{ t(`logs.priority.${PRIORITY_KEYS[logPriority(e)] ?? 'info'}`) }}</span>
                 </td>
-                <td v-if="!hostId">
+                <td
+                  v-if="!hostId"
+                  class="flex-fill"
+                  role="cell"
+                >
                   {{ e.fields.hostname || e.fields.host_id }}
                 </td>
-                <td class="text-nowrap">
+                <td
+                  class="flex-fill text-nowrap"
+                  role="cell"
+                >
                   {{ e.fields.unit }}
                 </td>
-                <td class="text-break font-monospace small">
-                  {{ e.message }}
+                <td
+                  class="col-12 col-md-auto text-break font-monospace small"
+                  role="cell"
+                >
+                  <div class="d-none d-md-block">
+                    {{ e.message }}
+                  </div>
+                  <div
+                    class="d-md-none"
+                    role="button"
+                    tabindex="0"
+                    :aria-expanded="opened.has(e)"
+                    data-test="log-message"
+                    @click="toggle(e)"
+                    @keydown.enter="toggle(e)"
+                    @keydown.space.prevent="toggle(e)"
+                  >
+                    {{ preview(e) }}
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -215,19 +276,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
-import { useLogs, type LogFilters } from '../../composables/useLogs'
+import { useLogs } from '../../composables/useLogs'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 import { useHostsStore } from '../../stores/hosts'
-import { formatDateTimeSeconds } from '../../utils/formatters'
+import { formatDate, formatDateTime, formatDateTimeSeconds, formatTime } from '../../utils/formatters'
 import { LOG_RANGES, PRIORITY_KEYS, logPriority, priorityBadgeClass, type LogRange } from '../../utils/logs'
 
 const props = defineProps<{
   /** Fixes the host (host detail tab); omit for the cross-host page. */
   hostId?: string
-  initial?: Partial<LogFilters>
 }>()
 
 // On a host page, the timeline tells what happened when the logs do not.
@@ -237,9 +298,28 @@ const { t } = useI18n()
 const timelineLabel = computed(() => (props.hostId ? t('logs.viewTimeline') : ''))
 const hostsStore = useHostsStore()
 const hosts = computed(() => hostsStore.hosts)
+// The filters live in the address, where deep links (incident window, IP,
+// exposure finding) set them too.
+const inAddress = {
+  hostId: useQueryParam<string>('host_id', ''),
+  q: useQueryParam<string>('q', ''),
+  unit: useQueryParam<string>('unit', ''),
+  priority: useQueryParam<string>('level', ''),
+  range: useQueryParam<LogRange>('range', '1h', LOG_RANGES),
+  start: useQueryParam<string>('start', ''),
+  end: useQueryParam<string>('end', ''),
+}
 const { filters, entries, hits, loading, error, disabled, customWindow, load, setRange } = useLogs(
   props.hostId,
-  props.initial,
+  {
+    hostId: inAddress.hostId.value,
+    q: inAddress.q.value,
+    unit: inAddress.unit.value,
+    priority: inAddress.priority.value,
+    range: inAddress.range.value,
+    start: inAddress.start.value,
+    end: inAddress.end.value,
+  },
   t('logs.loadError'),
 )
 
@@ -249,13 +329,41 @@ const bars = computed(() => {
   return hits.value.map((b) => ({ ...b, pct: Math.round((b.count / max) * 100) }))
 })
 
+// Entries unfolded on a phone, where a long message is cut.
+const PREVIEW_CHARS = 160
+const opened = ref(new Set<object>())
+
+function preview(entry: { message: string }): string {
+  const { message } = entry
+  if (opened.value.has(entry) || message.length <= PREVIEW_CHARS) return message
+  return `${message.slice(0, PREVIEW_CHARS)}…`
+}
+
+function toggle(entry: object): void {
+  if (opened.value.has(entry)) opened.value.delete(entry)
+  else opened.value.add(entry)
+}
+
+/** Time only, with the date when the day changes or the entry is unfolded. */
+function shortTime(i: number): string {
+  const entry = entries.value[i]
+  const newDay = i === 0 || formatDate(entries.value[i - 1].time) !== formatDate(entry.time)
+  return newDay || opened.value.has(entry)
+    ? formatDateTimeSeconds(entry.time)
+    : formatTime(entry.time, true)
+}
+
 function submit(): void {
+  for (const key of Object.keys(inAddress) as (keyof typeof inAddress)[]) {
+    if (key === 'hostId' && props.hostId) continue
+    inAddress[key].value = filters.value[key] as LogRange
+  }
   void load()
 }
 
 function pickRange(r: LogRange): void {
   setRange(r)
-  void load()
+  submit()
 }
 
 defineExpose({ load })

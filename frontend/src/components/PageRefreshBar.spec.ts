@@ -58,15 +58,15 @@ describe('PageRefreshBar', () => {
     expect(wrapper.text()).toContain('last updated Never')
   })
 
-  it('applies the compact modifier class only when compact is true', () => {
+  it('drops the bottom margin only when compact is true', () => {
     const standard = mount(PageRefreshBar, {
       props: { modelValue: true, intervalSec: 30, lastUpdatedAt: null },
     })
-    expect(standard.find('.page-refresh-bar').classes()).not.toContain('page-refresh-bar--compact')
+    expect(standard.get('[data-test="refresh-bar"]').classes()).toContain('mb-3')
 
     const compact = mount(PageRefreshBar, {
       props: { modelValue: true, intervalSec: 30, lastUpdatedAt: null, compact: true },
     })
-    expect(compact.find('.page-refresh-bar').classes()).toContain('page-refresh-bar--compact')
+    expect(compact.get('[data-test="refresh-bar"]').classes()).toContain('mb-0')
   })
 })

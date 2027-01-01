@@ -4,6 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const {
   getAllScheduledTasks, getHosts, updateScheduledTask, runScheduledTask, getScheduledTaskExecutions,
 } = vi.hoisted(() => ({
@@ -127,7 +132,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    const [hostSelect, moduleSelect, statusSelect] = wrapper.findAll('select.tasks-filter-select')
+    const [hostSelect, moduleSelect, statusSelect] = wrapper.findAll('select[data-test="tasks-filter"]')
     await hostSelect.setValue('srv-web')
     expect(wrapper.text()).toContain('Update packages')
     expect(wrapper.text()).not.toContain('Restart docker')
@@ -150,11 +155,11 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, { ...mountOpts, attachTo: document.body })
     await flushPromises()
 
-    await wrapper.find('.tasks-select-col input[type="checkbox"]').setValue(true)
+    await wrapper.find('[data-test="tasks-select-col"] input[type="checkbox"]').setValue(true)
     await flushPromises()
     expect(document.body.textContent).toContain('Désactiver')
 
-    const bulkBar = document.querySelector('.bulk-action-bar') as HTMLElement
+    const bulkBar = document.querySelector('[role="toolbar"]') as HTMLElement
     const disableBtn = Array.from(bulkBar.querySelectorAll('button')).find((b) => b.textContent?.includes('Désactiver'))!
     disableBtn.click()
     await flushPromises()
@@ -171,7 +176,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    const box = wrapper.find('.task-enabled-toggle input')
+    const box = wrapper.find('td[data-test="task-enabled"] input[type="checkbox"]')
     const p = box.trigger('click')
     await flushPromises()
     expect(dialog.title.value).toBe('Désactiver la tâche')

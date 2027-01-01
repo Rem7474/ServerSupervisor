@@ -50,8 +50,8 @@ const shown = computed(() => pending.value.slice(0, props.limit))
         :key="ip.ip"
         class="list-group-item d-flex align-items-center justify-content-between gap-3"
       >
-        <div>
-          <span class="font-monospace fw-medium">{{ ip.ip }}</span>
+        <div class="min-w-0 flex-fill">
+          <span class="font-monospace fw-medium text-break">{{ ip.ip }}</span>
           <span
             class="badge ms-2"
             :class="ip.level === 'CRITICAL' ? 'bg-danger-lt text-danger' : 'bg-warning-lt text-warning'"
@@ -66,7 +66,7 @@ const shown = computed(() => pending.value.slice(0, props.limit))
         </div>
         <button
           type="button"
-          class="btn btn-sm btn-outline-primary"
+          class="btn btn-sm btn-outline-primary flex-shrink-0"
           @click="$emit('open-timeline', ip.ip)"
         >
           {{ t('security.timelineButton') }}

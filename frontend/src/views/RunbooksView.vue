@@ -43,6 +43,13 @@
       {{ error }}
     </div>
 
+    <SortSelect
+      v-if="runbooks.length"
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="d-md-none mb-2"
+      :options="sortOptions"
+    />
     <div class="card">
       <div
         v-if="loading && !fetched"
@@ -68,8 +75,11 @@
         v-else
         class="table-responsive scroll-table"
       >
-        <table class="table table-vcenter table-striped card-table">
-          <thead>
+        <table
+          class="table table-vcenter table-striped card-table table-mobile-md"
+          role="table"
+        >
+          <thead class="sticky-md-top">
             <tr>
               <th>
                 <SortableHeader
@@ -92,12 +102,17 @@
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="rb in sortedRunbooks"
               :key="rb.id"
+              class="flex-row flex-wrap"
+              role="row"
             >
-              <td>
+              <td
+                class="col-12 col-md-auto"
+                role="cell"
+              >
                 <div class="fw-bold">
                   {{ rb.name }}
                 </div>
@@ -108,13 +123,19 @@
                   {{ rb.description }}
                 </div>
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span class="badge bg-azure-lt text-azure">{{ t('runbooks.stepsCountBadge', { count: rb.steps.length }, rb.steps.length) }}</span>
-                <div class="text-muted small mt-1">
+                <div class="text-muted small mt-md-1">
                   {{ hostNamesSummary(rb) }}
                 </div>
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <div class="btn-group">
                   <button
                     type="button"
@@ -187,7 +208,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -197,7 +218,7 @@
               type="button"
               :aria-label="t('common.close')"
               class="btn-close"
-              @click="closeModal"
+              @click="requestCloseModal"
             />
           </div>
           <div class="modal-body">
@@ -299,7 +320,7 @@
               type="button"
               class="btn"
               :disabled="saving"
-              @click="closeModal"
+              @click="requestCloseModal"
             >
               {{ t('common.cancel') }}
             </button>
@@ -329,7 +350,7 @@
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">
@@ -354,8 +375,11 @@
               v-else
               class="table-responsive scroll-table"
             >
-              <table class="table table-sm table-vcenter">
-                <thead>
+              <table
+                class="table table-hover table-sm table-vcenter table-mobile-md"
+                role="table"
+              >
+                <thead class="sticky-md-top">
                   <tr>
                     <th>{{ t('runbooks.stateColumn') }}</th>
                     <th>{{ t('runbooks.triggeredByColumn') }}</th>
@@ -363,30 +387,46 @@
                     <th>{{ t('runbooks.completedColumn') }}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   <template
                     v-for="exec in executions"
                     :key="exec.id"
                   >
                     <tr
-                      class="clickable-row"
+                      class="cursor-pointer flex-row flex-wrap"
                       role="button"
                       tabindex="0"
                       @click="selectExecution(exec)"
                       @keydown.enter="selectExecution(exec)"
                       @keydown.space.prevent="selectExecution(exec)"
                     >
-                      <td>
+                      <td
+                        class="flex-fill"
+                        role="cell"
+                      >
                         <span
                           class="badge"
                           :class="execBadgeColor(exec.status)"
                         >{{ executionStatusLabel(exec.status) }}</span>
                       </td>
-                      <td>{{ exec.triggered_by }}</td>
-                      <td class="text-muted small">
+                      <td
+                        class="flex-fill"
+                        role="cell"
+                      >
+                        {{ exec.triggered_by }}
+                      </td>
+                      <td
+                        class="text-muted small flex-fill"
+                        role="cell"
+                      >
                         {{ formatDate(exec.started_at) }}
                       </td>
-                      <td class="text-muted small">
+                      <td
+                        class="text-muted small flex-fill"
+                        :class="{ 'd-none d-md-table-cell': !exec.completed_at }"
+                        role="cell"
+                        :data-label="t('runbooks.endedLabel')"
+                      >
                         {{ exec.completed_at ? formatDate(exec.completed_at) : '-' }}
                       </td>
                     </tr>
@@ -395,7 +435,10 @@
                         colspan="4"
                         class="bg-dark-subtle"
                       >
-                        <table class="table table-vcenter table-sm mb-0">
+                        <table
+                          class="table table-vcenter table-sm mb-0 table-mobile-md"
+                          role="table"
+                        >
                           <thead>
                             <tr>
                               <th>#</th>
@@ -405,15 +448,35 @@
                               <th />
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody role="rowgroup">
                             <tr
                               v-for="s in selectedExecution.steps"
                               :key="s.position"
+                              class="flex-row flex-wrap"
+                              role="row"
                             >
-                              <td>{{ s.position + 1 }}</td>
-                              <td>{{ hostName(s.host_id) }}</td>
-                              <td><code>{{ s.module }}/{{ s.action }}{{ s.target ? ' → ' + s.target : '' }}</code></td>
-                              <td>
+                              <td
+                                class="col-2 col-md-auto order-first"
+                                role="cell"
+                              >
+                                {{ s.position + 1 }}
+                              </td>
+                              <td
+                                class="flex-fill order-first"
+                                role="cell"
+                              >
+                                {{ hostName(s.host_id) }}
+                              </td>
+                              <td
+                                class="col-12 col-md-auto"
+                                role="cell"
+                              >
+                                <code>{{ s.module }}/{{ s.action }}{{ s.target ? ' → ' + s.target : '' }}</code>
+                              </td>
+                              <td
+                                class="flex-fill text-end text-md-start order-first"
+                                role="cell"
+                              >
                                 <span
                                   v-if="s.status"
                                   class="badge"
@@ -428,16 +491,22 @@
                                   class="text-muted small"
                                 >{{ t('runbooks.pendingLowerLabel') }}</span>
                               </td>
-                              <td>
-                                <button
-                                  v-if="s.command_id"
-                                  type="button"
-                                  class="btn btn-sm btn-ghost-secondary"
-                                  :title="t('runbooks.viewStepLogsTooltip')"
-                                  @click="openStepLogs(s)"
-                                >
-                                  <IconFileText :size="16" />
-                                </button>
+                              <td
+                                class="flex-fill"
+                                :class="s.command_id ? '' : 'd-none d-md-table-cell'"
+                                role="cell"
+                              >
+                                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                                  <button
+                                    v-if="s.command_id"
+                                    type="button"
+                                    class="btn btn-sm btn-ghost-secondary"
+                                    :title="t('runbooks.viewStepLogsTooltip')"
+                                    @click="openStepLogs(s)"
+                                  >
+                                    <IconFileText :size="16" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           </tbody>
@@ -451,12 +520,12 @@
 
             <div
               v-if="showStepLogPanel"
-              class="mt-3"
-              style="height: 320px;"
+              class="mt-3 step-log-box"
             >
               <CommandLogPanel
                 :command="selectedStepCommand"
                 :show="showStepLogPanel"
+                inline
                 :title="t('runbooks.stepLogsTitle')"
                 :empty-text="t('runbooks.noStepSelectedTitle')"
                 @close="closeStepLogs"
@@ -490,6 +559,7 @@ import { IconFileText, IconHistory, IconPencil, IconPlayerPlay, IconPlus, IconTr
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
+import SortSelect from '../shared/ui/SortSelect.vue'
 import DispatchStepEditor from '../components/DispatchStepEditor.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { compareValues } from '../utils/sort'
@@ -498,6 +568,7 @@ import {
 } from '../composables/useRunbooks'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 import { useModalChrome } from '../composables/useModalChrome'
+import { useUnsavedGuard } from '../composables/useUnsavedGuard'
 import type { Runbook, RunbookStepCreate } from '../types/generated'
 import { execBadgeColor } from '../utils/statusClasses'
 import { formatDateTimeSeconds } from '../utils/formatters'
@@ -538,9 +609,14 @@ const sortedRunbooks = computed(() => {
   })
 })
 
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('runbooks.nameColumn') },
+  { key: 'steps' as const, label: t('runbooks.stepsColumn') },
+])
+
 const editModalRef = ref<HTMLElement | null>(null)
 const historyModalRef = ref<HTMLElement | null>(null)
-useModalChrome(editModalRef, () => showModal.value, { onClose: closeModal })
+useModalChrome(editModalRef, () => showModal.value, { onClose: requestCloseModal })
 useModalChrome(historyModalRef, () => !!historyRunbook.value, { onClose: closeHistory })
 
 const dialog = useConfirmDialog()
@@ -548,6 +624,12 @@ const dialog = useConfirmDialog()
 const form = reactive<{ name: string; description: string; steps: RunbookStepCreate[] }>({
   name: '', description: '', steps: [emptyStep()],
 })
+
+const { guardedClose } = useUnsavedGuard(editModalRef, () => form)
+
+function requestCloseModal(): void {
+  void guardedClose(closeModal)
+}
 
 watch(showModal, (open) => {
   if (!open) return
@@ -641,3 +723,10 @@ function stepKey(step: object): number {
   return key
 }
 </script>
+
+<style scoped>
+/* The inline log console fills its parent, which needs a fixed height; Tabler has none this tall. */
+.step-log-box {
+  height: 20rem;
+}
+</style>

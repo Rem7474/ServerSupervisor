@@ -66,4 +66,14 @@ describe('SecurityPostureView', () => {
     await flushPromises()
     expect(w.get('[data-test="card-threats"]').text()).toContain('Indisponible')
   })
+
+  it('links each address at risk to its review', async () => {
+    api.getWebLogsSummary.mockResolvedValue({ data: { threats: { top_ips: [{ ip: '203.0.113.9', level: 'HIGH', hits: 10 }] } } })
+    const w = mount(SecurityPostureView, {
+      global: { plugins: [i18n], stubs: { 'router-link': { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' } } },
+    })
+    await flushPromises()
+    const link = w.get('[data-test="card-threats"] li a')
+    expect(JSON.parse(link.attributes('data-to')!)).toEqual({ path: '/security/threats', query: { ip: '203.0.113.9' } })
+  })
 })

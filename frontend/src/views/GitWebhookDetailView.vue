@@ -9,10 +9,10 @@
           >
             {{ t('webhooks.gitWebhooksBreadcrumb') }}
           </router-link>
-          <span class="text-muted mx-1">/</span>
-          <span>{{ webhook?.name || id }}</span>
+          <span class="text-muted mx-1 d-none d-sm-inline">/</span>
+          <span class="d-none d-sm-inline">{{ webhook?.name || id }}</span>
         </div>
-        <h1 class="page-title d-flex align-items-center gap-2">
+        <h1 class="page-title d-flex flex-wrap align-items-center gap-2 text-break">
           {{ webhook?.name }}
           <span
             v-if="webhook"
@@ -21,7 +21,7 @@
           >{{ webhook.provider }}</span>
           <span
             v-if="webhook && !webhook.enabled"
-            class="badge bg-secondary-lt text-secondary"
+            class="badge bg-secondary-lt text-secondary flex-shrink-0"
           >{{ t('webhooks.disabledBadge') }}</span>
         </h1>
       </div>

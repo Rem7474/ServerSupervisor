@@ -104,6 +104,10 @@
               required
               :disabled="!scanAllowed || isActive('port_scan')"
               :aria-describedby="ids.scanHint"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
           </div>
           <div class="col-md-7">
@@ -119,6 +123,9 @@
               :placeholder="t('discovery.portsPlaceholder', { count: limits?.default_ports.length ?? 0 })"
               :disabled="!scanAllowed || isActive('port_scan')"
               :aria-describedby="ids.scanHint"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
             >
           </div>
         </div>
@@ -171,6 +178,10 @@
                 class="form-control font-monospace"
                 placeholder="192.168.1.10"
                 required
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                inputmode="url"
               >
             </div>
             <div class="col-md-3">
@@ -242,6 +253,9 @@
                 class="form-control"
                 autocomplete="off"
                 required
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
               >
             </div>
             <div class="col-md-6">

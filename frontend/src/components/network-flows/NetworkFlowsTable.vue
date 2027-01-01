@@ -34,11 +34,10 @@
               :title="t('network.flowsSnapshotHint')"
             >{{ t('network.flowsSnapshotLabel') }}</span>
           </h3>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2 flows-filters">
             <select
               v-model="protocolFilter"
-              class="form-select form-select-sm"
-              style="width: auto;"
+              class="form-select form-select-sm w-auto"
             >
               <option value="">
                 {{ t('network.flowsAllProtocols') }}
@@ -68,8 +67,11 @@
               v-model="search"
               type="text"
               class="form-control form-control-sm"
-              style="width: auto;"
               :placeholder="t('network.flowsSearchPlaceholder')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
             >
           </div>
         </div>
@@ -97,7 +99,16 @@
           v-else
           class="table-responsive"
         >
-          <table class="table table-vcenter card-table">
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            class="d-md-none px-3 py-2 border-bottom"
+            :options="sortOptions"
+          />
+          <table
+            class="table table-hover table-vcenter card-table table-mobile-md"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>
@@ -166,11 +177,12 @@
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="talker in sortedTalkers"
                 :key="`${talker.is_others}-${talker.remote_ip}-${talker.remote_port}-${talker.protocol}-${talker.direction}`"
-                :class="talker.is_others ? 'text-muted fst-italic' : 'clickable-row'"
+                class="flex-row flex-wrap"
+                :class="talker.is_others ? 'text-muted fst-italic' : 'cursor-pointer'"
                 :role="talker.is_others ? undefined : 'button'"
                 :tabindex="talker.is_others ? undefined : 0"
                 @click="!talker.is_others && openDrilldown(talker)"
@@ -178,12 +190,18 @@
                 @keydown.space.prevent="!talker.is_others && openDrilldown(talker)"
               >
                 <template v-if="talker.is_others">
-                  <td colspan="4">
+                  <td
+                    colspan="4"
+                    role="cell"
+                  >
                     {{ t('network.flowsOthersLabel', { count: talker.connections }, talker.connections) }}
                   </td>
                 </template>
                 <template v-else>
-                  <td>
+                  <td
+                    class="col-8 col-md-auto order-first"
+                    role="cell"
+                  >
                     <span v-if="talker.process_name">{{ talker.process_name }}<span
                       v-if="talker.pid"
                       class="text-muted small"
@@ -193,28 +211,43 @@
                       class="text-muted small"
                     >{{ t('network.flowsUnknownProcess') }}</span>
                   </td>
-                  <td class="fw-medium">
+                  <td
+                    class="fw-medium col-12 col-md-auto text-break"
+                    role="cell"
+                  >
                     {{ talker.remote_ip }}
                   </td>
-                  <td>{{ talker.remote_port }}</td>
-                  <td>
+                  <td
+                    class="flex-fill"
+                    role="cell"
+                    :data-label="t('network.flowsPortColumn')"
+                  >
+                    {{ talker.remote_port }}
+                  </td>
+                  <td
+                    class="flex-fill"
+                    role="cell"
+                  >
                     <div class="d-flex align-items-center gap-1 flex-wrap">
                       <span class="badge bg-secondary-lt text-secondary text-uppercase">{{ talker.protocol }}</span>
                       <!-- A real SNI hostname is presented plainly; a port-based
                            guess is muted + marked so it never reads as a fact. -->
                       <span
                         v-if="labelFor(talker).source === 'sni'"
-                        class="badge bg-purple-lt text-purple"
+                        class="badge bg-purple-lt text-purple text-wrap text-break mw-100"
                         :title="t('network.flowsSniTitle')"
                       >{{ labelFor(talker).text }}</span>
                       <span
                         v-else-if="labelFor(talker).source === 'port'"
-                        class="text-muted small heuristic-label"
+                        class="text-muted small cursor-help"
                         :title="portGuessHint()"
                       >≈ {{ labelFor(talker).text }}</span>
                     </div>
                   </td>
-                  <td>
+                  <td
+                    class="col-4 col-md-auto order-first text-end text-md-start"
+                    role="cell"
+                  >
                     <span
                       v-if="talker.direction === 'inbound'"
                       class="badge bg-azure-lt text-azure"
@@ -225,13 +258,25 @@
                     >{{ t('network.flowsOutboundBadge') }}</span>
                   </td>
                 </template>
-                <td class="text-end">
+                <td
+                  class="text-md-end col-6 col-md-auto"
+                  data-label="↓"
+                  role="cell"
+                >
                   {{ formatBytes(talker.rx_bytes) }}
                 </td>
-                <td class="text-end">
+                <td
+                  class="text-md-end col-6 col-md-auto"
+                  data-label="↑"
+                  role="cell"
+                >
                   {{ formatBytes(talker.tx_bytes) }}
                 </td>
-                <td class="text-end">
+                <td
+                  class="text-md-end d-none d-md-table-cell"
+                  :data-label="t('network.flowsConnectionsColumn')"
+                  role="cell"
+                >
                   {{ talker.connections }}
                 </td>
               </tr>
@@ -244,16 +289,15 @@
     <div
       v-if="drilldownTalker"
       ref="drilldownModalRef"
-      class="modal modal-blur fade show"
-      style="display: block"
+      class="modal modal-blur fade show d-block"
       tabindex="-1"
       role="dialog"
       aria-modal="true"
     >
-      <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title">
+            <h5 class="modal-title min-w-0 text-break">
               {{ drilldownTalker.remote_ip }}:{{ drilldownTalker.remote_port }} ({{ drilldownTalker.protocol }})
             </h5>
             <button
@@ -285,6 +329,7 @@ import { IconNetwork, IconWifiOff } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import NetworkFlowsHistoryChart from './NetworkFlowsHistoryChart.vue'
 import { useNetworkFlows } from '../../composables/useNetworkFlows'
 import { useModalChrome } from '../../composables/useModalChrome'
@@ -389,6 +434,14 @@ function toggleSort(key: keyof NetworkFlowMetric): void {
 // The synthetic "Autres" aggregate row (is_others) always stays last — it
 // summarizes everything past the top-N cutoff, not a real talker to rank
 // alongside the rest.
+const sortOptions = computed<{ key: keyof NetworkFlowMetric; label: string }[]>(() => [
+  { key: 'rx_bytes', label: t('network.flowsRxColumn') },
+  { key: 'tx_bytes', label: t('network.flowsTxColumn') },
+  { key: 'connections', label: t('network.flowsConnectionsColumn') },
+  { key: 'process_name', label: t('network.flowsProcessColumn') },
+  { key: 'remote_ip', label: t('network.flowsRemoteIpColumn') },
+])
+
 const sortedTalkers = computed(() => {
   const real = filteredTalkers.value.filter((t) => !t.is_others)
   const others = filteredTalkers.value.filter((t) => t.is_others)
@@ -427,10 +480,3 @@ watch(() => props.active, (isActive) => {
   if (isActive && props.collectorAvailable !== false) void load()
 })
 </script>
-
-<style scoped>
-/* Signals "hover me for the caveat" on the port-derived guess. */
-.heuristic-label {
-  cursor: help;
-}
-</style>

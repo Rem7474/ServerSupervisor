@@ -9,7 +9,7 @@
         :href="p.html_url"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-decoration-none text-break pull-link"
+        class="d-inline-flex align-items-center gap-1 py-1 text-decoration-none text-break"
       >
         <IconGitPullRequest
           :size="16"
@@ -47,11 +47,3 @@ defineProps<{
 const { t } = useI18n()
 </script>
 
-<style scoped>
-.pull-link {
-  display: inline-flex;
-  min-height: 2rem;
-  align-items: center;
-  gap: 0.375rem;
-}
-</style>

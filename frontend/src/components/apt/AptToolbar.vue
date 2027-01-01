@@ -6,12 +6,13 @@
     @update:search="search = $event"
   >
     <template #right>
-      <div class="btn-group apt-filters">
+      <!-- One line that scrolls when the screen is narrower than the five filters. -->
+      <div class="btn-group mw-100 overflow-x-auto">
         <button
           v-for="f in filterOptions"
           :key="f.value"
           type="button"
-          class="btn btn-sm"
+          class="btn btn-sm flex-shrink-0"
           :class="quickFilter === f.value ? 'btn-primary' : ''"
           @click="quickFilter = f.value"
         >
@@ -20,7 +21,7 @@
       </div>
       <select
         v-model="sortKey"
-        class="form-select form-select-sm sort-select"
+        class="form-select form-select-sm w-auto"
       >
         <option value="name">
           {{ t('apt.sortByName') }}
@@ -62,64 +63,70 @@
           <span class="form-check-label">{{ selectAllLabel }}</span>
         </label>
         <div class="ms-auto d-flex flex-wrap gap-2">
-          <template v-if="canRunApt && selectedCount > 0">
+          <component
+            :is="compact ? BulkActionBar : 'div'"
+            v-bind="compact ? { count: selectedCount, label: t('common.bulkSelectedHosts', { count: selectedCount }, selectedCount) } : { class: 'd-contents' }"
+            @clear="$emit('clear-selection')"
+          >
+            <template v-if="canRunApt && selectedCount > 0">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :disabled="!!bulkLoading"
+                @click="$emit('bulk-cmd', 'update')"
+              >
+                <span
+                  v-if="bulkLoading === 'update'"
+                  class="spinner-border spinner-border-sm me-1"
+                  role="status"
+                />
+                {{ t('apt.aptUpdateWithCount', { count: selectedCount }) }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm"
+                :disabled="!!bulkLoading"
+                @click="$emit('bulk-cmd', 'upgrade')"
+              >
+                <span
+                  v-if="bulkLoading === 'upgrade'"
+                  class="spinner-border spinner-border-sm me-1"
+                  role="status"
+                />
+                {{ t('apt.aptUpgradeWithCount', { count: selectedCount }) }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm"
+                :disabled="!!bulkLoading"
+                @click="$emit('bulk-cmd', 'dist-upgrade')"
+              >
+                <span
+                  v-if="bulkLoading === 'dist-upgrade'"
+                  class="spinner-border spinner-border-sm me-1"
+                  role="status"
+                />
+                {{ t('apt.aptDistUpgradeWithCount', { count: selectedCount }) }}
+              </button>
+            </template>
             <button
-              type="button"
-              class="btn btn-sm"
-              :disabled="!!bulkLoading"
-              @click="$emit('bulk-cmd', 'update')"
-            >
-              <span
-                v-if="bulkLoading === 'update'"
-                class="spinner-border spinner-border-sm me-1"
-                role="status"
-              />
-              {{ t('apt.aptUpdateWithCount', { count: selectedCount }) }}
-            </button>
-            <button
+              v-if="canRunApt && outdatedCount > 0"
               type="button"
               class="btn btn-outline-primary btn-sm"
-              :disabled="!!bulkLoading"
-              @click="$emit('bulk-cmd', 'upgrade')"
+              :disabled="agentUpdateLoading"
+              @click="$emit('agent-update-cmd')"
             >
               <span
-                v-if="bulkLoading === 'upgrade'"
+                v-if="agentUpdateLoading"
                 class="spinner-border spinner-border-sm me-1"
                 role="status"
               />
-              {{ t('apt.aptUpgradeWithCount', { count: selectedCount }) }}
+              {{ t('apt.updateAgentsWithCount', { count: outdatedCount }) }}
             </button>
-            <button
-              type="button"
-              class="btn btn-outline-danger btn-sm"
-              :disabled="!!bulkLoading"
-              @click="$emit('bulk-cmd', 'dist-upgrade')"
-            >
-              <span
-                v-if="bulkLoading === 'dist-upgrade'"
-                class="spinner-border spinner-border-sm me-1"
-                role="status"
-              />
-              {{ t('apt.aptDistUpgradeWithCount', { count: selectedCount }) }}
-            </button>
-          </template>
-          <button
-            v-if="canRunApt && outdatedCount > 0"
-            type="button"
-            class="btn btn-outline-primary btn-sm"
-            :disabled="agentUpdateLoading"
-            @click="$emit('agent-update-cmd')"
-          >
-            <span
-              v-if="agentUpdateLoading"
-              class="spinner-border spinner-border-sm me-1"
-              role="status"
-            />
-            {{ t('apt.updateAgentsWithCount', { count: outdatedCount }) }}
-          </button>
+          </component>
           <span
             v-if="selectedCount === 0"
-            class="text-secondary small align-self-center"
+            class="d-none d-md-inline text-secondary small align-self-center"
           >{{ t('apt.selectHostsForBulkActions') }}</span>
         </div>
       </div>
@@ -131,6 +138,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DataToolbar from '../common/DataToolbar.vue'
+import BulkActionBar from '../BulkActionBar.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { IconSortAscending, IconSortDescending } from '@tabler/icons-vue'
 
 const { t } = useI18n()
@@ -148,7 +157,11 @@ const props = defineProps<{
 defineEmits<{
   (e: 'bulk-cmd', command: string): void
   (e: 'agent-update-cmd'): void
+  (e: 'clear-selection'): void
 }>()
+
+// Under 992 px the selection is made far below the toolbar.
+const compact = useMediaQuery('(max-width: 991.98px)')
 
 const search = defineModel<string>('search', { required: true })
 const quickFilter = defineModel<string>('quickFilter', { required: true })
@@ -167,22 +180,3 @@ const selectAllLabel = computed(() =>
     : t('apt.selectAllHosts')
 )
 </script>
-
-<style scoped>
-.sort-select { width: auto; }
-
-/* Five joined buttons are wider than a phone; let them wrap as separate
-   pills instead of clipping the last one. */
-@media (max-width: 575px) {
-  .apt-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
-  .apt-filters > .btn {
-    flex: 0 0 auto;
-    border-radius: var(--tblr-btn-border-radius, var(--tblr-border-radius));
-  }
-}
-</style>

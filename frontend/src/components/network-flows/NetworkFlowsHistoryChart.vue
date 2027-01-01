@@ -12,8 +12,7 @@
       />
     </div>
     <div
-      class="card-body"
-      :style="{ height: mode === 'summary' ? '13rem' : '10rem' }"
+      class="card-body chart-lg"
     >
       <ApexChart
         v-if="series && chartOptions"

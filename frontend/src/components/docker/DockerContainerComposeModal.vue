@@ -6,7 +6,7 @@
     aria-modal="true"
     @click.self="emit('close')"
   >
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title">
@@ -62,8 +62,7 @@
               {{ t('docker.labelsLabel') }}
             </div>
             <div
-              class="border rounded p-2 bg-dark small font-monospace"
-              style="max-height: 200px; overflow-y: auto;"
+              class="border rounded p-2 bg-dark small font-monospace dropdown-menu-scrollable overflow-y-auto"
             >
               <div
                 v-for="(value, key) in container.labels"

@@ -1,6 +1,6 @@
 {
   "title": "Tableau de surveillance",
-  "open": "Tout afficher",
+  "open": "Vue d'ensemble",
   "search": "Rechercher…",
   "updatedAt": "Mis à jour à {time}",
   "loadError": "Certaines données n'ont pas pu être actualisées",

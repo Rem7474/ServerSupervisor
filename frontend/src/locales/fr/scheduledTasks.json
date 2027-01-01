@@ -61,7 +61,7 @@
   "runTaskConfirmTitle": "Exécuter maintenant ?",
   "runTaskConfirmMessage": "Exécuter « {name} » sur {host} maintenant ?",
   "runTaskConfirmOk": "Exécuter",
-  "taskTriggeredToast": "{name} déclenchée — commande {id}",
+  "taskTriggeredToast": "{name} lancée",
   "tasksProcessedToast": "{count} tâche traitée | {count} tâches traitées",
   "partialResultToast": "{processed}, {failed}",
   "partialProcessedCount": "{count} traitée | {count} traitées",

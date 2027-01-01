@@ -21,6 +21,15 @@ vi.mock('../api', () => ({
 
 vi.mock('../modules/mcp/api', () => ({ mcpApi: { access: vi.fn().mockResolvedValue({ data: { enabled: false, grants: [] } }) } }))
 
+// The address of the test page stands for the router's.
+vi.mock('vue-router', () => {
+  const router = { replace: vi.fn() }
+  return {
+    useRoute: () => ({ path: '/account', get query() { return Object.fromEntries(new URLSearchParams(window.location.search)) } }),
+    useRouter: () => router,
+  }
+})
+
 import AccountView from './AccountView.vue'
 import { signIn } from '../shared/auth/testing'
 

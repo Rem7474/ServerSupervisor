@@ -75,7 +75,7 @@ it('leaves no API answer in the browser after signing out', async () => {
     })
     await page.goto('/docker')
     await expect.poll(cached, { timeout: 10_000 }).toBeGreaterThan(0)
-    await page.locator('.topbar-user-name').click()
+    await page.locator('[data-test="user-menu-button"]').click()
     await page.getByText('Déconnexion').click()
     await page.waitForURL('**/login')
     await expect.poll(cached).toBe(0)

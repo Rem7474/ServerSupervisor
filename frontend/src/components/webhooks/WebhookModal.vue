@@ -3,11 +3,11 @@
     v-if="visible"
     ref="modalRef"
     class="modal modal-blur show d-block"
-    style="background: var(--ss-panel-medium)"
     role="dialog"
     aria-modal="true"
   >
-    <div class="modal-dialog modal-lg">
+    <div class="modal-backdrop fade show z-n1 pe-none" />
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title">
@@ -17,7 +17,7 @@
             type="button"
             :aria-label="t('common.close')"
             class="btn-close"
-            @click="close"
+            @click="requestClose"
           />
         </div>
         <div class="modal-body">
@@ -104,6 +104,9 @@
                   type="text"
                   class="form-control"
                   placeholder="ex: monorg/mon-app"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
               </div>
               <div class="col-md-6">
@@ -117,6 +120,9 @@
                   type="text"
                   class="form-control"
                   placeholder="ex: main"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
               </div>
             </template>
@@ -188,41 +194,41 @@
               <div class="form-label">
                 {{ t('webhooks.updateModeLabel') }}
               </div>
-              <div class="row g-2">
-                <div class="col-6">
-                  <label
-                    class="tracker-type-card"
-                    :class="form.update_action === 'compose' ? 'tracker-type-card--active' : 'tracker-type-card--idle'"
+              <div class="form-selectgroup form-selectgroup-boxes row g-2 m-0">
+                <label class="form-selectgroup-item col-6 m-0 mt-2">
+                  <input
+                    v-model="form.update_action"
+                    class="form-selectgroup-input"
+                    type="radio"
+                    value="compose"
                   >
-                    <input
-                      v-model="form.update_action"
-                      class="tracker-type-input"
-                      type="radio"
-                      value="compose"
-                    >
+                  <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
+                    <span class="me-2">
+                      <span class="form-selectgroup-check" />
+                    </span>
                     <span>
                       <span class="fw-semibold d-block">{{ t('webhooks.composeNativeLabel') }}</span>
-                      <span class="text-muted small">{{ t('webhooks.composeNativeDescription') }}</span>
+                      <span class="text-secondary small">{{ t('webhooks.composeNativeDescription') }}</span>
                     </span>
-                  </label>
-                </div>
-                <div class="col-6">
-                  <label
-                    class="tracker-type-card"
-                    :class="form.update_action !== 'compose' ? 'tracker-type-card--active' : 'tracker-type-card--idle'"
+                  </span>
+                </label>
+                <label class="form-selectgroup-item col-6 m-0 mt-2">
+                  <input
+                    v-model="form.update_action"
+                    class="form-selectgroup-input"
+                    type="radio"
+                    value="custom"
                   >
-                    <input
-                      v-model="form.update_action"
-                      class="tracker-type-input"
-                      type="radio"
-                      value="custom"
-                    >
+                  <span class="form-selectgroup-label d-flex align-items-start text-start p-3 h-100">
+                    <span class="me-2">
+                      <span class="form-selectgroup-check" />
+                    </span>
                     <span>
                       <span class="fw-semibold d-block">{{ t('webhooks.customTaskModeLabel') }}</span>
-                      <span class="text-muted small">{{ t('webhooks.customTaskModeDescription') }}</span>
+                      <span class="text-secondary small">{{ t('webhooks.customTaskModeDescription') }}</span>
                     </span>
-                  </label>
-                </div>
+                  </span>
+                </label>
               </div>
             </div>
 
@@ -265,6 +271,9 @@
                     class="form-control"
                     placeholder="ex: mon-app"
                     aria-describedby="compose-project-hint"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                   <div
                     id="compose-project-hint"
@@ -284,6 +293,9 @@
                     type="text"
                     class="form-control"
                     :placeholder="t('webhooks.leaveEmptyWholeProjectPlaceholder')"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                 </div>
                 <div class="col-md-4">
@@ -369,6 +381,9 @@
                     type="text"
                     class="form-control"
                     placeholder="ex: backup-postgres"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                   <div class="form-hint">
                     {{ t('webhooks.preUpdateHookHint', { code: 'tasks.yaml' }) }}
@@ -403,6 +418,9 @@
                     type="text"
                     class="form-control"
                     placeholder="ex: verify-health"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
                   >
                 </div>
               </template>
@@ -445,6 +463,9 @@
                   class="form-control"
                   :placeholder="mode === 'webhook' ? 'ex: deploy-mon-app' : 'ex: update-home-assistant'"
                   aria-describedby="task-id-hint"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 >
                 <div
                   id="task-id-hint"
@@ -541,7 +562,7 @@
           <button
             type="button"
             class="btn"
-            @click="close"
+            @click="requestClose"
           >
             {{ t('webhooks.cancelButton') }}
           </button>
@@ -563,6 +584,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { useWebhookForm, type WebhookItem, type Host, type WebhookFormData } from '../../composables/useWebhookForm'
 import WebhookTrackerFields from './WebhookTrackerFields.vue'
 import WebhookEnvVarsCard from './WebhookEnvVarsCard.vue'
@@ -597,7 +619,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const modalRef = ref<HTMLElement | null>(null)
-useModalChrome(modalRef, () => props.visible, { onClose: close })
+useModalChrome(modalRef, () => props.visible, { onClose: requestClose })
 
 const {
   form,
@@ -622,6 +644,12 @@ const {
 function close(): void {
   clearError()
   emit('close')
+}
+
+const { guardedClose } = useUnsavedGuard(modalRef, () => form.value)
+
+function requestClose(): void {
+  void guardedClose(close)
 }
 </script>
 

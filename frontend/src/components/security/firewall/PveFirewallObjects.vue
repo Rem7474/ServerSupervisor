@@ -19,8 +19,8 @@
         class="mb-3"
         data-test="ipset"
       >
-        <div class="d-flex align-items-center gap-2">
-          <span class="fw-medium">{{ s.name }}</span>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="fw-medium text-break">{{ s.name }}</span>
           <span class="text-muted small">· {{ t('firewall.entries', { count: s.entries?.length ?? 0 }, s.entries?.length ?? 0) }}</span>
           <button
             v-if="editTarget"
@@ -39,17 +39,20 @@
           <li
             v-for="e in s.entries ?? []"
             :key="e.cidr"
+            class="d-flex align-items-center gap-2"
             data-test="ipset-entry"
           >
-            {{ e.nomatch ? '!' : '' }}{{ e.cidr }}
-            <span
-              v-if="e.comment"
-              class="text-muted"
-            > # {{ e.comment }}</span>
+            <span class="text-break">
+              {{ e.nomatch ? '!' : '' }}{{ e.cidr }}
+              <span
+                v-if="e.comment"
+                class="text-muted"
+              > # {{ e.comment }}</span>
+            </span>
             <button
               v-if="editTarget"
               type="button"
-              class="btn btn-icon btn-sm btn-ghost-danger"
+              class="btn btn-icon btn-sm btn-ghost-danger flex-shrink-0 ms-auto ms-md-0"
               :title="t('firewall.ruleDelete')"
               :aria-label="`${t('firewall.ruleDelete')} ${e.cidr}`"
               data-test="entry-delete"
@@ -74,6 +77,10 @@
               :placeholder="t('firewall.fieldCidr')"
               :list="`${uid}-aliases`"
               required
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
           </div>
           <div class="col-md-4">
@@ -120,6 +127,9 @@
             :aria-label="t('firewall.newIpset')"
             :placeholder="t('firewall.newIpset')"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">
@@ -214,6 +224,10 @@
             :aria-label="t('firewall.fieldCidr')"
             :placeholder="t('firewall.fieldCidr')"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            inputmode="url"
           >
         </div>
         <div class="col-md-4">
@@ -297,6 +311,9 @@
             :aria-label="t('firewall.newGroup')"
             :placeholder="t('firewall.newGroup')"
             required
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
           >
         </div>
         <div class="col-md-6">

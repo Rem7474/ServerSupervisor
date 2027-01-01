@@ -56,5 +56,18 @@
         "audit": "Audit"
       }
     }
+  },
+  "bottom": {
+    "ariaLabel": "Navigation principale",
+    "menu": "Menu",
+    "activeIncidents": "{count} incident actif | {count} incidents actifs",
+    "items": {
+      "home": "Accueil",
+      "alerts": "Alertes",
+      "apt": "Mises à jour",
+      "monitoring": "Monitoring",
+      "docker": "Docker",
+      "proxmox": "Proxmox"
+    }
   }
 }

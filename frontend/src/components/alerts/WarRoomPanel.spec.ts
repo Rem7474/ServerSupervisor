@@ -94,7 +94,7 @@ describe('WarRoomPanel', () => {
     const wrapper = mountPanel([incident({ id: 'alert:1' }), incident({ id: 'alert:2', rule_name: 'Disk' })])
     await wrapper.setProps({ highlightedId: '2' })
     await flushPromises()
-    expect(wrapper.findAll('.war-room-highlight').map((row) => row.text())).toEqual([expect.stringContaining('Disk')])
+    expect(wrapper.findAll('[data-highlighted]').map((row) => row.text())).toEqual([expect.stringContaining('Disk')])
     expect(scroll).toHaveBeenCalledTimes(1)
 
     // A refresh of the list does not pull the page back.

@@ -4,6 +4,7 @@
   "host": "Host",
   "allHosts": "All hosts",
   "search": "Search",
+  "submit": "Search",
   "searchPlaceholder": "Text to look for…",
   "unit": "Unit",
   "unitPlaceholder": "ssh.service, container name…",

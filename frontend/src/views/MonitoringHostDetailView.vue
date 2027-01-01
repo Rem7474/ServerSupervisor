@@ -8,8 +8,11 @@
         >
           NPM
         </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>{{ host?.domain_names?.[0] || t('host.monitoringFallback') }}</span>
+        <!-- The title below is the same domain. -->
+        <span class="d-none d-sm-inline">
+          <span class="text-muted mx-1">/</span>
+          <span>{{ host?.domain_names?.[0] || t('host.monitoringFallback') }}</span>
+        </span>
       </div>
       <h1 class="page-title">
         <LoadingSkeleton

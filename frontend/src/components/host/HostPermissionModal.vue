@@ -2,14 +2,14 @@
   <div
     v-if="open"
     ref="permModalRef"
-    class="modal modal-blur fade show d-block modal-permissions-overlay"
+    class="modal modal-blur fade show d-block"
     tabindex="-1"
     role="dialog"
     aria-modal="true"
     @click.self="open = false"
   >
     <div
-      class="modal-dialog modal-dialog-centered modal-permissions-dialog"
+      class="modal-dialog modal-dialog-centered modal-sm modal-dialog-scrollable modal-fullscreen-sm-down"
     >
       <div class="modal-content">
         <div class="modal-header">
@@ -95,6 +95,10 @@
       </div>
     </div>
   </div>
+  <div
+    v-if="open"
+    class="modal-backdrop fade show"
+  />
 </template>
 
 <script setup lang="ts">

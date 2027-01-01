@@ -1,5 +1,9 @@
 import { computed, ref, watch, type WritableComputedRef } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-router'
+
+// The address being written: two filters set in a row would otherwise both start
+// from the old one, and the first would be lost.
+const writing = new WeakMap<Router, LocationQueryRaw>()
 
 /**
  * A filter or a tab kept in the address: it survives a reload, a shared link and
@@ -22,7 +26,13 @@ export function useQueryParam<T extends string>(name: string, fallback: T, allow
     get: () => current.value as T,
     set: (value) => {
       current.value = value
-      void router.replace({ query: { ...route.query, [name]: value === fallback ? undefined : value }, hash: route.hash })
+      // A late write (a debounced search) must not land in the next page's address.
+      if (route.path !== path) return
+      const query = { ...(writing.get(router) ?? route.query), [name]: value === fallback ? undefined : value }
+      writing.set(router, query)
+      void Promise.resolve(router.replace({ query, hash: route.hash })).finally(() => {
+        if (writing.get(router) === query) writing.delete(router)
+      })
     },
   })
 }

@@ -291,7 +291,7 @@ export function useProxmoxGuest() {
 
   async function performGuestAction(action: GuestPowerAction): Promise<void> {
     if (!guest.value) return
-    await guestActions.performGuestAction(guest.value, action, loadGuest)
+    await guestActions.performGuestAction(guest.value, action, loadGuest, { nodeId: nodeId.value })
   }
 
   // null = not checked yet (or the check itself failed — fail open, don't

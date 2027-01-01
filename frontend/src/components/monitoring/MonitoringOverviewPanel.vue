@@ -10,6 +10,8 @@
       :down-count="downCount"
       :expiring-count="expiringCount"
       :total-monitored="totalMonitored"
+      :active="statusFilter === 'issues' ? typeFilter : null"
+      @filter="applyKpiFilter"
     />
 
     <div
@@ -109,6 +111,7 @@
       :probe-history="probeHistory"
       :checking-probe-id="checkingProbeId"
       :checking-cert-id="checkingCertId"
+      :down-since="downSince"
       :is-admin="can('monitoring.manage')"
       :page="rowPage"
       :total-pages="rowTotalPages"
@@ -148,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -159,6 +162,8 @@ import MonitoringRowsTable from './MonitoringRowsTable.vue'
 import MonitoringTrackerModal from './MonitoringTrackerModal.vue'
 import { useMonitoringOverview } from '../../composables/useMonitoringOverview'
 import { can } from '../../shared/auth'
+import { useDownSince } from '../../modules/monitoring/public'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 
 const { t } = useI18n()
 
@@ -209,8 +214,17 @@ const {
   confirmDeleteCert,
 } = useMonitoringOverview()
 
-const typeFilter = ref<'all' | 'probe' | 'ssl'>('all')
-const statusFilter = ref<'all' | 'issues'>('all')
+const typeFilter = useQueryParam<'all' | 'probe' | 'ssl'>('type', 'all', ['all', 'probe', 'ssl'])
+const statusFilter = useQueryParam<'all' | 'issues'>('status', 'all', ['all', 'issues'])
+
+const downSince = useDownSince()
+
+/** A figure of the strip filters the list to what it counts; the total, or the active one again, shows all. */
+function applyKpiFilter(type: 'probe' | 'ssl' | null): void {
+  const clear = !type || (statusFilter.value === 'issues' && typeFilter.value === type)
+  typeFilter.value = clear ? 'all' : type
+  statusFilter.value = clear ? 'all' : 'issues'
+}
 
 const hasQuickFilters = computed(() => typeFilter.value !== 'all' || statusFilter.value !== 'all')
 const hasActiveFilters = computed(() => Boolean(search.value.trim()) || hasQuickFilters.value)

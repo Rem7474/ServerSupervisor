@@ -48,7 +48,7 @@
             <li
               v-for="route in machine.routes.slice(0, MAX_ROUTES)"
               :key="route.id"
-              class="d-flex align-items-center gap-2 topology-card-route"
+              class="d-flex align-items-center gap-2 py-1"
             >
               <span class="text-truncate flex-fill">
                 <DomainLinks
@@ -130,7 +130,3 @@ const guestLabel = (g: NonNullable<TopologyMachine['guest']>): string => `${t(`t
 const running = (m: TopologyMachine): number => m.containers.filter((c) => c.state === 'running').length
 const shownPorts = (m: TopologyMachine): TopologyPort[] => m.ports.filter((p) => !p.hidden)
 </script>
-
-<style scoped>
-.topology-card-route { min-height: 2rem; }
-</style>

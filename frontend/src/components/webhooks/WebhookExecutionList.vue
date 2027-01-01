@@ -31,7 +31,10 @@
       v-else
       class="table-responsive"
     >
-      <table class="table table-vcenter card-table table-sm">
+      <table
+        class="table table-vcenter card-table table-sm table-mobile-md"
+        role="table"
+      >
         <thead>
           <tr v-if="kind === 'tracker'">
             <th>Date</th>
@@ -48,16 +51,24 @@
             <th>{{ t('webhooks.logsColumn') }}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="execution in pagedExecutions"
             :key="execution.id || execution.sourceId"
+            class="flex-row flex-wrap"
+            role="row"
           >
             <template v-if="kind === 'tracker'">
-              <td class="text-muted small text-nowrap">
+              <td
+                class="text-muted small text-nowrap flex-fill"
+                role="cell"
+              >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
-              <td class="small">
+              <td
+                class="small col-8 col-md-auto order-first"
+                role="cell"
+              >
                 <div>
                   <a
                     v-if="execution.release_url"
@@ -72,16 +83,21 @@
                 </div>
                 <div
                   v-if="execution.release_name && execution.release_name !== execution.tag_name"
-                  class="text-muted text-truncate"
-                  style="max-width: 180px"
+                  class="text-muted text-break"
                 >
                   {{ execution.release_name }}
                 </div>
               </td>
-              <td class="small text-muted">
+              <td
+                class="small text-muted flex-fill"
+                role="cell"
+              >
                 {{ execution.host_name || execution.host_id || '—' }}
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="execStatusBadge(execution.status)"
@@ -97,14 +113,18 @@
               </td>
             </template>
             <template v-else>
-              <td class="text-muted small text-nowrap">
+              <td
+                class="text-muted small text-nowrap flex-fill"
+                role="cell"
+              >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
-              <td class="small">
+              <td
+                class="small col-8 col-md-auto order-first"
+                role="cell"
+              >
                 <div
-                  class="text-truncate"
-                  style="max-width: 160px"
-                  :title="execution.repo_name"
+                  class="text-break"
                 >
                   {{ execution.repo_name || execution.sourceName || '—' }}
                 </div>
@@ -112,7 +132,10 @@
                   {{ execution.branch || '—' }}
                 </div>
               </td>
-              <td class="small">
+              <td
+                class="td-truncate small flex-fill"
+                role="cell"
+              >
                 <div
                   v-if="execution.commit_sha"
                   class="font-monospace text-muted"
@@ -121,53 +144,64 @@
                 </div>
                 <div
                   class="text-truncate"
-                  style="max-width: 140px"
                   :title="execution.commit_message"
                 >
                   {{ execution.commit_message || '—' }}
                 </div>
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="execStatusBadge(execution.status)"
                 >{{ commandStatusLabel(execution.status) }}</span>
               </td>
             </template>
-            <td>
-              <button
-                v-if="execution.command_id && logsMode === 'inline'"
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('proxmox.viewLogsTooltip')"
-                :aria-label="t('proxmox.viewLogsTooltip')"
-                @click="$emit('open-logs', execution.command_id)"
-              >
-                <IconFileText :size="14" />
-              </button>
-              <router-link
-                v-else-if="execution.command_id"
-                :to="`/audit?command=${execution.command_id}`"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('proxmox.viewLogsTooltip')"
-                :aria-label="t('proxmox.viewLogsTooltip')"
-              >
-                <IconFileText :size="14" />
-              </router-link>
-              <span
-                v-else
-                class="text-muted"
-              >—</span>
-              <button
-                v-if="kind !== 'tracker' && execution.raw_payload"
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('webhooks.viewReceivedPayloadTooltip')"
-                :aria-label="t('webhooks.viewReceivedPayloadTooltip')"
-                @click="$emit('open-payload', execution.raw_payload)"
-              >
-                <IconBraces :size="14" />
-              </button>
+            <td
+              class="flex-fill"
+              :class="hasActions(execution) ? '' : 'd-none d-md-table-cell'"
+              role="cell"
+            >
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                <button
+                  v-if="execution.command_id && logsMode === 'inline'"
+                  type="button"
+                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  :title="t('proxmox.viewLogsTooltip')"
+                  :aria-label="t('proxmox.viewLogsTooltip')"
+                  @click="$emit('open-logs', execution.command_id)"
+                >
+                  <IconFileText :size="14" />
+                  <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
+                </button>
+                <router-link
+                  v-else-if="execution.command_id"
+                  :to="`/audit?command=${execution.command_id}`"
+                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  :title="t('proxmox.viewLogsTooltip')"
+                  :aria-label="t('proxmox.viewLogsTooltip')"
+                >
+                  <IconFileText :size="14" />
+                  <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
+                </router-link>
+                <span
+                  v-else
+                  class="text-muted d-none d-md-inline"
+                >—</span>
+                <button
+                  v-if="kind !== 'tracker' && execution.raw_payload"
+                  type="button"
+                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  :title="t('webhooks.viewReceivedPayloadTooltip')"
+                  :aria-label="t('webhooks.viewReceivedPayloadTooltip')"
+                  @click="$emit('open-payload', execution.raw_payload)"
+                >
+                  <IconBraces :size="14" />
+                  <span class="d-md-none ms-1">{{ t('webhooks.payloadButton') }}</span>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -260,6 +294,10 @@ defineEmits<{
   (e: 'open-logs', commandId: string): void
   (e: 'open-payload', rawPayload: string): void
 }>()
+
+function hasActions(execution: Execution): boolean {
+  return !!execution.command_id || (props.kind !== 'tracker' && !!execution.raw_payload)
+}
 
 function execStatusBadge(status: string | undefined): string {
   return execBadgeColor(status)

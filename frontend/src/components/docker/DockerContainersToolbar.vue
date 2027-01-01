@@ -9,7 +9,7 @@
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <select
           v-model="hostFilter"
-          class="form-select form-select-sm docker-filter-select"
+          class="form-select form-select-sm w-auto"
           :aria-label="t('docker.allHosts')"
         >
           <option value="">
@@ -25,7 +25,7 @@
         </select>
         <select
           v-model="stateFilter"
-          class="form-select form-select-sm docker-filter-select"
+          class="form-select form-select-sm w-auto"
           :aria-label="t('docker.allStates')"
         >
           <option value="">
@@ -52,7 +52,7 @@
         </select>
         <select
           v-model="composeFilter"
-          class="form-select form-select-sm docker-filter-select"
+          class="form-select form-select-sm w-auto"
           :aria-label="t('docker.allContainers')"
         >
           <option value="">
@@ -89,10 +89,3 @@ const composeFilter = defineModel<string>('composeFilter', { required: true })
 
 const { t } = useI18n()
 </script>
-
-<style scoped>
-.docker-filter-select {
-  width: auto;
-  min-width: 140px;
-}
-</style>

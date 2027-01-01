@@ -289,8 +289,7 @@
               :id="`${uid}-1`"
               v-model="uuForm.config.auto_reboot_time"
               type="time"
-              class="form-control form-control-sm"
-              style="max-width:120px"
+              class="form-control form-control-sm w-auto"
             >
           </div>
           <!-- Actions -->
@@ -329,7 +328,7 @@
           </div>
           <div class="table-responsive scroll-table">
             <table class="table table-sm table-vcenter">
-              <thead>
+              <thead class="sticky-md-top">
                 <tr>
                   <th>{{ t('host.dateColumn') }}</th>
                   <th>{{ t('host.uuPackagesColumn') }}</th>

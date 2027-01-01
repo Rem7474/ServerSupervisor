@@ -5,7 +5,10 @@ import { setLocale } from '../../i18n'
 const { runReleaseTracker } = vi.hoisted(() => ({ runReleaseTracker: vi.fn() }))
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('../../api', () => ({ default: { runReleaseTracker } }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ push, replace: vi.fn() }),
+}))
 
 import DockerContainersTab from './DockerContainersTab.vue'
 import { signIn } from '../../shared/auth/testing'
@@ -477,5 +480,19 @@ describe('DockerContainersTab filters and sorting', () => {
     await composeSelect.setValue('compose')
     expect(wrapper.findAll('tbody tr').length).toBe(1)
     expect(wrapper.text()).toContain('b')
+  })
+})
+
+describe('DockerContainersTab on a phone', () => {
+  it('keeps the secondary row actions behind "more"', async () => {
+    const wrapper = mount(DockerContainersTab, {
+      props: { containers: makeContainers(1), versionComparisons: [], canRunDocker: true, actionLoading: {} },
+    })
+    const track = () => wrapper.get('[aria-label="Créer un tracker de mise à jour"]')
+    expect(track().classes()).toContain('d-none')
+    await wrapper.get('[data-test="more-actions"]').trigger('click')
+    expect(track().classes()).not.toContain('d-none')
+    expect(wrapper.get('[data-test="more-actions"]').attributes('aria-expanded')).toBe('true')
+    wrapper.unmount()
   })
 })

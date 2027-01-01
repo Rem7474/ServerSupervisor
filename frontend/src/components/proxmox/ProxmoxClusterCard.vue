@@ -104,10 +104,10 @@
             :to="`/proxmox/nodes/${node.id}`"
             class="text-decoration-none"
           >
-            <div class="d-flex align-items-center gap-2 p-2 px-3 rounded node-row">
+            <div class="card card-sm card-link bg-surface-secondary flex-row align-items-center gap-2 py-2 px-3 text-reset">
               <!-- Status dot -->
-              <span :class="node.status === 'online' ? 'badge bg-success node-status-dot' : 'badge bg-danger node-status-dot'" />
-              <div class="flex-grow-1 min-width-0">
+              <span :class="node.status === 'online' ? 'status-dot status-green flex-shrink-0' : 'status-dot status-red flex-shrink-0'" />
+              <div class="flex-grow-1 min-w-0">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="fw-semibold text-body small text-truncate">{{ node.node_name }}</span>
                   <span class="text-secondary small ms-2 flex-shrink-0">
@@ -116,7 +116,7 @@
                   </span>
                 </div>
                 <!-- CPU bar -->
-                <div class="progress mb-1 progress-thin node-progress">
+                <div class="progress progress-sm mb-1">
                   <div
                     class="progress-bar"
                     :class="cpuBarColor(node.cpu_usage * 100)"
@@ -124,7 +124,7 @@
                   />
                 </div>
                 <!-- RAM bar -->
-                <div class="progress progress-thin node-progress">
+                <div class="progress progress-sm">
                   <div
                     class="progress-bar"
                     :class="ramBarColor(nodRamPct(node))"
@@ -215,35 +215,3 @@ function formatBytes(bytes: number): string {
   return formatBytesShared(bytes || 0)
 }
 </script>
-
-<style scoped>
-.node-row {
-  background-color: var(--tblr-bg-surface-secondary);
-  border: 1px solid var(--tblr-border-color);
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.node-row:hover {
-  background-color: rgba(var(--tblr-primary-rgb), 0.08);
-  border-color: var(--ss-border-strong);
-}
-
-.node-progress {
-  background-color: var(--ss-overlay-light);
-}
-.min-width-0 {
-  min-width: 0;
-}
-
-.node-status-dot {
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.progress-thin {
-  height: 4px;
-}
-</style>

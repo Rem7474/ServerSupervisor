@@ -30,7 +30,10 @@
 
     <div class="card mb-3">
       <div class="table-responsive">
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-hover table-vcenter card-table table-mobile-md"
+          role="table"
+        >
           <thead>
             <tr>
               <th>{{ t('firewall.colSeverity') }}</th>
@@ -39,7 +42,7 @@
               <th>{{ t('firewall.colConnection') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr v-if="!findings.length">
               <td colspan="4">
                 <EmptyState :title="t('firewall.noFindings')" />
@@ -48,7 +51,7 @@
             <tr
               v-for="f in findings"
               :key="`${f.connectionId}:${f.code}:${f.scope_kind}:${f.scope_ref}`"
-              class="clickable-row"
+              class="cursor-pointer flex-row flex-wrap"
               role="button"
               tabindex="0"
               data-test="finding-row"
@@ -56,13 +59,19 @@
               @keydown.enter="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
               @keydown.space.prevent="$emit('select-scope', f.connectionId, f.scope_kind, f.scope_ref)"
             >
-              <td>
+              <td
+                class="col-4 col-md-auto order-1 text-end text-md-start"
+                role="cell"
+              >
                 <span
                   class="badge"
                   :class="severityBadgeClass(f.severity)"
                 >{{ t(`firewall.severity.${f.severity}`) }}</span>
               </td>
-              <td>
+              <td
+                class="col-8 col-md-auto order-first"
+                role="cell"
+              >
                 <div class="fw-medium">
                   {{ t(`firewall.codes.${f.code}`) }}
                 </div>
@@ -73,11 +82,22 @@
                   {{ f.detail }}
                 </div>
               </td>
-              <td>
+              <td
+                class="flex-fill order-2"
+                role="cell"
+              >
                 {{ f.scopeLabel }}
-                <span class="text-muted small">· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
+                <span
+                  v-if="f.scope_kind !== 'cluster'"
+                  class="text-muted small"
+                >· {{ t(`firewall.kind.${f.scope_kind}`) }}</span>
               </td>
-              <td>{{ f.connectionName }}</td>
+              <td
+                class="flex-fill order-2"
+                role="cell"
+              >
+                {{ f.connectionName }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -98,7 +118,10 @@
         {{ t('firewall.unreadableHint') }}
       </div>
       <div class="table-responsive">
-        <table class="table table-vcenter card-table table-sm">
+        <table
+          class="table table-vcenter card-table table-sm table-mobile-md"
+          role="table"
+        >
           <thead>
             <tr>
               <th>{{ t('firewall.colScope') }}</th>
@@ -107,17 +130,35 @@
               <th>{{ t('firewall.colComment') }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr
               v-for="s in unreadable"
               :key="`${s.connectionId}:${s.kind}:${s.ref}`"
+              class="flex-row flex-wrap"
             >
-              <td>{{ s.scopeLabel }}</td>
-              <td>{{ s.connectionName }}</td>
-              <td>
+              <td
+                class="col-8 col-md-auto order-first"
+                role="cell"
+              >
+                {{ s.scopeLabel }}
+              </td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
+                {{ s.connectionName }}
+              </td>
+              <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
+                role="cell"
+              >
                 <span class="badge bg-warning-lt text-warning">{{ t(`firewall.access.${s.access_status}`) }}</span>
               </td>
-              <td class="text-muted small">
+              <td
+                class="text-muted small col-12 col-md-auto"
+                :class="{ 'd-none d-md-table-cell': !s.access_error }"
+                role="cell"
+              >
                 {{ s.access_error }}
               </td>
             </tr>

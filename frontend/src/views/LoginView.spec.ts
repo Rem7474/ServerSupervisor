@@ -50,6 +50,11 @@ beforeEach(() => {
 })
 
 describe('LoginView', () => {
+  it('keeps a phone keyboard from capitalising or correcting the user name', () => {
+    const input = mount(LoginView).find('input[name="username"]')
+    expect(input.attributes()).toMatchObject({ autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' })
+  })
+
   it('offers a language switcher, the only one reachable before signing in', async () => {
     // App.vue's picker sits inside the authenticated shell, and detectLocale()
     // falls back to French for any browser language that isn't fr/en.

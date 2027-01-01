@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import { useHostsStore } from '../../stores/hosts'
@@ -109,5 +109,19 @@ describe('DashboardKPIs — Proxmox & availability/alerts cards', () => {
     expect(wrapper.text()).toContain('2 / 3 en ligne')
     expect(wrapper.text()).toContain('Aucune alerte')
     expect(wrapper.findAll('.card')).toHaveLength(4)
+  })
+})
+
+describe('DashboardKPIs — figures without a source', () => {
+  it('shows a dash, not 0 %, when no storage size is known', () => {
+    useDashboardStore().setProxmoxSummary({ connection_count: 1, node_count: 1, storage_used: 0, storage_total: 0 } as never)
+    const wrapper = mount(DashboardKPIs, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    expect(wrapper.text()).toContain('—')
+    expect(wrapper.text()).not.toContain('0%')
+  })
+
+  it('leads from the updates figure to the APT page', () => {
+    const wrapper = mount(DashboardKPIs, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/apt')
   })
 })

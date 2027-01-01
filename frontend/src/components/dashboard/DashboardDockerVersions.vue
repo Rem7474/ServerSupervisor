@@ -1,7 +1,7 @@
 <template>
   <div class="card">
     <div
-      class="card-header dashboard-docker-header clickable-row"
+      class="card-header dashboard-docker-header cursor-pointer"
       role="button"
       tabindex="0"
       :aria-expanded="isOpen"
@@ -16,15 +16,15 @@
           v-if="outdatedCount > 0"
           class="badge bg-warning-lt text-warning"
         >{{ t('dashboard.outdatedBadge', outdatedCount) }}</span>
-        <IconChevronDown
+        <component
+          :is="isOpen ? IconChevronUp : IconChevronDown"
           :size="16"
-          class="ms-auto docker-chevron"
-          :class="{ 'is-open': isOpen }"
+          class="ms-auto flex-shrink-0"
         />
       </h3>
       <div
         v-if="can('webhooks.manage')"
-        class="card-options text-secondary small gap-1"
+        class="card-options text-secondary small gap-1 d-none d-sm-flex"
       >
         <span>{{ t('dashboard.trackedVia') }}</span>
         <router-link
@@ -40,8 +40,8 @@
       :id="panelId"
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter card-table">
-        <thead>
+      <table class="table table-vcenter card-table table-mobile-md">
+        <thead class="sticky-md-top">
           <tr>
             <th>Image</th>
             <th>{{ t('dashboard.hostColumn') }}</th>
@@ -59,8 +59,10 @@
           <tr
             v-for="v in versions"
             :key="[v.host_id, v.docker_image, v.image_tag, v.image_digest, v.tracker_id].join('|')"
+            class="flex-row flex-wrap"
+            :class="{ 'is-outdated order-first order-md-0': v.status === 'update_available' }"
           >
-            <td class="fw-semibold">
+            <td class="fw-semibold text-break flex-fill order-first">
               <div class="d-flex flex-wrap align-items-center gap-1">
                 <span>{{ v.docker_image }}</span>
                 <code
@@ -69,10 +71,10 @@
                 >{{ v.image_tag }}</code>
               </div>
             </td>
-            <td class="text-secondary text-nowrap">
+            <td class="text-secondary text-nowrap flex-fill order-first">
               {{ v.hostname }}
             </td>
-            <td>
+            <td class="d-none d-md-table-cell">
               <span
                 v-if="(v.container_count ?? 0) > 0"
                 class="badge bg-azure-lt text-azure"
@@ -83,13 +85,19 @@
                 class="text-secondary small"
               >—</span>
             </td>
-            <td>
+            <td
+              class="col-6 col-md-auto"
+              :data-label="t('dashboard.runningColumn')"
+            >
               <code v-if="v.running_version">{{ v.running_version }}</code><span
                 v-else
                 class="text-secondary small"
               >{{ builtOn(v.running_built_at) || t('dashboard.unknownVersion') }}</span>
             </td>
-            <td>
+            <td
+              class="col-6 col-md-auto"
+              :data-label="t('dashboard.latestVersionColumn')"
+            >
               <a
                 v-if="v.release_url && v.latest_version"
                 :href="v.release_url"
@@ -103,10 +111,10 @@
                 class="text-secondary small"
               >{{ builtOn(v.latest_built_at) || '—' }}</span>
             </td>
-            <td>
+            <td class="flex-fill order-first text-end text-md-start">
               <DockerVersionBadge :version="v" />
             </td>
-            <td>
+            <td class="d-none d-md-table-cell">
               <span
                 v-if="v.custom_task_id"
                 class="badge bg-success-lt text-success"
@@ -123,8 +131,11 @@
                 :title="t('dashboard.noTrackerTooltip')"
               >{{ t('dashboard.notTrackedBadge') }}</span>
             </td>
-            <td class="text-end">
-              <div class="btn-list justify-content-end">
+            <td
+              class="text-md-end col-12 col-md-auto"
+              :class="v.tracker_id ? '' : 'd-none d-md-table-cell'"
+            >
+              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
                 <router-link
                   v-if="v.tracker_id"
                   :to="`/release-trackers/${v.tracker_id}`"
@@ -136,7 +147,7 @@
                 <button
                   v-if="v.tracker_id"
                   type="button"
-                  class="btn btn-icon btn-sm btn-ghost-success"
+                  class="btn btn-sm btn-ghost-success docker-run"
                   :disabled="isRunDisabled(v)"
                   :title="runTooltip(v)"
                   :aria-label="t('dashboard.triggerTrackerAriaLabel')"
@@ -151,6 +162,7 @@
                     :size="14"
                     class="icon"
                   />
+                  <span class="d-md-none ms-1">{{ t('dashboard.triggerNow') }}</span>
                 </button>
               </div>
             </td>
@@ -188,7 +200,7 @@
 <script setup lang="ts">
 import { ref, computed, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconChevronDown, IconPlayerPlay } from '@tabler/icons-vue'
+import { IconChevronDown, IconChevronUp, IconPlayerPlay } from '@tabler/icons-vue'
 import apiClient from '../../api'
 import EmptyState from '../EmptyState.vue'
 import DockerVersionBadge from '../docker/DockerVersionBadge.vue'
@@ -288,14 +300,3 @@ async function runTracker(v: DockerVersion): Promise<void> {
   }
 }
 </script>
-
-<style scoped>
-.docker-chevron {
-  flex-shrink: 0;
-  transition: transform 0.2s;
-}
-
-.docker-chevron.is-open {
-  transform: rotate(180deg);
-}
-</style>

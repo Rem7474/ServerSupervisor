@@ -16,6 +16,7 @@ import { commandStatusLabel } from '../utils/commandStatus'
 import { compareStrings, formatDateTime } from '../utils/formatters'
 import { useAutoRefresh } from './useAutoRefresh'
 import { can } from '../shared/auth'
+import { useQueryParam } from '../shared/lib/useQueryParam'
 
 const DEFAULT_CRON = '0 3 * * *'
 const TASKS_REFRESH_SEC = 30
@@ -63,10 +64,10 @@ export function useGlobalScheduledTasks() {
   const autoRefresh = ref(true)
   const lastUpdatedAt = ref<Date | null>(null)
 
-  const filterText = ref('')
-  const filterHost = ref('')
-  const filterModule = ref('')
-  const filterStatus = ref('')
+  const filterText = useQueryParam<string>('q', '')
+  const filterHost = useQueryParam<string>('host', '')
+  const filterModule = useQueryParam<string>('module', '')
+  const filterStatus = useQueryParam<string>('status', '')
   const sortKey = ref('name')
   const sortDir = ref<'asc' | 'desc'>('asc')
 
@@ -366,7 +367,7 @@ export function useGlobalScheduledTasks() {
     runningId.value = task.id
     try {
       const { data } = await api.runScheduledTask(String(task.id))
-      addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name, id: data.command_id }), 'success')
+      addToast(t('scheduledTasks.taskTriggeredToast', { name: task.name }), 'success')
       await loadTasks()
       await pendingCommand.track(data.command_id)
       await loadTasks()
@@ -382,10 +383,12 @@ export function useGlobalScheduledTasks() {
   async function runBulk(
     items: ScheduledTaskWithHost[],
     verb: string,
-    action: (task: ScheduledTaskWithHost) => Promise<unknown>
+    action: (task: ScheduledTaskWithHost) => Promise<unknown>,
+    harmless = true
   ): Promise<void> {
     if (!items.length || bulkLoading.value) return
-    const ok = await confirmBulkAction(verb, items.length)
+    const names = items.map((task) => task.name).join(', ')
+    const ok = await confirmBulkAction(verb, items.length, harmless ? names : undefined, { harmless })
     if (!ok) return
     clearSelection()
     bulkLoading.value = true
@@ -418,7 +421,7 @@ export function useGlobalScheduledTasks() {
   }
 
   async function handleBulkDelete(items: ScheduledTaskWithHost[]): Promise<void> {
-    await runBulk(items, t('scheduledTasks.deleteVerb'), (task) => api.deleteScheduledTask(task.id))
+    await runBulk(items, t('scheduledTasks.deleteVerb'), (task) => api.deleteScheduledTask(task.id), false)
   }
 
   async function handleBulkRun(items: ScheduledTaskWithHost[]): Promise<void> {

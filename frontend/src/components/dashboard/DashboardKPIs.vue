@@ -13,7 +13,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2 small mt-1">
             <button
               type="button"
-              class="btn btn-link btn-sm p-0 text-decoration-none kpi-filter-btn"
+              class="btn btn-link btn-sm p-0 text-decoration-none"
               :class="activeStatusFilter === 'online' ? 'text-success fw-semibold' : 'text-success'"
               :aria-pressed="activeStatusFilter === 'online'"
               @click="toggleStatusFilter('online')"
@@ -23,7 +23,7 @@
             <button
               v-if="offlineCount > 0"
               type="button"
-              class="btn btn-link btn-sm p-0 text-decoration-none kpi-filter-btn"
+              class="btn btn-link btn-sm p-0 text-decoration-none"
               :class="activeStatusFilter === 'offline' ? 'text-danger fw-semibold' : 'text-danger'"
               :aria-pressed="activeStatusFilter === 'offline'"
               @click="toggleStatusFilter('offline')"
@@ -37,7 +37,10 @@
 
     <!-- 2. Updates (APT + Docker + CVEs) -->
     <div class="col-6 col-lg-3">
-      <div class="card card-sm h-100">
+      <router-link
+        to="/apt"
+        class="card card-sm card-link h-100 text-reset text-decoration-none"
+      >
         <div class="card-body">
           <div class="subheader">
             {{ t('dashboard.updatesLabel') }}
@@ -71,13 +74,13 @@
             </span>
           </div>
         </div>
-      </div>
+      </router-link>
     </div>
 
     <!-- 3. Proxmox storage (when Proxmox configured) OR Fleet availability ratio -->
     <div
       v-if="hasProxmox"
-      class="col-6 col-lg-3"
+      class="col-12 col-sm-6 col-lg-3"
     >
       <div class="card card-sm h-100">
         <div class="card-body">
@@ -86,11 +89,14 @@
           </div>
           <div
             class="h1 mb-0"
-            :class="getMetricColorClass(proxmoxStoragePct, 'text')"
+            :class="hasStorage ? getMetricColorClass(proxmoxStoragePct, 'text') : 'text-secondary'"
           >
-            {{ proxmoxStoragePct.toFixed(0) }}%
+            {{ hasStorage ? `${proxmoxStoragePct.toFixed(0)}%` : '—' }}
           </div>
-          <div class="text-secondary small mt-1">
+          <div
+            v-if="hasStorage"
+            class="text-secondary small mt-1"
+          >
             {{ formatBytes(proxmoxSummary?.storage_used ?? 0) }} / {{ formatBytes(proxmoxSummary?.storage_total ?? 0) }}
           </div>
         </div>
@@ -98,7 +104,7 @@
     </div>
     <div
       v-else
-      class="col-6 col-lg-3"
+      class="col-12 col-sm-6 col-lg-3"
     >
       <div class="card card-sm h-100">
         <div class="card-body">
@@ -123,8 +129,8 @@
       </div>
     </div>
 
-    <!-- 4. Active alerts / attention points -->
-    <div class="col-6 col-lg-3">
+    <!-- 4. Active alerts / attention points (the list above says the same on a phone) -->
+    <div class="col-6 col-lg-3 d-none d-sm-block">
       <div class="card card-sm h-100">
         <div class="card-body">
           <div class="subheader">
@@ -203,6 +209,8 @@ const onlineRatioPct = computed(() => {
   return Math.round((onlineCount.value / hosts.value.length) * 100)
 })
 
+const hasStorage = computed(() => (proxmoxSummary.value?.storage_total ?? 0) > 0)
+
 const availabilityColorClass = computed(() => {
   if (!hosts.value.length) return 'text-secondary'
   if (offlineCount.value === 0) return 'text-success'
@@ -214,14 +222,3 @@ function toggleStatusFilter(status: 'online' | 'offline'): void {
   emit('filter-status', props.activeStatusFilter === status ? 'all' : status)
 }
 </script>
-
-<style scoped>
-.kpi-filter-btn {
-  font-size: inherit;
-  line-height: inherit;
-}
-
-.kpi-filter-btn:hover {
-  text-decoration: underline !important;
-}
-</style>

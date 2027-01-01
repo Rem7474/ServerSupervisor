@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { setLocale } from '../../i18n'
 import CountryMapRow from './CountryMapRow.vue'
 
 const stubs = { TrafficWorldMap: { template: '<div class="map-stub" />' } }
@@ -24,6 +25,22 @@ describe('CountryMapRow', () => {
     expect(rows[0].text()).toContain('FR')
     expect(rows[0].text()).toContain('12')
     expect(rows[1].text()).toContain('--')
+  })
+
+  it('leaves the map out when no request could be located, and names countries in French', () => {
+    setLocale('fr')
+    const blank = mount(CountryMapRow, {
+      props: { countryDistribution: [{ country: '', country_code: '', hits: 3 }], mapTitle: 'MAP-T', tableTitle: 'b' },
+      global: { stubs },
+    })
+    expect(blank.find('.map-stub').exists()).toBe(false)
+    expect(blank.text()).not.toContain('MAP-T')
+
+    const w = mount(CountryMapRow, {
+      props: { countryDistribution: dist, mapTitle: 'a', tableTitle: 'b' },
+      global: { stubs },
+    })
+    expect(w.findAll('tbody tr')[2].text()).toContain('Espagne')
   })
 
   it('truncates to the limit', () => {

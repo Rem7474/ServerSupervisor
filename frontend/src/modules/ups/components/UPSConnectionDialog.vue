@@ -8,7 +8,7 @@
     aria-modal="true"
     :aria-labelledby="`${uid}-title`"
   >
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <form
         class="modal-content"
         @submit.prevent="emit('submit')"
@@ -57,6 +57,8 @@
                 autocomplete="off"
                 spellcheck="false"
                 required
+                autocorrect="off"
+                inputmode="url"
               >
             </div>
             <div class="col-4">
@@ -88,6 +90,7 @@
               autocapitalize="off"
               autocomplete="off"
               spellcheck="false"
+              autocorrect="off"
             >
             <div class="form-hint">
               {{ t('ups.fieldUserHint') }}

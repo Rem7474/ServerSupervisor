@@ -42,6 +42,14 @@ beforeEach(() => {
 })
 
 describe('DispatchStepEditor target field', () => {
+  it('offers no module before the host that would run it is chosen', async () => {
+    const wrapper = mountEditor()
+    await wrapper.setProps({ showHost: true, hostId: '' })
+    expect(wrapper.findAll('select')[1].attributes('disabled')).toBeDefined()
+    await wrapper.setProps({ hostId: 'h1' })
+    expect(wrapper.findAll('select')[1].attributes('disabled')).toBeUndefined()
+  })
+
   it('falls back to a free-text input for a module with no discovered options (docker)', async () => {
     const wrapper = mountEditor()
     await flushPromises()

@@ -37,7 +37,8 @@
   <template v-else>
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <div
-        class="btn-group scopes"
+        class="btn-group col-12 col-sm-auto"
+        data-test="scopes"
         role="group"
         :aria-label="t('pullrequests.show')"
       >
@@ -45,7 +46,7 @@
           v-for="s in list.scopes.value"
           :key="s"
           type="button"
-          class="btn"
+          class="btn text-wrap px-2 px-sm-3"
           :class="{ active: list.scope.value === s }"
           :aria-pressed="list.scope.value === s"
           @click="list.scope.value = s"
@@ -58,38 +59,42 @@
           >{{ list.count(s) }}</span>
         </button>
       </div>
-      <select
-        v-model="list.repository.value"
-        class="form-select filter"
-        :aria-label="t('pullrequests.repository')"
-      >
-        <option value="">
-          {{ t('pullrequests.allRepositories') }}
-        </option>
-        <option
-          v-for="name in list.repositories.value"
-          :key="name"
-          :value="name"
+      <div class="col-12 col-sm-auto order-1 order-sm-0">
+        <select
+          v-model="list.repository.value"
+          class="form-select"
+          :aria-label="t('pullrequests.repository')"
         >
-          {{ name }}
-        </option>
-      </select>
-      <select
-        v-model="list.author.value"
-        class="form-select filter"
-        :aria-label="t('pullrequests.author')"
-      >
-        <option value="">
-          {{ t('pullrequests.allAuthors') }}
-        </option>
-        <option
-          v-for="name in list.authors.value"
-          :key="name"
-          :value="name"
+          <option value="">
+            {{ t('pullrequests.allRepositories') }}
+          </option>
+          <option
+            v-for="name in list.repositories.value"
+            :key="name"
+            :value="name"
+          >
+            {{ name }}
+          </option>
+        </select>
+      </div>
+      <div class="col-12 col-sm-auto order-1 order-sm-0">
+        <select
+          v-model="list.author.value"
+          class="form-select"
+          :aria-label="t('pullrequests.author')"
         >
-          {{ name }}
-        </option>
-      </select>
+          <option value="">
+            {{ t('pullrequests.allAuthors') }}
+          </option>
+          <option
+            v-for="name in list.authors.value"
+            :key="name"
+            :value="name"
+          >
+            {{ name }}
+          </option>
+        </select>
+      </div>
       <span class="ms-auto text-secondary small">
         <template v-if="overview.refreshing">{{ t('pullrequests.reading') }}</template>
         <template v-else-if="lastRead">{{ t('pullrequests.readAgo', { when: formatRelativeTime(lastRead) }) }}</template>
@@ -97,7 +102,7 @@
       <button
         v-if="can('pullrequests.manage')"
         type="button"
-        class="btn refresh"
+        class="btn"
         :disabled="overview.refreshing || refresh.isPending.value"
         :aria-label="t('pullrequests.refresh')"
         :title="t('pullrequests.refresh')"
@@ -158,32 +163,3 @@ const lastRead = computed(() => props.overview.repositories
   .filter((r) => !r.last_error_reason).map((r) => r.last_read_at).filter(Boolean).sort()[0])
 </script>
 
-<style scoped>
-.filter {
-  width: auto;
-  max-width: 100%;
-}
-
-/* Phone: scope, read time and refresh on the first line, then one select per line. */
-@media (max-width: 575.98px) {
-  .scopes {
-    width: 100%;
-  }
-
-  .scopes .btn {
-    flex: 1 1 auto;
-    padding-inline: 0.5rem;
-  }
-
-  .filter {
-    order: 1;
-    width: 100%;
-  }
-
-  .refresh {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    padding-inline: 0;
-  }
-}
-</style>

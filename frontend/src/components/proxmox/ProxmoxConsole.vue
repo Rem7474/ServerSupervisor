@@ -6,7 +6,7 @@
     :empty-text="emptyText"
     :clearable="clearable"
     :title="terminal ? t('proxmox.consoleTitle', { name: guestName || guestId }) : logTitle"
-    wrapper-class="side-panel side-panel-terminal"
+    wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
     @close="handleClose"
     @open="$emit('open')"
     @clear="$emit('clear')"
@@ -29,7 +29,7 @@
       </button>
     </template>
 
-    <div class="d-flex flex-column flex-fill console-term-body">
+    <div class="d-flex flex-column flex-fill overflow-hidden h-100">
       <div
         v-if="status === 'error' && errorMessage"
         class="alert alert-danger m-3 mb-0"
@@ -38,105 +38,44 @@
       </div>
       <div
         ref="containerEl"
-        class="flex-fill console-term-container"
+        class="flex-fill overflow-hidden p-2 console-term-container"
       />
 
-      <!-- mousedown.prevent on the bar (not click) keeps the focus — and so
-           the soft keyboard — on xterm's hidden textarea: a button that
-           takes focus dismisses the keyboard on every tap. -->
-      <div
-        class="console-touch-bar"
-        @mousedown.prevent
+      <TerminalKeyBar
+        :disabled="!inputEnabled"
+        :ctrl-armed="ctrlArmed"
+        @press="pressKey"
       >
-        <button
-          type="button"
-          :class="ctrlArmed ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost-secondary'"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.ctrlKeyTooltip')"
-          @click="toggleCtrl"
-        >
-          Ctrl
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.interruptTooltip')"
-          @click="sendKey('\u0003')"
-        >
-          ^C
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.escapeLabel')"
-          @click="sendKey('\u001b')"
-        >
-          {{ t('proxmox.escapeLabel') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.tabTooltip')"
-          @click="sendKey('\t')"
-        >
-          Tab
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.upArrowTooltip')"
-          :aria-label="t('proxmox.upArrowTooltip')"
-          @click="sendArrow('\u001b[A')"
-        >
-          <IconArrowUp
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.downArrowTooltip')"
-          :aria-label="t('proxmox.downArrowTooltip')"
-          @click="sendArrow('\u001b[B')"
-        >
-          <IconArrowDown
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.leftArrowTooltip')"
-          :aria-label="t('proxmox.leftArrowTooltip')"
-          @click="sendArrow('\u001b[D')"
-        >
-          <IconArrowLeft
-            :size="14"
-            class="icon"
-          />
-        </button>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :disabled="!inputEnabled"
-          :title="t('proxmox.rightArrowTooltip')"
-          :aria-label="t('proxmox.rightArrowTooltip')"
-          @click="sendArrow('\u001b[C')"
-        >
-          <IconArrowRight
-            :size="14"
-            class="icon"
-          />
-        </button>
-      </div>
+        <template #first-row-end>
+          <button
+            type="button"
+            class="btn btn-icon"
+            :disabled="!inputEnabled"
+            :title="t('proxmox.pasteTooltip')"
+            :aria-label="t('proxmox.pasteTooltip')"
+            @click="pasteClipboard"
+          >
+            <IconClipboard
+              :size="16"
+              class="icon"
+            />
+          </button>
+        </template>
+        <template #second-row-end>
+          <button
+            type="button"
+            class="btn btn-icon"
+            :title="t('proxmox.copyScreenTooltip')"
+            :aria-label="t('proxmox.copyScreenTooltip')"
+            @click="copyScreen"
+          >
+            <IconCopy
+              :size="16"
+              class="icon"
+            />
+          </button>
+        </template>
+      </TerminalKeyBar>
     </div>
   </CommandLogPanel>
 </template>
@@ -144,14 +83,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp } from '@tabler/icons-vue'
+import { IconClipboard, IconCopy } from '@tabler/icons-vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import CommandLogPanel from '../host/CommandLogPanel.vue'
+import TerminalKeyBar from './TerminalKeyBar.vue'
+import type { TerminalKey } from '../../types/terminalKey'
 import { useProxmoxConsole } from '../../composables/useProxmoxConsole'
 import { useStatusBadge } from '../../composables/useStatusBadge'
 import { useModalChrome } from '../../composables/useModalChrome'
+import { addToast } from '../../composables/useGlobalToast'
+import { useConsoleViewportHeight } from '../../composables/useConsoleViewportHeight'
+import { attachTerminalTouchScroll } from '../../composables/useTerminalTouchScroll'
 
 // One side panel hosts either this guest's terminal (`terminal`, the default)
 // or a command-output log (`terminal` false, fed by `command`), so a page that
@@ -209,9 +153,8 @@ const statusLabel = computed(() => {
   }
 })
 
-// Below 991px (style.css's .side-panel-terminal breakpoint) the panel
-// becomes a `position: fixed` full-viewport overlay instead of the desktop
-// sticky sidebar — without a real body scroll lock, iOS Safari can still
+// Below 992px (CommandLogPanel's terminal overlay) the panel covers the screen
+// instead of being the desktop sticky sidebar — without a real body scroll lock, iOS Safari can still
 // rubber-band/reveal the page behind it. Desktop's sidebar sits in the
 // normal page flow, so it must NOT lock scroll. ESC/Tab are real terminal
 // keys here (not modal-dismiss/focus-trap gestures), so only the lock is
@@ -229,34 +172,13 @@ useModalChrome(ref(null), () => props.show && isMobileViewport.value, {
   lockScroll: true,
 })
 
-// Feeds style.css's --console-vh, consumed by two separate rules there:
-// - mobile (<991px, full-screen overlay): some mobile browsers report a
-//   `100dvh` that doesn't track the actually-visible area as the address
-//   bar shows/hides (dvh support/behavior is inconsistent, unlike
-//   visualViewport which reflects the real visible viewport directly) — a
-//   stale/too-tall dvh pushes the touch bar past the visible fold.
-// - desktop (≥992px, sticky sidebar): the shared `.side-panel` convention's
-//   hardcoded `calc(100vh - 160px)` sticky height has, on some setups, left
-//   too little margin, which — once the panel is actually stuck — cannot be
-//   recovered by scrolling (reported: touch bar unreachable "even scrolling").
-// window.visualViewport is undefined only on very old browsers, where the
-// CSS var stays unset and style.css's `var(--console-vh, 100dvh|100vh)`
-// falls back to the previous vh/dvh-only behavior on each rule respectively.
-function updateConsoleVh(): void {
-  const h = window.visualViewport?.height ?? window.innerHeight
-  document.documentElement.style.setProperty('--console-vh', `${h}px`)
-}
-updateConsoleVh()
-window.visualViewport?.addEventListener('resize', updateConsoleVh)
-window.addEventListener('resize', updateConsoleVh)
-onBeforeUnmount(() => {
-  window.visualViewport?.removeEventListener('resize', updateConsoleVh)
-  window.removeEventListener('resize', updateConsoleVh)
-})
+// Feeds the --console-vh of CommandLogPanel's terminal overlay.
+useConsoleViewportHeight()
 
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let resizeObserver: ResizeObserver | null = null
+let detachTouchScroll: (() => void) | null = null
 
 // A phone/tablet soft keyboard has no Ctrl, Esc, Tab or arrow keys, which
 // makes a terminal close to useless there — no way to interrupt a running
@@ -290,22 +212,78 @@ function toggleCtrl(): void {
   term?.focus()
 }
 
-// Refocus after every touch key so the soft keyboard stays up and the next
-// keystroke still lands in the terminal. Only for keys the user is meant to
-// keep typing after (Ctrl/^C/Esc/Tab) — an arrow tap is a complete, one-shot
-// action with nothing to follow it, so it must NOT call this: on a phone
-// with the keyboard not already open (e.g. browsing history via the arrows
-// right after opening the console), term.focus() pops the soft keyboard up
-// over the touch bar itself, burying the very buttons just tapped.
-function sendKey(sequence: string): void {
-  sendInput(sequence)
-  ctrlArmed.value = false
-  term?.focus()
+const keySequences: Record<Exclude<TerminalKey, 'ctrl'>, string> = {
+  escape: '\u001b',
+  tab: '\t',
+  interrupt: '\u0003',
+  left: '\u001b[D',
+  up: '\u001b[A',
+  down: '\u001b[B',
+  right: '\u001b[C',
 }
 
-function sendArrow(sequence: string): void {
-  sendInput(sequence)
+// Refocus after a touch key so the soft keyboard stays up and the next
+// keystroke still lands in the terminal. Not for an arrow: it is a complete
+// action with nothing to type after it, and on a phone whose keyboard is closed
+// term.focus() would pop it up over the bar just tapped.
+function pressKey(key: TerminalKey): void {
+  if (key === 'ctrl') {
+    toggleCtrl()
+    return
+  }
+  sendInput(keySequences[key])
   ctrlArmed.value = false
+  if (key === 'escape' || key === 'tab' || key === 'interrupt') term?.focus()
+}
+
+async function pasteClipboard(): Promise<void> {
+  ctrlArmed.value = false
+  if (!navigator.clipboard?.readText) {
+    addToast(t('proxmox.clipboardUnavailable'), 'error')
+    return
+  }
+  let text: string
+  try {
+    text = await navigator.clipboard.readText()
+  } catch {
+    addToast(t('proxmox.clipboardPasteRefused'), 'error')
+    return
+  }
+  if (!text) {
+    addToast(t('proxmox.clipboardEmpty'), 'info')
+    return
+  }
+  // paste() keeps the line endings and bracketed paste the shell expects.
+  term?.paste(text)
+}
+
+// The visible lines, a line wrapped by the terminal kept as one.
+function visibleText(source: Terminal): string {
+  const buffer = source.buffer.active
+  let text = ''
+  for (let row = buffer.viewportY; row < buffer.viewportY + source.rows; row++) {
+    const line = buffer.getLine(row)
+    if (!line) continue
+    if (row > buffer.viewportY && !line.isWrapped) text += '\n'
+    text += line.translateToString(!buffer.getLine(row + 1)?.isWrapped)
+  }
+  return text.trimEnd()
+}
+
+async function copyScreen(): Promise<void> {
+  if (!term) return
+  if (!navigator.clipboard?.writeText) {
+    addToast(t('proxmox.clipboardUnavailable'), 'error')
+    return
+  }
+  const selected = term.hasSelection()
+  try {
+    await navigator.clipboard.writeText(selected ? term.getSelection() : visibleText(term))
+  } catch {
+    addToast(t('proxmox.clipboardCopyRefused'), 'error')
+    return
+  }
+  addToast(t(selected ? 'proxmox.selectionCopied' : 'proxmox.screenCopied'), 'success', 3000)
 }
 
 // xterm.js turns Ctrl+V into a literal ^V for the shell and Ctrl+C into ^C,
@@ -368,13 +346,15 @@ async function mountTerminal(): Promise<void> {
   term = new Terminal({
     convertEol: true,
     fontFamily: "'Consolas', 'Monaco', 'Courier New', monospace",
-    fontSize: 13,
+    // 12px gives a narrow phone a few more columns.
+    fontSize: window.matchMedia('(max-width: 575.98px)').matches ? 12 : 13,
     cursorBlink: true,
   })
   fitAddon = new FitAddon()
   term.loadAddon(fitAddon)
   term.open(containerEl.value)
   term.attachCustomKeyEventHandler(handleKeyEvent)
+  detachTouchScroll = attachTerminalTouchScroll(term, containerEl.value)
   scheduleFit()
 
   connect()
@@ -387,6 +367,8 @@ function teardownTerminal(): void {
   closeSocket()
   resizeObserver?.disconnect()
   resizeObserver = null
+  detachTouchScroll?.()
+  detachTouchScroll = null
   term?.dispose()
   term = null
   fitAddon = null
@@ -413,38 +395,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.console-term-body {
-  min-height: 0;
-  height: 100%;
-}
-
+/* Terminal screen: a drag scrolls its history and not the page, and xterm sizes its rows
+   from a full-height element. No Tabler utility for either. */
 .console-term-container {
-  min-height: 0;
-  padding: 0.5rem;
-  background: var(--ss-panel-solid-darker);
-  border-radius: 0 0 0.5rem 0.5rem;
+  touch-action: none;
 }
 
 .console-term-container :deep(.xterm) {
   height: 100%;
 }
-
-.console-touch-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.375rem 0.5rem;
-  background: var(--ss-panel-solid);
-  border-top: 1px solid var(--tblr-border-color);
-}
-
-/* Only worth the vertical space where the keys are actually missing: a
-   desktop pointer means a physical keyboard with real Ctrl/Esc/Tab/arrows.
-   Width alone isn't the test — a tablet in landscape is wide and still has
-   no Ctrl key. */
-@media (min-width: 992px) and (pointer: fine) {
-  .console-touch-bar {
-    display: none;
-  }
-}
 </style>
+

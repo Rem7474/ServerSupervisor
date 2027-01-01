@@ -116,8 +116,7 @@
                   <span class="badge bg-danger-lt text-danger">{{ t('security.failuresCountBadge', { count: item.fail_count }, item.fail_count) }}</span>
                 </div>
                 <div
-                  class="progress"
-                  style="height: 4px;"
+                  class="progress progress-sm"
                 >
                   <div
                     class="progress-bar bg-danger"

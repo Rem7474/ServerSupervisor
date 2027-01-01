@@ -10,7 +10,7 @@
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <select
           v-model="composeHostFilter"
-          class="form-select form-select-sm compose-filter-select"
+          class="form-select form-select-sm w-auto"
         >
           <option value="">
             {{ t('docker.allHosts') }}
@@ -25,7 +25,7 @@
         </select>
         <select
           v-model="composeStateFilter"
-          class="form-select form-select-sm compose-filter-select"
+          class="form-select form-select-sm w-auto"
         >
           <option value="">
             {{ t('docker.allStates') }}
@@ -46,8 +46,11 @@
     class="card"
   >
     <div class="table-responsive scroll-table">
-      <table class="table table-vcenter card-table">
-        <thead>
+      <table
+        class="table table-vcenter card-table table-mobile-md"
+        role="table"
+      >
+        <thead class="sticky-md-top">
           <tr>
             <th>{{ t('docker.projectColumn') }}</th>
             <th>{{ t('docker.hostColumn') }}</th>
@@ -57,15 +60,29 @@
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="p in filteredComposeProjects"
             :key="p.id"
+            class="flex-row flex-wrap"
+            role="row"
           >
-            <td class="fw-semibold">
-              {{ p.name }}
+            <td
+              class="fw-semibold col-12 col-md-auto"
+              role="cell"
+            >
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <span class="text-break">{{ p.name }}</span>
+                <span
+                  class="d-md-none flex-shrink-0"
+                  :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'"
+                >{{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}</span>
+              </div>
             </td>
-            <td>
+            <td
+              class="flex-fill"
+              role="cell"
+            >
               <router-link
                 :to="`/hosts/${p.host_id}`"
                 class="text-decoration-none"
@@ -73,9 +90,16 @@
                 {{ p.hostname }}
               </router-link>
             </td>
-            <td>
+            <td
+              class="flex-fill"
+              :class="{ 'd-none d-md-table-cell': !getComposeUpdates(p).length && !getComposeRebuilt(p).length }"
+              role="cell"
+            >
               <div class="d-flex flex-wrap gap-1">
-                <span :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'">
+                <span
+                  class="d-none d-md-inline-block"
+                  :class="getComposeStatus(p) === 'running' ? 'badge bg-success-lt text-success' : 'badge bg-secondary-lt text-secondary'"
+                >
                   {{ getComposeStatus(p) === 'running' ? t('docker.running') : t('docker.stopped') }}
                 </span>
                 <span
@@ -113,6 +137,10 @@
                     v-else-if="vc.tracker_id"
                     class="small"
                   >{{ vc.docker_image }}</span>
+                  <span
+                    v-if="vc.tracker_id && vc.latest_version"
+                    class="small text-secondary align-self-center d-md-none"
+                  >→ {{ vc.latest_version }}</span>
                   <button
                     v-if="vc.tracker_id && canRunTracker(vc)"
                     type="button"
@@ -135,7 +163,11 @@
                 </template>
               </div>
             </td>
-            <td>
+            <td
+              class="flex-fill"
+              :data-label="t('docker.servicesColumn')"
+              role="cell"
+            >
               <div class="d-flex flex-wrap gap-1">
                 <span
                   v-for="svc in p.services"
@@ -148,11 +180,17 @@
                 >-</span>
               </div>
             </td>
-            <td class="font-monospace small text-secondary">
+            <td
+              class="font-monospace small text-secondary d-none d-md-table-cell"
+              role="cell"
+            >
               {{ p.config_file || p.working_dir || '-' }}
             </td>
-            <td class="text-end">
-              <div class="d-flex align-items-center justify-content-end gap-1">
+            <td
+              class="text-md-end flex-fill"
+              role="cell"
+            >
+              <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
                 <template v-if="canRunDocker">
                   <button
                     v-if="getComposeStatus(p) === 'stopped'"
@@ -273,7 +311,7 @@
     aria-modal="true"
     @click.self="selectedProject = null"
   >
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
         <div class="modal-header">
           <div>
@@ -346,7 +384,7 @@
               </div>
               <pre
                 v-if="selectedProject.raw_config"
-                class="m-0 p-3 small compose-raw-config"
+                class="m-0 small overflow-auto navbar-nav-scroll"
               >{{ selectedProject.raw_config }}</pre>
               <EmptyState
                 v-else
@@ -386,6 +424,7 @@ import { findVersion, indexVersions } from '../../composables/useImageVersion'
 import type { VersionComparisonStatus } from '../../types/docker'
 import type { VersionComparison } from '../../types/dockerContainersTab'
 import { can } from '../../shared/auth'
+import { useQueryParam } from '../../shared/lib/useQueryParam'
 
 interface ComposeProject {
   id: string | number
@@ -428,15 +467,15 @@ defineEmits<{
 
 const { t } = useI18n()
 
-const composeSearchInput = ref('')
-const composeSearch = ref('')
+const composeSearch = useQueryParam<string>('pq', '')
+const composeSearchInput = ref<string>(composeSearch.value)
 let composeSearchDebounce: ReturnType<typeof setTimeout> | null = null
 watch(composeSearchInput, (val) => {
   if (composeSearchDebounce) clearTimeout(composeSearchDebounce)
   composeSearchDebounce = setTimeout(() => { composeSearch.value = val }, 300)
 })
-const composeHostFilter = ref('')
-const composeStateFilter = ref('')
+const composeHostFilter = useQueryParam<string>('phost', '')
+const composeStateFilter = useQueryParam<string>('pstate', '')
 const selectedProject = ref<ComposeProject | null>(null)
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => !!selectedProject.value, { onClose: () => { selectedProject.value = null } })
@@ -563,18 +602,3 @@ async function runTracker(vc: VersionComparison, project?: ComposeProject): Prom
   }
 }
 </script>
-
-<style scoped>
-.compose-filter-select {
-  width: auto;
-  min-width: 140px;
-}
-
-.compose-raw-config {
-  max-height: 60vh;
-  overflow-y: auto;
-  background: var(--ss-panel-solid-darker);
-  color: var(--ss-text-on-dark);
-  border-radius: 0 0 4px 0;
-}
-</style>

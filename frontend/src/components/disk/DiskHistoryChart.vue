@@ -8,8 +8,7 @@
         <select
           v-if="mounts.length > 1"
           v-model="selectedMount"
-          class="form-select form-select-sm"
-          style="width: auto;"
+          class="form-select form-select-sm w-auto"
           @change="loadHistory(chartHours)"
         >
           <option
@@ -51,8 +50,7 @@
       </div>
     </div>
     <div
-      class="card-body"
-      style="height: 13rem;"
+      class="card-body chart-lg"
     >
       <ApexChart
         v-if="series && chartOptions"

@@ -1,5 +1,5 @@
 <template>
-  <div class="modal-body pb-0">
+  <div class="modal-body flex-grow-0 flex-shrink-0 pb-0">
     <div class="btn-group w-100 mb-3">
       <button
         type="button"
@@ -19,7 +19,10 @@
       </button>
     </div>
   </div>
-  <form @submit.prevent="submitCreateModal">
+  <form
+    class="d-flex flex-column overflow-hidden"
+    @submit.prevent="submitCreateModal"
+  >
     <div class="modal-body pt-0">
       <div
         v-if="error"
@@ -77,6 +80,10 @@
               class="form-control"
               :placeholder="probeTargetPlaceholder"
               required
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
             <div
               v-if="probeForm.type === 'icmp'"
@@ -138,6 +145,9 @@
                 type="text"
                 class="form-control"
                 :placeholder="t('monitoring.expectedBodyRegexPlaceholder')"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
               >
             </div>
             <div class="col-md-6">
@@ -193,6 +203,10 @@
                 class="form-control"
                 placeholder="api.example.com"
                 required
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                inputmode="url"
               >
             </div>
             <div class="col-md-4">
@@ -227,6 +241,10 @@
               type="text"
               class="form-control"
               :placeholder="t('monitoring.sniPlaceholder')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="url"
             >
           </div>
           <div class="col-12">

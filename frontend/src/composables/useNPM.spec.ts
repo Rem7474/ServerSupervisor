@@ -5,6 +5,11 @@ import { setLocale } from '../i18n'
 import { useConfirmDialog } from './useConfirmDialog'
 import type { NPMProxyHostEnriched } from '../types/npm'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}))
+
 const { listAllProxyHosts, setNPMEnabled, updateProxyHost } = vi.hoisted(() => ({
   listAllProxyHosts: vi.fn(),
   setNPMEnabled: vi.fn(),

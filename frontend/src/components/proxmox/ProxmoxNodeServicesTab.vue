@@ -68,8 +68,11 @@
       v-if="filteredServices.length"
       class="table-responsive scroll-table"
     >
-      <table class="table table-vcenter table-striped card-table">
-        <thead>
+      <table
+        class="table table-vcenter table-striped card-table table-mobile-md"
+        role="table"
+      >
+        <thead class="sticky-md-top">
           <tr>
             <th>
               <SortableHeader
@@ -116,32 +119,50 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           <tr
             v-for="svc in sortedServices"
             :key="svc.name"
+            class="flex-row flex-wrap"
+            role="row"
           >
-            <td class="font-monospace small fw-medium">
+            <td
+              class="font-monospace small fw-medium col-8 col-md-auto order-first"
+              role="cell"
+            >
               {{ svc.name }}
             </td>
-            <td><span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span></td>
-            <td class="text-secondary small">
+            <td
+              class="col-4 col-md-auto order-first text-end text-md-start"
+              role="cell"
+            >
+              <span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span>
+            </td>
+            <td
+              class="text-secondary small flex-fill"
+              role="cell"
+            >
               {{ svc['sub-state'] || '—' }}
             </td>
-            <td class="text-secondary small">
+            <td
+              class="text-secondary small flex-fill"
+              role="cell"
+            >
               {{ svc['unit-state'] || '—' }}
             </td>
             <td
-              class="text-secondary small text-truncate proxmox-service-desc"
+              role="cell"
+              class="text-secondary small text-break col-12 col-md-auto"
               :title="svc.desc"
             >
               {{ svc.desc || '—' }}
             </td>
             <td
               v-if="can('proxmox.nodes')"
-              class="text-nowrap"
+              class="text-nowrap col-12 col-md-auto"
+              role="cell"
             >
-              <div class="d-flex align-items-center gap-1">
+              <div class="d-flex align-items-center gap-1 flex-wrap">
                 <button
                   v-if="svc['active-state'] !== 'active'"
                   type="button"
@@ -222,12 +243,6 @@
         </tbody>
       </table>
     </div>
-    <div
-      v-if="error"
-      class="card-footer text-muted small"
-    >
-      {{ t('proxmox.servicesPermissionsHint') }}
-    </div>
   </div>
 </template>
 
@@ -290,9 +305,3 @@ function svcStateClass(state?: string): string {
   return 'badge bg-secondary-lt text-secondary'
 }
 </script>
-
-<style scoped>
-.proxmox-service-desc {
-  max-width: 240px;
-}
-</style>

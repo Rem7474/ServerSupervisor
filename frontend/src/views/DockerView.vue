@@ -28,8 +28,8 @@
       @dismiss-stale-alert="dataStaleAlert = false"
     />
 
-    <div class="side-layout">
-      <div class="side-main">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+      <div class="flex-lg-fill min-w-0">
         <EntityTabShell
           v-model="activeTab"
           :tabs="dockerTabs"
@@ -64,7 +64,7 @@
         :show="showDockerConsole"
         :title="t('docker.liveConsoleTitle')"
         :empty-text="t('docker.liveConsoleEmptyText')"
-        wrapper-class="side-panel"
+        wrapper-class="col-12 col-lg-6 col-xl-5 sticky-lg-top vh-100"
         @open="showDockerConsole = true"
         @close="closeDockerConsole"
       />

@@ -7,13 +7,16 @@
         </h3>
       </div>
       <div class="card-body">
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-column flex-sm-row gap-2">
           <input
             v-model="journalService"
             type="text"
             class="form-control"
             :placeholder="t('host.journalServicePlaceholder')"
-            style="max-width: 320px;"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="go"
             @keyup.enter="loadJournalLogs"
           >
           <button

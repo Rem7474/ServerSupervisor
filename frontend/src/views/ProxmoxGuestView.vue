@@ -64,6 +64,11 @@
               @go="goToHostLink"
             />
             <span
+              v-if="actionLoading"
+              class="badge bg-warning-lt text-warning"
+              role="status"
+            >{{ t(actionProgressKey[actionLoading]) }}</span>
+            <span
               v-if="linkMsg"
               :class="['small', linkMsgOk ? 'text-success' : 'text-danger']"
             >{{ linkMsg }}</span>
@@ -161,8 +166,8 @@
         </div>
       </div>
 
-      <div class="side-layout">
-        <div class="side-main">
+      <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
+        <div class="flex-lg-fill min-w-0">
           <div class="row row-cards mb-4">
             <div class="col-6 col-lg-3">
               <div class="card card-sm h-100">
@@ -314,7 +319,7 @@
                 {{ t('proxmox.cpuRamHistoryTitle') }}
               </h3>
               <div
-                class="btn-group btn-group-sm guest-range-group"
+                class="btn-group btn-group-sm flex-wrap col-12 col-md-auto"
                 role="group"
                 :aria-label="t('proxmox.timeRangeAriaLabel')"
               >
@@ -330,8 +335,7 @@
               </div>
             </div>
             <div
-              class="card-body"
-              style="height: 14rem;"
+              class="card-body chart-lg"
             >
               <LoadingSkeleton
                 v-if="summaryLoading && !series"
@@ -352,7 +356,7 @@
               </div>
             </div>
           </div>
-        </div> <!-- /side-main -->
+        </div> <!-- /main column -->
         <ProxmoxConsoleLazy
           v-if="hasOpenedConsole"
           :guest-id="guest.id"
@@ -361,7 +365,7 @@
           @close="showConsole = false"
           @open="showConsole = true"
         />
-      </div> <!-- /side-layout -->
+      </div> <!-- /main and console -->
       <ProxmoxVncConsoleLazy
         v-if="hasOpenedVncConsole"
         :guest-id="guest.id"
@@ -393,6 +397,11 @@ import { can } from '../shared/auth'
 
 const router = useRouter()
 const { t } = useI18n()
+const actionProgressKey = {
+  start: 'proxmox.guestProgressStart',
+  shutdown: 'proxmox.guestProgressShutdown',
+  reboot: 'proxmox.guestProgressReboot',
+} as const
 
 const {
   guest,
@@ -482,21 +491,3 @@ function formatBytes(bytes: number): string {
   return formatBytesShared(bytes || 0)
 }
 </script>
-
-<style scoped>
-.guest-range-group {
-  flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-  .guest-range-group {
-    width: 100%;
-  }
-
-  .guest-range-group .btn {
-    flex: 1 1 0;
-    min-width: 56px;
-  }
-}
-</style>
-

@@ -217,18 +217,19 @@ const (
 	CodeInventorySinceInvalid    = "INVENTORY_SINCE_INVALID"
 
 	// MCP access (internal/services/oauth) and the second factor it asks
-	CodeSecondFactorInvalid  = "SECOND_FACTOR_INVALID"
-	CodeSecondFactorBlocked  = "SECOND_FACTOR_BLOCKED"
-	CodeOAuthRequestGone     = "OAUTH_REQUEST_GONE"
-	CodeOAuthNotAllowed      = "OAUTH_NOT_ALLOWED"
-	CodeOAuthMFARequired     = "OAUTH_MFA_REQUIRED"
-	CodeOAuthNoScope         = "OAUTH_NO_SCOPE"
-	CodeOAuthGrantNotFound   = "OAUTH_GRANT_NOT_FOUND"
-	CodeOAuthRightsChanged   = "OAUTH_RIGHTS_CHANGED"
-	CodeOAuthAddByHolder     = "OAUTH_ADD_BY_HOLDER"
-	CodeOAuthScopeNotAllowed = "OAUTH_SCOPE_NOT_ALLOWED"
-	CodeOAuthKeepOneRight    = "OAUTH_KEEP_ONE_RIGHT"
-	CodeUserNotFound         = "USER_NOT_FOUND"
+	CodeSecondFactorInvalid   = "SECOND_FACTOR_INVALID"
+	CodeSecondFactorBlocked   = "SECOND_FACTOR_BLOCKED"
+	CodeOAuthRequestGone      = "OAUTH_REQUEST_GONE"
+	CodeProxmoxConnectionGone = "PROXMOX_CONNECTION_UNAVAILABLE"
+	CodeOAuthNotAllowed       = "OAUTH_NOT_ALLOWED"
+	CodeOAuthMFARequired      = "OAUTH_MFA_REQUIRED"
+	CodeOAuthNoScope          = "OAUTH_NO_SCOPE"
+	CodeOAuthGrantNotFound    = "OAUTH_GRANT_NOT_FOUND"
+	CodeOAuthRightsChanged    = "OAUTH_RIGHTS_CHANGED"
+	CodeOAuthAddByHolder      = "OAUTH_ADD_BY_HOLDER"
+	CodeOAuthScopeNotAllowed  = "OAUTH_SCOPE_NOT_ALLOWED"
+	CodeOAuthKeepOneRight     = "OAUTH_KEEP_ONE_RIGHT"
+	CodeUserNotFound          = "USER_NOT_FOUND"
 
 	CodeLogsUnavailable      = "LOGS_UNAVAILABLE"
 	CodeLogDetectionNotFound = "LOG_DETECTION_NOT_FOUND"
@@ -561,6 +562,7 @@ var ErrorCatalog = map[string]ErrorMessage{
 	CodeInventorySinceInvalid:    {"en": "invalid start date", "fr": "date de début invalide"},
 	CodeSecondFactorInvalid:      {"en": "incorrect verification code", "fr": "code de vérification incorrect"},
 	CodeSecondFactorBlocked:      {"en": "too many failed attempts: try again in a few minutes", "fr": "trop de tentatives échouées : réessayez dans quelques minutes"},
+	CodeProxmoxConnectionGone:    {"en": "Proxmox connection not found or disabled", "fr": "connexion Proxmox introuvable ou désactivée"},
 	CodeOAuthRequestGone:         {"en": "this request has expired or was already answered: start again from the application", "fr": "cette demande a expiré ou a déjà reçu une réponse : recommencez depuis l'application"},
 	CodeOAuthNotAllowed:          {"en": "your account may not authorize an MCP client: ask an administrator", "fr": "votre compte ne peut pas autoriser de client MCP : demandez à un administrateur"},
 	CodeOAuthMFARequired:         {"en": "turn on two-step verification on your account first", "fr": "activez d'abord la double authentification sur votre compte"},

@@ -40,6 +40,9 @@
     v-bind="$attrs"
     class="form-control form-control-sm"
     :placeholder="placeholder"
+    autocapitalize="none"
+    autocorrect="off"
+    spellcheck="false"
   >
 </template>
 
@@ -47,7 +50,7 @@
 import { computed } from 'vue'
 
 // A <select> restricted to a known, discovered set of values (e.g. resticprofile
-// profiles, custom task IDs) — falls back to a free-text <input> when the set
+// profiles, custom task IDs) — falls back to a free-text <input autocapitalize="none" autocorrect="off" spellcheck="false"> when the set
 // is empty, so the field isn't unusable before the first agent report lands
 // (or the host has never reported this data). Extracted from 3 near-identical
 // blocks in HostBackupTab.vue / DispatchStepEditor.vue.

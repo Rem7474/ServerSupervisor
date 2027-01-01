@@ -116,8 +116,7 @@ describe('NetworkFlowsTable', () => {
 
   it('opens the talker drilldown modal on row click and closes it', async () => {
     const wrapper = mountTable()
-    const clickableRow = wrapper.findAll('tbody tr').find((r) => r.classes().includes('clickable-row'))
-    await clickableRow?.trigger('click')
+    await wrapper.findAll('tbody tr')[0].trigger('click')
 
     expect(wrapper.find('.modal-title').exists()).toBe(true)
 

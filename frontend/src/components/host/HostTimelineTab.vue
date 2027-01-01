@@ -30,7 +30,10 @@
 
     <div class="card">
       <div class="table-responsive">
-        <table class="table table-vcenter card-table">
+        <table
+          class="table table-vcenter card-table table-mobile-md"
+          role="table"
+        >
           <thead>
             <tr>
               <th>{{ t('host.dateColumn') }}</th>
@@ -42,7 +45,7 @@
               <th class="text-end" />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <tr v-if="loading && events.length === 0">
               <td
                 colspan="7"
@@ -62,11 +65,19 @@
             <tr
               v-for="ev in filteredEvents"
               :key="ev.type + ev.id"
+              class="flex-row flex-wrap"
+              role="row"
             >
-              <td class="text-secondary small">
+              <td
+                class="text-secondary small flex-fill"
+                role="cell"
+              >
                 <RelativeTime :date="ev.timestamp" />
               </td>
-              <td>
+              <td
+                class="flex-fill"
+                role="cell"
+              >
                 <span
                   class="avatar avatar-xs rounded me-1"
                   :class="iconBg(ev)"
@@ -96,16 +107,31 @@
                   class="badge bg-secondary-lt text-secondary"
                 >{{ TYPE_LABELS[ev.type] || ev.type }}</span>
               </td>
-              <td class="fw-medium">
+              <td
+                class="fw-medium col-8 col-md-auto order-first"
+                role="cell"
+              >
                 {{ ev.action === 'repair_repository' ? aptCommandLabel(ev.action) : ev.title }}
               </td>
               <td
-                class="text-secondary small text-truncate"
-                style="max-width: 320px"
+                class="text-secondary small col-12 col-md-auto"
+                :class="isReadableDetail(ev.detail) ? '' : 'd-none d-md-table-cell'"
+                data-test="timeline-detail"
+                role="cell"
               >
-                {{ ev.detail || '—' }}
+                <div class="d-md-none text-break">
+                  {{ ev.detail || '—' }}
+                </div>
+                <div
+                  class="d-none d-md-block text-break"
+                >
+                  {{ ev.detail || '—' }}
+                </div>
               </td>
-              <td>
+              <td
+                class="col-4 col-md-auto order-first text-end text-md-start"
+                role="cell"
+              >
                 <span
                   v-if="ev.severity"
                   class="badge me-1"
@@ -118,23 +144,34 @@
                 >{{ statusLabel(ev.status) }}</span>
                 <span v-if="!ev.severity && !ev.status">—</span>
               </td>
-              <td class="text-secondary small">
+              <td
+                class="text-secondary small flex-fill"
+                :class="{ 'd-none d-md-table-cell': !ev.user }"
+                :data-label="t('host.userColumn')"
+                role="cell"
+              >
                 {{ ev.user || '—' }}
               </td>
-              <td class="text-end">
-                <button
-                  v-if="ev.type === 'command'"
-                  type="button"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('host.viewLogsTooltip')"
-                  :aria-label="t('host.viewLogsTooltip')"
-                  @click="emit('watch-command', ev)"
-                >
-                  <IconList
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
+              <td
+                class="text-md-end flex-fill"
+                :class="ev.type === 'command' ? '' : 'd-none d-md-table-cell'"
+                role="cell"
+              >
+                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                  <button
+                    v-if="ev.type === 'command'"
+                    type="button"
+                    class="btn btn-icon btn-sm btn-ghost-secondary"
+                    :title="t('host.viewLogsTooltip')"
+                    :aria-label="t('host.viewLogsTooltip')"
+                    @click="emit('watch-command', ev)"
+                  >
+                    <IconList
+                      :size="16"
+                      class="icon icon-sm"
+                    />
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -214,6 +251,11 @@ function iconBg(ev: HostTimelineEvent): string {
   }
   if (ev.type === 'command') return 'bg-primary text-white'
   return 'bg-secondary text-white'
+}
+
+// Raw payloads (JSON) are not worth a line on a phone.
+function isReadableDetail(detail: string | undefined): boolean {
+  return !!detail && !/^\s*[{[]/.test(detail)
 }
 
 function severityBadge(severity: string): string {

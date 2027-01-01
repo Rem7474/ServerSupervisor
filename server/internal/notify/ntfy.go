@@ -11,7 +11,7 @@ import (
 	"github.com/serversupervisor/server/internal/config"
 )
 
-func (n *notifier) SendNtfy(cfg *config.Config, url, title, msg string) error {
+func (n *notifier) SendNtfy(cfg *config.Config, url, title, msg, click string) error {
 	if url == "" {
 		return fmt.Errorf("ntfy: URL is empty")
 	}
@@ -28,6 +28,10 @@ func (n *notifier) SendNtfy(cfg *config.Config, url, title, msg string) error {
 	req.Header.Set("Content-Type", "application/json")
 	if title != "" {
 		req.Header.Set("Title", title)
+	}
+
+	if click != "" {
+		req.Header.Set("Click", click)
 	}
 
 	// Add Authorization header if token is configured (e.g., "Bearer <token>")
