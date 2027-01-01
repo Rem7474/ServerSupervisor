@@ -207,8 +207,8 @@
                 {{ t('proxmox.guestsLabel') }}
               </div>
               <div class="h3 mb-0">
-                <span class="text-primary">{{ node.vm_count }}</span><span class="text-muted fs-5 ms-1">VM</span>
-                <span class="ms-2 text-info">{{ node.lxc_count }}</span><span class="text-muted fs-5 ms-1">LXC</span>
+                <span class="text-primary">{{ node.vm_count ?? 0 }}</span><span class="text-muted fs-5 ms-1">VM</span>
+                <span class="ms-2 text-info">{{ node.lxc_count ?? 0 }}</span><span class="text-muted fs-5 ms-1">LXC</span>
               </div>
             </div>
 
