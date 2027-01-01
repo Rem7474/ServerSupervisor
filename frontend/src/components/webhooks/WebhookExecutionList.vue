@@ -55,31 +55,53 @@
           <tr
             v-for="execution in pagedExecutions"
             :key="execution.id || execution.sourceId"
-            class="flex-row flex-wrap"
+            class="flex-row"
             role="row"
           >
             <template v-if="kind === 'tracker'">
               <td
-                class="text-muted small text-nowrap flex-fill"
+                class="text-muted small text-nowrap d-none d-md-table-cell"
                 role="cell"
               >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
               <td
-                class="small col-8 col-md-auto order-first"
+                class="small flex-fill overflow-hidden"
                 role="cell"
               >
-                <div>
-                  <a
-                    v-if="execution.release_url"
-                    :href="execution.release_url"
-                    target="_blank"
-                    class="link-primary fw-semibold"
-                  >{{ execution.tag_name || '—' }}</a>
-                  <span
-                    v-else
-                    class="fw-semibold"
-                  >{{ execution.tag_name || '—' }}</span>
+                <div class="d-flex align-items-start gap-2">
+                  <div
+                    class="me-auto"
+                    :class="{ 'text-break': isPhone }"
+                  >
+                    <a
+                      v-if="execution.release_url"
+                      :href="execution.release_url"
+                      target="_blank"
+                      class="link-primary fw-semibold"
+                    >{{ execution.tag_name || '—' }}</a>
+                    <span
+                      v-else
+                      class="fw-semibold"
+                    >{{ execution.tag_name || '—' }}</span>
+                  </div>
+                  <div
+                    v-if="isPhone"
+                    class="flex-shrink-0"
+                  >
+                    <span
+                      class="badge"
+                      :class="execStatusBadge(execution.status)"
+                    >{{ commandStatusLabel(execution.status) }}</span>
+                    <router-link
+                      v-if="execution.alerts_after_count"
+                      to="/alerts?tab=incidents"
+                      class="badge bg-danger-lt text-danger ms-1 text-decoration-none"
+                      :title="t('webhooks.alertsTriggeredTooltip', { n: execution.alerts_after_count }, Number(execution.alerts_after_count) || 0)"
+                    >
+                      ⚠ {{ execution.alerts_after_count }}
+                    </router-link>
+                  </div>
                 </div>
                 <div
                   v-if="execution.release_name && execution.release_name !== execution.tag_name"
@@ -87,15 +109,21 @@
                 >
                   {{ execution.release_name }}
                 </div>
+                <div
+                  v-if="isPhone"
+                  class="text-secondary text-truncate"
+                >
+                  <RelativeTime :date="execution.triggered_at || ''" /> · {{ execution.host_name || execution.host_id || '—' }}
+                </div>
               </td>
               <td
-                class="small text-muted flex-fill"
+                class="small text-muted d-none d-md-table-cell"
                 role="cell"
               >
                 {{ execution.host_name || execution.host_id || '—' }}
               </td>
               <td
-                class="col-4 col-md-auto order-first text-end text-md-start"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -114,26 +142,48 @@
             </template>
             <template v-else>
               <td
-                class="text-muted small text-nowrap flex-fill"
+                class="text-muted small text-nowrap d-none d-md-table-cell"
                 role="cell"
               >
                 <RelativeTime :date="execution.triggered_at || ''" />
               </td>
               <td
-                class="small col-8 col-md-auto order-first"
+                class="small flex-fill overflow-hidden"
                 role="cell"
               >
+                <div class="d-flex align-items-start gap-2">
+                  <div
+                    class="text-break me-auto"
+                    :class="{ 'fw-semibold': isPhone }"
+                  >
+                    {{ execution.repo_name || execution.sourceName || '—' }}
+                  </div>
+                  <span
+                    v-if="isPhone"
+                    class="badge flex-shrink-0"
+                    :class="execStatusBadge(execution.status)"
+                  >{{ commandStatusLabel(execution.status) }}</span>
+                </div>
                 <div
-                  class="text-break"
+                  class="text-muted"
+                  :class="{ 'text-truncate': isPhone }"
                 >
-                  {{ execution.repo_name || execution.sourceName || '—' }}
-                </div>
-                <div class="text-muted">
                   {{ execution.branch || '—' }}
+                  <template v-if="isPhone && execution.commit_sha">
+                    · <span class="font-monospace">{{ execution.commit_sha.slice(0, 7) }}</span>
+                  </template>
                 </div>
+                <template v-if="isPhone">
+                  <div class="text-truncate">
+                    {{ execution.commit_message || '—' }}
+                  </div>
+                  <div class="text-secondary">
+                    <RelativeTime :date="execution.triggered_at || ''" />
+                  </div>
+                </template>
               </td>
               <td
-                class="td-truncate small flex-fill"
+                class="td-truncate small d-none d-md-table-cell"
                 role="cell"
               >
                 <div
@@ -150,7 +200,7 @@
                 </div>
               </td>
               <td
-                class="col-4 col-md-auto order-first text-end text-md-start"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -160,46 +210,50 @@
               </td>
             </template>
             <td
-              class="flex-fill"
               :class="hasActions(execution) ? '' : 'd-none d-md-table-cell'"
               role="cell"
             >
-              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+              <RowActions
+                v-if="isPhone"
+                :actions="rowActions(execution)"
+                :name="execution.tag_name || execution.repo_name || execution.sourceName || ''"
+              />
+              <div
+                v-else
+                class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
+              >
                 <button
                   v-if="execution.command_id && logsMode === 'inline'"
                   type="button"
-                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  class="btn btn-icon btn-sm btn-ghost-secondary"
                   :title="t('proxmox.viewLogsTooltip')"
                   :aria-label="t('proxmox.viewLogsTooltip')"
                   @click="$emit('open-logs', execution.command_id)"
                 >
                   <IconFileText :size="14" />
-                  <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
                 </button>
                 <router-link
                   v-else-if="execution.command_id"
                   :to="`/audit?command=${execution.command_id}`"
-                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  class="btn btn-icon btn-sm btn-ghost-secondary"
                   :title="t('proxmox.viewLogsTooltip')"
                   :aria-label="t('proxmox.viewLogsTooltip')"
                 >
                   <IconFileText :size="14" />
-                  <span class="d-md-none ms-1">{{ t('webhooks.logsColumn') }}</span>
                 </router-link>
                 <span
                   v-else
-                  class="text-muted d-none d-md-inline"
+                  class="text-muted"
                 >—</span>
                 <button
                   v-if="kind !== 'tracker' && execution.raw_payload"
                   type="button"
-                  class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
+                  class="btn btn-icon btn-sm btn-ghost-secondary"
                   :title="t('webhooks.viewReceivedPayloadTooltip')"
                   :aria-label="t('webhooks.viewReceivedPayloadTooltip')"
                   @click="$emit('open-payload', execution.raw_payload)"
                 >
                   <IconBraces :size="14" />
-                  <span class="d-md-none ms-1">{{ t('webhooks.payloadButton') }}</span>
                 </button>
               </div>
             </td>
@@ -225,6 +279,9 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useI18n } from 'vue-i18n'
 import { IconBraces, IconFileText, IconRefresh } from '@tabler/icons-vue'
 import RelativeTime from '../RelativeTime.vue'
@@ -289,11 +346,35 @@ const {
   setPage,
 } = usePagination({ items: allExecutions, pageSize: PAGE_SIZE })
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'refresh'): void
   (e: 'open-logs', commandId: string): void
   (e: 'open-payload', rawPayload: string): void
 }>()
+
+const router = useRouter()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+
+function rowActions(execution: Execution): RowAction[] {
+  const actions: RowAction[] = []
+  const commandId = execution.command_id
+  if (commandId) {
+    actions.push({
+      key: 'logs',
+      label: t('proxmox.viewLogsTooltip'),
+      icon: IconFileText,
+      run: () => {
+        if (props.logsMode === 'inline') emit('open-logs', commandId)
+        else void router.push(`/audit?command=${commandId}`)
+      },
+    })
+  }
+  const payload = execution.raw_payload
+  if (props.kind !== 'tracker' && payload) {
+    actions.push({ key: 'payload', label: t('webhooks.viewReceivedPayloadTooltip'), icon: IconBraces, run: () => emit('open-payload', payload) })
+  }
+  return actions
+}
 
 function hasActions(execution: Execution): boolean {
   return !!execution.command_id || (props.kind !== 'tracker' && !!execution.raw_payload)

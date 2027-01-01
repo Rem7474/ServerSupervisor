@@ -21,6 +21,7 @@ vi.mock('../api', () => ({
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'tr-1' } }),
+  useRouter: () => ({ push: vi.fn() }),
 }))
 
 import ReleaseTrackerDetailView from './ReleaseTrackerDetailView.vue'
