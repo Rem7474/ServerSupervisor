@@ -14,6 +14,9 @@ export const PRIORITY_CLASS: Record<Priority, string> = {
   P3: 'bg-secondary-lt text-secondary',
 }
 
+/** Badge of a priority that counts nothing. */
+export const NO_ITEM_CLASS = 'bg-secondary-lt text-secondary'
+
 export const priorityClass = (priority: string): string => PRIORITY_CLASS[priority as Priority] ?? PRIORITY_CLASS.P3
 
 /** A pass is weekly: beyond this age one was missed. */

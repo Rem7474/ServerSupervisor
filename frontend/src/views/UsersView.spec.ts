@@ -56,7 +56,7 @@ describe('UsersView', () => {
   it('keeps the creation form folded on a phone until asked for, with translated roles', async () => {
     const wrapper = mount(UsersView, mountOpts)
     await flushPromises()
-    const body = wrapper.find('form').element.parentElement!
+    const body = wrapper.find('form').element.closest('.card')!
     expect(body.classList.contains('d-none')).toBe(true)
     expect(wrapper.find('form select').text()).toContain('Opérateur')
 
@@ -162,15 +162,15 @@ describe('UsersView — phone', () => {
     const wrapper = mount(UsersView, mountOpts)
     await flushPromises()
 
-    const [own, other] = wrapper.findAll('tbody tr').map((r) => r.find('select'))
-    expect(own!.attributes('disabled')).toBeDefined()
-    await other!.setValue('operator')
+    expect(wrapper.findAll('[data-test="user-rights"]').map((r) => r.text())).toEqual(['Administrateur', 'Lecteur'])
+    ;(await openRowMenu(wrapper, 'alice')).get('Donner le rôle Opérateur')!.click()
     await flushPromises()
     useConfirmDialog().onConfirm()
     await flushPromises()
     expect(updateUserRole).toHaveBeenCalledWith('u1', 'operator')
 
-    expect([...(await openRowMenu(wrapper, 'admin')).values()].every((e) => e.disabled)).toBe(true)
+    const own = await openRowMenu(wrapper, 'admin')
+    expect([...own].filter(([, e]) => !e.disabled).map(([label]) => label)).toEqual(['Permettre les applications MCP'])
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     ;[...(await openRowMenu(wrapper, 'alice')).values()].pop()!.click()

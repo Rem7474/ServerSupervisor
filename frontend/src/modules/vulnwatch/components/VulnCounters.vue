@@ -14,7 +14,10 @@
         @click="emit('toggle', p)"
       >
         <span class="card-body d-flex flex-column flex-sm-row align-items-center gap-1 gap-sm-3 w-100">
-          <VulnPriorityBadge :priority="p" />
+          <VulnPriorityBadge
+            :priority="p"
+            :none="!counts[KEYS[p]]"
+          />
           <span class="h2 mb-0">{{ counts[KEYS[p]] }}</span>
         </span>
       </button>

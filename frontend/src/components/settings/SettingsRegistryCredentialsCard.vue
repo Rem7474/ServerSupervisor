@@ -130,10 +130,10 @@
       <div
         v-for="cred in credentials"
         :key="cred.id"
-        class="list-group-item d-flex flex-wrap align-items-center gap-2"
+        class="list-group-item d-flex align-items-center gap-2"
         data-test="connection"
       >
-        <div class="me-auto text-break">
+        <div class="me-auto text-break overflow-hidden">
           <div>
             <span class="fw-medium me-2">{{ cred.name }}</span>
           </div>
@@ -142,29 +142,11 @@
             · {{ cred.username }}
           </div>
         </div>
-        <div
+        <RowActions
           v-if="authIsAdmin"
-          class="d-flex gap-2 gap-md-0"
-        >
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
-            :title="t('settings.edit')"
-            :aria-label="t('settings.editCredentialAriaLabel')"
-            @click="openEditForm(cred)"
-          >
-            <IconPencil :size="16" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger ms-auto ms-md-0"
-            :title="t('settings.delete')"
-            :aria-label="t('settings.deleteCredentialAriaLabel')"
-            @click="remove(cred)"
-          >
-            <IconTrash :size="16" />
-          </button>
-        </div>
+          :actions="rowActions(cred)"
+          :name="cred.name"
+        />
       </div>
     </div>
 
@@ -185,12 +167,20 @@ import api from '../../api/index'
 import type { RegistryCredential } from '../../types/tracker'
 import { useConnectionCrud } from '../../composables/useConnectionCrud'
 import { revealOnOpen } from '../../composables/useReveal'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 
 const uid = useId()
 
 const { t } = useI18n()
+
+function rowActions(cred: RegistryCredential): RowAction[] {
+  return [
+    { key: 'edit', label: t('settings.edit'), ariaLabel: t('settings.editCredentialAriaLabel'), icon: IconPencil, run: () => { openEditForm(cred) } },
+    { key: 'delete', label: t('settings.delete'), ariaLabel: t('settings.deleteCredentialAriaLabel'), icon: IconTrash, tone: 'danger', run: () => { void remove(cred) } },
+  ]
+}
 
 interface CredentialForm {
   name: string

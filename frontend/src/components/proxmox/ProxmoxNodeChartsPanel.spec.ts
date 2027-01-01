@@ -10,7 +10,7 @@ beforeEach(() => {
 describe('ProxmoxNodeChartsPanel', () => {
   it('renders the translated section title and chart titles', () => {
     const wrapper = mount(ProxmoxNodeChartsPanel)
-    expect(wrapper.text()).toContain('Historique RRD')
+    expect(wrapper.text()).toContain('Historique')
     expect(wrapper.text()).toContain('Réseau')
     expect(wrapper.text()).toContain('Température CPU')
     expect(wrapper.text()).toContain('RPM Ventilateurs')

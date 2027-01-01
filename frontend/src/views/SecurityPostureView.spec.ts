@@ -14,6 +14,7 @@ vi.mock('../api', () => ({ default: api }))
 
 import SecurityPostureView from './SecurityPostureView.vue'
 import { signIn } from '../shared/auth/testing'
+import { onPhone } from '../shared/ui/testing'
 
 beforeEach(() => { signIn('admin') })
 
@@ -37,6 +38,16 @@ describe('SecurityPostureView', () => {
     expect(w.get('[data-test="card-firewall"]').text()).toContain('Élevée')
     expect(w.get('[data-test="firewall-unreadable"]').text()).toContain('1 portée non lisible')
     expect(w.find('[data-test="policy-unconfigured"]').exists()).toBe(true)
+  })
+
+  it('gathers the sources in one card on a phone, each row opening its page', async () => {
+    onPhone()
+    const w = mountView()
+    await flushPromises()
+    expect(w.findAll('.card')).toHaveLength(1)
+    expect(w.findAll('[data-test^="card-"]').map((r) => r.get('a').text()))
+      .toEqual(['Exposition réseau', 'Pare-feu Proxmox', 'Politique réseau', 'Menaces web'])
+    vi.unstubAllGlobals()
   })
 
   it('never shows an unreadable source as clean', async () => {

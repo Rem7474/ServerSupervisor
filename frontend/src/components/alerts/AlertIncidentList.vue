@@ -390,15 +390,10 @@
                       <template v-else>
                         <code>{{ formatIncidentValue({ value: row.item.value, metric: row.item.metric, value_label: row.item.value_label }) }}</code>
                         <span
-                          v-if="!isCompleted(row.item) && row.item.current_value != null"
+                          v-if="phoneValueNote(row.item)"
                           class="text-secondary"
-                        >
-                          {{ t('alerts.currentValuePrefixLabel') }}
-                          {{ formatIncidentValue({ value: row.item.current_value, metric: row.item.metric, value_label: row.item.value_label }) }}
-                          <template v-if="resolveHint(row.item)">
-                            · {{ resolveHint(row.item) }}
-                          </template>
-                        </span>
+                          data-test="value-note"
+                        >{{ phoneValueNote(row.item) }}</span>
                       </template>
                     </div>
                     <div
@@ -731,6 +726,15 @@ const sortOptions = computed(() => [
 
 const router = useRouter()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
+
+// The current value is only worth a line when it moved since the alert.
+function phoneValueNote(item: Incident): string {
+  if (isCompleted(item) || item.current_value == null) return ''
+  const shown = (value: number) => formatIncidentValue({ value, metric: item.metric, value_label: item.value_label })
+  const current = shown(item.current_value)
+  const moved = current !== shown(item.value) ? `${t('alerts.currentValuePrefixLabel')} ${current}` : ''
+  return [moved, resolveHint(item)].filter(Boolean).join(' · ')
+}
 
 function incidentActions(item: Incident): RowAction[] {
   const actions: RowAction[] = []

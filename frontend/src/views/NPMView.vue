@@ -213,20 +213,6 @@
                       :class="{ 'text-break': isPhone }"
                     >{{ h.domain_names[0] }}</span>
                   </div>
-                  <label
-                    v-if="isPhone"
-                    class="form-check form-switch flex-shrink-0 mb-0 py-1"
-                  >
-                    <input
-                      class="form-check-input"
-                      type="checkbox"
-                      :checked="h.npm_enabled"
-                      :disabled="!can('npm.manage') || togglingNPM[h.id]"
-                      :title="t('npm.toggleNpmInputTooltip')"
-                      @change="toggleNPM(h, ($event.target as HTMLInputElement).checked)"
-                    >
-                    <span class="ms-2">{{ t('npm.npmActiveColumn') }}</span>
-                  </label>
                 </div>
                 <div
                   v-if="isPhone"
@@ -235,9 +221,16 @@
                   {{ h.connection_name }} · {{ h.forward_host }}:{{ h.forward_port }}
                 </div>
                 <div
-                  v-if="h.domain_names.length > 1 || (isPhone && needsAttention(h))"
+                  v-if="isPhone || h.domain_names.length > 1"
                   class="d-flex flex-wrap gap-1 mt-1"
                 >
+                  <template v-if="isPhone">
+                    <span
+                      v-if="!h.npm_enabled"
+                      class="badge bg-secondary-lt text-secondary"
+                    >{{ t('npm.disabledBadge') }}</span>
+                    <NPMMonitoringBadges :host="h" />
+                  </template>
                   <span
                     v-if="isPhone && needsAttention(h)"
                     class="badge bg-warning-lt text-warning"
@@ -248,13 +241,6 @@
                     class="badge bg-secondary-lt text-secondary"
                   >{{ d }}</span>
                 </div>
-                <NPMMonitoringToggles
-                  v-if="isPhone"
-                  class="mt-2"
-                  :host="h"
-                  :busy="toggling[h.id]"
-                  @toggle="(field, value) => toggle(h, field, value)"
-                />
               </td>
               <td
                 class="text-muted small d-none d-md-table-cell"
@@ -291,6 +277,15 @@
                   @toggle="(field, value) => toggle(h, field, value)"
                 />
               </td>
+              <td
+                v-if="isPhone && can('npm.manage')"
+                role="cell"
+              >
+                <RowActions
+                  :actions="phoneActions(h)"
+                  :name="h.domain_names[0] ?? ''"
+                />
+              </td>
             </tr>
           </tbody>
         </table>
@@ -309,12 +304,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconLock, IconAlertTriangle } from '@tabler/icons-vue'
+import { IconActivity, IconAlertTriangle, IconCertificate, IconLock, IconPower } from '@tabler/icons-vue'
 import PageHeader from '../shared/ui/PageHeader.vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import NPMMonitoringBadges from '../components/npm/NPMMonitoringBadges.vue'
 import NPMMonitoringToggles from '../components/npm/NPMMonitoringToggles.vue'
+import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
+import type { NPMProxyHostEnriched } from '../types/npm'
 import { useMediaQuery } from '../composables/useMediaQuery'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -345,6 +343,38 @@ const {
   toggleSort,
   needsAttention,
 } = useNPM()
+
+// On a phone the three switches of a proxy host are entries of its menu.
+function phoneActions(h: NPMProxyHostEnriched): RowAction[] {
+  const busy = toggling.value[h.id] || !h.npm_enabled
+  const hint = h.npm_enabled ? undefined : t('npm.disabledInNpmHint')
+  return [
+    {
+      key: 'uptime',
+      label: t(h.uptime_monitoring_enabled ? 'npm.stopUptimeAction' : 'npm.watchUptimeAction'),
+      icon: IconActivity,
+      disabled: busy,
+      hint,
+      run: () => { void toggle(h, 'uptime_monitoring_enabled', !h.uptime_monitoring_enabled) },
+    },
+    {
+      key: 'ssl',
+      label: t(h.ssl_monitoring_enabled ? 'npm.stopSslAction' : 'npm.watchSslAction'),
+      icon: IconCertificate,
+      disabled: busy || !h.ssl_enabled,
+      hint: h.ssl_enabled ? hint : t('npm.noSslUsedTooltip'),
+      run: () => { void toggle(h, 'ssl_monitoring_enabled', !h.ssl_monitoring_enabled) },
+    },
+    {
+      key: 'npm',
+      label: t(h.npm_enabled ? 'npm.disableInNpmAction' : 'npm.enableInNpmAction'),
+      icon: IconPower,
+      tone: h.npm_enabled ? 'danger' : undefined,
+      disabled: togglingNPM.value[h.id],
+      run: () => { void toggleNPM(h, !h.npm_enabled) },
+    },
+  ]
+}
 
 const sortOptions = computed(() => [
   { key: 'domain' as const, label: t('npm.domainColumn') },

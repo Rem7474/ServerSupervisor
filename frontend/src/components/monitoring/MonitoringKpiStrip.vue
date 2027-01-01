@@ -10,9 +10,10 @@
         @click.prevent="$emit('filter', 'probe')"
         @keydown.space.prevent="$emit('filter', 'probe')"
       >
-        <div class="card-body">
+        <div class="card-body px-2 px-sm-3">
           <div class="subheader">
-            {{ t('monitoring.downProbesLabel') }}
+            <span class="d-none d-sm-inline">{{ t('monitoring.downProbesLabel') }}</span>
+            <span class="d-sm-none">{{ t('monitoring.downProbesLabelShort') }}</span>
           </div>
           <div
             class="h2 mb-0 mt-1"
@@ -33,9 +34,10 @@
         @click.prevent="$emit('filter', 'ssl')"
         @keydown.space.prevent="$emit('filter', 'ssl')"
       >
-        <div class="card-body">
+        <div class="card-body px-2 px-sm-3">
           <div class="subheader">
-            {{ t('monitoring.certsExpiringLabel') }}
+            <span class="d-none d-sm-inline">{{ t('monitoring.certsExpiringLabel') }}</span>
+            <span class="d-sm-none">{{ t('monitoring.certsExpiringLabelShort') }}</span>
           </div>
           <div
             class="h2 mb-0 mt-1"
@@ -54,9 +56,10 @@
         @click.prevent="$emit('filter', null)"
         @keydown.space.prevent="$emit('filter', null)"
       >
-        <div class="card-body">
+        <div class="card-body px-2 px-sm-3">
           <div class="subheader">
-            {{ t('monitoring.totalMonitoredLabel') }}
+            <span class="d-none d-sm-inline">{{ t('monitoring.totalMonitoredLabel') }}</span>
+            <span class="d-sm-none">{{ t('monitoring.totalMonitoredLabelShort') }}</span>
           </div>
           <div class="h2 mb-0 mt-1">
             {{ totalMonitored }}

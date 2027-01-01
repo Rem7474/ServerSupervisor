@@ -13,7 +13,12 @@
   "domainColumn": "Domaine",
   "forwardColumn": "Forward",
   "npmActiveColumn": "Actif NPM",
-  "notMonitored": "Non surveillé",
+  "enableInNpmAction": "Activer dans NPM",
+  "disableInNpmAction": "Désactiver dans NPM",
+  "stopSslAction": "Ne plus surveiller le certificat",
+  "watchSslAction": "Surveiller le certificat",
+  "stopUptimeAction": "Ne plus surveiller la disponibilité",
+  "watchUptimeAction": "Surveiller la disponibilité",
   "toggleNpmHeaderTooltip": "Activer/désactiver le proxy host dans NPM",
   "monitoringHeaderTooltip": "Suivi uptime et certificat SSL de ce proxy host",
   "blindSpotTooltip": "Proxy host actif dans NPM mais sans sonde uptime — une panne ne serait pas détectée.",
@@ -32,5 +37,7 @@
   "disableProxyHostFailedError": "Impossible de désactiver le proxy host dans NPM.",
   "updateMonitoringError": "Erreur lors de la mise à jour du monitoring.",
   "blindSpotBadge": "Sans sonde",
+  "disabledInNpmHint": "Désactivé dans NPM",
+  "disabledBadge": "Désactivé dans NPM",
   "blindSpotExplanation": "« Sans sonde » : actif dans NPM mais sans sonde uptime, une panne ne serait pas détectée."
 }

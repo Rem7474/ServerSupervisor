@@ -47,10 +47,10 @@
       <div
         v-for="c in connections"
         :key="c.id"
-        class="list-group-item d-flex flex-wrap align-items-center gap-2"
+        class="list-group-item d-flex align-items-center gap-2"
         :data-test="`connection-${c.name}`"
       >
-        <div class="me-auto text-break">
+        <div class="me-auto text-break overflow-hidden">
           <div>
             <span class="fw-medium me-2">{{ c.name }}</span>
             <span
@@ -73,36 +73,10 @@
             </template>
           </div>
         </div>
-        <div class="text-nowrap">
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
-            :title="t('ups.edit')"
-            :aria-label="t('ups.editAria', { name: c.name })"
-            @click="openForm(c)"
-          >
-            <IconPencil :size="16" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
-            :title="t('ups.pollNow')"
-            :aria-label="t('ups.pollNowAria', { name: c.name })"
-            :disabled="polling || !c.enabled"
-            @click="poll(c)"
-          >
-            <IconRefresh :size="16" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-icon btn-sm btn-ghost-danger"
-            :title="t('common.delete')"
-            :aria-label="t('ups.deleteAria', { name: c.name })"
-            @click="remove(c)"
-          >
-            <IconTrash :size="16" />
-          </button>
-        </div>
+        <RowActions
+          :actions="rowActions(c)"
+          :name="c.name"
+        />
       </div>
     </div>
     <UPSConnectionDialog
@@ -126,6 +100,7 @@ import { IconPencil, IconPlugConnected, IconPlus, IconRefresh, IconTrash } from 
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
+import RowActions, { type RowAction } from '../../../shared/ui/RowActions.vue'
 import type { UPSConnection } from '../../../types/generated'
 import { connectionReason } from '../lib/ups'
 import { useUPSConnections } from '../lib/useUPSConnections'
@@ -136,6 +111,21 @@ const {
   connections, loading, loadError, message, open, editing, form, formError, tested, saving, testing, polling,
   openForm, close, save, test, poll, remove,
 } = useUPSConnections()
+
+function rowActions(c: UPSConnection): RowAction[] {
+  return [
+    { key: 'edit', label: t('ups.edit'), ariaLabel: t('ups.editAria', { name: c.name }), icon: IconPencil, run: () => { openForm(c) } },
+    {
+      key: 'poll',
+      label: t('ups.pollNow'),
+      ariaLabel: t('ups.pollNowAria', { name: c.name }),
+      icon: IconRefresh,
+      disabled: polling.value || !c.enabled,
+      run: () => { void poll(c) },
+    },
+    { key: 'delete', label: t('common.delete'), ariaLabel: t('ups.deleteAria', { name: c.name }), icon: IconTrash, tone: 'danger', run: () => { void remove(c) } },
+  ]
+}
 
 function status(c: UPSConnection): { class: string; text: string } {
   if (!c.enabled) return { class: 'bg-secondary-lt text-secondary', text: t('ups.state.paused') }

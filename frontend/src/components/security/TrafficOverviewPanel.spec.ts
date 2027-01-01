@@ -118,7 +118,7 @@ describe('TrafficOverviewPanel (characterization)', () => {
     expect(text).toContain('Répartition du trafic par domaine')
     expect(text).toContain('Top domaines cibles')
     expect(text).toContain('Flux temps réel - dernières requêtes')
-    expect(text).toContain('auto-refresh')
+    expect(text).toContain('Actualisation automatique')
     expect(text).toContain('France')
     expect(text).toContain('example.com')
   })

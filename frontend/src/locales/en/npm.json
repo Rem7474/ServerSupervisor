@@ -13,7 +13,12 @@
   "domainColumn": "Domain",
   "forwardColumn": "Forward",
   "npmActiveColumn": "Active in NPM",
-  "notMonitored": "Not monitored",
+  "enableInNpmAction": "Enable in NPM",
+  "disableInNpmAction": "Disable in NPM",
+  "stopSslAction": "Stop monitoring the certificate",
+  "watchSslAction": "Monitor the certificate",
+  "stopUptimeAction": "Stop monitoring uptime",
+  "watchUptimeAction": "Monitor uptime",
   "toggleNpmHeaderTooltip": "Enable/disable the proxy host in NPM",
   "monitoringHeaderTooltip": "Uptime and SSL certificate monitoring for this proxy host",
   "blindSpotTooltip": "Proxy host active in NPM but with no uptime probe — an outage would go unnoticed.",
@@ -32,5 +37,7 @@
   "disableProxyHostFailedError": "Unable to disable the proxy host in NPM.",
   "updateMonitoringError": "Error while updating monitoring.",
   "blindSpotBadge": "No probe",
+  "disabledInNpmHint": "Disabled in NPM",
+  "disabledBadge": "Disabled in NPM",
   "blindSpotExplanation": "“No probe”: active in NPM but without an uptime probe, so an outage would go unnoticed."
 }

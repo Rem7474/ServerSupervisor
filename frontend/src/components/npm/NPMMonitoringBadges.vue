@@ -1,0 +1,31 @@
+<!-- What the uptime and SSL monitoring of a proxy host read, as badges. Nothing for what is not watched. -->
+<template>
+  <router-link
+    v-if="host.uptime_probe_id && host.uptime_status"
+    :to="`/monitoring/probes/${host.uptime_probe_id}`"
+    class="badge text-decoration-none"
+    :class="probeStatusClass(host.uptime_status)"
+  >
+    {{ host.uptime_status }}<template v-if="host.uptime_last_latency_ms">
+      {{ host.uptime_last_latency_ms }} ms
+    </template>
+  </router-link>
+  <router-link
+    v-if="host.ssl_certificate_id && host.ssl_days_remaining != null"
+    :to="`/monitoring/ssl/${host.ssl_certificate_id}`"
+    class="badge text-decoration-none"
+    :class="sslDaysClass(host.ssl_days_remaining)"
+  >
+    SSL {{ host.ssl_days_remaining }} {{ t('npm.daySuffix') }}
+  </router-link>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { probeStatusClass, sslDaysClass } from '../../utils/statusClasses'
+import type { NPMProxyHostEnriched } from '../../types/npm'
+
+defineProps<{ host: NPMProxyHostEnriched }>()
+
+const { t } = useI18n()
+</script>

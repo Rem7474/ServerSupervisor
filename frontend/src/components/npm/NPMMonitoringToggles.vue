@@ -1,9 +1,9 @@
 <!-- The uptime and SSL monitoring switches of a proxy host, each with what it reads.
      Both only say whether monitoring is on, so they share a column. -->
 <template>
-  <div class="d-flex flex-column flex-md-row justify-content-center gap-2 gap-md-3">
-    <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
-      <label class="form-check form-switch mb-0 py-1 py-md-0">
+  <div class="d-flex justify-content-center gap-3">
+    <div class="d-flex flex-column align-items-center gap-1">
+      <label class="form-check form-switch mb-0">
         <input
           class="form-check-input"
           type="checkbox"
@@ -12,7 +12,6 @@
           :title="t('npm.enableUptimeMonitoringTooltip')"
           @change="emit('toggle', 'uptime_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
         >
-        <span class="d-md-none ms-2">{{ t('common.uptime') }}</span>
       </label>
       <router-link
         v-if="host.uptime_probe_id && host.uptime_status"
@@ -30,10 +29,10 @@
       <span
         v-else-if="!host.uptime_probe_id"
         class="text-muted small"
-      ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
+      >—</span>
     </div>
-    <div class="d-flex flex-md-column align-items-center gap-2 gap-md-1">
-      <label class="form-check form-switch mb-0 py-1 py-md-0">
+    <div class="d-flex flex-column align-items-center gap-1">
+      <label class="form-check form-switch mb-0">
         <input
           class="form-check-input"
           type="checkbox"
@@ -42,7 +41,6 @@
           :title="!host.ssl_enabled ? t('npm.noSslUsedTooltip') : t('npm.enableSslMonitoringTooltip')"
           @change="emit('toggle', 'ssl_monitoring_enabled', ($event.target as HTMLInputElement).checked)"
         >
-        <span class="d-md-none ms-2">SSL</span>
       </label>
       <router-link
         v-if="host.ssl_certificate_id && host.ssl_days_remaining !== null && host.ssl_days_remaining !== undefined"
@@ -60,7 +58,7 @@
       <span
         v-else-if="!host.ssl_certificate_id"
         class="text-muted small"
-      ><span class="d-md-none">{{ t('npm.notMonitored') }}</span><span class="d-none d-md-inline">—</span></span>
+      >—</span>
     </div>
   </div>
 </template>

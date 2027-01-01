@@ -39,13 +39,14 @@
           v-if="can('monitoring.manage')"
           type="button"
           class="btn btn-primary btn-sm"
+          :aria-label="t('monitoring.newTrackerButton')"
           @click="panelRef?.openCreateProbe()"
         >
           <IconPlus
             :size="14"
-            class="icon me-1"
+            class="icon me-0 me-md-1"
           />
-          {{ t('monitoring.newTrackerButton') }}
+          <span class="d-none d-md-inline">{{ t('monitoring.newTrackerButton') }}</span>
         </button>
       </template>
     </PageHeader>
