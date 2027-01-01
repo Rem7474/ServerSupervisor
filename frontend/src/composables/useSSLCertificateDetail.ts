@@ -51,6 +51,7 @@ export function useSSLCertificateDetail(certIdOverride?: string, autoRefreshOver
 
   const statusLabel = computed(() => {
     if (!cert.value) return ''
+    if (!cert.value.enabled) return t('monitoring.pausedLabel')
     const d = cert.value.days_remaining
     if (d == null) return cert.value.last_error ? t('monitoring.sslCertStatusInvalid') : t('monitoring.sslCertStatusUnknown')
     if (d < 0) return t('monitoring.sslCertStatusExpired')
@@ -62,12 +63,13 @@ export function useSSLCertificateDetail(certIdOverride?: string, autoRefreshOver
 
   const statusColor = computed(() => {
     if (!cert.value) return ''
+    if (!cert.value.enabled) return 'text-secondary'
     if (cert.value.last_error) return 'text-danger'
     return sslDaysClass(cert.value.days_remaining, 'text')
   })
 
   const daysColor = computed(() => {
-    if (!cert.value) return ''
+    if (!cert.value?.enabled) return ''
     return sslDaysClass(cert.value.days_remaining, 'text')
   })
 

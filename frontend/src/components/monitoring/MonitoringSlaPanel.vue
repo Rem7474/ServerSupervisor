@@ -115,7 +115,7 @@
               <span
                 v-if="!probe.enabled"
                 class="badge bg-secondary-lt text-secondary ms-2"
-              >{{ t('monitoring.sla.disabledBadge') }}</span>
+              >{{ t('monitoring.pausedLabel') }}</span>
               <div class="d-md-none small text-secondary">
                 {{ t('monitoring.sla.colTarget') }} {{ formatPercent(probe.slo_target, 3) }} %
               </div>

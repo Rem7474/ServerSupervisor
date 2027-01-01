@@ -18,7 +18,12 @@
       >{{ row.name }}</span>
       <span class="visually-hidden">{{ t(`monitoringBoard.level.${tile.level}`) }}</span>
       <span
-        v-if="row.probe?.enabled && row.probe.last_status === 'up' && row.probe.last_latency_ms != null"
+        v-if="row.probe && !row.probe.enabled && tile.level !== 'disabled'"
+        class="small text-secondary text-nowrap"
+        data-test="probe-paused"
+      >{{ t('monitoring.pausedLabel') }}</span>
+      <span
+        v-else-if="row.probe?.enabled && row.probe.last_status === 'up' && row.probe.last_latency_ms != null"
         class="small text-secondary text-nowrap"
       >{{ row.probe.last_latency_ms }} ms</span>
       <span
@@ -91,7 +96,7 @@
           class="m-0"
           :class="certClass"
         >
-          {{ row.probe ? certDays : formatDate(cert.valid_to) }}
+          {{ row.probe || !cert.enabled ? certDays : formatDate(cert.valid_to) }}
         </dd>
       </div>
     </dl>
@@ -134,8 +139,9 @@ const DOTS: Record<Level, string> = {
 const row = computed(() => props.tile.row)
 const cert = computed(() => row.value.cert)
 const target = computed(() => row.value.probe?.target ?? `${cert.value?.host}:${cert.value?.port}`)
-const certClass = computed(() => sslDaysClass(cert.value?.days_remaining, 'text'))
+const certClass = computed(() => sslDaysClass(cert.value?.enabled ? cert.value.days_remaining : null, 'text'))
 const certDays = computed(() => {
+  if (!cert.value?.enabled) return t('monitoring.pausedLabel')
   const days = cert.value?.days_remaining
   if (days == null) return '–'
   return days < 0 ? t('monitoringBoard.expired') : t('monitoringBoard.days', { count: days }, days)

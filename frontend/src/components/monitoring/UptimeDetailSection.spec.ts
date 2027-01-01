@@ -29,7 +29,7 @@ describe('UptimeDetailSection — autoRefresh when mounted without override prop
   beforeEach(() => {
     vi.useFakeTimers()
     setLocale('fr')
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up', consecutive_failures: 0 } })
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', enabled: true, last_status: 'up', consecutive_failures: 0 } })
     getUptimeHistory.mockResolvedValue({ data: { results: [] } })
     getUptimeStats.mockResolvedValue({ data: { uptime_percent: 100, successful_checks: 1, total_checks: 1, avg_latency_ms: 10, p95_latency_ms: 10 } })
     getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
@@ -69,7 +69,7 @@ describe('UptimeDetailSection — autoRefresh when mounted without override prop
 describe('UptimeDetailSection — heartbeat bar and latency chart', () => {
   beforeEach(() => {
     setLocale('fr')
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'down', consecutive_failures: 3 } })
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', enabled: true, last_status: 'down', consecutive_failures: 3 } })
     getUptimeHistory.mockResolvedValue({ data: { results: [] } })
     getUptimeStats.mockResolvedValue({ data: { uptime_percent: 98.5, successful_checks: 9, total_checks: 10, avg_latency_ms: 42, p95_latency_ms: 80 } })
     getUptimeHistoryBuckets.mockResolvedValue({
@@ -179,7 +179,7 @@ describe('UptimeDetailSection — background refresh', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     setLocale('fr')
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up', consecutive_failures: 0 } })
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', enabled: true, last_status: 'up', consecutive_failures: 0 } })
     getUptimeHistory.mockResolvedValue({ data: { results: [] } })
     getUptimeStats.mockResolvedValue({ data: { uptime_percent: 100, successful_checks: 1, total_checks: 1, avg_latency_ms: 10, p95_latency_ms: 10 } })
     getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
@@ -214,8 +214,29 @@ describe('UptimeDetailSection — ongoing outage', () => {
     getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
   })
 
+  it('shows a switched-off probe as such, with no outage under way', async () => {
+    getUptimeProbe.mockResolvedValue({
+      data: { id: 'probe-1', enabled: false, last_status: 'down', consecutive_failures: 7, last_checked_at: '2026-01-01T10:00:00Z' },
+    })
+
+    getUptimeStats.mockResolvedValue({ data: { uptime_percent: 0, total_checks: 0, successful_checks: 0, avg_latency_ms: 0, p95_latency_ms: 0 } })
+    getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
+
+    const wrapper = mount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Suivi coupé')
+    expect(wrapper.text()).not.toContain('DOWN')
+    expect(wrapper.find('[data-test="down-since"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="last-checked"]').text()).toContain('Dernière vérification')
+    expect(wrapper.find('.text-danger').exists()).toBe(false)
+    // Nothing measured in the window: no zero figure, no chart left loading.
+    expect(wrapper.text()).not.toContain('0.00%')
+    expect(wrapper.find('[data-test="latency-chart"]').text()).toContain('Aucun check')
+  })
+
   it('says since when a down probe is down, with its last error', async () => {
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'down', last_error: 'connexion refusée' } })
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', enabled: true, last_status: 'down', last_error: 'connexion refusée' } })
     const wrapper = shallowMount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
     await flushPromises()
 
@@ -225,7 +246,7 @@ describe('UptimeDetailSection — ongoing outage', () => {
   })
 
   it('drops the date once the probe answers again', async () => {
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up' } })
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', enabled: true, last_status: 'up' } })
     const wrapper = shallowMount(UptimeDetailSection, { props: { probeId: 'probe-1' } })
     await flushPromises()
     expect(wrapper.find('[data-test="down-since"]').exists()).toBe(false)
@@ -235,7 +256,7 @@ describe('UptimeDetailSection — ongoing outage', () => {
 describe('UptimeDetailSection — recent history', () => {
   it('writes the day once for a period that does not leave it', async () => {
     setLocale('fr')
-    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', last_status: 'up', consecutive_failures: 0 } })
+    getUptimeProbe.mockResolvedValue({ data: { id: 'probe-1', enabled: true, last_status: 'up', consecutive_failures: 0 } })
     getUptimeStats.mockResolvedValue({ data: { uptime_percent: 100 } })
     getUptimeHistoryBuckets.mockResolvedValue({ data: { buckets: [] } })
     const check = (checked_at: string) => ({ checked_at, success: true, status_code: 200, latency_ms: 10, error: '' })

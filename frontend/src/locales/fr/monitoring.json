@@ -35,8 +35,8 @@
   "newTrackerButton": "Nouveau suivi",
   "downProbesLabel": "Sondes en panne",
   "downProbesLabelShort": "En panne",
-  "certsExpiringLabel": "Certificats expirant <30j",
-  "certsExpiringLabelShort": "SSL < 30 j",
+  "certsExpiringLabel": "Certificats à vérifier",
+  "certsExpiringLabelShort": "SSL à vérifier",
   "totalMonitoredLabel": "Total surveillé",
   "totalMonitoredLabelShort": "Suivis",
   "searchHostPlaceholder": "Rechercher un hôte…",
@@ -56,7 +56,7 @@
   "uptime24hColumn": "Uptime 24h",
   "sslColumn": "SSL",
   "lastCheckedColumn": "Dernière vérification",
-  "probeDisabledBadge": "désactivée",
+  "pausedLabel": "Suivi coupé",
   "neverLabel": "Jamais",
   "verifyButton": "Vérifier",
   "editProbeTooltip": "Modifier la sonde",
@@ -188,7 +188,6 @@
     "statusAtRisk": "À risque",
     "statusBreached": "Non respecté",
     "statusNoData": "Sans données",
-    "disabledBadge": "Désactivée",
     "retentionNote": "Les résultats bruts sont conservés 30 jours ; au-delà, des agrégats journaliers sont gardés environ 13 mois. La colonne Données indique la couverture réelle de la fenêtre 90 j."
   },
   "statusPage": {

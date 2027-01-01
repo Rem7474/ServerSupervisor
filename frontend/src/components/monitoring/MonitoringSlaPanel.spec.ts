@@ -71,7 +71,7 @@ describe('MonitoringSlaPanel', () => {
     getUptimeSLA.mockResolvedValue({ data: report })
     const wrapper = await mountPanel()
     const old = wrapper.find('tr[data-probe="b"]')
-    expect(old.text()).toContain('Désactivée')
+    expect(old.text()).toContain('Suivi coupé')
     expect(old.text()).toContain('aucune donnée')
     expect(old.findAll('.badge').length).toBe(1)
   })

@@ -191,16 +191,39 @@ describe('useCommandPalette — alert results', () => {
 })
 
 describe('useCommandPalette — Block 1 extended entities', () => {
+  it('says a switched-off probe or certificate is off instead of giving its last readings', async () => {
+    resetCommandPaletteCacheForTests()
+    setLocale('fr')
+    getUptimeProbes.mockResolvedValue({
+      data: { probes: [{ id: 'p1', name: 'Boutique', target: 'shop.example.com', last_status: 'down', enabled: false }] },
+    })
+    getSSLCertificates.mockResolvedValue({
+      data: { certificates: [{ id: 'c1', name: 'Boutique', host: 'shop.example.com', port: 443, days_remaining: 4, enabled: false }] },
+    })
+    const { query, results, open } = mountPalette('admin')
+    open()
+    await flushPromises()
+
+    query.value = 'boutique'
+    expect(results.value.find((r: PaletteResult) => r.key === 'probe:p1')?.sublabel).toBe('shop.example.com · Suivi coupé')
+    expect(results.value.find((r: PaletteResult) => r.key === 'ssl:c1')?.sublabel).toBe('shop.example.com · SSL Suivi coupé')
+
+    query.value = 'expired'
+    expect(results.value.find((r: PaletteResult) => r.key === 'ssl:c1')).toBeUndefined()
+    query.value = 'down'
+    expect(results.value.find((r: PaletteResult) => r.key === 'probe:p1')).toBeUndefined()
+  })
+
   it('searches Proxmox nodes, uptime probes, SSL certs, runbooks, tasks, trackers, webhooks, active incidents, and host tags', async () => {
     resetCommandPaletteCacheForTests()
     getProxmoxNodes.mockResolvedValue({
       data: [{ id: 'n1', node_name: 'pve-node-01', cluster_name: 'demo-cluster', ip_address: '10.0.20.1', status: 'online' }],
     })
     getUptimeProbes.mockResolvedValue({
-      data: { probes: [{ id: 'p1', name: 'API interne', target: '10.0.10.21:8000', last_status: 'down' }] },
+      data: { probes: [{ id: 'p1', name: 'API interne', target: '10.0.10.21:8000', last_status: 'down', enabled: true }] },
     })
     getSSLCertificates.mockResolvedValue({
-      data: { certificates: [{ id: 'c1', name: 'Certificat API', host: 'api.example.com', port: 443, days_remaining: 4 }] },
+      data: { certificates: [{ id: 'c1', name: 'Certificat API', host: 'api.example.com', port: 443, days_remaining: 4, enabled: true }] },
     })
     getRunbooks.mockResolvedValue({
       data: [{ id: 'rb1', name: 'Redémarrage pile web', description: 'Redémarre nginx' }],

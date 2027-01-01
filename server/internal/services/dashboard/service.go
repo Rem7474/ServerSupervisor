@@ -142,7 +142,7 @@ func (s *Service) Attention(ctx context.Context, scope hostscope.Scope) []models
 				Key:      "ssl",
 				Label:    fmt.Sprintf("%d certificat%s SSL bientôt expiré%s", n, plural(n), plural(n)),
 				Count:    n,
-				To:       "/monitoring?tab=ssl",
+				To:       "/monitoring?type=ssl&status=issues",
 				Severity: "warning",
 			})
 		}

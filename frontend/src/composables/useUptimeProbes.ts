@@ -6,6 +6,7 @@ import type { UptimeProbe } from '../types/uptime'
 import { useConfirmDialog } from './useConfirmDialog'
 import { getApiErrorMessage } from '../api/client'
 import { probeStatusClass } from '../utils/statusClasses'
+import { probeHasIssue } from '../utils/monitoringRows'
 import { useAutoRefresh } from './useAutoRefresh'
 
 type Probe = UptimeProbe
@@ -65,13 +66,14 @@ export function useUptimeProbes(options: UseUptimeProbesOptions = {}) {
   const probeHistory = ref<Record<string, HeartbeatTick[]>>({})
   const checkingProbeId = ref('')
 
-  const downCount = computed(() => probes.value.filter((p) => p.last_status === 'down').length)
+  const downCount = computed(() => probes.value.filter(probeHasIssue).length)
 
   function probeBadge(p: Probe): string {
     return probeStatusClass(p.enabled ? p.last_status : null)
   }
 
   function probeStatusLabel(p: Probe): string {
+    if (!p.enabled) return t('monitoring.pausedLabel')
     if (p.last_status === 'up') return 'UP'
     if (p.last_status === 'down') return 'DOWN'
     return t('monitoring.probeStatusUnknown')

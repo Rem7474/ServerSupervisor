@@ -35,13 +35,13 @@
     "warning": "À surveiller",
     "unknown": "Pas encore vérifié",
     "ok": "Fonctionne",
-    "disabled": "Désactivé"
+    "disabled": "Suivi coupé"
   },
   "count": {
     "down": "{count} en panne",
     "warning": "{count} à surveiller",
     "unknown": "{count} pas encore vérifié | {count} pas encore vérifiés",
     "ok": "{count} OK",
-    "disabled": "{count} désactivé | {count} désactivés"
+    "disabled": "{count} suivi coupé | {count} suivis coupés"
   }
 }

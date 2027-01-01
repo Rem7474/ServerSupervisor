@@ -171,14 +171,24 @@
           v-if="cert.last_error"
           :class="detailColumn"
         >
-          <div class="card h-100 border-danger">
-            <div class="card-header text-danger">
+          <div
+            class="card h-100"
+            :class="{ 'border-danger': cert.enabled }"
+            data-test="cert-error"
+          >
+            <div
+              class="card-header"
+              :class="{ 'text-danger': cert.enabled }"
+            >
               <h3 class="card-title mb-0">
                 {{ t('monitoring.verificationErrorTitle') }}
               </h3>
             </div>
             <div class="card-body">
-              <p class="text-danger mb-0">
+              <p
+                class="mb-0"
+                :class="cert.enabled ? 'text-danger' : 'text-secondary'"
+              >
                 {{ cert.last_error }}
               </p>
             </div>

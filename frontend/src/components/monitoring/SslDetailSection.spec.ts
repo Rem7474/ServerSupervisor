@@ -36,6 +36,7 @@ describe('SslDetailSection', () => {
     getSSLCertificate.mockResolvedValue({
       data: {
         id: 'cert-1',
+        enabled: true,
         subject: 'CN=example.com,O=Example Corp',
         issuer: 'CN=Let\'s Encrypt R3,O=Let\'s Encrypt',
         serial_number: '03:AB:CD',
@@ -62,7 +63,7 @@ describe('SslDetailSection', () => {
 
   it('shows a dash for SAN/DNS when the certificate has no dns_names', async () => {
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: 'CN=example.com', issuer: 'CN=CA', dns_names: [], days_remaining: 3 },
+      data: { id: 'cert-1', enabled: true, subject: 'CN=example.com', issuer: 'CN=CA', dns_names: [], days_remaining: 3 },
     })
     getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
 
@@ -77,7 +78,7 @@ describe('SslDetailSection', () => {
 
   it('shows the verification-error card when the certificate has last_error set', async () => {
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: 'CN=x', issuer: 'CN=y', days_remaining: -2, last_error: 'connection refused' },
+      data: { id: 'cert-1', enabled: true, subject: 'CN=x', issuer: 'CN=y', days_remaining: -2, last_error: 'connection refused' },
     })
     getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
 
@@ -93,6 +94,7 @@ describe('SslDetailSection', () => {
     getSSLCertificate.mockResolvedValue({
       data: {
         id: 'cert-1',
+        enabled: true,
         subject: 'CN=bike.remcorp.fr',
         issuer: 'CN=E7',
         dns_names: ['bike.remcorp.fr'],
@@ -110,9 +112,23 @@ describe('SslDetailSection', () => {
     expect(wrapper.text()).toContain('x509: certificate is valid for bike.remcorp.fr, not plumea.remcorp.fr')
   })
 
+  it('shows a switched-off certificate as such, without alert colours', async () => {
+    getSSLCertificate.mockResolvedValue({
+      data: { id: 'cert-1', enabled: false, subject: 'CN=x', issuer: 'CN=y', days_remaining: -2, last_error: 'connection refused' },
+    })
+    getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
+
+    const wrapper = mount(SslDetailSection, { props: { certId: 'cert-1' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Suivi coupé')
+    expect(wrapper.text()).toContain('connection refused')
+    expect(wrapper.find('.text-danger, .border-danger').exists()).toBe(false)
+  })
+
   it('renders the renewal history table once events have loaded', async () => {
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },
+      data: { id: 'cert-1', enabled: true, subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },
     })
     getSSLCertificateHistory.mockResolvedValue({
       data: {
@@ -141,7 +157,7 @@ describe('SslDetailSection', () => {
 
   it('shows the empty state when the certificate has no renewal history', async () => {
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },
+      data: { id: 'cert-1', enabled: true, subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },
     })
     getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
 
@@ -164,7 +180,7 @@ describe('SslDetailSection', () => {
 
   it('re-emits the loaded certificate and exposes lastUpdatedAt for a merged refresh bar', async () => {
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },
+      data: { id: 'cert-1', enabled: true, subject: 'CN=x', issuer: 'CN=y', days_remaining: 10 },
     })
     getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
 
@@ -186,7 +202,7 @@ describe('SslDetailSection', () => {
   it('triggers an immediate check when admin clicks Check now, and hides the button for viewers', async () => {
     signIn('viewer')
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: '', issuer: '', dns_names: [], days_remaining: null },
+      data: { id: 'cert-1', enabled: true, subject: '', issuer: '', dns_names: [], days_remaining: null },
     })
     getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
 
@@ -198,6 +214,7 @@ describe('SslDetailSection', () => {
     checkSSLCertificateNow.mockResolvedValue({
       data: {
         id: 'cert-1',
+        enabled: true,
         subject: 'CN=plumea.remcorp.fr',
         issuer: 'CN=E7',
         dns_names: ['plumea.remcorp.fr'],
@@ -219,7 +236,7 @@ describe('SslDetailSection', () => {
 
   it('surfaces an error when Check now fails', async () => {
     getSSLCertificate.mockResolvedValue({
-      data: { id: 'cert-1', subject: '', issuer: '', dns_names: [], days_remaining: null },
+      data: { id: 'cert-1', enabled: true, subject: '', issuer: '', dns_names: [], days_remaining: null },
     })
     getSSLCertificateHistory.mockResolvedValue({ data: { events: [] } })
     checkSSLCertificateNow.mockRejectedValue({ response: { data: { error: 'timeout TLS' } } })

@@ -2,7 +2,7 @@
   <LoadingSkeleton
     v-if="!chartReady || loading"
     variant="chart"
-    class="position-absolute inset-0"
+    class="position-absolute top-0 start-0"
   />
   <div
     class="h-100"

@@ -35,13 +35,13 @@
     "warning": "Needs attention",
     "unknown": "Not checked yet",
     "ok": "Working",
-    "disabled": "Disabled"
+    "disabled": "Monitoring off"
   },
   "count": {
     "down": "{count} down",
     "warning": "{count} to watch",
     "unknown": "{count} not checked yet",
     "ok": "{count} OK",
-    "disabled": "{count} disabled"
+    "disabled": "{count} with monitoring off"
   }
 }

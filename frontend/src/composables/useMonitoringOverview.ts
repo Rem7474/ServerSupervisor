@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { useUptimeProbes } from './useUptimeProbes'
 import { useSslCertificates } from './useSslCertificates'
 import { usePagination } from './usePagination'
-import { matchesMonitoringSearch, mergeMonitoringRows, type MonitoringRow } from '../utils/monitoringRows'
+import { certHasIssue, matchesMonitoringSearch, mergeMonitoringRows, probeHasIssue, type MonitoringRow } from '../utils/monitoringRows'
 import { useQueryParam } from '../shared/lib/useQueryParam'
 
 const PAGE_SIZE = 25
@@ -21,9 +21,11 @@ export function useMonitoringOverview() {
   const typeFilter = useQueryParam<'all' | 'probe' | 'ssl'>('type', 'all', ['all', 'probe', 'ssl'])
   const statusFilter = useQueryParam<'all' | 'issues'>('status', 'all', ['all', 'issues'])
 
+  // With a type chosen, only that half of the row decides: the list then matches the figure of that type.
   function hasIssue({ probe, cert }: MonitoringRow): boolean {
-    if (probe?.enabled && probe.last_status === 'down') return true
-    return Boolean(cert?.enabled && (cert.last_error || (cert.days_remaining != null && cert.days_remaining < 30)))
+    if (typeFilter.value === 'probe') return probeHasIssue(probe)
+    if (typeFilter.value === 'ssl') return certHasIssue(cert)
+    return probeHasIssue(probe) || certHasIssue(cert)
   }
 
   // Filtered before paging: the count and the next rows follow the filters.
@@ -72,8 +74,9 @@ export function useMonitoringOverview() {
           return m * (ua - ub)
         }
         case 'ssl_days': {
-          const da = a.cert?.days_remaining ?? Infinity
-          const db = b.cert?.days_remaining ?? Infinity
+          const days = (r: MonitoringRow) => (r.cert?.enabled ? r.cert.days_remaining : undefined) ?? Infinity
+          const da = days(a)
+          const db = days(b)
           return m * (da - db)
         }
         case 'last_checked': {
@@ -148,8 +151,8 @@ export function useMonitoringOverview() {
     probeBadge: uptime.probeBadge,
     probeStatusLabel: uptime.probeStatusLabel,
     uptimeBadgeClass: uptime.uptimeBadgeClass,
-    daysLabel: ssl.daysLabel,
-    daysBadge: ssl.daysBadge,
+    certLabel: ssl.certLabel,
+    certBadge: ssl.certBadge,
     autoRefresh,
     lastUpdatedAt,
     REFRESH_SEC: uptime.REFRESH_SEC,

@@ -120,6 +120,7 @@ export function useUptimeProbeDetail(probeIdOverride?: string, autoRefreshOverri
 
   const statusLabel = computed(() => {
     if (!probe.value) return ''
+    if (!probe.value.enabled) return t('monitoring.pausedLabel')
     if (probe.value.last_status === 'up') return 'UP'
     if (probe.value.last_status === 'down') return 'DOWN'
     return t('monitoring.probeStatusUnknown')
@@ -127,7 +128,7 @@ export function useUptimeProbeDetail(probeIdOverride?: string, autoRefreshOverri
 
   const statusColor = computed(() => {
     if (!probe.value) return ''
-    return probeStatusClass(probe.value.last_status, 'text')
+    return probeStatusClass(probe.value.enabled ? probe.value.last_status : null, 'text')
   })
 
   const { autoRefresh, lastUpdatedAt } = useAutoRefresh(() => fetchAll(), { intervalSec: PROBE_REFRESH_SEC, enabled: autoRefreshOverride })

@@ -57,7 +57,7 @@
             v-for="row in rows"
             :key="row.id"
             class="flex-row"
-            :class="{ 'opacity-60': row.probe && !row.probe.enabled }"
+            :class="{ 'opacity-60': isAllPaused(row) }"
             role="row"
           >
             <td
@@ -95,25 +95,21 @@
                 <span>
                   <template v-if="row.probe">
                     <span :class="['badge', probeBadge(row.probe)]">{{ probeStatusLabel(row.probe) }}</span>
-                    <span
-                      v-if="!row.probe.enabled"
-                      class="badge bg-secondary-lt text-secondary ms-1"
-                    >{{ t('monitoring.probeDisabledBadge') }}</span>
                   </template>
                   <!-- Without a probe, the certificate is the state of the row. -->
                   <span
                     v-else-if="row.cert"
-                    :class="['badge', daysBadge(row.cert.days_remaining)]"
+                    :class="['badge', certBadge(row.cert)]"
                     data-test="cert-state"
-                  >{{ daysLabel(row.cert.days_remaining) }}</span>
+                  >{{ certLabel(row.cert) }}</span>
                 </span>
                 <template v-if="row.probe">
                   <span
-                    v-if="row.probe.last_latency_ms != null"
+                    v-if="row.probe.enabled && row.probe.last_latency_ms != null"
                     :title="t('monitoring.latencyColumn')"
                   >{{ row.probe.last_latency_ms }} ms</span>
-                  <span v-if="probeStats[row.probe.id]">{{ t('monitoring.uptime24hShort') }} {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%</span>
-                  <span v-if="row.cert">{{ t('monitoring.sslColumn') }} {{ daysLabel(row.cert.days_remaining) }}</span>
+                  <span v-if="row.probe.enabled && probeStats[row.probe.id]">{{ t('monitoring.uptime24hShort') }} {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%</span>
+                  <span v-if="row.cert">{{ t('monitoring.sslColumn') }} {{ certLabel(row.cert) }}</span>
                 </template>
               </div>
               <!-- A card keeps the last check out of sight: say since when it is down. -->
@@ -133,10 +129,6 @@
                 <span :class="['badge', probeBadge(row.probe)]">
                   {{ probeStatusLabel(row.probe) }}
                 </span>
-                <span
-                  v-if="!row.probe.enabled"
-                  class="badge bg-secondary-lt text-secondary ms-1"
-                >{{ t('monitoring.probeDisabledBadge') }}</span>
               </template>
               <span
                 v-else
@@ -148,7 +140,7 @@
               role="cell"
             >
               <div
-                v-if="row.probe && probeHistory[row.probe.id]?.length"
+                v-if="row.probe?.enabled && probeHistory[row.probe.id]?.length"
                 class="tracking"
               >
                 <div
@@ -169,7 +161,7 @@
               :data-label="t('monitoring.uptime24hColumn')"
               role="cell"
             >
-              <template v-if="row.probe && probeStats[row.probe.id]">
+              <template v-if="row.probe?.enabled && probeStats[row.probe.id]">
                 <span :class="['badge', uptimeBadgeClass(probeStats[row.probe.id].uptime_percent)]">
                   {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%
                 </span>
@@ -186,9 +178,9 @@
             >
               <span
                 v-if="row.cert"
-                :class="['badge', daysBadge(row.cert.days_remaining)]"
+                :class="['badge', certBadge(row.cert)]"
               >
-                {{ daysLabel(row.cert.days_remaining) }}
+                {{ certLabel(row.cert) }}
               </span>
               <span
                 v-else
@@ -201,8 +193,8 @@
               role="cell"
             >
               <RelativeTime
-                v-if="row.probe?.last_checked_at || row.cert?.last_checked_at"
-                :date="(row.probe?.last_checked_at || row.cert?.last_checked_at) as string"
+                v-if="lastCheckedAt(row)"
+                :date="lastCheckedAt(row)!"
               />
               <span
                 v-else
@@ -265,8 +257,8 @@ const props = withDefaults(defineProps<{
   probeBadge: (p: UptimeProbe) => string
   probeStatusLabel: (p: UptimeProbe) => string
   uptimeBadgeClass: (pct: number) => string
-  daysLabel: (d: number | null | undefined) => string
-  daysBadge: (d: number | null | undefined) => string
+  certLabel: (c: SSLCertificate) => string
+  certBadge: (c: SSLCertificate) => string
 }>(), {
   downSince: () => ({}),
 })
@@ -283,6 +275,17 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+/** Everything the row has is switched off. */
+function isAllPaused({ probe, cert }: MonitoringRow): boolean {
+  return !probe?.enabled && !cert?.enabled
+}
+
+// The check of what is still watched comes first: a switched-off one keeps an old date.
+function lastCheckedAt({ probe, cert }: MonitoringRow): string | undefined {
+  const active = (probe?.enabled && probe.last_checked_at) || (cert?.enabled && cert.last_checked_at)
+  return active || probe?.last_checked_at || cert?.last_checked_at || undefined
+}
 
 function rowActions(row: MonitoringRow): RowAction[] {
   const { probe, cert } = row

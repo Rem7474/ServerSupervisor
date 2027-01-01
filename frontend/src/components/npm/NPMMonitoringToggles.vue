@@ -2,7 +2,7 @@
      Both only say whether monitoring is on, so they share a column. -->
 <template>
   <div class="d-flex justify-content-center gap-3">
-    <div class="d-flex flex-column align-items-center gap-1">
+    <div class="d-flex flex-column align-items-center gap-1 w-50">
       <label class="form-check form-switch mb-0">
         <input
           class="form-check-input"
@@ -14,7 +14,16 @@
         >
       </label>
       <router-link
-        v-if="host.uptime_probe_id && host.uptime_status"
+        v-if="host.uptime_probe_id && !host.uptime_monitoring_enabled"
+        :to="`/monitoring/probes/${host.uptime_probe_id}`"
+        class="badge bg-secondary-lt text-secondary small text-decoration-none"
+        :title="t('npm.viewUptimeProbeTooltip')"
+        data-test="uptime-paused"
+      >
+        {{ t('monitoring.pausedLabel') }}
+      </router-link>
+      <router-link
+        v-else-if="host.uptime_probe_id && host.uptime_status"
         :to="`/monitoring/probes/${host.uptime_probe_id}`"
         class="badge small text-decoration-none"
         :class="uptimeBadge(host.uptime_status)"
@@ -31,7 +40,7 @@
         class="text-muted small"
       >—</span>
     </div>
-    <div class="d-flex flex-column align-items-center gap-1">
+    <div class="d-flex flex-column align-items-center gap-1 w-50">
       <label class="form-check form-switch mb-0">
         <input
           class="form-check-input"
@@ -43,7 +52,16 @@
         >
       </label>
       <router-link
-        v-if="host.ssl_certificate_id && host.ssl_days_remaining !== null && host.ssl_days_remaining !== undefined"
+        v-if="host.ssl_certificate_id && !host.ssl_monitoring_enabled"
+        :to="`/monitoring/ssl/${host.ssl_certificate_id}`"
+        class="badge bg-secondary-lt text-secondary small text-decoration-none"
+        :title="t('npm.viewSslCertificateTooltip')"
+        data-test="ssl-paused"
+      >
+        {{ t('monitoring.pausedLabel') }}
+      </router-link>
+      <router-link
+        v-else-if="host.ssl_certificate_id && host.ssl_days_remaining !== null && host.ssl_days_remaining !== undefined"
         :to="`/monitoring/ssl/${host.ssl_certificate_id}`"
         class="badge small text-decoration-none"
         :class="sslBadge(host.ssl_days_remaining)"
