@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import WebhookExecutionList from './WebhookExecutionList.vue'
+
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 
 const stubs = { 'router-link': { props: ['to'], template: '<a :href="to"><slot /></a>' } }
 
@@ -84,5 +87,23 @@ describe('WebhookExecutionList', () => {
     const wrapper = mount(WebhookExecutionList, { props: { executions: [] }, global: { stubs } })
     expect(wrapper.text()).toContain('Execution history')
     expect(wrapper.text()).toContain('No execution recorded.')
+  })
+
+  it('offers the logs and the payload from the row menu on a phone', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const wrapper = mount(WebhookExecutionList, {
+      props: { executions: [{ id: '1', repo_name: 'org/app', status: 'completed', command_id: 'cmd-1', raw_payload: '{"a":1}' }] },
+      global: { stubs },
+    })
+    const choose = async (label: string) => {
+      await wrapper.get('[data-test="row-actions"]').trigger('click')
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((e) => e.textContent?.trim() === label)!.click()
+    }
+    await choose('Voir les logs')
+    expect(push).toHaveBeenCalledWith('/audit?command=cmd-1')
+    await choose('Voir le payload reçu')
+    expect(wrapper.emitted('open-payload')).toEqual([['{"a":1}']])
+    wrapper.unmount()
+    vi.unstubAllGlobals()
   })
 })

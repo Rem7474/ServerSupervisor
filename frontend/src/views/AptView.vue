@@ -123,6 +123,21 @@
     />
 
     <div
+      v-if="filteredHosts.length"
+      class="card d-md-none mb-3"
+    >
+      <PhoneListHeader
+        v-model:selecting="selecting"
+        class="border-bottom-0"
+        :label="t('apt.hostCount', { count: filteredHosts.length }, filteredHosts.length)"
+        :selectable="canRunApt"
+        :all-selected="selectAll"
+        @toggle-all="(checked) => { selectAll = checked }"
+        @clear="selectedHosts = []"
+      />
+    </div>
+
+    <div
       v-if="bulkRun"
       ref="bulkRunCard"
       class="card mb-3 d-lg-none bulk-run"
@@ -190,6 +205,7 @@
               :history="aptHistories[host.id]"
               :expanded="!!hostExpanded[host.id]"
               :selected="selectedHosts.includes(host.id)"
+              :selecting="selecting"
               :can-run-apt="canRunApt"
               :cmd-loading="hostCmdLoading[host.id]"
               :enriching="!!enrichingHosts[host.id]"
@@ -234,6 +250,7 @@ import WsStatusBar from '../components/WsStatusBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AptToolbar from '../components/apt/AptToolbar.vue'
+import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
 import AptHostCard from '../components/apt/AptHostCard.vue'
 import AptScheduleModal from '../components/apt/AptScheduleModal.vue'
 import { useApt } from '../composables/useApt'
@@ -306,6 +323,8 @@ const fleetSummary = computed(() => {
   }
   return { pendingPackages, securityUpdates, criticalCves, rebootRequired }
 })
+
+const selecting = ref(false)
 
 // Sent from the bar far down the list: bring the outputs to the reader.
 const bulkRunCard = ref<HTMLElement | null>(null)

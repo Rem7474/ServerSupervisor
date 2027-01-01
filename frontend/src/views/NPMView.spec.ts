@@ -122,6 +122,20 @@ describe('NPMView', () => {
     expect(w.text()).toContain('Aucun proxy host ne correspond')
   })
 
+  it('says once on a phone why hosts without a probe are flagged', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    listAllProxyHosts.mockResolvedValue({ data: { proxy_hosts: [
+      host({ id: 'a', uptime_monitoring_enabled: false }),
+      host({ id: 'b', domain_names: ['b.example.com'], uptime_monitoring_enabled: false }),
+      host({ id: 'c', domain_names: ['c.example.com'] }),
+    ] } })
+    const w = mount(NPMView, mountOpts)
+    await flushPromises()
+    expect(w.findAll('tbody .badge').filter((b) => b.text() === 'Sans sonde')).toHaveLength(2)
+    expect(w.text().split('une panne ne serait pas détectée')).toHaveLength(2)
+    vi.unstubAllGlobals()
+  })
+
   it('shows no search bar while there is no proxy host at all', async () => {
     const w = mount(NPMView, mountOpts)
     await flushPromises()

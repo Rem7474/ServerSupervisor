@@ -18,6 +18,7 @@ vi.mock('../api', () => ({
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'wh-1' } }),
+  useRouter: () => ({ push: vi.fn() }),
 }))
 
 import GitWebhookDetailView from './GitWebhookDetailView.vue'

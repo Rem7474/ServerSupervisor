@@ -206,7 +206,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    await wrapper.findAll('button.btn-icon.btn-ghost-secondary')[1].trigger('click')
+    await wrapper.findAll('tbody button.btn-icon.btn-ghost-secondary')[1].trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Modifier la tâche')
     const nameInput = wrapper.find('.modal-dialog:not(.modal-lg) input[type="text"]')
@@ -223,7 +223,7 @@ describe('GlobalScheduledTasksView', () => {
     const wrapper = mount(GlobalScheduledTasksView, mountOpts)
     await flushPromises()
 
-    await wrapper.find('button.btn-icon.btn-ghost-secondary').trigger('click')
+    await wrapper.find('tbody button.btn-icon.btn-ghost-secondary').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain("Aucune exécution enregistrée pour cette tâche.")
 
@@ -231,7 +231,7 @@ describe('GlobalScheduledTasksView', () => {
     getScheduledTaskExecutions.mockResolvedValueOnce({
       data: [{ id: 'e1', status: 'completed', started_at: '2026-01-01T00:00:00Z', ended_at: '2026-01-01T00:00:05Z', triggered_by: 'admin' }],
     })
-    await wrapper.find('button.btn-icon.btn-ghost-secondary').trigger('click')
+    await wrapper.find('tbody button.btn-icon.btn-ghost-secondary').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Terminé')
     expect(wrapper.text()).toContain('admin')

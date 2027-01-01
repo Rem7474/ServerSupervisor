@@ -298,7 +298,10 @@
                 >{{ myCommands.length }}</span>
               </div>
               <div class="table-responsive">
-                <table class="table table-vcenter card-table table-mobile-md">
+                <table
+                  class="table table-vcenter card-table table-mobile-md"
+                  role="table"
+                >
                   <thead>
                     <tr>
                       <th>{{ t('account.dateColumn') }}</th>
@@ -310,7 +313,7 @@
                       <th />
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     <tr v-if="cmdsLoading && !myCommands.length">
                       <td
                         colspan="7"
@@ -330,46 +333,75 @@
                     <tr
                       v-for="cmd in myCommands"
                       :key="cmd.id"
-                      class="flex-row flex-wrap"
+                      class="flex-row"
                       :class="{ 'table-active': selectedCmd?.id === cmd.id }"
+                      role="row"
                     >
-                      <td class="text-secondary small flex-fill">
+                      <td
+                        class="text-secondary small d-none d-md-table-cell"
+                        role="cell"
+                      >
                         {{ formatDateTime(cmd.created_at) }}
                       </td>
-                      <td class="col-8 col-md-auto order-first">
-                        <router-link
-                          :to="`/hosts/${cmd.host_id}`"
-                          class="text-decoration-none fw-semibold"
-                        >
-                          {{ cmd.host_name || cmd.host_id }}
-                        </router-link>
+                      <td
+                        class="flex-fill overflow-hidden"
+                        role="cell"
+                      >
+                        <div class="d-flex align-items-start gap-2">
+                          <router-link
+                            :to="`/hosts/${cmd.host_id}`"
+                            class="text-decoration-none fw-semibold me-auto"
+                            :class="{ 'text-break': isPhone }"
+                          >
+                            {{ cmd.host_name || cmd.host_id }}
+                          </router-link>
+                          <span
+                            v-if="isPhone"
+                            class="flex-shrink-0"
+                            :class="statusClass(cmd.status)"
+                          >{{ commandStatusLabel(cmd.status) }}</span>
+                        </div>
+                        <template v-if="isPhone">
+                          <div class="small text-secondary text-truncate">
+                            {{ formatDateTime(cmd.created_at) }} · {{ moduleLabel(cmd.module) }}
+                          </div>
+                          <div class="text-break mt-1">
+                            <code class="small">{{ cmdLabel(cmd) }}</code>
+                          </div>
+                        </template>
                       </td>
-                      <td class="d-none d-md-table-cell">
+                      <td
+                        class="d-none d-md-table-cell"
+                        role="cell"
+                      >
                         <span :class="moduleClass(cmd.module)">{{ moduleLabel(cmd.module) }}</span>
                       </td>
-                      <td class="text-break flex-fill">
+                      <td
+                        class="text-break d-none d-md-table-cell"
+                        role="cell"
+                      >
                         <code class="small">{{ cmdLabel(cmd) }}</code>
                       </td>
-                      <td class="col-4 col-md-auto order-first text-end text-md-start">
+                      <td
+                        class="d-none d-md-table-cell"
+                        role="cell"
+                      >
                         <span :class="statusClass(cmd.status)">{{ commandStatusLabel(cmd.status) }}</span>
                       </td>
-                      <td class="text-secondary small d-none d-md-table-cell">
+                      <td
+                        class="text-secondary small d-none d-md-table-cell"
+                        role="cell"
+                      >
                         {{ formatDuration(cmd.started_at, cmd.ended_at) }}
                       </td>
-                      <td class="flex-fill">
-                        <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                          <button
-                            type="button"
-                            class="btn btn-sm btn-ghost-secondary"
-                            :disabled="!cmd.output && cmd.status === 'pending'"
-                            :title="t('account.viewLogsTooltip')"
-                            :aria-label="t('account.viewLogsTooltip')"
-                            @click="openLogViewer(cmd)"
-                          >
-                            <IconFileText :size="14" />
-                            <span class="d-md-none ms-1">{{ t('account.viewLogsTooltip') }}</span>
-                          </button>
-                        </div>
+                      <td
+                        class="text-md-end"
+                        role="cell"
+                      >
+                        <RowActions
+                          :actions="rowActions(cmd)"
+                          :name="cmd.host_name || cmd.host_id"
+                        />
                       </td>
                     </tr>
                   </tbody>
@@ -417,12 +449,15 @@ import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import EmptyState from '../components/EmptyState.vue'
 import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
+import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { useAccount } from '../composables/useAccount'
 import { can } from '../shared/auth'
 import { moduleAccountSections, placed } from '../app/registry'
 
 const uid = useId()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const { t } = useI18n()
 
@@ -456,6 +491,16 @@ const {
   submitChangePassword,
   switchToHistorique,
 } = useAccount()
+
+function rowActions(cmd: (typeof myCommands.value)[number]): RowAction[] {
+  return [{
+    key: 'logs',
+    label: t('account.viewLogsTooltip'),
+    icon: IconFileText,
+    disabled: !cmd.output && cmd.status === 'pending',
+    run: () => openLogViewer(cmd),
+  }]
+}
 
 const accountTabs = computed<EntityTab[]>(() => [
   { key: 'profile', label: t('account.profileTab') },

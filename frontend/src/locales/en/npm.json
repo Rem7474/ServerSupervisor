@@ -30,5 +30,7 @@
   "disableProxyHostConfirmMessage": "Disabling \"{name}\" in NPM immediately cuts real routing to this service.",
   "enableProxyHostFailedError": "Unable to enable the proxy host in NPM.",
   "disableProxyHostFailedError": "Unable to disable the proxy host in NPM.",
-  "updateMonitoringError": "Error while updating monitoring."
+  "updateMonitoringError": "Error while updating monitoring.",
+  "blindSpotBadge": "No probe",
+  "blindSpotExplanation": "“No probe”: active in NPM but without an uptime probe, so an outage would go unnoticed."
 }

@@ -336,5 +336,7 @@
     "vulnwatch_run_create": "Passage de veille commencé",
     "vulnwatch_run_update": "Passage de veille mis à jour",
     "vulnwatch_pr_check": "Pull request examinée"
-  }
+  },
+  "usersCount": "{count} utilisateur | {count} utilisateurs",
+  "apiKeysCount": "{count} clé | {count} clés"
 }

@@ -165,134 +165,174 @@
           :lines="4"
         />
       </div>
-      <div
-        v-else
-        class="table-responsive scroll-table"
-      >
-        <SortSelect
-          v-model:sort-key="sortKey"
-          v-model:direction="sortDir"
-          :options="sortOptions"
-          class="d-md-none m-2"
-        />
-        <table class="table table-vcenter table-striped card-table table-mobile-md">
-          <thead class="sticky-md-top">
-            <tr>
-              <th>
-                <SortableHeader
-                  :label="t('account.userColumnLabel')"
-                  :active="sortKey === 'username'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('username')"
-                />
-              </th>
-              <th>
-                <SortableHeader
-                  :label="t('account.roleLabel')"
-                  :active="sortKey === 'role'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('role')"
-                />
-              </th>
-              <th>
-                <SortableHeader
-                  :label="t('account.creationColumnLabel')"
-                  :active="sortKey === 'created_at'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('created_at')"
-                />
-              </th>
-              <th>{{ t('account.mcpColumnLabel') }}</th>
-              <th class="w-1" />
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="user in sortedUsers"
-              :key="user.id"
-              class="flex-row flex-wrap"
-            >
-              <td class="fw-semibold text-break col-6 col-md-auto order-first">
-                <div>
-                  {{ user.username }}
-                  <span
-                    v-if="user.username === auth.username"
-                    class="badge bg-blue-lt text-blue ms-2"
-                  >{{ t('account.youBadge') }}</span>
-                  <span
-                    v-if="user.auth_provider === 'oidc'"
-                    class="badge bg-purple-lt text-purple ms-2"
-                  >SSO</span>
-                </div>
-                <div
-                  v-if="user.email"
-                  class="text-secondary small font-monospace mt-1"
+      <template v-else>
+        <PhoneListHeader :label="t('account.usersCount', { count: users.length }, users.length)">
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            class="btn-sm"
+            :options="sortOptions"
+          />
+        </PhoneListHeader>
+        <div class="table-responsive scroll-table">
+          <table
+            class="table table-vcenter table-striped card-table table-mobile-md"
+            role="table"
+          >
+            <thead class="sticky-md-top">
+              <tr>
+                <th>
+                  <SortableHeader
+                    :label="t('account.userColumnLabel')"
+                    :active="sortKey === 'username'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('username')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.roleLabel')"
+                    :active="sortKey === 'role'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('role')"
+                  />
+                </th>
+                <th>
+                  <SortableHeader
+                    :label="t('account.creationColumnLabel')"
+                    :active="sortKey === 'created_at'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('created_at')"
+                  />
+                </th>
+                <th>{{ t('account.mcpColumnLabel') }}</th>
+                <th class="w-1" />
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr
+                v-for="user in sortedUsers"
+                :key="user.id"
+                class="flex-row"
+                role="row"
+              >
+                <td
+                  class="fw-semibold text-break flex-fill overflow-hidden"
+                  role="cell"
                 >
-                  {{ user.email }}
-                </div>
-              </td>
-              <td class="col-7 col-md-auto">
-                <select
-                  v-model="user.role"
-                  class="form-select form-select-sm"
-                  :disabled="saving || user.username === auth.username"
-                  :title="user.username === auth.username ? t('account.cannotEditOwnRoleTooltip') : ''"
-                  @change="saveRole(user)"
+                  <div>
+                    {{ user.username }}
+                    <span
+                      v-if="user.username === auth.username"
+                      class="badge bg-blue-lt text-blue ms-2"
+                    >{{ t('account.youBadge') }}</span>
+                    <span
+                      v-if="user.auth_provider === 'oidc'"
+                      class="badge bg-purple-lt text-purple ms-2"
+                    >SSO</span>
+                  </div>
+                  <div
+                    v-if="user.email"
+                    class="text-secondary small font-monospace mt-1"
+                    :class="{ 'fw-normal': isPhone }"
+                  >
+                    {{ user.email }}
+                  </div>
+                  <template v-if="isPhone">
+                    <select
+                      v-model="user.role"
+                      class="form-select form-select-sm mt-2"
+                      :aria-label="t('account.roleLabel')"
+                      :disabled="saving || user.username === auth.username"
+                      :title="user.username === auth.username ? t('account.cannotEditOwnRoleTooltip') : ''"
+                      @change="saveRole(user)"
+                    >
+                      <option value="viewer">
+                        {{ t('account.roleViewer') }}
+                      </option>
+                      <option value="operator">
+                        {{ t('account.roleOperator') }}
+                      </option>
+                      <option value="admin">
+                        {{ t('account.roleAdmin') }}
+                      </option>
+                    </select>
+                    <label class="form-check form-switch mb-0 mt-2">
+                      <input
+                        type="checkbox"
+                        class="form-check-input"
+                        :checked="user.can_authorize_mcp"
+                        :disabled="saving"
+                        :aria-label="t('account.mcpSwitchAria', { username: user.username })"
+                        @click.prevent="toggleMCPAccess(user)"
+                      >
+                      <span class="form-check-label text-secondary small fw-normal">{{ t('account.mcpColumnLabel') }} : {{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
+                    </label>
+                  </template>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
                 >
-                  <option value="viewer">
-                    {{ t('account.roleViewer') }}
-                  </option>
-                  <option value="operator">
-                    {{ t('account.roleOperator') }}
-                  </option>
-                  <option value="admin">
-                    {{ t('account.roleAdmin') }}
-                  </option>
-                </select>
-              </td>
-              <td class="text-secondary small d-none d-md-table-cell">
-                {{ formatDate(user.created_at) }}
-              </td>
-              <td class="col-6 col-md-auto order-first text-end text-md-start">
-                <label class="form-check form-switch mb-0">
-                  <input
-                    type="checkbox"
-                    class="form-check-input"
-                    :checked="user.can_authorize_mcp"
-                    :disabled="saving"
-                    :aria-label="t('account.mcpSwitchAria', { username: user.username })"
-                    @click.prevent="toggleMCPAccess(user)"
+                  <select
+                    v-model="user.role"
+                    class="form-select form-select-sm"
+                    :disabled="saving || user.username === auth.username"
+                    :title="user.username === auth.username ? t('account.cannotEditOwnRoleTooltip') : ''"
+                    @change="saveRole(user)"
                   >
-                  <span class="form-check-label text-secondary small"><span class="d-md-none">{{ t('account.mcpColumnLabel') }} : </span>{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
-                </label>
-              </td>
-              <td class="text-md-end col-5 col-md-auto">
-                <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-ghost-danger"
-                    :disabled="saving || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin')"
-                    :title="getDeleteButtonTitle(user)"
-                    :aria-label="t('account.deleteUserAriaLabel')"
-                    @click="deleteUser(user)"
-                  >
-                    <IconTrash
-                      :size="14"
-                      class="icon"
-                    />
-                    <span class="d-md-none ms-1">{{ t('common.delete') }}</span>
-                  </button>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="!users.length && !loading">
-              <td colspan="5">
-                <EmptyState :title="t('account.noUsersTitle')" />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                    <option value="viewer">
+                      {{ t('account.roleViewer') }}
+                    </option>
+                    <option value="operator">
+                      {{ t('account.roleOperator') }}
+                    </option>
+                    <option value="admin">
+                      {{ t('account.roleAdmin') }}
+                    </option>
+                  </select>
+                </td>
+                <td
+                  class="text-secondary small d-none d-md-table-cell"
+                  role="cell"
+                >
+                  {{ formatDate(user.created_at) }}
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <label class="form-check form-switch mb-0">
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      :checked="user.can_authorize_mcp"
+                      :disabled="saving"
+                      :aria-label="t('account.mcpSwitchAria', { username: user.username })"
+                      @click.prevent="toggleMCPAccess(user)"
+                    >
+                    <span class="form-check-label text-secondary small">{{ user.can_authorize_mcp ? t('account.mcpAllowed') : t('account.mcpNotAllowed') }}</span>
+                  </label>
+                </td>
+                <td
+                  class="text-md-end"
+                  role="cell"
+                >
+                  <RowActions
+                    :actions="rowActions(user)"
+                    :name="user.username"
+                  />
+                </td>
+              </tr>
+              <tr v-if="!users.length && !loading">
+                <td colspan="5">
+                  <EmptyState :title="t('account.noUsersTitle')" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -306,10 +346,14 @@ import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 import { compareValues } from '../utils/sort'
 import { useUsers } from '../composables/useUsers'
 
 const uid = useId()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const { t } = useI18n()
 
@@ -355,6 +399,21 @@ const {
   toggleMCPAccess,
   deleteUser,
 } = useUsers()
+
+// One's own account and the last administrator cannot be deleted.
+function rowActions(user: (typeof users.value)[number]): RowAction[] {
+  return [{
+    key: 'delete',
+    label: t('common.delete'),
+    ariaLabel: t('account.deleteUserAriaLabel'),
+    title: getDeleteButtonTitle(user),
+    hint: getDeleteButtonTitle(user),
+    icon: IconTrash,
+    tone: 'danger',
+    disabled: saving.value || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin'),
+    run: () => { void deleteUser(user) },
+  }]
+}
 
 const sortedUsers = computed(() => {
   const key = sortKey.value

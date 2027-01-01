@@ -3,8 +3,18 @@
     searchable
     :search="search"
     :search-placeholder="t('apt.searchHostPlaceholder')"
+    :active-filters="quickFilter === 'all' ? 0 : 1"
     @update:search="search = $event"
   >
+    <template #phone>
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        class="d-md-none btn-sm"
+        icon-only
+        :options="sortOptions"
+      />
+    </template>
     <template #right>
       <!-- One line that scrolls when the screen is narrower than the five filters. -->
       <div class="btn-group mw-100 overflow-x-auto">
@@ -21,7 +31,7 @@
       </div>
       <select
         v-model="sortKey"
-        class="form-select form-select-sm w-auto"
+        class="form-select form-select-sm w-auto d-none d-md-block"
       >
         <option value="name">
           {{ t('apt.sortByName') }}
@@ -38,7 +48,7 @@
       </select>
       <button
         type="button"
-        class="btn btn-sm"
+        class="btn btn-sm d-none d-md-inline-flex"
         :title="sortDir === 'asc' ? t('apt.sortAscTitle') : t('apt.sortDescTitle')"
         @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
       >
@@ -53,7 +63,7 @@
       </button>
     </template>
     <template #bottom>
-      <div class="d-flex flex-wrap align-items-center gap-3">
+      <div class="d-none d-md-flex flex-wrap align-items-center gap-3">
         <label class="form-check">
           <input
             v-model="allSelected"
@@ -139,6 +149,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DataToolbar from '../common/DataToolbar.vue'
 import BulkActionBar from '../BulkActionBar.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
 import { IconSortAscending, IconSortDescending } from '@tabler/icons-vue'
 
@@ -168,6 +179,13 @@ const quickFilter = defineModel<string>('quickFilter', { required: true })
 const sortKey = defineModel<'name' | 'pending' | 'security' | 'cve'>('sortKey', { required: true })
 const sortDir = defineModel<'asc' | 'desc'>('sortDir', { required: true })
 const allSelected = defineModel<boolean>('allSelected', { required: true })
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('apt.sortOptionName') },
+  { key: 'pending' as const, label: t('apt.sortOptionPending') },
+  { key: 'security' as const, label: t('apt.sortOptionSecurity') },
+  { key: 'cve' as const, label: t('apt.sortOptionCve') },
+])
 
 // "Select all hosts" is misleading once a search/filter reduces the visible
 // list — the checkbox only ever selects the filtered subset (see useApt.ts's

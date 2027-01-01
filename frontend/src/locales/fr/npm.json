@@ -30,5 +30,7 @@
   "disableProxyHostConfirmMessage": "Désactiver \"{name}\" dans NPM coupe immédiatement le routage réel vers ce service.",
   "enableProxyHostFailedError": "Impossible d'activer le proxy host dans NPM.",
   "disableProxyHostFailedError": "Impossible de désactiver le proxy host dans NPM.",
-  "updateMonitoringError": "Erreur lors de la mise à jour du monitoring."
+  "updateMonitoringError": "Erreur lors de la mise à jour du monitoring.",
+  "blindSpotBadge": "Sans sonde",
+  "blindSpotExplanation": "« Sans sonde » : actif dans NPM mais sans sonde uptime, une panne ne serait pas détectée."
 }

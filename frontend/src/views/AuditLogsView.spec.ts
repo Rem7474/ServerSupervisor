@@ -216,7 +216,10 @@ describe('AuditLogsView', () => {
     const titles = () => wrapper.findAll('td[data-test="command-label"] code, td[data-test="log-action"] code').map((c) => c.text())
     expect(titles()).toEqual(['upgrade', 'update'])
 
-    await wrapper.find('.sort-select button').trigger('click')
+    await wrapper.get('[data-test="sort-menu"]').trigger('click')
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.dropdown-item'))
+      .find((e) => e.textContent?.trim() === 'Ordre croissant')!.click()
+    await flushPromises()
     expect(titles()).toEqual(['update', 'upgrade'])
   })
 })

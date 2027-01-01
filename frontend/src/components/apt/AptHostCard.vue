@@ -3,7 +3,10 @@
     <!-- Header: identity + status + per-host actions -->
     <div class="card-header">
       <div class="d-flex align-items-center gap-2 gap-lg-3 flex-wrap w-100">
-        <label class="form-check m-0">
+        <label
+          class="form-check m-0"
+          :class="{ 'd-none d-md-block': !selecting }"
+        >
           <input
             type="checkbox"
             class="form-check-input"
@@ -403,6 +406,8 @@ const props = defineProps<{
   history: AptCommandRow[] | undefined
   expanded: boolean
   selected: boolean
+  /** On a phone, the selection box only shows while selecting. */
+  selecting?: boolean
   canRunApt: boolean
   cmdLoading: string | null | undefined
   enriching?: boolean
