@@ -166,12 +166,12 @@ export function useBot() {
       // Purge optimistic bans now superseded by the real snapshot
       const snapshotIPs = new Set((res.data?.threats?.crowdsec_top_blocked || []).map((e: AnyRecord) => e.ip as string))
       optimisticBans.value = optimisticBans.value.filter((e) => !snapshotIPs.has(e.ip as string))
+      lastUpdatedAt.value = new Date()
     } catch (err) {
       console.error('Failed to load threats summary', err)
     } finally {
       loading.value = false
       hasLoaded.value = true
-      lastUpdatedAt.value = new Date()
     }
   }
 

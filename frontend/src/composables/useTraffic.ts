@@ -81,6 +81,10 @@ export function useTraffic() {
     return (traffic.value.total_requests || 0) === 0
   })
 
+  // One message then, not a page of empty cards.
+  const nothingFound = computed(() =>
+    !!lastUpdatedAt.value && !traffic.value.total_requests && !threats.value.suspicious_ips && !liveRequests.value.length)
+
   function numberFormat(v: number): string {
     return formatNumber(v)
   }
@@ -250,6 +254,7 @@ export function useTraffic() {
     statusDistribution,
     showInitialLoading,
     sourceHasNoData,
+    nothingFound,
     numberFormat,
     formatBytes,
     formatDate,

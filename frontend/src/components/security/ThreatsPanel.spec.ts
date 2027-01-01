@@ -103,11 +103,26 @@ describe('ThreatsPanel', () => {
     expect(router.currentRoute.value.query.ip).toBeUndefined()
   })
 
-  it('shows the translated empty states when there is no data', async () => {
+  it('says once that nothing was found, and nothing of the sort when the reading failed', async () => {
+    const nothing = 'Aucune requête suspecte sur la période.'
+    vi.mocked(apiClient.getWebLogsSummary).mockResolvedValue({ data: { threats: {} } } as never)
+    const empty = mount(ThreatsPanel, mountOpts)
+    await flushPromises()
+    expect(empty.text()).toContain(nothing)
+    expect(empty.findAll('table')).toHaveLength(0)
+
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(apiClient.getWebLogsSummary).mockRejectedValue(new Error('down'))
+    const failed = mount(ThreatsPanel, mountOpts)
+    await flushPromises()
+    expect(failed.text()).not.toContain(nothing)
+  })
+
+  it('shows the translated empty states of the lists that have no data', async () => {
     vi.mocked(apiClient.getWebLogsSummary).mockResolvedValue({
       data: {
         threats: {
-          suspicious_requests: 0, suspicious_ips: 0, targeted_hosts: 0, blocked_ips: 0,
+          suspicious_requests: 3, suspicious_ips: 0, targeted_hosts: 0, blocked_ips: 0,
           top_ips: [], top_paths: [], country_distribution: [], most_targeted_hosts: [],
           ip_host_matrix: [], crowdsec_top_blocked: [], crowdsec_blocked_ips: 0,
         },

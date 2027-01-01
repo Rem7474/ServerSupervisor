@@ -136,23 +136,30 @@
           {{ t('dashboard.hostsLabel') }}
           <span class="badge bg-secondary-lt text-secondary ms-1 d-none d-md-inline-block">{{ sortedHosts.length }}</span>
         </h3>
-        <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
-          <input
-            id="dashboard-search"
-            v-model="searchQuery"
-            type="text"
-            class="form-control form-control-sm w-auto mw-100"
-            :placeholder="t('dashboard.searchHostPlaceholder')"
-            :aria-label="t('dashboard.searchHostLabel')"
-            autocapitalize="none"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="search"
-          >
+        <div class="d-flex flex-wrap align-items-center gap-2 ms-md-auto col-12 col-md-auto">
+          <div class="d-flex gap-2 col-12 col-md-auto">
+            <input
+              id="dashboard-search"
+              v-model="searchQuery"
+              type="text"
+              class="form-control form-control-sm"
+              :placeholder="t('dashboard.searchHostPlaceholder')"
+              :aria-label="t('dashboard.searchHostLabel')"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
+            >
+            <FilterToggle
+              v-model:open="filtersOpen"
+              :count="[statusFilter, tagFilter].filter((v) => v !== 'all').length"
+            />
+          </div>
           <select
             id="dashboard-status-filter"
             v-model="statusFilter"
             class="form-select form-select-sm w-auto"
+            :class="{ 'd-none d-md-block': !filtersOpen }"
             :aria-label="t('dashboard.statusFilterLabel')"
           >
             <option value="all">
@@ -173,6 +180,7 @@
             id="dashboard-tag-filter"
             v-model="tagFilter"
             class="form-select form-select-sm w-auto"
+            :class="{ 'd-none d-md-block': !filtersOpen }"
             :aria-label="t('dashboard.tagLabel')"
           >
             <option value="all">
@@ -662,6 +670,7 @@
 
 <script setup lang="ts">
 import PageHeader from '../shared/ui/PageHeader.vue'
+import FilterToggle from '../shared/ui/FilterToggle.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -693,6 +702,7 @@ const { t } = useI18n()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
 const route = useRoute()
 const router = useRouter()
+const filtersOpen = ref(false)
 const hostsCardEl = ref<HTMLElement | null>(null)
 const VALID_STATUS_FILTERS = new Set(['all', 'online', 'offline', 'warning'])
 

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SettingsAdvancedConfigCard from './SettingsAdvancedConfigCard.vue'
+import { onPhone } from '../../shared/ui/testing'
 import { setLocale } from '../../i18n'
 
 const { mockSummary } = vi.hoisted(() => ({
@@ -269,6 +270,33 @@ describe('SettingsAdvancedConfigCard', () => {
 
     const { configApi } = await import('../../api/config')
     expect(configApi.updateBulk).toHaveBeenCalled()
+  })
+
+  it('folds the sections on a phone, and saves a section at once without losing what was typed', async () => {
+    onPhone()
+    const wrapper = mount(SettingsAdvancedConfigCard)
+    await flushPromises()
+    vi.unstubAllGlobals()
+    const headers = wrapper.findAll('[data-test="section-header"]')
+    expect(headers.map((h) => h.attributes('aria-expanded'))).toEqual(['false', 'false', 'false'])
+
+    await headers[0].trigger('click')
+    await wrapper.get('#input-SERVER_PORT').setValue('9090')
+    await headers[0].trigger('click')
+    await headers[0].trigger('click')
+    await wrapper.get('[data-test="save-section"]').trigger('click')
+    await flushPromises()
+    const { configApi } = await import('../../api/config')
+    expect(configApi.updateBulk).toHaveBeenCalledWith({ SERVER_PORT: '9090' })
+  })
+
+  it('opens the sections that match a search on a phone', async () => {
+    onPhone()
+    const wrapper = mount(SettingsAdvancedConfigCard)
+    await flushPromises()
+    vi.unstubAllGlobals()
+    await wrapper.get('#config-search-input').setValue('Origines')
+    expect(wrapper.get('[data-test="section-header"]').attributes('aria-expanded')).toBe('true')
   })
 
   it('toggles reveal secrets', async () => {

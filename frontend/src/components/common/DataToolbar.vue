@@ -22,25 +22,11 @@
                 enterkeyhint="search"
                 @input="emit('update:search', ($event.target as HTMLInputElement).value)"
               >
-              <button
+              <FilterToggle
                 v-if="foldable"
-                type="button"
-                class="btn btn-sm btn-icon position-relative flex-shrink-0 d-md-none"
-                :class="{ active: open }"
-                :aria-label="t('common.filters')"
-                :aria-expanded="open"
-                data-test="toolbar-toggle"
-                @click="open = !open"
-              >
-                <IconFilter
-                  :size="20"
-                  class="icon"
-                />
-                <span
-                  v-if="activeFilters"
-                  class="badge badge-sm badge-notification bg-blue text-blue-fg"
-                >{{ activeFilters }}</span>
-              </button>
+                v-model:open="open"
+                :count="activeFilters"
+              />
               <slot name="phone" />
             </div>
           </slot>
@@ -74,8 +60,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { IconFilter } from '@tabler/icons-vue'
+import FilterToggle from '../../shared/ui/FilterToggle.vue'
 
 const props = withDefaults(defineProps<{
   searchable?: boolean
@@ -94,7 +79,6 @@ const emit = defineEmits<{
   (e: 'update:search', value: string): void
 }>()
 
-const { t } = useI18n()
 const open = ref(false)
 const foldable = computed(() => props.activeFilters !== undefined)
 const foldClass = computed(() => (foldable.value && !open.value ? 'd-none d-md-flex' : 'd-flex'))

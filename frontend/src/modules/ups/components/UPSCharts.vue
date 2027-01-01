@@ -54,7 +54,7 @@
             <ApexChart
               :key="query.dataUpdatedAt.value"
               type="line"
-              height="220"
+              :height="isPhone ? 160 : 220"
               :options="c.options"
               :series="c.series"
             />
@@ -79,6 +79,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import { useMediaQuery } from '../../../composables/useMediaQuery'
 import { useQueryParam } from '../../../shared/lib/useQueryParam'
 import { AsyncApexChart as ApexChart } from '../../../utils/apexChartTheme'
 import { buildUPSCharts } from '../lib/upsCharts'
@@ -90,6 +91,7 @@ const HOURS = { '1h': 1, '6h': 6, '24h': 24, '7d': 168, '30d': 720 }
 
 const props = defineProps<{ upsId: string }>()
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const period = useQueryParam<(typeof PERIODS)[number]>('period', '24h', PERIODS)
 const hours = computed(() => HOURS[period.value])
 const query = useUPSHistory(() => props.upsId, hours)

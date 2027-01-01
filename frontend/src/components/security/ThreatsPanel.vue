@@ -101,6 +101,16 @@
       </div>
     </template>
 
+    <div
+      v-else-if="nothingFound"
+      class="card"
+    >
+      <EmptyState
+        :title="t('security.noThreatPeriodTitle')"
+        :subtitle="t('security.changePeriodHint')"
+      />
+    </div>
+
     <!-- Real content -->
     <template v-else>
       <div class="d-flex flex-column">
@@ -898,6 +908,10 @@ watch(showTimeline, (open) => { if (!open && linkedIP.value) linkedIP.value = ''
 // stays sort-only (no PaginationNav): its own "showing the first N out of M"
 // footnote already says the rest isn't loaded, and a pager here would
 // wrongly imply you could page through to it.
+const nothingFound = computed(() =>
+  !!lastUpdatedAt.value && !threats.value.suspicious_requests && !threats.value.blocked_ips
+  && ![topIPs, topPaths, mostTargetedHosts, ipHostMatrix, crowdSecIPs].some((list) => list.value.length))
+
 const ipSortKey = ref<'hits' | 'unique_paths' | 'host_count'>('hits')
 const ipSortDir = ref<'asc' | 'desc'>('desc')
 function toggleIPSort(key: typeof ipSortKey.value): void {
