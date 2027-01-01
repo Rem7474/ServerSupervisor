@@ -1,17 +1,10 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <div class="row g-2 align-items-center">
-        <div class="col">
-          <h1 class="page-title">
-            {{ t('exposure.title') }}
-          </h1>
-          <div class="text-muted small mt-1">
-            {{ t('exposure.subtitle') }}
-          </div>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('exposure.title')"
+      :subtitle="t('exposure.subtitle')"
+    />
 
     <div
       v-if="error"
@@ -100,6 +93,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import ExposureFindingsTable from '../components/security/ExposureFindingsTable.vue'
 import { useExposureFindings } from '../composables/useExposureFindings'

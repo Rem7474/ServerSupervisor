@@ -3,17 +3,20 @@
     :title="t('inventory.title')"
     :subtitle="t('inventory.subtitle')"
   >
+    <template #actions>
+      <PageRefreshBar
+        v-if="tab === 'machines'"
+        v-model="autoRefresh"
+        compact
+        :interval-sec="INVENTORY_REFRESH_SEC"
+        :last-updated-at="lastUpdatedAt"
+      />
+    </template>
     <EntityTabShell
       v-model="tab"
       :tabs="tabs"
     >
       <template #machines>
-        <PageRefreshBar
-          v-model="autoRefresh"
-          class="mb-3"
-          :interval-sec="INVENTORY_REFRESH_SEC"
-          :last-updated-at="lastUpdatedAt"
-        />
         <div
           v-if="error"
           class="alert alert-danger"

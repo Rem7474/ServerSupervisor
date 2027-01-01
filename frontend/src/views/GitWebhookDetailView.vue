@@ -1,31 +1,22 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div>
-        <div class="page-pretitle">
-          <router-link
-            to="/git-webhooks"
-            class="text-decoration-none"
-          >
-            {{ t('webhooks.gitWebhooksBreadcrumb') }}
-          </router-link>
-          <span class="text-muted mx-1 d-none d-sm-inline">/</span>
-          <span class="d-none d-sm-inline">{{ webhook?.name || id }}</span>
-        </div>
-        <h1 class="page-title d-flex flex-wrap align-items-center gap-2 text-break">
-          {{ webhook?.name }}
-          <span
-            v-if="webhook"
-            class="badge"
-            :class="providerBadge(webhook.provider)"
-          >{{ webhook.provider }}</span>
-          <span
-            v-if="webhook && !webhook.enabled"
-            class="badge bg-secondary-lt text-secondary flex-shrink-0"
-          >{{ t('webhooks.disabledBadge') }}</span>
-        </h1>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3"
+      :title="webhook?.name ?? ''"
+      :crumbs="[{ label: t('webhooks.gitWebhooksBreadcrumb'), to: '/git-webhooks' }, { label: webhook?.name || id }]"
+    >
+      <template #badges>
+        <span
+          v-if="webhook"
+          class="badge"
+          :class="providerBadge(webhook.provider)"
+        >{{ webhook.provider }}</span>
+        <span
+          v-if="webhook && !webhook.enabled"
+          class="badge bg-secondary-lt text-secondary flex-shrink-0"
+        >{{ t('webhooks.disabledBadge') }}</span>
+      </template>
+    </PageHeader>
 
     <div
       v-if="error"
@@ -214,6 +205,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import RelativeTime from '../components/RelativeTime.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import WebhookUrlCard from '../components/webhooks/WebhookUrlCard.vue'

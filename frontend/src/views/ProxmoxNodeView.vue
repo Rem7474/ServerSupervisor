@@ -22,36 +22,13 @@
       v-else-if="node"
       class="d-flex flex-column"
     >
-      <PageRefreshBar
-        v-model="autoRefresh"
-        :label="t('proxmox.nodeRefreshLabel')"
-        :interval-sec="LIVE_STATUS_REFRESH_SEC"
-        :last-updated-at="lastUpdatedAt"
-      />
-
       <!-- Header -->
-      <div class="page-header mb-4">
-        <div class="page-pretitle">
-          <router-link
-            to="/"
-            class="text-decoration-none"
-          >
-            {{ t('nav.sections.control.items.dashboard') }}
-          </router-link>
-          <span class="text-muted mx-1">/</span>
-          <router-link
-            to="/proxmox"
-            class="text-decoration-none"
-          >
-            {{ t('proxmox.breadcrumbTitle') }}
-          </router-link>
-          <span class="text-muted mx-1">/</span>
-          <span>{{ node.node_name }}</span>
-        </div>
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-          <h1 class="page-title mb-0">
-            {{ node.node_name }}
-          </h1>
+      <PageHeader
+        class="mb-3 mb-md-4"
+        :title="node.node_name"
+        :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('proxmox.breadcrumbTitle'), to: '/proxmox' }, { label: node.node_name }]"
+      >
+        <template #badges>
           <span
             v-if="node.status === 'online'"
             class="status status-success"
@@ -66,11 +43,19 @@
             <span class="status-dot status-dot-animated" />
             <span data-translation-id="offline">{{ t('common.statusOffline') }}</span>
           </span>
-        </div>
+        </template>
+        <template #actions>
+          <PageRefreshBar
+            v-model="autoRefresh"
+            compact
+            :interval-sec="LIVE_STATUS_REFRESH_SEC"
+            :last-updated-at="lastUpdatedAt"
+          />
+        </template>
         <div class="text-secondary">
           {{ node.cluster_name || t('proxmox.standaloneNodeLabel') }} · PVE {{ node.pve_version || 'N/A' }} · {{ node.ip_address }}
         </div>
-      </div>
+      </PageHeader>
 
       <!-- Shared sensor source mapping (CPU temp + fan RPM) -->
       <div class="card mb-3 order-3 order-lg-0 mt-3 mt-lg-0">
@@ -576,6 +561,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../shared/ui/PageHeader.vue'
 import PveFirewallScopeCard from '../components/security/firewall/PveFirewallScopeCard.vue'
 import { ref, computed, defineAsyncComponent, useId } from 'vue'
 import { useRoute } from 'vue-router'

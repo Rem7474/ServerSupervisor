@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
+import { onPhone } from '../shared/ui/testing'
 import { signIn } from '../shared/auth/testing'
 
 const { resolveAlertIncident, markNotificationsRead, getNotifications } = vi.hoisted(() => ({
@@ -59,6 +60,18 @@ describe('NotificationBell', () => {
     await wrapper.get('[data-test="bell"]').trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[data-test="bell"]').attributes('title')).toBe('3 notifications non lues')
+  })
+
+  it('shows a dot on a phone, where the bottom bar already counts the incidents', async () => {
+    onPhone()
+    getNotifications.mockResolvedValue({ data: { notifications: [baseNotification], read_at: null } })
+    const wrapper = await mountBell()
+    await flushPromises()
+    vi.unstubAllGlobals()
+    const bell = wrapper.get('[data-test="bell"]')
+    expect(bell.find('.badge').exists()).toBe(true)
+    expect(bell.text()).toBe('')
+    expect(bell.attributes('aria-label')).toBe('1 notification non lue')
   })
 
   it('shows the empty state when opened with no notifications', async () => {

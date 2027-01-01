@@ -1,40 +1,27 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-2">
-        <div>
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('scheduledTasks.dashboardBreadcrumb') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('scheduledTasks.pageTitle') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('scheduledTasks.pageTitle') }}
-          </h1>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-3">
-          <PageRefreshBar
-            v-model="autoRefresh"
-            :interval-sec="TASKS_REFRESH_SEC"
-            :last-updated-at="lastUpdatedAt"
-            class="mb-0"
-          />
-          <button
-            v-if="canManage"
-            type="button"
-            class="btn btn-primary btn-sm"
-            @click="openCreate"
-          >
-            {{ t('scheduledTasks.newTaskButton') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3"
+      :title="t('scheduledTasks.pageTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('scheduledTasks.pageTitle') }]"
+    >
+      <template #actions>
+        <PageRefreshBar
+          v-model="autoRefresh"
+          compact
+          :interval-sec="TASKS_REFRESH_SEC"
+          :last-updated-at="lastUpdatedAt"
+        />
+        <button
+          v-if="canManage"
+          type="button"
+          class="btn btn-primary btn-sm"
+          @click="openCreate"
+        >
+          {{ t('scheduledTasks.newTaskButton') }}
+        </button>
+      </template>
+    </PageHeader>
 
     <DataToolbar
       searchable
@@ -270,7 +257,7 @@
                     <template v-if="isPhone && !isManualOnly(task)">
                       <label
                         v-if="canManage"
-                        class="form-check form-switch flex-shrink-0 m-0"
+                        class="form-check form-switch flex-shrink-0 m-0 py-1"
                       >
                         <input
                           type="checkbox"
@@ -848,6 +835,7 @@
 import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'

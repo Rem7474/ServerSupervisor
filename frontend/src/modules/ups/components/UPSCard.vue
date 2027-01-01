@@ -13,7 +13,7 @@
           <h3 class="card-title mb-0">
             <router-link
               :to="`/ups/${ups.id}`"
-              class="fw-medium text-decoration-none"
+              class="fw-medium text-decoration-none d-inline-block py-1 py-md-0"
             >
               {{ upsLabel(ups) }}
             </router-link>

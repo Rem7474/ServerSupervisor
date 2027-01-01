@@ -1,23 +1,11 @@
 <template>
   <div>
-    <div class="page-header mb-4">
-      <div class="page-pretitle">
-        <router-link
-          to="/"
-          class="text-decoration-none"
-        >
-          {{ t('nav.sections.control.items.dashboard') }}
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>Docker</span>
-      </div>
-      <h1 class="page-title">
-        Docker
-      </h1>
-      <div class="text-secondary">
-        {{ t('docker.pageSubtitle') }}
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="'Docker'"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: 'Docker' }]"
+      :subtitle="t('docker.pageSubtitle')"
+    />
 
     <WsStatusBar
       :status="wsStatus"
@@ -75,6 +63,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import { useLocalStorage } from '../composables/useLocalStorage'
 import WsStatusBar from '../components/WsStatusBar.vue'
 import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'

@@ -67,7 +67,7 @@
               <div>
                 <router-link
                   :to="monitoringRowLink(row)"
-                  class="fw-semibold text-decoration-none text-break"
+                  class="fw-semibold text-decoration-none text-break d-inline-block py-1 py-md-0"
                 >
                   {{ row.name }}
                 </router-link>

@@ -1,52 +1,38 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
-        <div>
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('nav.sections.control.items.dashboard') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('webhooks.pageTitle').replace(' / ', ' · ') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('webhooks.pageTitle') }}
-          </h1>
-          <div class="text-muted">
-            {{ t('webhooks.pageSubtitle') }}
-          </div>
-        </div>
-        <div class="btn-list">
-          <button
-            v-if="activeTab === 'trackers'"
-            type="button"
-            class="btn btn-outline-primary btn-sm"
-            @click="showDiscoverModal = true"
-          >
-            <IconSearch
-              :size="14"
-              class="icon me-1"
-            />
-            {{ t('webhooks.autoUpdateButton') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            @click="activeTab === 'webhooks' ? openCreateWebhook() : openCreateTracker()"
-          >
-            <IconPlus
-              :size="14"
-              class="icon me-1"
-            />
-            {{ activeTab === 'webhooks' ? t('webhooks.newWebhookButton') : t('webhooks.newTrackerButton') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3"
+      :title="t('webhooks.pageTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('webhooks.pageTitle').replace(' / ', ' · ') }]"
+      :subtitle="t('webhooks.pageSubtitle')"
+    >
+      <template #actions>
+        <button
+          v-if="activeTab === 'trackers'"
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          :aria-label="t('webhooks.autoUpdateButton')"
+          @click="showDiscoverModal = true"
+        >
+          <IconSearch
+            :size="14"
+            class="icon me-0 me-md-1"
+          />
+          <span class="d-none d-md-inline">{{ t('webhooks.autoUpdateButton') }}</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          @click="activeTab === 'webhooks' ? openCreateWebhook() : openCreateTracker()"
+        >
+          <IconPlus
+            :size="14"
+            class="icon me-1"
+          />
+          {{ activeTab === 'webhooks' ? t('webhooks.newWebhookButton') : t('webhooks.newTrackerButton') }}
+        </button>
+      </template>
+    </PageHeader>
 
     <div
       v-if="error"
@@ -550,6 +536,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import { useGitWebhooksPage } from '../composables/useGitWebhooksPage'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { IconActivity, IconGitBranch, IconPlus, IconRefresh, IconSearch, IconTrash } from '@tabler/icons-vue'

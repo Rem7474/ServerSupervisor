@@ -1,11 +1,5 @@
 <template>
   <div>
-    <PageRefreshBar
-      v-model="autoRefresh"
-      :label="t('proxmox.guestRefreshLabel')"
-      :interval-sec="GUEST_REFRESH_SEC"
-      :last-updated-at="lastUpdatedAt"
-    />
     <div v-if="loading">
       <LoadingSkeleton
         variant="kpi"
@@ -24,147 +18,132 @@
       {{ error }}
     </div>
     <div v-else-if="guest">
-      <div class="page-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
-        <div>
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('nav.sections.control.items.dashboard') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <router-link
-              to="/proxmox"
-              class="text-decoration-none"
-            >
-              {{ t('proxmox.breadcrumbTitle') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <router-link
-              :to="`/proxmox/nodes/${guestNodeId}`"
-              class="text-decoration-none"
-            >
-              {{ guest.node_name }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ guest.guest_type.toUpperCase() }} {{ guest.vmid }}</span>
-          </div>
-          <div class="d-flex align-items-center gap-3 flex-wrap">
-            <h1 class="page-title mb-0">
-              {{ guest.name || `${guest.guest_type.toUpperCase()} ${guest.vmid}` }}
-            </h1>
-            <span :class="getEntityStateClass(guest.status)">{{ getEntityStateLabel(guest.status) }}</span>
-            <span class="badge bg-azure-lt text-azure">{{ guest.guest_type.toUpperCase() }}</span>
-            <GuestLinkCell
-              v-if="guestLink && guestLink.status !== 'ignored'"
-              :link="guestLink"
-              @confirm="confirmLink"
-              @ignore="ignoreLink"
-              @go="goToHostLink"
-            />
-            <span
-              v-if="actionLoading"
-              class="badge bg-warning-lt text-warning"
-              role="status"
-            >{{ t(actionProgressKey[actionLoading]) }}</span>
-            <span
-              v-if="linkMsg"
-              :class="['small', linkMsgOk ? 'text-success' : 'text-danger']"
-            >{{ linkMsg }}</span>
-          </div>
-          <div class="text-secondary">
-            {{ t('proxmox.nodeUptimeSummary', { node: guest.node_name, vmid: guest.vmid, uptime: formatUptime(guest.uptime, '—') }) }}
-          </div>
-        </div>
-        <div
-          v-if="can('proxmox.guests')"
-          class="d-flex flex-wrap gap-2"
-        >
+      <PageHeader
+        class="mb-3 mb-md-4"
+        :title="guest.name || `${guest.guest_type.toUpperCase()} ${guest.vmid}`"
+        :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('proxmox.breadcrumbTitle'), to: '/proxmox' }, { label: guest.node_name, to: `/proxmox/nodes/${guestNodeId}` }, { label: `${guest.guest_type.toUpperCase()} ${guest.vmid}` }]"
+      >
+        <template #badges>
+          <span :class="getEntityStateClass(guest.status)">{{ getEntityStateLabel(guest.status) }}</span>
+          <span class="badge bg-azure-lt text-azure">{{ guest.guest_type.toUpperCase() }}</span>
+          <GuestLinkCell
+            v-if="guestLink && guestLink.status !== 'ignored'"
+            :link="guestLink"
+            @confirm="confirmLink"
+            @ignore="ignoreLink"
+            @go="goToHostLink"
+          />
           <span
-            v-if="consoleConfigured === false"
-            class="d-inline-flex align-items-center"
-            :title="t('proxmox.consoleUnconfiguredAlertTitle')"
-          >
-            <IconAlertTriangle
-              :size="16"
-              class="icon text-warning"
-            />
-          </span>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :title="consoleButtonTitle"
-            @click="guest.guest_type === 'vm' ? openVncConsole() : openConsole()"
-          >
-            <IconDeviceDesktop
-              v-if="guest.guest_type === 'vm'"
-              :size="16"
-              class="icon me-1"
-            />
-            <IconTerminal2
-              v-else
-              :size="16"
-              class="icon me-1"
-            />
-            {{ t('proxmox.consoleButton') }}
-          </button>
-          <button
-            v-if="guest.status === 'stopped'"
-            type="button"
-            class="btn btn-sm btn-outline-success"
-            :disabled="actionLoading !== null"
-            @click="performGuestAction('start')"
+            v-if="actionLoading"
+            class="badge bg-warning-lt text-warning"
+            role="status"
+          >{{ t(actionProgressKey[actionLoading]) }}</span>
+          <span
+            v-if="linkMsg"
+            :class="['small', linkMsgOk ? 'text-success' : 'text-danger']"
+          >{{ linkMsg }}</span>
+        </template>
+        <template #actions>
+          <PageRefreshBar
+            v-model="autoRefresh"
+            compact
+            :interval-sec="GUEST_REFRESH_SEC"
+            :last-updated-at="lastUpdatedAt"
+          />
+        </template>
+        <template #toolbar>
+          <div
+            v-if="can('proxmox.guests')"
+            class="d-flex flex-wrap gap-2"
           >
             <span
-              v-if="actionLoading === 'start'"
-              class="spinner-border spinner-border-sm me-1"
-            />
-            <IconPlayerPlay
-              v-else
-              :size="16"
-              class="icon me-1"
-            />
-            {{ t('proxmox.startButton') }}
-          </button>
-          <template v-else>
+              v-if="consoleConfigured === false"
+              class="d-inline-flex align-items-center"
+              :title="t('proxmox.consoleUnconfiguredAlertTitle')"
+            >
+              <IconAlertTriangle
+                :size="16"
+                class="icon text-warning"
+              />
+            </span>
             <button
               type="button"
-              class="btn btn-sm btn-outline-warning"
-              :disabled="actionLoading !== null"
-              @click="performGuestAction('reboot')"
+              class="btn btn-sm"
+              :title="consoleButtonTitle"
+              @click="guest.guest_type === 'vm' ? openVncConsole() : openConsole()"
             >
-              <span
-                v-if="actionLoading === 'reboot'"
-                class="spinner-border spinner-border-sm me-1"
+              <IconDeviceDesktop
+                v-if="guest.guest_type === 'vm'"
+                :size="16"
+                class="icon me-1"
               />
-              <IconRefresh
+              <IconTerminal2
                 v-else
                 :size="16"
                 class="icon me-1"
               />
-              {{ t('proxmox.restartButton') }}
+              {{ t('proxmox.consoleButton') }}
             </button>
             <button
+              v-if="guest.status === 'stopped'"
               type="button"
-              class="btn btn-sm btn-outline-danger"
+              class="btn btn-sm btn-outline-success"
               :disabled="actionLoading !== null"
-              @click="performGuestAction('shutdown')"
+              @click="performGuestAction('start')"
             >
               <span
-                v-if="actionLoading === 'shutdown'"
+                v-if="actionLoading === 'start'"
                 class="spinner-border spinner-border-sm me-1"
               />
-              <IconPlayerStop
+              <IconPlayerPlay
                 v-else
                 :size="16"
                 class="icon me-1"
               />
-              {{ t('proxmox.stopButton') }}
+              {{ t('proxmox.startButton') }}
             </button>
-          </template>
+            <template v-else>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-warning"
+                :disabled="actionLoading !== null"
+                @click="performGuestAction('reboot')"
+              >
+                <span
+                  v-if="actionLoading === 'reboot'"
+                  class="spinner-border spinner-border-sm me-1"
+                />
+                <IconRefresh
+                  v-else
+                  :size="16"
+                  class="icon me-1"
+                />
+                {{ t('proxmox.restartButton') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                :disabled="actionLoading !== null"
+                @click="performGuestAction('shutdown')"
+              >
+                <span
+                  v-if="actionLoading === 'shutdown'"
+                  class="spinner-border spinner-border-sm me-1"
+                />
+                <IconPlayerStop
+                  v-else
+                  :size="16"
+                  class="icon me-1"
+                />
+                {{ t('proxmox.stopButton') }}
+              </button>
+            </template>
+          </div>
+        </template>
+        <div class="text-secondary">
+          {{ t('proxmox.nodeUptimeSummary', { node: guest.node_name, vmid: guest.vmid, uptime: formatUptime(guest.uptime, '—') }) }}
         </div>
-      </div>
+      </PageHeader>
 
       <div class="d-flex flex-column flex-lg-row align-items-lg-start gap-3">
         <div class="flex-lg-fill min-w-0">
@@ -382,6 +361,7 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconDeviceDesktop, IconPlayerPlay, IconPlayerStop, IconRefresh, IconTerminal2 } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'

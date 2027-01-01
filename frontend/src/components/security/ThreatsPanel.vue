@@ -6,12 +6,14 @@
       :interval-sec="BOT_REFRESH_SEC"
       :last-updated-at="lastUpdatedAt"
     >
-      <TimeRangePicker
-        v-model="timeRange"
-        :presets="periodOptions"
-        :loading="loading"
-        @change="onRangeChange"
-      />
+      <div>
+        <TimeRangePicker
+          v-model="timeRange"
+          :presets="periodOptions"
+          :loading="loading"
+          @change="onRangeChange"
+        />
+      </div>
     </PageRefreshBar>
 
     <TrafficThreatsFilterBar

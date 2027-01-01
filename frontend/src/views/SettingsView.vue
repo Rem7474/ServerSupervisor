@@ -1,20 +1,10 @@
 <template>
   <div>
-    <div class="page-header mb-4">
-      <div class="page-pretitle">
-        <router-link
-          to="/"
-          class="text-decoration-none"
-        >
-          {{ t('nav.sections.control.items.dashboard') }}
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>{{ t('settings.pageTitle') }}</span>
-      </div>
-      <h1 class="page-title">
-        {{ t('settings.pageTitle') }}
-      </h1>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('settings.pageTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('settings.pageTitle') }]"
+    />
 
     <div class="row">
       <!-- Sidebar navigation -->
@@ -225,6 +215,7 @@ import { useI18n } from 'vue-i18n'
 import {
   IconAdjustments, IconAlertTriangle, IconBell, IconBrandDocker, IconDatabase, IconFileText, IconPlugConnected, IconShieldSearch, IconTags,
 } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import SettingsAdvancedConfigCard from '../components/settings/SettingsAdvancedConfigCard.vue'
 import SettingsDatabaseCard from '../components/settings/SettingsDatabaseCard.vue'
 import SettingsMaintenanceCard from '../components/settings/SettingsMaintenanceCard.vue'

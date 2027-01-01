@@ -128,7 +128,7 @@
               <div class="d-flex align-items-center gap-2 min-w-0">
                 <button
                   type="button"
-                  class="btn btn-icon d-lg-none"
+                  class="btn btn-icon d-none d-md-inline-flex d-lg-none"
                   :aria-label="t('common.openNavMenu')"
                   aria-controls="sidebar-menu"
                   :aria-expanded="navbarOpen"
@@ -260,6 +260,10 @@
                         />
                         {{ t('common.logout') }}
                       </button>
+                      <!-- A phone has no footer. -->
+                      <div class="d-md-none border-top mt-1 px-3 pt-2 pb-1 text-secondary small">
+                        ServerSupervisor {{ appVersion }}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -398,6 +402,7 @@ import { IconAlertTriangle, IconChevronDown, IconChevronUp, IconLogout, IconMenu
 import AppBottomNav from './components/AppBottomNav.vue'
 import { useModalChrome } from './composables/useModalChrome'
 import { useMediaQuery } from './composables/useMediaQuery'
+import { appVersion } from './config/version'
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import { subscribeCachedData, subscribeHttpErrors, subscribeNetworkOk } from './utils/httpErrorBus'

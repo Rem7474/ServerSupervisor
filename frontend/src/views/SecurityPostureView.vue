@@ -1,13 +1,10 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <h1 class="page-title">
-        {{ t('posture.title') }}
-      </h1>
-      <div class="text-muted small mt-1">
-        {{ t('posture.subtitle') }}
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('posture.title')"
+      :subtitle="t('posture.subtitle')"
+    />
 
     <LoadingSkeleton
       v-if="loading && !exposure && !firewall && !policy && !threats"
@@ -246,6 +243,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { useAutoRefresh } from '../composables/useAutoRefresh'
 import { PVE_FIREWALL_SEVERITIES } from '../composables/usePveFirewall'

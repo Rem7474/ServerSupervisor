@@ -1,30 +1,19 @@
 <template>
   <div>
-    <div class="page-header mb-4">
-      <div class="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-2">
-        <div>
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('npm.dashboardBreadcrumb') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('npm.nginxProxyManagerLabel') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('npm.proxyHostsTitle') }}
-          </h1>
-        </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('npm.proxyHostsTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('npm.nginxProxyManagerLabel') }]"
+    >
+      <template #actions>
         <PageRefreshBar
           v-model="autoRefresh"
+          compact
           :interval-sec="NPM_REFRESH_SEC"
           :last-updated-at="lastUpdatedAt"
-          class="mb-0"
         />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div
       v-if="expiringCerts.length"
@@ -212,7 +201,7 @@
                     <router-link
                       v-if="h.uptime_probe_id || h.ssl_certificate_id"
                       :to="`/monitoring/host/${h.id}`"
-                      class="fw-medium text-decoration-none"
+                      class="fw-medium text-decoration-none py-1 py-md-0"
                       :class="{ 'text-break': isPhone }"
                       :title="t('npm.viewMonitoringTooltip')"
                     >
@@ -226,7 +215,7 @@
                   </div>
                   <label
                     v-if="isPhone"
-                    class="form-check form-switch flex-shrink-0 mb-0"
+                    class="form-check form-switch flex-shrink-0 mb-0 py-1"
                   >
                     <input
                       class="form-check-input"
@@ -321,6 +310,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconLock, IconAlertTriangle } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'

@@ -1,13 +1,10 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <h1 class="page-title">
-        {{ t('firewall.title') }}
-      </h1>
-      <div class="text-muted small mt-1">
-        {{ t('firewall.subtitle') }}
-      </div>
-    </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('firewall.title')"
+      :subtitle="t('firewall.subtitle')"
+    />
 
     <div
       v-if="error"
@@ -86,6 +83,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import EntityTabShell from '../components/EntityTabShell.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import PveFirewallFindingsPanel from '../components/security/firewall/PveFirewallFindingsPanel.vue'

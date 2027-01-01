@@ -1,26 +1,17 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div class="page-pretitle">
-        <router-link
-          to="/monitoring"
-          class="text-decoration-none"
-        >
-          Monitoring
-        </router-link>
-        <span class="text-muted mx-1">/</span>
-        <span>{{ probe?.name || 'Sonde' }}</span>
-      </div>
-      <h1 class="page-title">
-        {{ probe?.name || '...' }}
-      </h1>
+    <PageHeader
+      class="mb-3"
+      :title="probe?.name || '...'"
+      :crumbs="[{ label: 'Monitoring', to: '/monitoring' }, { label: probe?.name || 'Sonde' }]"
+    >
       <div
         v-if="probe"
         class="text-secondary"
       >
         <code>{{ probe.target }}</code>
       </div>
-    </div>
+    </PageHeader>
 
     <UptimeDetailSection
       :probe-id="probeId"
@@ -32,6 +23,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import UptimeDetailSection from '../components/monitoring/UptimeDetailSection.vue'
 import type { UptimeProbe } from '../types/generated'
 

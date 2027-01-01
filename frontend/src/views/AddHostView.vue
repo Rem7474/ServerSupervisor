@@ -1,33 +1,20 @@
 <template>
   <div>
-    <div class="page-header mb-4">
-      <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-        <div>
-          <div class="page-pretitle">
-            <router-link
-              to="/"
-              class="text-decoration-none"
-            >
-              {{ t('nav.sections.control.items.dashboard') }}
-            </router-link>
-            <span class="text-muted mx-1">/</span>
-            <span>{{ t('host.addHostTitle') }}</span>
-          </div>
-          <h1 class="page-title">
-            {{ t('host.addHostTitle') }}
-          </h1>
-          <div class="text-secondary">
-            {{ t('host.registerNewHostDesc') }}
-          </div>
-        </div>
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="t('host.addHostTitle')"
+      :crumbs="[{ label: t('nav.sections.control.items.dashboard'), to: '/' }, { label: t('host.addHostTitle') }]"
+      :subtitle="t('host.registerNewHostDesc')"
+    >
+      <template #actions>
         <router-link
           to="/"
-          class="btn"
+          class="btn btn-sm"
         >
           {{ t('host.backToDashboard') }}
         </router-link>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div class="row justify-content-center">
       <div class="col-12 col-md-8 col-lg-6">
@@ -381,6 +368,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconCheck, IconCircleCheck, IconCopy, IconServer2 } from '@tabler/icons-vue'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import { useAddHost } from '../composables/useAddHost'
 import NetworkDiscoveryPanel from '../components/host/NetworkDiscoveryPanel.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'

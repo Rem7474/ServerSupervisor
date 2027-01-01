@@ -1,29 +1,10 @@
 <template>
   <div>
-    <div class="page-header mb-3">
-      <div class="page-pretitle">
-        <router-link
-          to="/npm"
-          class="text-decoration-none"
-        >
-          NPM
-        </router-link>
-        <!-- The title below is the same domain. -->
-        <span class="d-none d-sm-inline">
-          <span class="text-muted mx-1">/</span>
-          <span>{{ host?.domain_names?.[0] || t('host.monitoringFallback') }}</span>
-        </span>
-      </div>
-      <h1 class="page-title">
-        <LoadingSkeleton
-          v-if="loading && !host"
-          variant="badge-list"
-          :lines="1"
-        />
-        <template v-else>
-          {{ host?.domain_names?.[0] || '—' }}
-        </template>
-      </h1>
+    <PageHeader
+      class="mb-3"
+      :title="host?.domain_names?.[0] || (loading ? '' : '—')"
+      :crumbs="[{ label: 'NPM', to: '/npm' }, { label: host?.domain_names?.[0] || t('host.monitoringFallback') }]"
+    >
       <LoadingSkeleton
         v-if="loading && !host"
         variant="badge-list"
@@ -42,7 +23,7 @@
           {{ t('host.viewInNpm') }}
         </router-link>
       </div>
-    </div>
+    </PageHeader>
 
     <!-- The usual case: a probe and a certificate, side by side. -->
     <template v-if="loading && !host">
@@ -209,6 +190,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import MonitoringSectionSkeleton from '../components/monitoring/MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'

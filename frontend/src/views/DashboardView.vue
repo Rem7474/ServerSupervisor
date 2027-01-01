@@ -2,33 +2,26 @@
   <!-- A flex column: on narrow screens the hosts come before the figures (order-*). -->
   <div class="d-flex flex-column">
     <!-- ─── Header ─────────────────────────────────────────────────────────── -->
-    <div
-      class="page-header d-flex flex-column flex-md-row align-items-md-center
-                justify-content-between gap-3 mb-3"
+    <PageHeader
+      class="mb-3"
+      :title="'Dashboard'"
+      :crumbs="[{ label: 'ServerSupervisor' }]"
+      :subtitle="t('dashboard.subtitle')"
     >
-      <div>
-        <div class="page-pretitle">
-          ServerSupervisor
-        </div>
-        <h1 class="page-title">
-          Dashboard
-        </h1>
-        <div class="text-secondary">
-          {{ t('dashboard.subtitle') }}
-        </div>
-      </div>
-      <router-link
-        v-if="can('hosts.manage')"
-        to="/hosts/new"
-        class="btn btn-primary btn-sm"
-      >
-        <IconPlus
-          :size="14"
-          class="icon"
-        />
-        <span class="ms-1">{{ t('dashboard.addHost') }}</span>
-      </router-link>
-    </div>
+      <template #actions>
+        <router-link
+          v-if="can('hosts.manage')"
+          to="/hosts/new"
+          class="btn btn-primary btn-sm"
+        >
+          <IconPlus
+            :size="14"
+            class="icon"
+          />
+          <span class="ms-1">{{ t('dashboard.addHost') }}</span>
+        </router-link>
+      </template>
+    </PageHeader>
 
     <WsStatusBar
       :status="wsStatus"
@@ -668,6 +661,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../shared/ui/PageHeader.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

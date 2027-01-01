@@ -1,34 +1,25 @@
 <template>
   <div>
-    <div class="page-header d-print-none mb-4">
-      <router-link
-        v-if="parent"
-        :to="parent.to"
-        class="text-decoration-none small"
+    <PageHeader
+      class="mb-3 mb-md-4"
+      :title="title"
+      :subtitle="subtitle"
+      :parent="parent"
+    >
+      <template
+        v-if="$slots.actions"
+        #actions
       >
-        <IconArrowLeft
-          :size="14"
-          class="icon"
-        />
-        {{ parent.label }}
-      </router-link>
-      <h1 class="page-title text-break">
-        {{ title }}
-      </h1>
-      <div
-        v-if="subtitle"
-        class="text-muted small mt-1"
-      >
-        {{ subtitle }}
-      </div>
-    </div>
+        <slot name="actions" />
+      </template>
+    </PageHeader>
     <slot />
   </div>
 </template>
 
 <script setup lang="ts">
 import { onUnmounted, watchEffect } from 'vue'
-import { IconArrowLeft } from '@tabler/icons-vue'
+import PageHeader from './PageHeader.vue'
 
 const APP_NAME = 'ServerSupervisor'
 
