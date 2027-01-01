@@ -108,7 +108,10 @@
                   >{{ daysLabel(row.cert.days_remaining) }}</span>
                 </span>
                 <template v-if="row.probe">
-                  <span v-if="row.probe.last_latency_ms != null">{{ t('monitoring.latencyColumn') }} {{ row.probe.last_latency_ms }} ms</span>
+                  <span
+                    v-if="row.probe.last_latency_ms != null"
+                    :title="t('monitoring.latencyColumn')"
+                  >{{ row.probe.last_latency_ms }} ms</span>
                   <span v-if="probeStats[row.probe.id]">{{ t('monitoring.uptime24hShort') }} {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%</span>
                   <span v-if="row.cert">{{ t('monitoring.sslColumn') }} {{ daysLabel(row.cert.days_remaining) }}</span>
                 </template>
