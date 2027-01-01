@@ -28,13 +28,13 @@ type UptimeProbe struct {
 	// SLOTarget is the availability objective in percent (99.9 = "three
 	// nines") the SLA view measures this probe against.
 	SLOTarget float64 `json:"slo_target"`
-	// NPMProxyHostID/Domain are set when this probe was created (and is still
-	// referenced) by an NPM proxy host's monitoring toggle — see
-	// npm.Service.UpdateProxyHostMonitoring. Deleting a probe with this set
-	// silently desyncs that proxy host's toggle state (the FK is ON DELETE
-	// SET NULL, not RESTRICT), so callers should warn before deleting.
+	// NPMProxyHostID is set when the probe watches a domain (NPMDomain) of an
+	// NPM proxy host — see npm.Service.UpdateProxyHostMonitoring. That host's
+	// toggle stays on when the probe is deleted, so callers should warn first.
 	NPMProxyHostID     *string `json:"npm_proxy_host_id,omitempty"`
 	NPMProxyHostDomain string  `json:"npm_proxy_host_domain,omitempty"`
+	// NPMDomain is the domain watched here, one of NPMProxyHostDomains.
+	NPMDomain string `json:"npm_domain,omitempty"`
 	// NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
 	NPMProxyHostDomains []string `json:"npm_proxy_host_domains,omitempty"`
 }
@@ -115,9 +115,11 @@ type SSLCertificate struct {
 	LastError     string     `json:"last_error,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
-	// NPMProxyHostID/Domain — see the identical UptimeProbe fields' comment.
+	// See the identical UptimeProbe fields' comment.
 	NPMProxyHostID     *string `json:"npm_proxy_host_id,omitempty"`
 	NPMProxyHostDomain string  `json:"npm_proxy_host_domain,omitempty"`
+	// NPMDomain is the domain watched here, one of NPMProxyHostDomains.
+	NPMDomain string `json:"npm_domain,omitempty"`
 	// NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
 	NPMProxyHostDomains []string `json:"npm_proxy_host_domains,omitempty"`
 }

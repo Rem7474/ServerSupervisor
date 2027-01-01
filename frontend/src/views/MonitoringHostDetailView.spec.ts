@@ -12,6 +12,8 @@ const { getUptimeProbe, getUptimeHistory, getUptimeStats, getUptimeHistoryBucket
   getSSLCertificateHistory: vi.fn(),
 }))
 
+const route = vi.hoisted(() => ({ path: '/monitoring/host/proxy-1', params: { id: 'proxy-1' }, query: {} as Record<string, string>, hash: '' }))
+
 const { listAllProxyHosts, updateProxyHost, addToast } = vi.hoisted(() => ({
   listAllProxyHosts: vi.fn(),
   updateProxyHost: vi.fn(),
@@ -21,7 +23,8 @@ const { listAllProxyHosts, updateProxyHost, addToast } = vi.hoisted(() => ({
 vi.mock('../composables/useGlobalToast', () => ({ addToast }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { id: 'proxy-1' } }),
+  useRoute: () => route,
+  useRouter: () => ({ replace: vi.fn(async ({ query }) => { route.query = query }) }),
 }))
 
 vi.mock('../modules/monitoring/public', () => ({ useDownSince: () => ({ value: {} }) }))
@@ -57,6 +60,7 @@ function makeHost(overrides: Partial<NPMProxyHostEnriched> = {}): NPMProxyHostEn
     created_at: '2026-08-14T00:00:00Z',
     updated_at: '2026-08-14T00:00:00Z',
     connection_name: 'main',
+    monitors: [{ domain: 'app.example.com', uptime_probe_id: overrides.uptime_probe_id, ssl_certificate_id: overrides.ssl_certificate_id }],
     ...overrides,
   } as NPMProxyHostEnriched
 }
@@ -207,6 +211,73 @@ describe('MonitoringHostDetailView — both parts', () => {
     expect(switchOf(wrapper, 'probe').element.checked).toBe(true)
     expect(switchOf(wrapper, 'probe').element.disabled).toBe(false)
     expect(addToast).toHaveBeenCalledWith(expect.any(String), 'error')
+  })
+
+  describe('with several domains', () => {
+    afterEach(() => { route.query = {} })
+
+    const domains = ['app.example.com', 'example.org', 'new.example.com', '*.example.net']
+    const several = (over: Partial<NPMProxyHostEnriched> = {}) => mountWith({
+      domain_names: domains,
+      ssl_enabled: true,
+      ssl_monitoring_enabled: true,
+      monitors: [
+        { domain: domains[0], uptime_probe_id: 'probe-1', uptime_status: 'up', ssl_certificate_id: 'cert-1', ssl_days_remaining: 60 },
+        { domain: domains[1], uptime_probe_id: 'probe-2', uptime_status: 'down', ssl_certificate_id: 'cert-2', ssl_error: 'mismatch' },
+        { domain: domains[2] },
+        { domain: domains[3] },
+      ],
+      ...over,
+    })
+    const choices = (wrapper: ReturnType<typeof mountView>) => wrapper.findAll('[data-test="domain-picker"] button')
+    const shown = (wrapper: ReturnType<typeof mountView>) => ['uptime', 'ssl'].map((kind) => {
+      const stub = wrapper.find(`${kind}-detail-section-stub`)
+      return stub.exists() ? stub.attributes(kind === 'uptime' ? 'probeid' : 'certid') ?? stub.attributes(kind === 'uptime' ? 'probe-id' : 'cert-id') : ''
+    })
+
+    it('says how each one is and opens on the one with a problem', async () => {
+      const wrapper = await several()
+
+      expect(choices(wrapper).map((b) => b.text())).toEqual([
+        expect.stringMatching(/^app\.example\.com\s*UP\s*SSL 60 j$/),
+        expect.stringMatching(/^example\.org\s*DOWN\s*Certificat en erreur$/),
+        'new.example.com',
+        '*.example.net',
+      ])
+      expect(wrapper.find('[aria-current="true"]').text()).toContain('example.org')
+      expect(shown(wrapper)).toEqual(['probe-2', 'cert-2'])
+    })
+
+    it('shows the domain that is chosen and keeps it in the address', async () => {
+      const wrapper = await several()
+      await choices(wrapper)[0]!.trigger('click')
+
+      expect(shown(wrapper)).toEqual(['probe-1', 'cert-1'])
+      expect(route.query).toEqual({ domain: 'app.example.com' })
+      expect(shown(await several())).toEqual(['probe-1', 'cert-1'])
+    })
+
+    it('opens on the first one and shows no state when everything is off', async () => {
+      const wrapper = await several({ uptime_monitoring_enabled: false, ssl_monitoring_enabled: false })
+
+      expect(shown(wrapper)).toEqual(['probe-1', 'cert-1'])
+      expect(wrapper.findAll('[data-test="domain-picker"] .badge')).toHaveLength(0)
+    })
+
+    it('says why a domain has no details, without a button that would do nothing', async () => {
+      const wrapper = await several()
+
+      await choices(wrapper)[2]!.trigger('click')
+      expect(part(wrapper, 'probe').text()).toContain('Première vérification à venir')
+      await choices(wrapper)[3]!.trigger('click')
+      expect(part(wrapper, 'cert').text()).toContain('*.example.net couvre plusieurs adresses')
+      expect(wrapper.findAll('button').filter((b) => b.text() === 'Activer le suivi')).toHaveLength(0)
+    })
+  })
+
+  it('offers no choice with a single domain', async () => {
+    const wrapper = await mountWith({ uptime_probe_id: 'probe-1' })
+    expect(wrapper.find('[data-test="domain-picker"]').exists()).toBe(false)
   })
 
   it('shows a translated error when the host is not found', async () => {

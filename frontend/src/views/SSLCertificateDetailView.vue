@@ -30,6 +30,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../shared/ui/PageHeader.vue'
 import SslDetailSection from '../components/monitoring/SslDetailSection.vue'
 import type { SSLCertificate } from '../types/ssl'
+import { monitoringHostLink } from '../utils/monitoringRows'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,7 +44,7 @@ const cert = ref<SSLCertificate | null>(null)
 function onLoaded(c: SSLCertificate | null): void {
   cert.value = c
   if (c?.npm_proxy_host_id) {
-    router.replace(`/monitoring/host/${c.npm_proxy_host_id}`)
+    router.replace(monitoringHostLink(c.npm_proxy_host_id, c.npm_domain))
   }
 }
 </script>

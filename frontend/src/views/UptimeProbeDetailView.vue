@@ -26,6 +26,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../shared/ui/PageHeader.vue'
 import UptimeDetailSection from '../components/monitoring/UptimeDetailSection.vue'
 import type { UptimeProbe } from '../types/generated'
+import { monitoringHostLink } from '../utils/monitoringRows'
 
 const route = useRoute()
 const router = useRouter()
@@ -39,7 +40,7 @@ const probe = ref<UptimeProbe | null>(null)
 function onLoaded(p: UptimeProbe | null): void {
   probe.value = p
   if (p?.npm_proxy_host_id) {
-    router.replace(`/monitoring/host/${p.npm_proxy_host_id}`)
+    router.replace(monitoringHostLink(p.npm_proxy_host_id, p.npm_domain))
   }
 }
 </script>

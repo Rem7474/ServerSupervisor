@@ -2,6 +2,8 @@ package database
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/lib/pq"
@@ -186,7 +188,6 @@ func scanNPMProxyHost(rows interface {
 		pq.Array(&h.DomainNames),
 		&h.ForwardHost, &h.ForwardPort, &h.SSLEnabled, &h.NPMEnabled,
 		&h.MonitoringEnabled, &h.UptimeMonitoringEnabled, &h.SSLMonitoringEnabled,
-		&h.UptimeProbeID, &h.SSLCertificateID,
 		&h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt, &h.ForwardAuth, &h.LocalOnly,
 	)
 }
@@ -194,7 +195,7 @@ func scanNPMProxyHost(rows interface {
 const npmProxyHostColumns = `id, connection_id, npm_id, domain_names,
 	forward_host, forward_port, ssl_enabled, npm_enabled,
 	monitoring_enabled, uptime_monitoring_enabled, ssl_monitoring_enabled,
-	uptime_probe_id, ssl_certificate_id, last_seen_at, created_at, updated_at, forward_auth, local_only`
+	last_seen_at, created_at, updated_at, forward_auth, local_only`
 
 func (db *DB) ListNPMProxyHosts(ctx context.Context, connectionID string) ([]models.NPMProxyHost, error) {
 	rows, err := db.conn.QueryContext(ctx,
@@ -260,15 +261,6 @@ func (db *DB) GetNPMProxyHostByID(ctx context.Context, id string) (*models.NPMPr
 	return &h, nil
 }
 
-// UpdateNPMProxyHostLinks sets the uptime probe and SSL cert links after import.
-func (db *DB) UpdateNPMProxyHostLinks(ctx context.Context, id string, probeID, certID *string) error {
-	_, err := db.conn.ExecContext(ctx,
-		`UPDATE npm_proxy_hosts SET uptime_probe_id=$2, ssl_certificate_id=$3, updated_at=NOW() WHERE id=$1`,
-		id, probeID, certID,
-	)
-	return err
-}
-
 // GetNPMProxyHostsByConnectionNPMIDs returns existing proxy-host records keyed by npm_id
 // for a connection. Used by the preview endpoint to determine which hosts are already imported.
 func (db *DB) GetNPMProxyHostsByConnectionNPMIDs(ctx context.Context, connectionID string) (map[int]models.NPMProxyHost, error) {
@@ -321,43 +313,151 @@ func (db *DB) UpdateNPMProxyHostSettings(ctx context.Context, id string, monitor
 	return err
 }
 
-// SyncNPMProxyHostUptimeFlag aligns the uptime toggle of the proxy host linked to
-// a probe (if any) with the probe being switched on or off from its own form.
+// syncNPMMonitoringFlag aligns a toggle of the proxy host linked to a probe or a
+// certificate, and those of its other domains, with the one switched on or off
+// from its own form. table and the columns are constants of this file.
+func (db *DB) syncNPMMonitoringFlag(ctx context.Context, table, flag, otherFlag, id string, enabled bool) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE npm_proxy_hosts n
+		 SET `+flag+`=$2, monitoring_enabled=$2 OR n.`+otherFlag+`, updated_at=NOW()
+		 FROM `+table+` x
+		 WHERE x.id=$1 AND n.id=x.npm_proxy_host_id AND n.`+flag+` IS DISTINCT FROM $2`,
+		id, enabled); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE `+table+` SET enabled=$2, updated_at=NOW()
+		 WHERE enabled IS DISTINCT FROM $2
+		   AND npm_proxy_host_id = (SELECT npm_proxy_host_id FROM `+table+` WHERE id=$1)`,
+		id, enabled); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SyncNPMProxyHostUptimeFlag — see syncNPMMonitoringFlag.
 func (db *DB) SyncNPMProxyHostUptimeFlag(ctx context.Context, probeID string, enabled bool) error {
-	_, err := db.conn.ExecContext(ctx,
-		`UPDATE npm_proxy_hosts
-		 SET uptime_monitoring_enabled=$2, monitoring_enabled=$2 OR ssl_monitoring_enabled, updated_at=NOW()
-		 WHERE uptime_probe_id=$1 AND uptime_monitoring_enabled IS DISTINCT FROM $2`,
-		probeID, enabled)
-	return err
+	return db.syncNPMMonitoringFlag(ctx, "uptime_probes", "uptime_monitoring_enabled", "ssl_monitoring_enabled", probeID, enabled)
 }
 
-// SyncNPMProxyHostSSLFlag is SyncNPMProxyHostUptimeFlag for a certificate.
+// SyncNPMProxyHostSSLFlag — see syncNPMMonitoringFlag.
 func (db *DB) SyncNPMProxyHostSSLFlag(ctx context.Context, certID string, enabled bool) error {
+	return db.syncNPMMonitoringFlag(ctx, "ssl_certificates", "ssl_monitoring_enabled", "uptime_monitoring_enabled", certID, enabled)
+}
+
+// ListNPMHostProbes returns the probes of a proxy host, one per watched domain.
+func (db *DB) ListNPMHostProbes(ctx context.Context, hostID string) ([]models.UptimeProbe, error) {
+	return db.queryUptimeProbes(ctx, `WHERE p.npm_proxy_host_id = $1 ORDER BY p.created_at, p.id`, hostID)
+}
+
+// ListNPMHostCertificates returns the certificates of a proxy host, one per watched domain.
+func (db *DB) ListNPMHostCertificates(ctx context.Context, hostID string) ([]models.SSLCertificate, error) {
+	return db.querySSLCertificates(ctx, `WHERE c.npm_proxy_host_id = $1 ORDER BY c.created_at, c.id`, hostID)
+}
+
+// LinkUptimeProbe makes a probe the one of a domain of a proxy host.
+func (db *DB) LinkUptimeProbe(ctx context.Context, probeID, hostID, domain string) error {
 	_, err := db.conn.ExecContext(ctx,
-		`UPDATE npm_proxy_hosts
-		 SET ssl_monitoring_enabled=$2, monitoring_enabled=uptime_monitoring_enabled OR $2, updated_at=NOW()
-		 WHERE ssl_certificate_id=$1 AND ssl_monitoring_enabled IS DISTINCT FROM $2`,
-		certID, enabled)
+		`UPDATE uptime_probes SET npm_proxy_host_id=$2, npm_domain=$3, updated_at=NOW() WHERE id=$1`, probeID, hostID, domain)
 	return err
 }
 
-// ListAllNPMProxyHostsEnriched returns every imported proxy host joined with its
-// connection name and live status from the linked uptime probe and SSL cert.
+// LinkSSLCertificate makes a certificate the one of a domain of a proxy host.
+func (db *DB) LinkSSLCertificate(ctx context.Context, certID, hostID, domain string) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE ssl_certificates SET npm_proxy_host_id=$2, npm_domain=$3, updated_at=NOW() WHERE id=$1`, certID, hostID, domain)
+	return err
+}
+
+// ReleaseUptimeProbe switches off a probe whose domain left its proxy host and
+// unlinks it: its history stays, as a probe of its own.
+func (db *DB) ReleaseUptimeProbe(ctx context.Context, probeID string) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE uptime_probes SET enabled=false, npm_proxy_host_id=NULL, npm_domain='', updated_at=NOW() WHERE id=$1`, probeID)
+	return err
+}
+
+// ReleaseSSLCertificate is ReleaseUptimeProbe for a certificate.
+func (db *DB) ReleaseSSLCertificate(ctx context.Context, certID string) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE ssl_certificates SET enabled=false, npm_proxy_host_id=NULL, npm_domain='', updated_at=NOW() WHERE id=$1`, certID)
+	return err
+}
+
+// FindFreeUptimeProbe returns the id of a probe linked to no proxy host that
+// already watches this address, or "".
+func (db *DB) FindFreeUptimeProbe(ctx context.Context, target string) (string, error) {
+	return db.findFreeID(ctx,
+		`SELECT id FROM uptime_probes
+		 WHERE npm_proxy_host_id IS NULL AND type='http' AND rtrim(target, '/')=$1
+		 ORDER BY enabled DESC, created_at LIMIT 1`, target)
+}
+
+// FindFreeSSLCertificate is FindFreeUptimeProbe for the certificate of a domain.
+func (db *DB) FindFreeSSLCertificate(ctx context.Context, host string) (string, error) {
+	return db.findFreeID(ctx,
+		`SELECT id FROM ssl_certificates
+		 WHERE npm_proxy_host_id IS NULL AND host=$1 AND port=443 AND server_name IN ('', $1)
+		 ORDER BY enabled DESC, created_at LIMIT 1`, host)
+}
+
+func (db *DB) findFreeID(ctx context.Context, query, arg string) (string, error) {
+	var id string
+	err := db.conn.QueryRowContext(ctx, query, arg).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
+// SetNPMHostProbesEnabled switches every probe of a proxy host on or off.
+func (db *DB) SetNPMHostProbesEnabled(ctx context.Context, hostID string, enabled bool) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE uptime_probes SET enabled=$2, updated_at=NOW() WHERE npm_proxy_host_id=$1`, hostID, enabled)
+	return err
+}
+
+// SetNPMHostCertificatesEnabled switches every certificate of a proxy host on or off.
+func (db *DB) SetNPMHostCertificatesEnabled(ctx context.Context, hostID string, enabled bool) error {
+	_, err := db.conn.ExecContext(ctx,
+		`UPDATE ssl_certificates SET enabled=$2, updated_at=NOW() WHERE npm_proxy_host_id=$1`, hostID, enabled)
+	return err
+}
+
+// ListAllNPMProxyHostsEnriched returns every imported proxy host with its
+// connection name and what is watched of each of its domains.
 func (db *DB) ListAllNPMProxyHostsEnriched(ctx context.Context) ([]models.NPMProxyHostEnriched, error) {
+	probes, err := db.queryUptimeProbes(ctx, `WHERE p.npm_proxy_host_id IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	certs, err := db.querySSLCertificates(ctx, `WHERE c.npm_proxy_host_id IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	type key struct{ host, domain string }
+	probeOf := make(map[key]models.UptimeProbe, len(probes))
+	for _, p := range probes {
+		probeOf[key{*p.NPMProxyHostID, p.NPMDomain}] = p
+	}
+	certOf := make(map[key]models.SSLCertificate, len(certs))
+	for _, c := range certs {
+		certOf[key{*c.NPMProxyHostID, c.NPMDomain}] = c
+	}
+
 	rows, err := db.conn.QueryContext(ctx, `
 		SELECT p.id, p.connection_id, p.npm_id, p.domain_names,
 		       p.forward_host, p.forward_port, p.ssl_enabled, p.npm_enabled,
 		       p.monitoring_enabled, p.uptime_monitoring_enabled, p.ssl_monitoring_enabled,
-		       p.uptime_probe_id, p.ssl_certificate_id, p.last_seen_at, p.created_at, p.updated_at, p.forward_auth, p.local_only,
-		       c.name AS connection_name,
-		       COALESCE(u.last_status, '') AS uptime_status,
-		       u.last_latency_ms,
-		       CASE WHEN s.valid_to IS NOT NULL THEN EXTRACT(day FROM (s.valid_to - NOW()))::int END AS ssl_days_remaining
+		       p.last_seen_at, p.created_at, p.updated_at, p.forward_auth, p.local_only,
+		       c.name AS connection_name
 		FROM npm_proxy_hosts p
 		JOIN npm_connections c ON c.id = p.connection_id
-		LEFT JOIN uptime_probes u ON u.id = p.uptime_probe_id
-		LEFT JOIN ssl_certificates s ON s.id = p.ssl_certificate_id
 		ORDER BY c.name ASC, p.domain_names[1] ASC`)
 	if err != nil {
 		return nil, err
@@ -372,14 +472,26 @@ func (db *DB) ListAllNPMProxyHostsEnriched(ctx context.Context) ([]models.NPMPro
 			pq.Array(&h.DomainNames),
 			&h.ForwardHost, &h.ForwardPort, &h.SSLEnabled, &h.NPMEnabled,
 			&h.MonitoringEnabled, &h.UptimeMonitoringEnabled, &h.SSLMonitoringEnabled,
-			&h.UptimeProbeID, &h.SSLCertificateID, &h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt, &h.ForwardAuth, &h.LocalOnly,
-			&e.ConnectionName, &e.UptimeStatus, &e.UptimeLastLatencyMs, &e.SSLDaysRemaining,
+			&h.LastSeenAt, &h.CreatedAt, &h.UpdatedAt, &h.ForwardAuth, &h.LocalOnly,
+			&e.ConnectionName,
 		); err != nil {
 			return nil, err
 		}
 		if h.DomainNames == nil {
 			h.DomainNames = []string{}
 		}
+		monitors := make([]models.NPMDomainMonitor, 0, len(h.DomainNames))
+		for _, domain := range h.DomainNames {
+			m := models.NPMDomainMonitor{Domain: domain}
+			if p, ok := probeOf[key{h.ID, domain}]; ok {
+				m.UptimeProbeID, m.UptimeStatus, m.UptimeLastLatencyMs = &p.ID, p.LastStatus, p.LastLatencyMs
+			}
+			if c, ok := certOf[key{h.ID, domain}]; ok {
+				m.SSLCertificateID, m.SSLDaysRemaining, m.SSLError = &c.ID, c.DaysRemaining, c.LastError
+			}
+			monitors = append(monitors, m)
+		}
+		e.SetMonitors(monitors)
 		out = append(out, e)
 	}
 	return out, rows.Err()

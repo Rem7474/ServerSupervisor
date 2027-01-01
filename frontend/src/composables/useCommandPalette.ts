@@ -549,7 +549,10 @@ export function useCommandPalette() {
       const status = probe?.enabled ? probe.last_status || '' : ''
       const days = cert?.days_remaining != null ? `${cert.days_remaining}d` : ''
       const certHost = cert?.server_name || cert?.host
-      const texts = [row.name, ...row.domains, probe?.name, probe?.target, status, cert?.name, cert?.host, certHost]
+      const texts = [
+        row.name, ...row.domains, status, certHost,
+        ...row.probes.flatMap((p) => [p.name, p.target]), ...row.certs.flatMap((c) => [c.name, c.host]),
+      ]
       const matches = texts.some((text) => text?.toLowerCase().includes(q)) ||
         (cert && q === 'ssl') || (cert?.enabled && (q === 'expiring' || q === 'expired'))
       if (!matches) continue
@@ -567,7 +570,7 @@ export function useCommandPalette() {
           certState,
         ].filter(Boolean).join(' · '),
         icon: probe ? IconActivity : IconLock,
-        to: monitoringRowLink(row),
+        to: monitoringRowLink(row, row.domains.find((domain) => domain.toLowerCase().includes(q))),
         group: 'probes' as const,
       })
     }

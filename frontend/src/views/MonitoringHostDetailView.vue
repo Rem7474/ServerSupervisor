@@ -22,27 +22,15 @@
         >
           {{ t('host.viewInNpm') }}
         </router-link>
-        <div
-          v-if="host.domain_names.length > 1"
-          class="d-flex flex-wrap gap-1 mt-1"
-          data-test="other-domains"
-        >
-          <span
-            v-for="domain in host.domain_names.slice(1)"
-            :key="domain"
-            class="badge bg-secondary-lt text-secondary mw-100 text-truncate"
-            :title="domain"
-          >{{ domain }}</span>
-        </div>
       </div>
       <template
-        v-if="host?.uptime_probe_id || host?.ssl_certificate_id"
+        v-if="host && (monitor?.uptime_probe_id || monitor?.ssl_certificate_id)"
         #actions
       >
         <PageRefreshBar
           v-model="autoRefresh"
           compact
-          :interval-sec="host.uptime_probe_id ? PROBE_REFRESH_SEC : CERT_REFRESH_SEC"
+          :interval-sec="monitor?.uptime_probe_id ? PROBE_REFRESH_SEC : CERT_REFRESH_SEC"
           :last-updated-at="lastUpdatedAt"
         />
       </template>
@@ -85,6 +73,34 @@
         {{ t('host.domainDisabledInNpm') }}
       </div>
 
+      <div
+        v-if="host.monitors.length > 1"
+        class="card mb-3"
+      >
+        <div
+          class="list-group list-group-flush"
+          data-test="domain-picker"
+        >
+          <button
+            v-for="m in host.monitors"
+            :key="m.domain"
+            type="button"
+            class="list-group-item list-group-item-action shadow-none d-flex flex-wrap align-items-center gap-2"
+            :class="{ active: m === monitor }"
+            :aria-current="m === monitor ? 'true' : undefined"
+            @click="selectedDomain = m.domain"
+          >
+            <span class="flex-fill text-break">{{ m.domain }}</span>
+            <span
+              v-for="badge in badgesOf(m)"
+              :key="badge.label"
+              class="badge"
+              :class="badge.tone"
+            >{{ badge.label }}</span>
+          </button>
+        </div>
+      </div>
+
       <div class="row row-cards">
         <div
           v-for="part in parts"
@@ -119,20 +135,20 @@
           </div>
 
           <UptimeDetailSection
-            v-if="part.kind === 'probe' && host.uptime_probe_id"
-            :key="`${host.uptime_probe_id}-${revisions.uptime_monitoring_enabled}`"
+            v-if="part.kind === 'probe' && monitor?.uptime_probe_id"
+            :key="`${monitor.uptime_probe_id}-${revisions.uptime_monitoring_enabled}`"
             ref="uptimeSectionRef"
             v-model:auto-refresh="autoRefresh"
-            :probe-id="host.uptime_probe_id"
+            :probe-id="monitor.uptime_probe_id"
             compact
             hide-refresh-bar
           />
           <SslDetailSection
-            v-else-if="part.kind === 'cert' && host.ssl_certificate_id"
-            :key="`${host.ssl_certificate_id}-${revisions.ssl_monitoring_enabled}`"
+            v-else-if="part.kind === 'cert' && monitor?.ssl_certificate_id"
+            :key="`${monitor.ssl_certificate_id}-${revisions.ssl_monitoring_enabled}`"
             ref="sslSectionRef"
             v-model:auto-refresh="autoRefresh"
-            :cert-id="host.ssl_certificate_id"
+            :cert-id="monitor.ssl_certificate_id"
             compact
             hide-refresh-bar
           />
@@ -167,6 +183,10 @@ import UptimeDetailSection from '../components/monitoring/UptimeDetailSection.vu
 import SslDetailSection from '../components/monitoring/SslDetailSection.vue'
 import { useMonitoringHostDetail } from '../composables/useMonitoringHostDetail'
 import { PROBE_REFRESH_SEC } from '../composables/useUptimeProbeDetail'
+import { useQueryParam } from '../shared/lib/useQueryParam'
+import { CERT_WARNING_DAYS } from '../utils/monitoringRows'
+import { probeStatusClass, sslDaysClass } from '../utils/statusClasses'
+import type { NPMDomainMonitor } from '../types/npm'
 import { can } from '../shared/auth'
 
 // Matches the certificate section's own refresh period.
@@ -175,13 +195,49 @@ const CERT_REFRESH_SEC = 60
 const { t } = useI18n()
 const { host, loading, error, saving, revisions, setTracking } = useMonitoringHostDetail()
 
+const selectedDomain = useQueryParam<string>('domain', '')
+
+const monitorProbe = (m: NPMDomainMonitor) => host.value?.uptime_monitoring_enabled && m.uptime_probe_id ? m.uptime_status : undefined
+const monitorCert = (m: NPMDomainMonitor) => host.value?.ssl_monitoring_enabled && m.ssl_certificate_id ? m : undefined
+
+function hasIssue(m: NPMDomainMonitor): boolean {
+  const cert = monitorCert(m)
+  return monitorProbe(m) === 'down' || Boolean(cert && (cert.ssl_error || (cert.ssl_days_remaining ?? Infinity) <= CERT_WARNING_DAYS))
+}
+
+// The domain whose details show: the chosen one, else the first with a problem.
+const monitor = computed<NPMDomainMonitor | undefined>(() => {
+  const all = host.value?.monitors ?? []
+  return all.find((m) => m.domain === selectedDomain.value) ?? all.find(hasIssue) ?? all[0]
+})
+
+function badgesOf(m: NPMDomainMonitor): { label: string; tone: string }[] {
+  const badges = []
+  const status = monitorProbe(m)
+  if (status) badges.push({ label: status.toUpperCase(), tone: probeStatusClass(status) })
+  const cert = monitorCert(m)
+  if (cert?.ssl_error) badges.push({ label: t('host.certErrorBadge'), tone: 'bg-red-lt text-red' })
+  else if (cert?.ssl_days_remaining != null) {
+    badges.push({ label: `SSL ${cert.ssl_days_remaining} ${t('npm.daySuffix')}`, tone: sslDaysClass(cert.ssl_days_remaining) })
+  }
+  return badges
+}
+
 // Both parts always show, whether or not their record exists.
 const parts = computed(() => {
   const h = host.value
   if (!h) return []
   const allowed = can('npm.manage') && h.npm_enabled
   const locked = !allowed || saving.value !== null
-  const noCert = !h.ssl_enabled && !h.ssl_certificate_id
+  const noCert = !h.ssl_enabled && !monitor.value?.ssl_certificate_id
+  const domain = monitor.value?.domain ?? ''
+  // "*.example.com" is no address: nothing tells which one to check.
+  const wildcard = domain.startsWith('*.') && h.domain_names.some((name) => !name.startsWith('*.'))
+  const empty = (on: boolean, title: string, subtitle: string) => {
+    if (wildcard) return { canEnable: false, emptyTitle: t('host.wildcardTitle'), emptySubtitle: t('host.wildcardSubtitle', { domain }) }
+    if (on) return { canEnable: false, emptyTitle: t('host.trackingPendingTitle'), emptySubtitle: t('host.trackingPendingSubtitle') }
+    return { canEnable: allowed, emptyTitle: t(title), emptySubtitle: allowed ? t(subtitle) : '' }
+  }
   return [
     {
       kind: 'probe' as const,
@@ -190,9 +246,7 @@ const parts = computed(() => {
       switchLabel: t('host.uptimeTrackingAria'),
       on: h.uptime_monitoring_enabled,
       locked,
-      canEnable: allowed,
-      emptyTitle: t('host.uptimeNotTrackedTitle'),
-      emptySubtitle: allowed ? t('host.uptimeNotTrackedSubtitle') : '',
+      ...empty(h.uptime_monitoring_enabled, 'host.uptimeNotTrackedTitle', 'host.uptimeNotTrackedSubtitle'),
     },
     {
       kind: 'cert' as const,
@@ -201,9 +255,9 @@ const parts = computed(() => {
       switchLabel: t('host.certTrackingAria'),
       on: h.ssl_monitoring_enabled,
       locked: locked || !h.ssl_enabled,
-      canEnable: allowed && h.ssl_enabled,
-      emptyTitle: t(noCert ? 'host.noCertTitle' : 'host.certNotTrackedTitle'),
-      emptySubtitle: noCert ? t('host.noCertSubtitle') : (allowed ? t('host.certNotTrackedSubtitle') : ''),
+      ...(noCert
+        ? { canEnable: false, emptyTitle: t('host.noCertTitle'), emptySubtitle: t('host.noCertSubtitle') }
+        : empty(h.ssl_monitoring_enabled, 'host.certNotTrackedTitle', 'host.certNotTrackedSubtitle')),
     },
   ]
 })

@@ -109,7 +109,7 @@
               class="flex-fill overflow-hidden"
               role="cell"
             >
-              <router-link :to="probe.npm_proxy_host_id ? `/monitoring/host/${probe.npm_proxy_host_id}` : `/monitoring/probes/${probe.probe_id}`">
+              <router-link :to="probe.npm_proxy_host_id ? monitoringHostLink(probe.npm_proxy_host_id, probe.npm_domain) : `/monitoring/probes/${probe.probe_id}`">
                 {{ probe.name }}
               </router-link>
               <span
@@ -220,6 +220,7 @@ import type { ProbeSLA, SLAReport, SLAWindow } from '../../types/uptime'
 import { formatPercent, slaStatusClass, slaStatusKey } from '../../utils/sla'
 import { compareValues } from '../../utils/sort'
 import { localeTag } from '../../i18n'
+import { monitoringHostLink } from '../../utils/monitoringRows'
 
 const { t } = useI18n()
 

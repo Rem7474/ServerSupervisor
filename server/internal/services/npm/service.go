@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/serversupervisor/server/internal/apperr"
@@ -37,22 +38,28 @@ type Repository interface {
 	ListNPMProxyHosts(ctx context.Context, connectionID string) ([]models.NPMProxyHost, error)
 	ListAllNPMProxyHostsEnriched(ctx context.Context) ([]models.NPMProxyHostEnriched, error)
 	GetNPMProxyHostByID(ctx context.Context, id string) (*models.NPMProxyHost, error)
-	UpdateNPMProxyHostLinks(ctx context.Context, id string, probeID, certID *string) error
 	UpdateNPMProxyHostSettings(ctx context.Context, id string, monitoring, uptime, ssl bool) error
 	UpdateNPMProxyHostNPMEnabled(ctx context.Context, id string, enabled bool) error
 	GetNPMProxyHostsByConnectionNPMIDs(ctx context.Context, connectionID string) (map[int]models.NPMProxyHost, error)
 	RefreshNPMProxyHostSeen(ctx context.Context, connectionID string, npmID int, npmEnabled bool, lastSeenAt time.Time) error
 
+	ListNPMHostProbes(ctx context.Context, hostID string) ([]models.UptimeProbe, error)
+	FindFreeUptimeProbe(ctx context.Context, target string) (string, error)
+	LinkUptimeProbe(ctx context.Context, probeID, hostID, domain string) error
+	ReleaseUptimeProbe(ctx context.Context, probeID string) error
+	SetNPMHostProbesEnabled(ctx context.Context, hostID string, enabled bool) error
 	CreateUptimeProbe(ctx context.Context, p models.UptimeProbe) (*models.UptimeProbe, error)
-	GetUptimeProbe(ctx context.Context, id string) (*models.UptimeProbe, error)
 	UpdateUptimeProbe(ctx context.Context, p models.UptimeProbe) error
+
+	ListNPMHostCertificates(ctx context.Context, hostID string) ([]models.SSLCertificate, error)
+	FindFreeSSLCertificate(ctx context.Context, host string) (string, error)
+	LinkSSLCertificate(ctx context.Context, certID, hostID, domain string) error
+	ReleaseSSLCertificate(ctx context.Context, certID string) error
+	SetNPMHostCertificatesEnabled(ctx context.Context, hostID string, enabled bool) error
 	CreateSSLCertificate(ctx context.Context, c models.SSLCertificate) (*models.SSLCertificate, error)
-	GetSSLCertificate(ctx context.Context, id string) (*models.SSLCertificate, error)
 	UpdateSSLCertificate(ctx context.Context, c models.SSLCertificate) error
 	UpdateSSLCertificateCheckResult(ctx context.Context, c models.SSLCertificate) error
 	InsertSSLCertificateEventIfNew(ctx context.Context, ev models.SSLCertificateEvent) error
-	SetUptimeProbeEnabled(ctx context.Context, id string, enabled bool) error
-	SetSSLCertificateEnabled(ctx context.Context, id string, enabled bool) error
 }
 
 // AuthFn authenticates against an NPM instance and returns a Bearer token.
@@ -137,16 +144,12 @@ func (s *Service) DeleteConnection(ctx context.Context, id string) error {
 	return s.repo.DeleteNPMConnection(ctx, id)
 }
 
-// disableLinkedMonitoring disables the uptime probe / SSL certificate linked
+// disableLinkedMonitoring disables the uptime probes / SSL certificates linked
 // to each given proxy host, without touching the proxy host row itself.
 func (s *Service) disableLinkedMonitoring(ctx context.Context, hosts []models.NPMProxyHost) {
 	for _, h := range hosts {
-		if h.UptimeProbeID != nil {
-			_ = s.repo.SetUptimeProbeEnabled(ctx, *h.UptimeProbeID, false)
-		}
-		if h.SSLCertificateID != nil {
-			_ = s.repo.SetSSLCertificateEnabled(ctx, *h.SSLCertificateID, false)
-		}
+		_ = s.repo.SetNPMHostProbesEnabled(ctx, h.ID, false)
+		_ = s.repo.SetNPMHostCertificatesEnabled(ctx, h.ID, false)
 	}
 }
 
@@ -180,8 +183,8 @@ func (s *Service) ListAllProxyHosts(ctx context.Context) ([]models.NPMProxyHostE
 
 // ─── Monitoring toggles ───────────────────────────────────────────────────────
 
-// UpdateProxyHostMonitoring applies monitoring toggle changes and creates uptime
-// probes / SSL certificates on demand the first time a resource is enabled.
+// UpdateProxyHostMonitoring applies monitoring toggle changes to every domain of
+// the host, and creates the uptime probes / SSL certificates still missing.
 func (s *Service) UpdateProxyHostMonitoring(ctx context.Context, id string, req models.NPMProxyHostUpdateRequest) (*models.NPMProxyHostEnriched, error) {
 	host, err := s.repo.GetNPMProxyHostByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -213,35 +216,21 @@ func (s *Service) UpdateProxyHostMonitoring(ctx context.Context, id string, req 
 		monitoring = uptime || ssl
 	}
 
-	// Create uptime probe on first activation.
-	if monitoring && uptime && host.UptimeProbeID == nil {
-		if probe, err := s.createProbe(ctx, host); err == nil {
-			_ = s.repo.UpdateNPMProxyHostLinks(ctx, id, &probe.ID, host.SSLCertificateID)
-			host.UptimeProbeID = &probe.ID
-		}
-	}
-
-	// Create SSL certificate on first activation (only when host has SSL).
-	if monitoring && ssl && host.SSLCertificateID == nil && host.SSLEnabled {
-		if cert, err := s.createCert(ctx, host); err == nil {
-			_ = s.repo.UpdateNPMProxyHostLinks(ctx, id, host.UptimeProbeID, &cert.ID)
-			host.SSLCertificateID = &cert.ID
-		}
-	}
-
 	if err := s.repo.UpdateNPMProxyHostSettings(ctx, id, monitoring, uptime, ssl); err != nil {
 		return nil, err
 	}
-	if host.UptimeProbeID != nil {
-		_ = s.repo.SetUptimeProbeEnabled(ctx, *host.UptimeProbeID, monitoring && uptime)
+	host.MonitoringEnabled, host.UptimeMonitoringEnabled, host.SSLMonitoringEnabled = monitoring, uptime, ssl
+	if err := s.syncLinkedMonitoring(ctx, host); err != nil {
+		return nil, err
 	}
-	if host.SSLCertificateID != nil {
-		_ = s.repo.SetSSLCertificateEnabled(ctx, *host.SSLCertificateID, monitoring && ssl)
-		if monitoring && ssl && host.SSLEnabled {
-			if cert, err := s.repo.GetSSLCertificate(ctx, *host.SSLCertificateID); err == nil && cert.LastCheckedAt == nil {
-				s.checkAndPersistCert(ctx, *cert)
-			}
-		}
+	if err := s.repo.SetNPMHostProbesEnabled(ctx, id, monitoring && uptime); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetNPMHostCertificatesEnabled(ctx, id, monitoring && ssl); err != nil {
+		return nil, err
+	}
+	if err := s.checkNewCertificates(ctx, host); err != nil {
+		return nil, err
 	}
 
 	all, err := s.repo.ListAllNPMProxyHostsEnriched(ctx)
@@ -312,35 +301,6 @@ func (s *Service) SetNPMProxyHostEnabled(ctx context.Context, proxyHostID string
 	return &models.NPMProxyHostEnriched{NPMProxyHost: *host}, nil
 }
 
-func (s *Service) createProbe(ctx context.Context, host *models.NPMProxyHost) (*models.UptimeProbe, error) {
-	domain := primaryDomain(host.DomainNames)
-	scheme := "http"
-	if host.SSLEnabled {
-		scheme = "https"
-	}
-	return s.repo.CreateUptimeProbe(ctx, models.UptimeProbe{
-		Name:            domain,
-		Type:            "http",
-		Target:          scheme + "://" + domain,
-		IntervalSec:     60,
-		TimeoutSec:      10,
-		ExpectedStatus:  200,
-		FollowRedirects: true,
-		VerifyTLS:       true,
-		Enabled:         true,
-	})
-}
-
-func (s *Service) createCert(ctx context.Context, host *models.NPMProxyHost) (*models.SSLCertificate, error) {
-	domain := primaryDomain(host.DomainNames)
-	return s.repo.CreateSSLCertificate(ctx, models.SSLCertificate{
-		Name:    domain,
-		Host:    domain,
-		Port:    443,
-		Enabled: true,
-	})
-}
-
 // ─── Background refresh ───────────────────────────────────────────────────────
 
 // RefreshSync fetches all proxy hosts from NPM and upserts them into the DB.
@@ -401,7 +361,18 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 				SSLMonitoringEnabled: &falseVal,
 			})
 		}
-		s.syncLinkedMonitoring(ctx, stored)
+		// Read again: the cascades above may have switched a flag.
+		if stored, err = s.repo.GetNPMProxyHostByID(ctx, stored.ID); err != nil {
+			continue
+		}
+		if err := s.syncLinkedMonitoring(ctx, stored); err != nil {
+			slog.WarnContext(ctx, "NPM monitoring of a proxy host not aligned with its domains",
+				"proxy_host_id", stored.ID, "error", err)
+			continue
+		}
+		if err := s.checkNewCertificates(ctx, stored); err != nil {
+			slog.WarnContext(ctx, "NPM certificates of a proxy host not checked", "proxy_host_id", stored.ID, "error", err)
+		}
 	}
 
 	// A host that has been deleted from NPM outright (not just toggled off)
@@ -429,62 +400,193 @@ func (s *Service) RefreshSync(ctx context.Context, connectionID string) error {
 	return s.repo.UpdateNPMConnectionSuccess(ctx, connectionID)
 }
 
-// syncLinkedMonitoring keeps a proxy host's linked SSL certificate and uptime
-// probe aligned with its current primary domain and SSL scheme after an NPM
-// sync. Without this, renaming a proxy host in NPM leaves the linked
-// ssl_certificates / uptime_probes rows pointing at the old domain.
-func (s *Service) syncLinkedMonitoring(ctx context.Context, host *models.NPMProxyHost) {
-	domain := primaryDomain(host.DomainNames)
-	if domain == "" {
-		return
+// syncLinkedMonitoring gives every domain of a proxy host its own uptime probe
+// and SSL certificate while their monitoring is on, and keeps those that exist
+// aligned with the domains and the scheme NPM reports.
+func (s *Service) syncLinkedMonitoring(ctx context.Context, host *models.NPMProxyHost) error {
+	domains := monitoredDomains(host.DomainNames)
+	if len(domains) == 0 {
+		return nil
 	}
+	if err := s.syncProbes(ctx, host, domains); err != nil {
+		return err
+	}
+	return s.syncCertificates(ctx, host, domains)
+}
 
-	if host.SSLCertificateID != nil {
-		if cert, err := s.repo.GetSSLCertificate(ctx, *host.SSLCertificateID); err == nil {
-			hostChanged := cert.Host != domain
-			if hostChanged || cert.Name != domain {
-				oldHost := cert.Host
-				cert.Name = domain
-				cert.Host = domain
-				if cert.ServerName != "" && cert.ServerName == oldHost {
-					cert.ServerName = domain
-				}
-				if err := s.repo.UpdateSSLCertificate(ctx, *cert); err == nil && hostChanged {
-					// Clear cached check metadata from the previous domain so stale
-					// certificate details are never shown under the new domain.
-					cleared := *cert
-					cleared.LastCheckedAt = nil
-					cleared.ValidFrom = nil
-					cleared.ValidTo = nil
-					cleared.Issuer = ""
-					cleared.Subject = ""
-					cleared.SerialNumber = ""
-					cleared.DNSNames = []string{}
-					cleared.LastError = ""
-					_ = s.repo.UpdateSSLCertificateCheckResult(ctx, cleared)
+func (s *Service) syncProbes(ctx context.Context, host *models.NPMProxyHost, domains []string) error {
+	probes, err := s.repo.ListNPMHostProbes(ctx, host.ID)
+	if err != nil {
+		return err
+	}
+	held := make([]string, len(probes))
+	for i, p := range probes {
+		held[i] = p.NPMDomain
+	}
+	assigned, missing := assignDomains(held, domains)
 
-					if cert.Enabled && host.SSLEnabled {
-						s.checkAndPersistCert(ctx, cleared)
-					}
-				}
+	for i, p := range probes {
+		domain := assigned[i]
+		if domain == "" {
+			if err := s.repo.ReleaseUptimeProbe(ctx, p.ID); err != nil {
+				return err
+			}
+			continue
+		}
+		if domain != p.NPMDomain {
+			if err := s.repo.LinkUptimeProbe(ctx, p.ID, host.ID, domain); err != nil {
+				return err
+			}
+		}
+		name := p.Name
+		if name == p.NPMDomain { // not one the user chose
+			name = domain
+		}
+		if target := domainTarget(host, domain); p.Name != name || p.Target != target {
+			p.Name, p.Target = name, target
+			if err := s.repo.UpdateUptimeProbe(ctx, p); err != nil {
+				return err
 			}
 		}
 	}
 
-	if host.UptimeProbeID != nil {
-		if probe, err := s.repo.GetUptimeProbe(ctx, *host.UptimeProbeID); err == nil {
-			scheme := "http"
-			if host.SSLEnabled {
-				scheme = "https"
-			}
-			target := scheme + "://" + domain
-			if probe.Name != domain || probe.Target != target {
-				probe.Name = domain
-				probe.Target = target
-				_ = s.repo.UpdateUptimeProbe(ctx, *probe)
-			}
+	if !host.MonitoringEnabled || !host.UptimeMonitoringEnabled {
+		return nil
+	}
+	for _, domain := range missing {
+		if err := s.addProbe(ctx, host, domain); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// addProbe takes over the probe already added by hand for the address of the
+// domain, or creates one.
+func (s *Service) addProbe(ctx context.Context, host *models.NPMProxyHost, domain string) error {
+	target := domainTarget(host, domain)
+	free, err := s.repo.FindFreeUptimeProbe(ctx, target)
+	if err != nil {
+		return err
+	}
+	if free != "" {
+		return s.repo.LinkUptimeProbe(ctx, free, host.ID, domain)
+	}
+	_, err = s.repo.CreateUptimeProbe(ctx, models.UptimeProbe{
+		Name:            domain,
+		Type:            "http",
+		Target:          target,
+		IntervalSec:     60,
+		TimeoutSec:      10,
+		ExpectedStatus:  200,
+		FollowRedirects: true,
+		VerifyTLS:       true,
+		Enabled:         true,
+		NPMProxyHostID:  &host.ID,
+		NPMDomain:       domain,
+	})
+	return err
+}
+
+func (s *Service) syncCertificates(ctx context.Context, host *models.NPMProxyHost, domains []string) error {
+	certs, err := s.repo.ListNPMHostCertificates(ctx, host.ID)
+	if err != nil {
+		return err
+	}
+	held := make([]string, len(certs))
+	for i, c := range certs {
+		held[i] = c.NPMDomain
+	}
+	assigned, missing := assignDomains(held, domains)
+
+	for i, c := range certs {
+		domain := assigned[i]
+		if domain == "" {
+			if err := s.repo.ReleaseSSLCertificate(ctx, c.ID); err != nil {
+				return err
+			}
+			continue
+		}
+		if domain != c.NPMDomain {
+			if err := s.repo.LinkSSLCertificate(ctx, c.ID, host.ID, domain); err != nil {
+				return err
+			}
+		}
+		if err := s.alignCertificate(ctx, c, domain); err != nil {
+			return err
+		}
+	}
+
+	if !host.MonitoringEnabled || !host.SSLMonitoringEnabled || !host.SSLEnabled {
+		return nil
+	}
+	for _, domain := range missing {
+		if err := s.addCertificate(ctx, host, domain); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// alignCertificate points a certificate at its domain. What was read for the
+// previous one is cleared, so that it never shows under the new name.
+func (s *Service) alignCertificate(ctx context.Context, cert models.SSLCertificate, domain string) error {
+	address := bareDomain(domain)
+	if cert.Host == address {
+		return nil
+	}
+	if cert.Name == cert.NPMDomain { // not one the user chose
+		cert.Name = domain
+	}
+	if cert.ServerName == cert.Host {
+		cert.ServerName = address
+	}
+	cert.Host = address
+	if err := s.repo.UpdateSSLCertificate(ctx, cert); err != nil {
+		return err
+	}
+	return s.repo.UpdateSSLCertificateCheckResult(ctx, models.SSLCertificate{ID: cert.ID, DNSNames: []string{}})
+}
+
+// addCertificate is addProbe for the certificate of a domain.
+func (s *Service) addCertificate(ctx context.Context, host *models.NPMProxyHost, domain string) error {
+	address := bareDomain(domain)
+	free, err := s.repo.FindFreeSSLCertificate(ctx, address)
+	if err != nil {
+		return err
+	}
+	if free != "" {
+		return s.repo.LinkSSLCertificate(ctx, free, host.ID, domain)
+	}
+	_, err = s.repo.CreateSSLCertificate(ctx, models.SSLCertificate{
+		Name:           domain,
+		Host:           address,
+		Port:           443,
+		Enabled:        true,
+		NPMProxyHostID: &host.ID,
+		NPMDomain:      domain,
+	})
+	return err
+}
+
+// checkNewCertificates reads the certificates never read yet, all at once,
+// rather than leave them unknown until the next round of the worker.
+func (s *Service) checkNewCertificates(ctx context.Context, host *models.NPMProxyHost) error {
+	if !host.SSLEnabled {
+		return nil
+	}
+	certs, err := s.repo.ListNPMHostCertificates(ctx, host.ID)
+	if err != nil {
+		return err
+	}
+	var wg sync.WaitGroup
+	for _, cert := range certs {
+		if cert.Enabled && cert.LastCheckedAt == nil {
+			wg.Go(func() { s.checkAndPersistCert(ctx, cert) })
+		}
+	}
+	wg.Wait()
+	return nil
 }
 
 func (s *Service) checkAndPersistCert(ctx context.Context, cert models.SSLCertificate) {
@@ -559,15 +661,54 @@ func (s *Service) RefreshAllEnabled(ctx context.Context) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-// primaryDomain returns the first domain without scheme/port.
-func primaryDomain(domains []string) string {
-	if len(domains) == 0 {
-		return ""
+// bareDomain returns a domain without scheme nor trailing slash.
+func bareDomain(domain string) string {
+	domain = strings.TrimPrefix(domain, "https://")
+	domain = strings.TrimPrefix(domain, "http://")
+	return strings.TrimRight(domain, "/")
+}
+
+func domainTarget(host *models.NPMProxyHost, domain string) string {
+	if host.SSLEnabled {
+		return "https://" + bareDomain(domain)
 	}
-	d := domains[0]
-	d = strings.TrimPrefix(d, "https://")
-	d = strings.TrimPrefix(d, "http://")
-	return strings.TrimRight(d, "/")
+	return "http://" + bareDomain(domain)
+}
+
+// monitoredDomains returns the domains that can be watched: a wildcard is no
+// address to open. A host that only has wildcards keeps its first name.
+func monitoredDomains(domains []string) []string {
+	out := make([]string, 0, len(domains))
+	for _, d := range domains {
+		if bareDomain(d) != "" && !strings.Contains(d, "*") && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	if len(out) == 0 && len(domains) > 0 && bareDomain(domains[0]) != "" {
+		return domains[:1]
+	}
+	return out
+}
+
+// assignDomains gives each record its domain: the one it holds when the host
+// still has it, else one that has no record yet, the host having been renamed.
+// A record left without a domain gets "". missing lists the domains left without
+// a record.
+func assignDomains(held, domains []string) (assigned, missing []string) {
+	for _, d := range domains {
+		if !slices.Contains(held, d) {
+			missing = append(missing, d)
+		}
+	}
+	assigned = make([]string, len(held))
+	for i, d := range held {
+		if slices.Contains(domains, d) {
+			assigned[i] = d
+		} else if len(missing) > 0 {
+			assigned[i], missing = missing[0], missing[1:]
+		}
+	}
+	return assigned, missing
 }
 
 // ListProxyHosts returns all already-imported proxy hosts for a connection.

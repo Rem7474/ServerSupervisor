@@ -56,9 +56,11 @@ async function openMenu(w: ReturnType<typeof mountTable>): Promise<HTMLButtonEle
 }
 const names = (items: HTMLButtonElement[]) => items.map((i) => i.textContent?.trim())
 
-const probeRow = (): MonitoringRow => ({ id: 'r1', name: 'API', domains: [], probe: mkProbe() })
-const certRow = (): MonitoringRow => ({ id: 'r2', name: 'Cert', domains: [], cert: mkCert() })
-const mergedRow = (): MonitoringRow => ({
+const rowWith = (row: Partial<MonitoringRow>): MonitoringRow =>
+  ({ id: 'r', name: 'X', domains: [], probes: row.probe ? [row.probe] : [], certs: row.cert ? [row.cert] : [], ...row })
+const probeRow = () => rowWith({ id: 'r1', name: 'API', probe: mkProbe() })
+const certRow = () => rowWith({ id: 'r2', name: 'Cert', cert: mkCert() })
+const mergedRow = () => rowWith({
   id: 'r3', name: 'Merged', npmProxyHostId: 'npm-9', domains: ['Merged', 'alias.example.com'], probe: mkProbe({ id: 'p9' }), cert: mkCert({ id: 'c9' }),
 })
 
@@ -109,8 +111,20 @@ describe('MonitoringRowsTable', () => {
     expect(probeOnly.findAll('tbody tr td')[4].text()).toBe('—') // ssl
   })
 
+  it('says which domain each action of a host with several is about', async () => {
+    const second = mkProbe({ id: 'p2', npm_domain: 'example.org' })
+    const w = mountTable([rowWith({ probe: second, probes: [mkProbe({ npm_domain: 'example.com' }), second], cert: mkCert({ npm_domain: 'example.com' }) })])
+    const items = await openMenu(w)
+
+    expect(names(items)).toEqual(expect.arrayContaining([
+      'Modifier la sonde · example.com', 'Modifier la sonde · example.org', 'Supprimer la sonde · example.org', 'Modifier le certificat',
+    ]))
+    items.find((i) => i.textContent?.includes('Modifier la sonde · example.org'))!.click()
+    expect(w.emitted('editProbe')).toEqual([[second]])
+  })
+
   it('gives an expired certificate its state next to the name on a phone', () => {
-    const expired: MonitoringRow = { id: 'r4', name: 'Old', domains: [], cert: mkCert({ days_remaining: -3 }) }
+    const expired = rowWith({ cert: mkCert({ days_remaining: -3 }) })
     const w = mountTable([expired], { certLabel: () => 'Expiré (3j)', certBadge: () => 'bg-red' })
     const state = w.get('td [data-test="cert-state"]')
     expect(state.text()).toBe('Expiré (3j)')
@@ -133,7 +147,7 @@ describe('MonitoringRowsTable', () => {
 
   it('dims a row only when everything it has is switched off', () => {
     const dimmed = (row: Partial<MonitoringRow>) =>
-      mountTable([{ id: 'r', name: 'X', domains: [], ...row }]).find('tbody tr').classes().includes('opacity-60')
+      mountTable([rowWith(row)]).find('tbody tr').classes().includes('opacity-60')
     const off = { enabled: false }
     expect(dimmed({ probe: mkProbe(off) })).toBe(true)
     expect(dimmed({ cert: mkCert(off) })).toBe(true)
@@ -147,7 +161,7 @@ describe('MonitoringRowsTable', () => {
       probeStats: { p1: { uptime_percent: 99.5 } },
       probeHistory: { p1: [{ id: 1, checked_at: '2026-01-01T10:00:00Z', success: false }] },
     }
-    const text = (enabled: boolean) => mountTable([{ id: 'r', name: 'X', domains: [], probe: mkProbe({ enabled, last_latency_ms: 42 }) }], figures)
+    const text = (enabled: boolean) => mountTable([rowWith({ probe: mkProbe({ enabled, last_latency_ms: 42 }) })], figures)
     expect(text(true).text()).toContain('42 ms')
     expect(text(true).text()).toContain('99.5%')
     expect(text(true).findAll('.tracking-block')).toHaveLength(1)
@@ -159,7 +173,7 @@ describe('MonitoringRowsTable', () => {
   it('shows "Jamais" when never checked and a relative time otherwise', () => {
     const never = mountTable([probeRow()])
     expect(never.findAll('tbody tr td')[5].text()).toBe('Jamais')
-    const checked = mountTable([{ id: 'r', name: 'X', domains: [], cert: mkCert({ last_checked_at: new Date().toISOString() }) }])
+    const checked = mountTable([rowWith({ cert: mkCert({ last_checked_at: new Date().toISOString() }) })])
     expect(checked.findAll('tbody tr td')[5].text()).not.toBe('Jamais')
   })
 
@@ -235,9 +249,9 @@ describe('MonitoringRowsTable', () => {
 
 describe('MonitoringRowsTable — ongoing outage', () => {
   it('dates the outage of a down probe only', () => {
-    const rows: MonitoringRow[] = [
-      { id: 'r1', name: 'down', domains: [], probe: mkProbe({ id: 'p1', last_status: 'down' }) },
-      { id: 'r2', name: 'up', domains: [], probe: mkProbe({ id: 'p2' }) },
+    const rows = [
+      rowWith({ id: 'r1', probe: mkProbe({ id: 'p1', last_status: 'down' }) }),
+      rowWith({ id: 'r2', probe: mkProbe({ id: 'p2' }) }),
     ]
     const since = '2026-01-01T10:00:00Z'
     const wrapper = mountTable(rows, { downSince: { p1: since, p2: since } })

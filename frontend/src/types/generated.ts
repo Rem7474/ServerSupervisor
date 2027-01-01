@@ -2366,8 +2366,7 @@ export interface NPMConnectionRequest {
 }
 /**
  * NPMProxyHost is one proxy-host entry imported from NPM.
- * uptime_probe_id and ssl_certificate_id are SET NULL when the linked resource is
- * deleted, so the next import can recreate them.
+ * Its probes and certificates, one of each per domain, hold the link to it.
  * monitoring_enabled is the master switch; the sub-flags only take effect when it is true.
  */
 export interface NPMProxyHost {
@@ -2384,23 +2383,37 @@ export interface NPMProxyHost {
   monitoring_enabled: boolean;
   uptime_monitoring_enabled: boolean;
   ssl_monitoring_enabled: boolean;
-  uptime_probe_id?: string;
-  ssl_certificate_id?: string;
   last_seen_at: string;
   created_at: string;
   updated_at: string;
 }
 /**
- * NPMProxyHostEnriched is NPMProxyHost enriched with connection name and live
- * status from the linked uptime probe and SSL certificate. Returned by the
- * global proxy-host list endpoint.
+ * NPMDomainMonitor is what is watched of one domain of a proxy host. An id is
+ * absent while nothing was ever created for the domain.
+ */
+export interface NPMDomainMonitor {
+  domain: string;
+  uptime_probe_id?: string;
+  uptime_status?: string;
+  uptime_last_latency_ms?: number /* int */;
+  ssl_certificate_id?: string;
+  ssl_days_remaining?: number /* int */;
+  ssl_error?: string;
+}
+/**
+ * NPMProxyHostEnriched is NPMProxyHost enriched with connection name and what
+ * is watched of it. The uptime and SSL fields are those of the domain in the
+ * worst state; Monitors holds every domain, in the order of NPM.
  */
 export interface NPMProxyHostEnriched {
   NPMProxyHost: NPMProxyHost;
   connection_name: string;
+  uptime_probe_id?: string;
   uptime_status?: string;
   uptime_last_latency_ms?: number /* int */;
+  ssl_certificate_id?: string;
   ssl_days_remaining?: number /* int */;
+  monitors: NPMDomainMonitor[];
 }
 /**
  * NPMProxyHostUpdateRequest is the PATCH body for toggling monitoring flags.
@@ -3532,6 +3545,7 @@ export interface ProbeSLA {
    * NPMProxyHostID is the NPM proxy host the probe belongs to, if any.
    */
   npm_proxy_host_id?: string;
+  npm_domain?: string;
   /**
    * DataSince is the first UTC day (within the longest window) holding
    * results; nil when there is none.
@@ -3676,14 +3690,16 @@ export interface UptimeProbe {
    */
   slo_target: number /* float64 */;
   /**
-   * NPMProxyHostID/Domain are set when this probe was created (and is still
-   * referenced) by an NPM proxy host's monitoring toggle — see
-   * npm.Service.UpdateProxyHostMonitoring. Deleting a probe with this set
-   * silently desyncs that proxy host's toggle state (the FK is ON DELETE
-   * SET NULL, not RESTRICT), so callers should warn before deleting.
+   * NPMProxyHostID is set when the probe watches a domain (NPMDomain) of an
+   * NPM proxy host — see npm.Service.UpdateProxyHostMonitoring. That host's
+   * toggle stays on when the probe is deleted, so callers should warn first.
    */
   npm_proxy_host_id?: string;
   npm_proxy_host_domain?: string;
+  /**
+   * NPMDomain is the domain watched here, one of NPMProxyHostDomains.
+   */
+  npm_domain?: string;
   /**
    * NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
    */
@@ -3773,10 +3789,14 @@ export interface SSLCertificate {
   created_at: string;
   updated_at: string;
   /**
-   * NPMProxyHostID/Domain — see the identical UptimeProbe fields' comment.
+   * See the identical UptimeProbe fields' comment.
    */
   npm_proxy_host_id?: string;
   npm_proxy_host_domain?: string;
+  /**
+   * NPMDomain is the domain watched here, one of NPMProxyHostDomains.
+   */
+  npm_domain?: string;
   /**
    * NPMProxyHostDomains is every domain of that proxy host, NPMProxyHostDomain first.
    */
