@@ -34,4 +34,13 @@ describe('DataToolbar', () => {
     expect(wrapper.find('[data-test="toolbar-filters"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="toolbar-right"]').exists()).toBe(false)
   })
+
+  it('folds the filters on a phone once told how many are in use', async () => {
+    const wrapper = mount(DataToolbar, { props: { searchable: true, activeFilters: 2 }, slots: { right: '<i />' } })
+    const filters = () => wrapper.get('[data-test="toolbar-right"]').classes()
+    expect(filters()).toContain('d-none')
+    expect(wrapper.get('[data-test="toolbar-toggle"]').text()).toBe('2')
+    await wrapper.get('[data-test="toolbar-toggle"]').trigger('click')
+    expect(filters()).not.toContain('d-none')
+  })
 })

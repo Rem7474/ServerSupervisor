@@ -263,6 +263,12 @@
   "sortSelect": {
     "label": "Sort by",
     "ascending": "Ascending order",
-    "descending": "Descending order"
-  }
+    "descending": "Descending order",
+    "current": "Sort by: {column}"
+  },
+  "rowActions": "Actions: {name}",
+  "selectAll": "Select all",
+  "select": "Select",
+  "selectDone": "Done",
+  "filters": "Filters"
 }

@@ -6,7 +6,17 @@
     :search="searchInput"
     :unique-hosts="uniqueHosts"
     @update:search="searchInput = $event"
-  />
+  >
+    <template #phone>
+      <SortSelect
+        v-model:sort-key="sortBy"
+        v-model:direction="sortDir"
+        class="d-md-none btn-sm"
+        icon-only
+        :options="sortOptions"
+      />
+    </template>
+  </DockerContainersToolbar>
 
   <div
     v-if="sortedContainers.length > 0"
@@ -20,25 +30,14 @@
     >
       {{ trackerFeedback }}
     </div>
-    <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
-      <label
-        v-if="canRunDocker"
-        class="form-check"
-      >
-        <input
-          class="form-check-input"
-          type="checkbox"
-          :checked="allVisibleSelected"
-          @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
-        >
-        {{ t('docker.selectAllVisibleAriaLabel') }}
-      </label>
-      <SortSelect
-        v-model:sort-key="sortBy"
-        v-model:direction="sortDir"
-        :options="sortOptions"
-      />
-    </div>
+    <PhoneListHeader
+      v-model:selecting="selecting"
+      :label="t('docker.containerCount', { count: sortedContainers.length }, sortedContainers.length)"
+      :selectable="canRunDocker"
+      :all-selected="allVisibleSelected"
+      @toggle-all="toggleSelectAll"
+      @clear="clearSelection"
+    />
     <div class="table-responsive">
       <table
         class="table table-vcenter card-table table-mobile-md"
@@ -109,6 +108,7 @@
             :ports="normalizedPortsForContainer(c)"
             :show-compose="hasVisibleCompose"
             :selected="selectedIds.has(c.id)"
+            :selecting="selecting"
             :can-run-docker="canRunDocker"
             :action-loading="actionLoading[c.name]"
             :tracker-run-loading="!!trackerRunLoading[containerVersion(c)?.tracker_id || '']"
@@ -209,6 +209,7 @@ import { IconBox } from '@tabler/icons-vue'
 import { useRouter } from 'vue-router'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import EmptyState from '../EmptyState.vue'
 import PaginationNav from '../PaginationNav.vue'
 import BulkActionBar from '../BulkActionBar.vue'
@@ -286,6 +287,8 @@ const sortOptions = computed(() => [
   { key: 'state' as keyof Container, label: t('docker.stateColumn') },
 ])
 
+// On a phone the selection boxes only show on demand.
+const selecting = ref(false)
 const inspectTarget = ref<Container | null>(null)
 const selectedContainer = ref<Container | null>(null)
 
@@ -298,6 +301,7 @@ function emitBulkAction(action: string): void {
   if (!selected.length) return
   emit('bulk-container-action', selected, action)
   clearSelection()
+  selecting.value = false
 }
 
 function trackImage(c: Container): void {

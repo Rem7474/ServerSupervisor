@@ -120,5 +120,6 @@
       "local_image": "Image construite sur la machine : il n'y a rien à comparer en ligne",
       "rate_limited": "Trop de vérifications pour le moment. Nouvel essai automatique"
     }
-  }
+  },
+  "containerCount": "{count} conteneur | {count} conteneurs"
 }
