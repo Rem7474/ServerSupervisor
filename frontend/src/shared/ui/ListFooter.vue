@@ -1,14 +1,15 @@
 <!-- Bottom of a long list. From 768 px: numbered pages. On a phone: the next rows
-     arrive when the end of the list comes near, or from a button (`manual`). -->
+     arrive when the end of the list comes near, or from a button (`manual`).
+     A list that only grows (`append`) has that button at every width. -->
 <template>
   <div
-    v-if="isPhone ? hasMore || shown > pageSize || note : totalPages > 1 || note"
+    v-if="appends ? hasMore || shown > pageSize || note : totalPages > 1 || note"
     ref="root"
     class="card-footer d-flex flex-wrap align-items-center gap-2"
     data-test="list-footer"
   >
     <span
-      v-if="isPhone ? hasMore || shown > pageSize : totalPages > 1"
+      v-if="appends ? hasMore || shown > pageSize : totalPages > 1"
       class="text-secondary small"
       aria-live="polite"
     >{{ summary }}</span>
@@ -18,7 +19,7 @@
       data-test="list-note"
     >{{ note }}</span>
     <button
-      v-if="isPhone && hasMore"
+      v-if="appends && hasMore"
       type="button"
       class="btn ms-auto"
       :disabled="loading"
@@ -32,7 +33,7 @@
       {{ t('common.listMore') }}
     </button>
     <PaginationNav
-      v-if="!isPhone"
+      v-if="!appends"
       class="ms-auto"
       :current-page="currentPage"
       :total-pages="totalPages"
@@ -62,15 +63,18 @@ const props = withDefaults(defineProps<{
   manual?: boolean
   /** Where the list stops, when the server caps it. */
   note?: string
+  /** No pages at any width: the list grows. Loading on scroll stays a phone thing. */
+  append?: boolean
 }>(), { currentPage: 1, totalPages: 1, pageSize: 25, total: undefined, note: undefined })
 const emit = defineEmits<{ select: [page: number]; more: [] }>()
 
 const { t } = useI18n()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
+const appends = computed(() => props.append || isPhone.value)
 
 const summary = computed(() => {
   if (props.total === undefined) return t('common.listShownUnknown', { shown: props.shown })
-  if (isPhone.value) return t('common.listShown', { shown: props.shown, total: props.total })
+  if (appends.value) return t('common.listShown', { shown: props.shown, total: props.total })
   const from = (props.currentPage - 1) * props.pageSize + 1
   return t('common.listRange', { from, to: Math.min(from + props.pageSize - 1, props.total), total: props.total })
 })

@@ -89,8 +89,6 @@
   "noComponents": "Aucun composant trouvé",
   "versionUnknown": "Inconnue",
   "lastKnown": "{version} le {date}",
-  "showMore": "Afficher plus",
-  "showOlder": "Afficher les plus anciens",
   "showOthers": "Afficher {n} autre | Afficher les {n} autres",
   "periodLabel": "Période",
   "periodDays": "{count} dernier jour | {count} derniers jours",

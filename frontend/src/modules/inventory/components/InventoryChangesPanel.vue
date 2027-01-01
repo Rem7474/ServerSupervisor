@@ -144,16 +144,16 @@
 
     <div
       v-if="hasMore"
-      class="text-center"
+      class="card"
     >
-      <button
-        type="button"
-        class="btn"
-        :disabled="loading"
-        @click="loadMore"
-      >
-        {{ t('inventory.showOlder') }}
-      </button>
+      <ListFooter
+        append
+        :shown="loadedCount"
+        :has-more="hasMore"
+        :loading="loading"
+        :manual="moreFailed"
+        @more="loadMore"
+      />
     </div>
   </div>
 </template>
@@ -164,6 +164,7 @@ import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconArrowRight, IconCircleCheck, IconMinus, IconPlus } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
 import { CHANGE_KINDS, CHANGE_PERIODS, useInventoryChanges, type ChangeGroup } from '../lib/useInventoryChanges'
 import { useInventoryText } from '../lib/useInventoryText'
 import type { InventoryChange, InventoryTarget } from '../../../types/generated'
@@ -183,7 +184,7 @@ const CHANGE_META: Record<string, { icon: Component; color: string }> = {
 defineProps<{ targets: InventoryTarget[] }>()
 const { t } = useI18n()
 const { sectionLabel, kindLabel } = useInventoryText()
-const { days, hasMore, loading, error, period, targetId, kind, loadMore } = useInventoryChanges()
+const { days, loadedCount, hasMore, loading, moreFailed, error, period, targetId, kind, loadMore } = useInventoryChanges()
 
 const expanded = reactive(new Set<string>())
 const groupKey = (day: string, g: ChangeGroup): string => `${day}/${g.targetId}`

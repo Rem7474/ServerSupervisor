@@ -2,6 +2,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useConfirmDialog } from './useConfirmDialog'
+import { useServerPages } from './useServerPages'
 import apiClient from '../api'
 import { addToast } from './useGlobalToast'
 import { getApiErrorMessage } from '../api/client'
@@ -76,19 +77,37 @@ export function useAuditLogs() {
   )
 
   // ── Commands history ─────────────────────────────────────────────────────────
-  const cmds = ref<RemoteCommandWithHost[]>([])
-  const cmdsPage = ref(1)
   const cmdsLimit = 50
-  const cmdsTotal = ref(0)
-  const cmdsLoading = ref(false)
-  const cmdsLoaded = ref(false)
-
-  const totalCmdsPages = computed(() => Math.max(1, Math.ceil(cmdsTotal.value / cmdsLimit)))
   const cmdSearch = useQueryParam<string>('q', '')
   const cmdStatusFilter = useQueryParam<string>('status', '')
   const cmdModuleFilter = useQueryParam<string>('module', '')
   const cmdSortBy = ref('created_at')
   const cmdSortDir = ref('desc')
+  const lastCmdFetchAt = ref(0)
+
+  function cmdFilters() {
+    return {
+      search: cmdSearch.value.trim() || undefined,
+      module: cmdModuleFilter.value || undefined,
+      status: cmdStatusFilter.value || undefined,
+    }
+  }
+
+  const cmdPages = useServerPages<RemoteCommandWithHost>({
+    pageSize: cmdsLimit,
+    keyOf: (c) => c.id,
+    filters: cmdFilters,
+    read: async (page) => {
+      const res = await apiClient.getCommandsHistory(page, cmdsLimit, cmdFilters())
+      return { items: res.data?.commands || [], total: res.data?.total || 0 }
+    },
+    onError: (_, step) => {
+      if (step === 'more') addToast(t('common.loadError'), 'error')
+      else cmds.value = []
+    },
+  })
+  const { rows: cmds, page: cmdsPage, loading: cmdsLoading, totalPages: totalCmdsPages } = cmdPages
+  const cmdsTotal = computed(() => cmdPages.total.value ?? 0)
 
   // Client-side sort only (server already returns filtered+paginated, just re-sort current page)
   const sortedCmds = computed(() => {
@@ -101,8 +120,8 @@ export function useAuditLogs() {
         const bv = new Date(b.created_at || 0).getTime()
         return (av < bv ? -1 : av > bv ? 1 : 0) * dir
       }
-      const av = key === 'command' ? cmdLabel(a) : ((a as Record<string, unknown>)[key] || '')
-      const bv = key === 'command' ? cmdLabel(b) : ((b as Record<string, unknown>)[key] || '')
+      const av = key === 'command' ? cmdLabel(a) : ((a as unknown as Record<string, unknown>)[key] || '')
+      const bv = key === 'command' ? cmdLabel(b) : ((b as unknown as Record<string, unknown>)[key] || '')
       return String(av).toLowerCase().localeCompare(String(bv).toLowerCase()) * dir
     })
     return arr
@@ -121,18 +140,19 @@ export function useAuditLogs() {
     cmdSortDir.value = key === 'created_at' ? 'desc' : 'asc'
   }
 
+  // The order applies to the rows that are loaded: another one starts again.
+  watch([cmdSortBy, cmdSortDir], () => {
+    if (cmdPages.isPhone.value && cmds.value.length > cmdsLimit) void fetchCmds()
+  })
+
   let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
   function onSearchUpdate(val: string): void {
     cmdSearch.value = val
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
-    searchDebounceTimer = setTimeout(() => {
-      cmdsPage.value = 1
-      void fetchCmds()
-    }, 350)
+    searchDebounceTimer = setTimeout(() => { void fetchCmds() }, 350)
   }
 
   function onFilterChange(): void {
-    cmdsPage.value = 1
     void fetchCmds()
   }
 
@@ -152,15 +172,30 @@ export function useAuditLogs() {
   } = useCommandLogViewer<RemoteCommand>({ onStatus: syncCmdInList })
 
   // ── Connexions (admin) ───────────────────────────────────────────────────────
-  const connexions = ref<LoginEvent[]>([])
-  const connexionsPage = ref(1)
   const connexionsLimit = 50
-  const connexionsTotal = ref(0)
-  const connexionsLoading = ref(false)
-  const connexionsLoaded = ref(false)
   const security = ref<SecurityData>({ stats: null, blocked_ips: [], top_failed_ips: [] })
-  const lastCmdFetchAt = ref(0)
   const lastConnFetchAt = ref(0)
+
+  const connexionPages = useServerPages<LoginEvent>({
+    pageSize: connexionsLimit,
+    keyOf: (e) => e.id,
+    read: async (page) => {
+      const res = await apiClient.getLoginEventsAdmin(page, connexionsLimit)
+      return { items: res.data?.events || [], total: res.data?.total || 0 }
+    },
+    onError: (_, step) => {
+      if (step === 'more') {
+        addToast(t('common.loadError'), 'error')
+        return
+      }
+      connexions.value = []
+      connexionPages.total.value = 0
+    },
+  })
+  const {
+    rows: connexions, page: connexionsPage, loading: connexionsLoading, totalPages: totalConnexionsPages,
+  } = connexionPages
+  const connexionsTotal = computed(() => connexionPages.total.value ?? 0)
 
   const dialog = useConfirmDialog()
   const secPeriodOptions = computed(() => [
@@ -171,10 +206,6 @@ export function useAuditLogs() {
   const securityPeriod = ref(24)
   const securityPeriodLabel = computed(() => secPeriodOptions.value.find((p) => p.hours === securityPeriod.value)?.label ?? '24h')
   const unblockingIP = ref('')
-
-  const totalConnexionsPages = computed(() =>
-    Math.max(1, Math.ceil(connexionsTotal.value / connexionsLimit))
-  )
 
   function statusLabel(status: string): string {
     return commandStatusLabel(status)
@@ -209,28 +240,21 @@ export function useAuditLogs() {
   }
 
   // ── Data fetching ─────────────────────────────────────────────────────────────
-  async function fetchCmds(): Promise<void> {
-    if (cmdsLoading.value) return
-    cmdsLoading.value = true
-    try {
-      const filters = {
-        search: cmdSearch.value.trim() || undefined,
-        module: cmdModuleFilter.value || undefined,
-        status: cmdStatusFilter.value || undefined,
-      }
-      const res = await apiClient.getCommandsHistory(cmdsPage.value, cmdsLimit, filters)
-      const nextCmds = res.data?.commands || []
-      cmds.value = nextCmds
-      await reconcileCommandStatuses(nextCmds)
-      cmdsTotal.value = res.data?.total || 0
-      cmdsLoaded.value = true
-      lastCmdFetchAt.value = Date.now()
-    } catch { cmds.value = [] } finally { cmdsLoading.value = false }
+  async function afterCmdRead(read: Promise<boolean>): Promise<void> {
+    if (!await read) return
+    lastCmdFetchAt.value = Date.now()
+    await reconcileCommandStatuses()
   }
 
-  async function reconcileCommandStatuses(list: RemoteCommandWithHost[]): Promise<void> {
+  const fetchCmds = (page = 1): Promise<void> => afterCmdRead(cmdPages.load(page))
+  const refreshCmds = (): Promise<void> => afterCmdRead(cmdPages.refresh())
+  const moreCmds = async (): Promise<void> => {
+    if (await cmdPages.more()) await reconcileCommandStatuses()
+  }
+
+  async function reconcileCommandStatuses(): Promise<void> {
     const ids: string[] = []
-    for (const c of list) {
+    for (const c of cmds.value) {
       if (c.status === 'pending' || c.status === 'running') {
         ids.push(c.id)
       }
@@ -253,7 +277,7 @@ export function useAuditLogs() {
 
     if (!Object.keys(patchById).length) return
 
-    cmds.value = list.map((c) => {
+    cmds.value = cmds.value.map((c) => {
       const snap = patchById[c.id]
       if (!snap) return c
       const isActive = snap.status === 'running' || snap.status === 'pending'
@@ -280,36 +304,23 @@ export function useAuditLogs() {
     }
   }
 
-  async function fetchConnexions(): Promise<void> {
-    if (connexionsLoading.value) return
-    connexionsLoading.value = true
+  async function fetchSecuritySummary(): Promise<void> {
     try {
-      const [evRes, secRes] = await Promise.allSettled([
-        apiClient.getLoginEventsAdmin(connexionsPage.value, connexionsLimit),
-        apiClient.getSecuritySummary(securityPeriod.value),
-      ])
+      const res = await apiClient.getSecuritySummary(securityPeriod.value)
+      security.value = res.data || { stats: null, blocked_ips: [], top_failed_ips: [] }
+    } catch {
+      security.value = { stats: null, blocked_ips: [], top_failed_ips: [] }
+    }
+  }
 
-      if (evRes.status === 'fulfilled') {
-        connexions.value = evRes.value.data?.events || []
-        connexionsTotal.value = evRes.value.data?.total || 0
-        connexionsLoaded.value = true
-      } else {
-        connexions.value = []
-        connexionsTotal.value = 0
-      }
-
-      if (secRes.status === 'fulfilled') {
-        security.value = secRes.value.data || { stats: null, blocked_ips: [], top_failed_ips: [] }
-      } else {
-        security.value = { stats: null, blocked_ips: [], top_failed_ips: [] }
-      }
-      lastConnFetchAt.value = Date.now()
-    } finally { connexionsLoading.value = false }
+  async function fetchConnexions(events: Promise<boolean>): Promise<void> {
+    await Promise.all([events, fetchSecuritySummary()])
+    lastConnFetchAt.value = Date.now()
   }
 
   async function switchToCommandes(): Promise<void> {
     activeTab.value = 'commands'
-    if (!cmdsLoaded.value) await fetchCmds()
+    if (!cmdPages.loaded.value) await fetchCmds()
   }
 
   async function switchToConnexions(): Promise<void> {
@@ -318,41 +329,37 @@ export function useAuditLogs() {
       return
     }
     activeTab.value = 'logins'
-    if (!connexionsLoaded.value) await fetchConnexions()
+    if (!connexionPages.loaded.value) await fetchConnexions(connexionPages.load())
   }
 
   // ── Journal d'audit (raw audit_logs, admin only) ────────────────────────────────
-  const journalLogs = ref<AuditLog[]>([])
-  const journalPage = ref(1)
   const journalLimit = 50
-  const journalLoading = ref(false)
-  const journalLoaded = ref(false)
   const journalExporting = ref(false)
-  // No total count from the API (GetAuditLogs doesn't run a COUNT) — a full
-  // page means "there might be more," same trade-off as a cursor without a
-  // known end, cheap enough at this limit to just try the next page.
-  const journalHasMore = ref(false)
   const journalCategoryFilter = useQueryParam<string>('category', '')
   const journalFrom = useQueryParam<string>('from', '')
   const journalTo = useQueryParam<string>('to', '')
 
-  async function fetchJournal(): Promise<void> {
-    journalLoading.value = true
-    try {
-      const res = await apiClient.getAuditLogs(journalPage.value, journalLimit, {
-        category: journalCategoryFilter.value || undefined,
-        from: journalFrom.value || undefined,
-        to: journalTo.value || undefined,
-      })
-      journalLogs.value = res.data?.logs || []
-      journalHasMore.value = journalLogs.value.length === journalLimit
-      journalLoaded.value = true
-    } catch (err: unknown) {
-      addToast(getApiErrorMessage(err, t('account.couldNotLoadJournalError')), 'error')
-    } finally {
-      journalLoading.value = false
+  function journalFilters() {
+    return {
+      category: journalCategoryFilter.value || undefined,
+      from: journalFrom.value || undefined,
+      to: journalTo.value || undefined,
     }
   }
+
+  // No total count from the API (GetAuditLogs doesn't run a COUNT): a full
+  // page means there might be more.
+  const journalPages = useServerPages<AuditLog>({
+    pageSize: journalLimit,
+    keyOf: (log) => log.id,
+    filters: journalFilters,
+    read: async (page) => {
+      const res = await apiClient.getAuditLogs(page, journalLimit, journalFilters())
+      return { items: res.data?.logs || [] }
+    },
+    onError: (err) => addToast(getApiErrorMessage(err, t('account.couldNotLoadJournalError')), 'error'),
+  })
+  const { rows: journalLogs, page: journalPage, loading: journalLoading, hasMore: journalHasMore } = journalPages
 
   async function switchToJournal(): Promise<void> {
     if (!can('audit.read')) {
@@ -360,19 +367,15 @@ export function useAuditLogs() {
       return
     }
     activeTab.value = 'audit-log'
-    if (!journalLoaded.value) await fetchJournal()
+    if (!journalPages.loaded.value) await journalPages.load()
   }
 
   function selectJournalPage(page: number): void {
     if (page < 1 || page === journalPage.value) return
-    journalPage.value = page
-    void fetchJournal()
+    void journalPages.load(page)
   }
 
-  watch([journalCategoryFilter, journalFrom, journalTo], () => {
-    journalPage.value = 1
-    void fetchJournal()
-  })
+  watch([journalCategoryFilter, journalFrom, journalTo], () => { void journalPages.load() })
 
   async function exportJournal(): Promise<void> {
     journalExporting.value = true
@@ -399,15 +402,13 @@ export function useAuditLogs() {
   // ── Pagination ────────────────────────────────────────────────────────────────
   function selectCmdsPage(page: number): void {
     if (page === cmdsPage.value) return
-    cmdsPage.value = page
     closeLogViewer()
-    void fetchCmds()
+    void fetchCmds(page)
   }
 
   function selectConnexionsPage(page: number): void {
     if (page === connexionsPage.value) return
-    connexionsPage.value = page
-    void fetchConnexions()
+    void fetchConnexions(connexionPages.load(page))
   }
 
   async function setSecurityPeriod(hours: number): Promise<void> {
@@ -477,12 +478,12 @@ export function useAuditLogs() {
         const now = Date.now()
         const refreshMs = hasActiveCommands.value ? 5000 : 30000
         if (now - lastCmdFetchAt.value >= refreshMs) {
-          void fetchCmds()
+          void refreshCmds()
         }
       } else if (activeTab.value === 'logins' && can('audit.read')) {
         const now = Date.now()
         if (now - lastConnFetchAt.value >= 30000) {
-          void fetchConnexions()
+          void fetchConnexions(connexionPages.refresh())
         }
       }
     }, 5000)
@@ -507,6 +508,8 @@ export function useAuditLogs() {
     journalLoading,
     journalExporting,
     journalHasMore,
+    journalFooter: journalPages.footer,
+    moreJournal: journalPages.more,
     journalCategoryFilter,
     journalFrom,
     journalTo,
@@ -517,6 +520,8 @@ export function useAuditLogs() {
     cmdsTotal,
     cmdsLoading,
     totalCmdsPages,
+    cmdsFooter: cmdPages.footer,
+    moreCmds,
     cmdSearch,
     cmdStatusFilter,
     cmdModuleFilter,
@@ -539,6 +544,8 @@ export function useAuditLogs() {
     connexionsLoading,
     totalConnexionsPages,
     selectConnexionsPage,
+    connexionsFooter: connexionPages.footer,
+    moreConnexions: connexionPages.more,
     security,
     secPeriodOptions,
     securityPeriod,

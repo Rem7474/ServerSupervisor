@@ -76,14 +76,22 @@ describe('AuditLogsView', () => {
     expect(wrapper.text()).toContain('Date')
     expect(wrapper.text()).toContain('Hôte')
     expect(wrapper.text()).toContain('Aucune commande enregistrée')
-    expect(wrapper.text()).toContain('0 commande')
+    expect(wrapper.find('[data-test="list-footer"]').exists()).toBe(false)
   })
 
-  it('pluralizes the commands-count footer label for 2+ results', async () => {
-    getCommandsHistory.mockResolvedValue({ data: { commands: [], total: 2 } })
+  it('numbers the pages of each paged tab from 768 px', async () => {
+    getCommandsHistory.mockResolvedValue({ data: { commands: [], total: 120 } })
+    getLoginEventsAdmin.mockResolvedValue({ data: { events: [], total: 60 } })
     const wrapper = mountAuditView()
     await flushPromises()
-    expect(wrapper.text()).toContain('2 commandes — page 1 / 1')
+    expect(wrapper.text()).toContain('1–50 sur 120')
+
+    await wrapper.findAll('button.nav-link')[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('1–50 sur 60')
+    await wrapper.findAll('[data-test="list-footer"]')[1].findAll('.page-link').find((a) => a.text() === '2')!.trigger('click')
+    await flushPromises()
+    expect(getLoginEventsAdmin).toHaveBeenLastCalledWith(2, 50)
   })
 
   it('shows the translated status/module filter options', async () => {
@@ -104,7 +112,6 @@ describe('AuditLogsView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Toutes les connexions')
-    expect(wrapper.text()).toContain('Page 1 / 1')
   })
 
   it('renders the translated journal tab with category filter options', async () => {
@@ -230,6 +237,29 @@ describe('AuditLogsView', () => {
 
 describe('AuditLogsView — phone', () => {
   afterEach(() => { vi.unstubAllGlobals() })
+
+  it('grows the journal instead of offering previous and next', async () => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    route.query = { tab: 'audit-log' }
+    setActivePinia(createPinia())
+    signIn('admin')
+    onPhone()
+    const logs = (from: number, count: number) => Array.from({ length: count }, (_, i) => (
+      { id: from - i, action: 'login', category: 'auth', status: 'success', created_at: '2026-01-01T00:00:00Z' }
+    ))
+    getAuditLogs.mockResolvedValueOnce({ data: { logs: logs(100, 50) } }).mockResolvedValueOnce({ data: { logs: logs(50, 10) } })
+    const wrapper = mountAuditView()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Suivant')
+
+    await wrapper.get('[data-test="list-more"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('tr[role="button"]')).toHaveLength(60)
+    expect(wrapper.text()).toContain('60 affichés')
+    expect(wrapper.find('[data-test="list-more"]').exists()).toBe(false)
+    wrappers.pop()?.unmount()
+  })
 
   it('offers to cancel a running command only, and says when and by whom it was asked', async () => {
     vi.clearAllMocks()

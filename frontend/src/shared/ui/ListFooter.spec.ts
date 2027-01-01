@@ -85,6 +85,23 @@ describe('ListFooter', () => {
     expect(rows(mount(List, { props: { all: true } }))).toHaveLength(25)
   })
 
+  it('only grows when asked to, loading on scroll on a phone only', async () => {
+    const props = { append: true, shown: 25, total: 60, hasMore: true }
+    const wide = mount(ListFooter, { props })
+    await nextTick()
+    expect(wide.find('.pagination').exists()).toBe(false)
+    expect(wide.text()).toContain('25 sur 60')
+    expect(reachEnd).toBeUndefined()
+    await wide.get('[data-test="list-more"]').trigger('click')
+    expect(wide.emitted('more')).toHaveLength(1)
+
+    onPhone()
+    const phone = mount(ListFooter, { props })
+    await nextTick()
+    reachEnd!()
+    expect(phone.emitted('more')).toHaveLength(1)
+  })
+
   it('stays away from a short list, but says where a capped one stops', () => {
     expect(mount(List, { props: { size: 10 } }).find('[data-test="list-footer"]').exists()).toBe(false)
     expect(mount(List, { props: { size: 10, note: 'Les 10 dernières' } }).get('[data-test="list-note"]').text()).toBe('Les 10 dernières')

@@ -243,16 +243,11 @@
                   </tbody>
                 </table>
               </div>
-              <div class="card-footer d-flex align-items-center justify-content-between">
-                <div class="text-secondary small">
-                  {{ t('account.cmdsCountLabel', { count: cmdsTotal, page: cmdsPage, total: totalCmdsPages }, cmdsTotal) }}
-                </div>
-                <PaginationNav
-                  :current-page="cmdsPage"
-                  :total-pages="totalCmdsPages"
-                  @select="selectCmdsPage"
-                />
-              </div>
+              <ListFooter
+                v-bind="cmdsFooter"
+                @select="selectCmdsPage"
+                @more="moreCmds"
+              />
             </div>
           </div>
 
@@ -292,16 +287,11 @@
             :loading="connexionsLoading"
             show-username
           />
-          <div class="card-footer d-flex align-items-center justify-content-between">
-            <div class="text-secondary small">
-              {{ t('account.pageOfTotalLabel', { page: connexionsPage, total: totalConnexionsPages }) }}
-            </div>
-            <PaginationNav
-              :current-page="connexionsPage"
-              :total-pages="totalConnexionsPages"
-              @select="selectConnexionsPage"
-            />
-          </div>
+          <ListFooter
+            v-bind="connexionsFooter"
+            @select="selectConnexionsPage"
+            @more="moreConnexions"
+          />
         </div>
       </template>
 
@@ -480,7 +470,15 @@
               </tbody>
             </table>
           </div>
-          <div class="card-footer d-flex align-items-center justify-content-between">
+          <ListFooter
+            v-if="isPhone"
+            v-bind="journalFooter"
+            @more="moreJournal"
+          />
+          <div
+            v-else
+            class="card-footer d-flex align-items-center justify-content-between"
+          >
             <div class="text-secondary small">
               {{ t('account.journalPageLabel', { page: journalPage }) }}
             </div>
@@ -522,11 +520,11 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconDownload, IconList, IconX } from '@tabler/icons-vue'
 import PageHeader from '../shared/ui/PageHeader.vue'
+import ListFooter from '../shared/ui/ListFooter.vue'
 import { useDateFormatter } from '../composables/useDateFormatter'
 import { useAuditLogs } from '../composables/useAuditLogs'
 import { auditActionLabel } from '../utils/auditActions'
 import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue'
-import PaginationNav from '../components/PaginationNav.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataToolbar from '../components/common/DataToolbar.vue'
@@ -555,15 +553,16 @@ const {
   journalLoading,
   journalExporting,
   journalHasMore,
+  journalFooter,
+  moreJournal,
   journalCategoryFilter,
   journalFrom,
   journalTo,
   selectJournalPage,
   exportJournal,
-  cmdsPage,
-  cmdsTotal,
   cmdsLoading,
-  totalCmdsPages,
+  cmdsFooter,
+  moreCmds,
   cmdSearch,
   cmdStatusFilter,
   cmdModuleFilter,
@@ -581,10 +580,10 @@ const {
   cancelCmd,
   selectCmdsPage,
   connexions,
-  connexionsPage,
   connexionsLoading,
-  totalConnexionsPages,
   selectConnexionsPage,
+  connexionsFooter,
+  moreConnexions,
   security,
   secPeriodOptions,
   securityPeriod,

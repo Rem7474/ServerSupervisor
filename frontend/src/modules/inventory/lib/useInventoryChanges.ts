@@ -47,11 +47,14 @@ export function useInventoryChanges() {
   const kind = useQueryParam<(typeof CHANGE_KINDS)[number] | ''>('kind', '', CHANGE_KINDS)
 
   const query = useChanges(() => ({ days: Number(period.value), targetId: targetId.value, kind: kind.value }))
-  const days = computed(() => groupChanges(query.data.value?.pages.flatMap((p) => p.items) ?? []))
+  const changes = computed(() => query.data.value?.pages.flatMap((p) => p.items) ?? [])
+  const days = computed(() => groupChanges(changes.value))
   const error = computed(() => (query.error.value ? getApiErrorMessage(query.error.value, t('inventory.changesLoadError')) : ''))
 
   return {
     days, error, period, targetId, kind,
-    loading: query.isFetching, hasMore: query.hasNextPage, loadMore: () => query.fetchNextPage(),
+    loadedCount: computed(() => changes.value.length),
+    loading: query.isFetching, hasMore: query.hasNextPage, moreFailed: query.isFetchNextPageError,
+    loadMore: () => query.fetchNextPage(),
   }
 }

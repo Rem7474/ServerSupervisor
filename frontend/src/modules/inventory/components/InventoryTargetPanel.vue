@@ -204,20 +204,15 @@
             </tbody>
           </table>
         </div>
-        <div
-          v-if="hasMore"
-          class="card-footer text-center"
-        >
-          <button
-            type="button"
-            class="btn btn-sm"
-            :disabled="componentsLoading"
-            data-test="load-more"
-            @click="loadMore"
-          >
-            {{ t('inventory.showMore') }}
-          </button>
-        </div>
+        <ListFooter
+          append
+          :shown="components.length"
+          :has-more="hasMore"
+          :loading="componentsLoading"
+          :manual="moreFailed"
+          :page-size="50"
+          @more="loadMore"
+        />
       </div>
     </template>
   </div>
@@ -229,6 +224,7 @@ import { useI18n } from 'vue-i18n'
 import { IconAlertTriangle, IconCircleCheck, IconExclamationCircle, IconMinus } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
 import InventoryStatusBadge from './InventoryStatusBadge.vue'
 import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import { COMPONENT_KINDS, useInventoryTarget } from '../lib/useInventoryTarget'
@@ -242,7 +238,7 @@ const props = defineProps<{ targetId: string }>()
 const emit = defineEmits<{ loaded: [name: string] }>()
 const { t } = useI18n()
 const { sectionLabel, kindLabel, reason } = useInventoryText()
-const { target, loading, error, components, hasMore, componentsLoading, kind, name, loadMore } =
+const { target, loading, error, components, hasMore, componentsLoading, moreFailed, kind, name, loadMore } =
   useInventoryTarget(toRef(props, 'targetId'))
 
 // Read correctly, but announcing something to do: no reassuring check mark.

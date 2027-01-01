@@ -73,7 +73,6 @@
   "pathColumn": "Path",
   "noRequestsAvailableTitle": "No request available",
   "suspiciousBadgeTooltip": "Suspicious",
-  "pageOfTotalResultsLabel": "Page {page} of {totalPages} — {total} results",
   "bucketLabelSeconds": "{n} seconds",
   "bucketLabelMinutes": "{n} minutes",
   "bucketLabelHours": "{n} hour | {n} hours",
