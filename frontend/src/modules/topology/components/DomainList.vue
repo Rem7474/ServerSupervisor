@@ -13,7 +13,7 @@
   >
     <div class="list-group list-group-flush">
       <div
-        v-for="line in lines"
+        v-for="line in pagedLines"
         :key="line.id"
         class="list-group-item"
         :data-test="`domain-${line.domains[0]}`"
@@ -75,6 +75,11 @@
         </div>
       </div>
     </div>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
@@ -83,12 +88,21 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconArrowRight, IconWorldWww } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../../composables/usePagination'
 import type { TopologyDomain, TopologyMachine } from '../lib/topology'
 import { npmSettingsAddress } from '../lib/npmSettings'
 import DomainLinks from './DomainLinks.vue'
 import RouteFlags from './RouteFlags.vue'
 
-const props = defineProps<{ domains: TopologyDomain[]; machines: TopologyMachine[]; /** Part of them was not read. */ incomplete?: boolean }>()
+const props = defineProps<{
+  domains: TopologyDomain[]
+  machines: TopologyMachine[]
+  /** Part of them was not read. */
+  incomplete?: boolean
+  /** Changes with the search: the list goes back to its start. */
+  resetKey?: string
+}>()
 const emit = defineEmits<{ select: [id: string] }>()
 const { t } = useI18n()
 
@@ -99,5 +113,11 @@ const lines = computed(() => {
     .map((d) => ({ ...d, machine: machines.get(d.machineId ?? '') }))
     // What asks for a look comes first; a proxy host turned off does not.
     .sort((a, b) => Number(!b.machine && b.enabled) - Number(!a.machine && a.enabled))
+})
+const { pagedItems: pagedLines, footer, setPage, nextPage } = usePagination({
+  items: lines,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [() => props.resetKey],
 })
 </script>

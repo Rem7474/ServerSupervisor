@@ -587,3 +587,26 @@ describe('useApt — resume live command tracking on mount', () => {
     expect(api.filteredHosts.value.map((h) => h.id)).toEqual(['h2'])
   })
 })
+
+describe('useApt — select all on a long list', () => {
+  const hosts = Array.from({ length: 30 }, (_, i) => ({ id: `h${i}`, name: `host-${String(i).padStart(2, '0')}` }) as Host)
+
+  it('takes every host from 768 px, and only those shown on a phone', () => {
+    const { api: desktop } = mountUseApt()
+    emitFullAptSnapshot({ hosts })
+    desktop.selectAll.value = true
+    expect(desktop.selectedHosts.value).toHaveLength(30)
+
+    onPhone()
+    const { api } = mountUseApt()
+    emitFullAptSnapshot({ hosts })
+    api.selectAll.value = true
+    expect(api.selectedHosts.value).toHaveLength(25)
+    expect(api.selectAll.value).toBe(true)
+    // The list is counted whole, and the rows that arrive are not selected yet.
+    expect(api.filteredHosts.value).toHaveLength(30)
+    api.moreHosts()
+    expect(api.selectAll.value).toBe(false)
+    vi.unstubAllGlobals()
+  })
+})

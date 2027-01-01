@@ -88,7 +88,7 @@
             </thead>
             <tbody role="rowgroup">
               <tr
-                v-for="rb in sortedRunbooks"
+                v-for="rb in pagedRunbooks"
                 :key="rb.id"
                 class="flex-row"
                 role="row"
@@ -138,6 +138,11 @@
             </tbody>
           </table>
         </div>
+        <ListFooter
+          v-bind="footer"
+          @select="setPage"
+          @more="nextPage"
+        />
       </template>
     </div>
 
@@ -514,6 +519,8 @@ import {
 } from '../composables/useRunbooks'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 import { useModalChrome } from '../composables/useModalChrome'
+import ListFooter from '../shared/ui/ListFooter.vue'
+import { usePagination } from '../composables/usePagination'
 import { useUnsavedGuard } from '../composables/useUnsavedGuard'
 import type { Runbook, RunbookStepCreate } from '../types/generated'
 import { execBadgeColor } from '../utils/statusClasses'
@@ -555,6 +562,13 @@ const sortedRunbooks = computed(() => {
     }
     return compareValues(a.name, b.name, dir)
   })
+})
+
+const { pagedItems: pagedRunbooks, footer, setPage, nextPage } = usePagination({
+  items: sortedRunbooks,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir],
 })
 
 const sortOptions = computed(() => [

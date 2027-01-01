@@ -83,4 +83,10 @@ describe('ProxmoxNodeTasksTab', () => {
     await button.trigger('click')
     expect(wrapper.emitted('view-logs')?.[0][0]).toMatchObject({ upid: 'UPID:pve1:...' })
   })
+
+  it('says that only the last 50 tasks are read, once there are that many', () => {
+    const tasks = Array.from({ length: 50 }, (_, i) => task({ id: `t${i}` }))
+    expect(mount(ProxmoxNodeTasksTab, { props: { tasks } }).get('[data-test="list-note"]').text()).toBe('Les 50 dernières tâches')
+    expect(mount(ProxmoxNodeTasksTab, { props: { tasks: tasks.slice(1) } }).find('[data-test="list-note"]').exists()).toBe(false)
+  })
 })

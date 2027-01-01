@@ -213,7 +213,7 @@
             </thead>
             <tbody role="rowgroup">
               <tr
-                v-for="task in filteredTasks"
+                v-for="task in pagedTasks"
                 :key="task.id"
                 class="flex-row"
                 role="row"
@@ -405,6 +405,11 @@
             </tbody>
           </table>
         </div>
+        <ListFooter
+          v-bind="footer"
+          @select="setPage"
+          @more="nextPage"
+        />
       </template>
     </div>
 
@@ -840,6 +845,7 @@ import DataToolbar from '../components/common/DataToolbar.vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
+import ListFooter from '../shared/ui/ListFooter.vue'
 import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
 import type { ScheduledTaskWithHost } from '../types/task'
@@ -899,6 +905,10 @@ const {
   editNextRun,
   hostList,
   filteredTasks,
+  pagedTasks,
+  footer,
+  setPage,
+  nextPage,
   allVisibleSelected,
   selectedTasks,
   toggleSelected,

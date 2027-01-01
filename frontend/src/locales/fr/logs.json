@@ -32,5 +32,6 @@
     "notice": "Notice",
     "info": "Info",
     "debug": "Debug"
-  }
+  },
+  "limitNote": "Les {count} lignes les plus récentes ; précisez la recherche pour voir les plus anciennes"
 }

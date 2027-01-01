@@ -77,7 +77,7 @@
           </tr>
         </template>
         <tr
-          v-for="task in sortedTasks"
+          v-for="task in pagedTasks"
           v-else
           :key="task.id"
           class="flex-row"
@@ -168,6 +168,13 @@
       </tbody>
     </table>
   </div>
+  <ListFooter
+    v-bind="footer"
+    manual
+    :note="tasks.length >= TASKS_LIMIT ? t('proxmox.tasksLimitNote', { count: TASKS_LIMIT }) : undefined"
+    @select="setPage"
+    @more="nextPage"
+  />
 </template>
 
 <script setup lang="ts">
@@ -180,12 +187,16 @@ import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
 import RowActions from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import type { ProxmoxTask } from '../../types/proxmox'
 import { compareValues } from '../../utils/sort'
 import { formatDateTime } from '../../utils/formatters'
 
 const { t } = useI18n()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
+// The node is read with that many tasks at most.
+const TASKS_LIMIT = 50
 
 const props = defineProps<{
   tasks: ProxmoxTask[]
@@ -239,6 +250,13 @@ const sortedTasks = computed(() => {
     )
   })
   return list
+})
+
+const { pagedItems: pagedTasks, footer, setPage, nextPage } = usePagination({
+  items: sortedTasks,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir],
 })
 
 function formatDate(iso?: string): string {

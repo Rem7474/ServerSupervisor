@@ -151,4 +151,11 @@ describe('LogViewer — timeline shortcut', () => {
     expect(w.text()).toContain('Aucune ligne')
     expect(shortcut(w)).toBeUndefined()
   })
+
+  it('says which lines are left out when the search is capped', async () => {
+    api.getHostLogs.mockResolvedValue({ data: Array.from({ length: 500 }, () => lines[0]) })
+    const w = mountViewer({ hostId: 'h1' })
+    await flushPromises()
+    expect(w.get('[data-test="list-note"]').text()).toContain('500 lignes les plus récentes')
+  })
 })

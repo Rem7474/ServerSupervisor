@@ -229,7 +229,7 @@
             </thead>
             <tbody>
               <tr
-                v-for="(ev, idx) in events"
+                v-for="(ev, idx) in pagedEvents"
                 :key="ev.id"
               >
                 <td class="text-secondary small">
@@ -259,6 +259,11 @@
             </tbody>
           </table>
         </div>
+        <ListFooter
+          v-bind="footer"
+          @select="setPage"
+          @more="nextPage"
+        />
       </div>
     </template>
   </div>
@@ -271,6 +276,8 @@ import { IconRefresh } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import RelativeTime from '../RelativeTime.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import { useSSLCertificateDetail } from '../../composables/useSSLCertificateDetail'
@@ -328,6 +335,12 @@ const {
   daysLabel,
   checkNow,
 } = useSSLCertificateDetail(props.certId, autoRefreshOverride)
+
+const { pagedItems: pagedEvents, footer, setPage, nextPage } = usePagination({
+  items: events,
+  pageSize: 25,
+  allFromTablet: true,
+})
 
 watch(cert, (c) => emit('loaded', c), { immediate: true })
 

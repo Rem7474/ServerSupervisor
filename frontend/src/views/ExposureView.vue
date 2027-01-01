@@ -83,6 +83,7 @@
         show-host
         :can-ack="can('exposure.ack')"
         :busy="busy"
+        :reset-key="`${filters.status}|${filters.severity}`"
         @ack="onAck"
         @unack="onUnack"
       />

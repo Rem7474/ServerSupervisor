@@ -208,7 +208,7 @@
             </thead>
             <tbody role="rowgroup">
               <tr
-                v-for="(e, i) in entries"
+                v-for="(e, i) in pagedEntries"
                 :key="i"
                 data-test="log-row"
                 class="flex-row flex-wrap"
@@ -270,6 +270,12 @@
             </tbody>
           </table>
         </div>
+        <ListFooter
+          v-bind="footer"
+          :note="entries.length >= LOGS_LIMIT ? t('logs.limitNote', { count: LOGS_LIMIT }) : undefined"
+          @select="setPage"
+          @more="nextPage"
+        />
       </div>
     </template>
   </div>
@@ -280,7 +286,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
-import { useLogs } from '../../composables/useLogs'
+import { LOGS_LIMIT, useLogs } from '../../composables/useLogs'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { useQueryParam } from '../../shared/lib/useQueryParam'
 import { useHostsStore } from '../../stores/hosts'
 import { formatDate, formatDateTime, formatDateTimeSeconds, formatTime } from '../../utils/formatters'
@@ -327,6 +335,13 @@ const total = computed(() => hits.value.reduce((n, b) => n + b.count, 0))
 const bars = computed(() => {
   const max = Math.max(1, ...hits.value.map((b) => b.count))
   return hits.value.map((b) => ({ ...b, pct: Math.round((b.count / max) * 100) }))
+})
+
+const { pagedItems: pagedEntries, footer, setPage, nextPage } = usePagination({
+  items: entries,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [entries],
 })
 
 // Entries unfolded on a phone, where a long message is cut.

@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
 import { useConfirmDialog } from './useConfirmDialog'
+import { onPhone } from '../shared/ui/testing'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/', query: {} }),
@@ -221,5 +222,24 @@ describe('useGlobalScheduledTasks', () => {
     expect(dialog.title.value).toBe('Delete the task')
     dialog.onCancel()
     await p
+  })
+
+  it('selects the rows on screen only on a phone, and every row on a wider screen', async () => {
+    getAllScheduledTasks.mockResolvedValue({ data: Array.from({ length: 30 }, (_, i) => ({ ...taskA, id: `t${i}` })) })
+    const desktop = mountUseGlobalScheduledTasks().api
+    await flushPromises()
+    desktop.toggleSelectAll(true)
+    expect(desktop.selectedIds.value.size).toBe(30)
+
+    onPhone()
+    const { api } = mountUseGlobalScheduledTasks()
+    await flushPromises()
+    api.toggleSelectAll(true)
+    expect(api.selectedIds.value.size).toBe(25)
+    expect(api.allVisibleSelected.value).toBe(true)
+    // The rows that arrive next are not selected yet.
+    api.nextPage()
+    expect(api.allVisibleSelected.value).toBe(false)
+    vi.unstubAllGlobals()
   })
 })

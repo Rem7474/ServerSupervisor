@@ -174,7 +174,7 @@
           </thead>
           <tbody role="rowgroup">
             <tr
-              v-for="h in sortedHosts"
+              v-for="h in pagedHosts"
               :key="h.id"
               class="flex-row"
               :class="{ 'opacity-60': !h.npm_enabled, 'table-warning': !isPhone && needsAttention(h) }"
@@ -290,6 +290,12 @@
           </tbody>
         </table>
       </div>
+      <ListFooter
+        v-if="!loadError"
+        v-bind="footer"
+        @select="setPage"
+        @more="nextPage"
+      />
 
       <div
         v-if="actionError"
@@ -318,6 +324,8 @@ import PageRefreshBar from '../components/PageRefreshBar.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useNPM } from '../composables/useNPM'
+import ListFooter from '../shared/ui/ListFooter.vue'
+import { usePagination } from '../composables/usePagination'
 import { sslDaysClass } from '../utils/statusClasses'
 import { can } from '../shared/auth'
 
@@ -343,6 +351,13 @@ const {
   toggleSort,
   needsAttention,
 } = useNPM()
+
+const { pagedItems: pagedHosts, footer, setPage, nextPage } = usePagination({
+  items: sortedHosts,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [search, sortKey, sortDir],
+})
 
 // On a phone the three switches of a proxy host are entries of its menu.
 function phoneActions(h: NPMProxyHostEnriched): RowAction[] {

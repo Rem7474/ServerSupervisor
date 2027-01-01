@@ -80,7 +80,7 @@
             </thead>
             <tbody role="rowgroup">
               <tr
-                v-for="task in sortedTasks"
+                v-for="task in pagedTasks"
                 :key="task.id"
                 class="flex-row"
                 :class="{ 'opacity-60': !task.enabled && !isManualOnly(task) }"
@@ -226,6 +226,11 @@
             </tbody>
           </table>
         </div>
+        <ListFooter
+          v-bind="footer"
+          @select="setPage"
+          @more="nextPage"
+        />
       </template>
     </div>
   </div>
@@ -363,6 +368,8 @@ import { useConfirmDialog } from '../../composables/useConfirmDialog'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { addToast } from '../../composables/useGlobalToast'
 import { useModalChrome } from '../../composables/useModalChrome'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { usePendingCommand } from '../../composables/usePendingCommand'
 import { MANUAL_SENTINEL, isManualOnly, describeCron } from '../../utils/cron'
 import { getApiErrorMessage } from '../../api/client'
@@ -447,6 +454,13 @@ const sortedTasks = computed(() => {
     }
     return (a.name || '').toLowerCase().localeCompare((b.name || '').toLowerCase()) * dir
   })
+})
+
+const { pagedItems: pagedTasks, footer, setPage, nextPage } = usePagination({
+  items: sortedTasks,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir],
 })
 
 const tasksLoading = ref(false)

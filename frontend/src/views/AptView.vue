@@ -185,7 +185,7 @@
           </div>
 
           <div
-            v-for="host in filteredHosts"
+            v-for="host in pagedHosts"
             :key="host.id"
             class="col-12"
           >
@@ -210,6 +210,12 @@
             />
           </div>
         </div>
+        <ListFooter
+          v-bind="hostsFooter"
+          class="border-0 bg-transparent px-0"
+          @select="setHostsPage"
+          @more="moreHosts"
+        />
       </div>
 
       <CommandLogPanel
@@ -242,6 +248,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AptToolbar from '../components/apt/AptToolbar.vue'
 import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
+import ListFooter from '../shared/ui/ListFooter.vue'
 import AptHostCard from '../components/apt/AptHostCard.vue'
 import AptScheduleModal from '../components/apt/AptScheduleModal.vue'
 import { useApt } from '../composables/useApt'
@@ -277,6 +284,10 @@ const {
   hostSortDir,
   hostFilterOptions,
   filteredHosts,
+  pagedHosts,
+  hostsFooter,
+  setHostsPage,
+  moreHosts,
   isAgentOutdated,
   outdatedSelectedHosts,
   bulkAgentUpdateLoading,

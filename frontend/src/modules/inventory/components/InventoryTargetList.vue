@@ -11,7 +11,7 @@
     >
       <!-- The name's link covers the row: the badge is a link of its own, which cannot sit inside another. -->
       <div
-        v-for="target in targets"
+        v-for="target in pagedTargets"
         :key="target.id"
         class="list-group-item list-group-item-action position-relative"
         :data-test="`target-${target.name}`"
@@ -98,13 +98,21 @@
         </div>
       </div>
     </div>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconRotateClockwise, IconShieldExclamation } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../../composables/usePagination'
 import InventoryStatusBadge from './InventoryStatusBadge.vue'
 import { VulnMachineBadge } from '../../vulnwatch/public'
 import { useInventoryText } from '../lib/useInventoryText'
@@ -112,9 +120,19 @@ import { formatRelativeTime } from '../../../composables/useDateFormatter'
 import type { InventoryTarget } from '../../../types/generated'
 import { sectionCount, targetRoute } from '../lib/inventory'
 
-defineProps<{ targets: InventoryTarget[] }>()
+const props = defineProps<{
+  targets: InventoryTarget[]
+  /** Changes with the filter: the list goes back to its start. */
+  resetKey?: string
+}>()
 const { t } = useI18n()
 const { reason } = useInventoryText()
+const { pagedItems: pagedTargets, footer, setPage, nextPage } = usePagination({
+  items: computed(() => props.targets),
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [() => props.resetKey],
+})
 
 function system(target: InventoryTarget): string {
   return [target.os, target.kernel && t('inventory.kernelValue', { version: target.kernel })].filter(Boolean).join(' · ')

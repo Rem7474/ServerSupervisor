@@ -45,7 +45,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="svc in sortedServices"
+          v-for="svc in pagedServices"
           :key="svc.name"
         >
           <td class="font-monospace small">
@@ -154,12 +154,20 @@
   >
     {{ t('host.noServices') }}
   </div>
+  <ListFooter
+    v-bind="footer"
+    class="px-0 bg-transparent"
+    @select="setPage"
+    @more="nextPage"
+  />
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconTerminal2 } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { useTableSort } from '../../composables/useTableSort'
 
 const { t } = useI18n()
@@ -195,6 +203,13 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedServices } = useTableSo
     description: (s) => s.description ?? '',
   },
 )
+
+const { pagedItems: pagedServices, footer, setPage, nextPage } = usePagination({
+  items: sortedServices,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [sortKey, sortDir],
+})
 
 defineEmits<{
   (e: 'action', serviceName: string, action: 'start' | 'stop' | 'restart' | 'status'): void

@@ -229,7 +229,7 @@
             </thead>
             <tbody role="rowgroup">
               <tr
-                v-for="g in groupedResults"
+                v-for="g in pagedResults"
                 :key="g.key"
                 class="flex-row flex-wrap"
                 role="row"
@@ -300,6 +300,12 @@
             </tbody>
           </table>
         </div>
+        <ListFooter
+          v-bind="footer"
+          :manual="compact"
+          @select="setPage"
+          @more="nextPage"
+        />
       </div>
     </template>
 
@@ -322,6 +328,8 @@ import { useDownSince } from '../../modules/monitoring/public'
 import MonitoringSectionSkeleton from './MonitoringSectionSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import { formatDate, formatDateTime, formatTime } from '../../utils/formatters'
 import { formatChartTimestamp } from '../../utils/chartTimeAxis'
 import { getApexChartPalette, AsyncApexChart as ApexChart } from '../../utils/apexChartTheme'
@@ -408,6 +416,13 @@ const {
   lastUpdatedAt,
   PROBE_REFRESH_SEC,
 } = useUptimeProbeDetail(props.probeId, autoRefreshOverride)
+
+// With the certificate under it (`compact`), the list waits for its button.
+const { pagedItems: pagedResults, footer, setPage, nextPage } = usePagination({
+  items: groupedResults,
+  pageSize: 25,
+  allFromTablet: true,
+})
 
 watch(probe, (p) => emit('loaded', p), { immediate: true })
 

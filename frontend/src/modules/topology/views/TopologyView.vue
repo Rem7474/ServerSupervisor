@@ -145,6 +145,7 @@
             v-else
             :incomplete="inventoryFailed || configFailed"
             :domains="visibleDomains"
+            :reset-key="search"
             :machines="topology.machines"
             @select="select"
           />

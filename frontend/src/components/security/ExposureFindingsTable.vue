@@ -26,7 +26,7 @@
         </thead>
         <tbody role="rowgroup">
           <template
-            v-for="f in findings"
+            v-for="f in pagedFindings"
             :key="f.id"
           >
             <tr
@@ -201,16 +201,23 @@
         </tbody>
       </table>
     </div>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { IconArrowBackUp, IconCheck, IconList } from '@tabler/icons-vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import EmptyState from '../EmptyState.vue'
 import type { ExposureFinding } from '../../types/generated'
 import { aroundInstant, logsLink } from '../../utils/logs'
@@ -221,6 +228,8 @@ const props = defineProps<{
   showHost?: boolean
   canAck?: boolean
   busy?: boolean
+  /** Changes with the filters of the caller: the list goes back to its start. */
+  resetKey?: string
 }>()
 
 const emit = defineEmits<{
@@ -233,6 +242,13 @@ const router = useRouter()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
 const ackingId = ref<number | null>(null)
 const reason = ref('')
+
+const { pagedItems: pagedFindings, footer, setPage, nextPage } = usePagination({
+  items: computed(() => props.findings),
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [() => props.resetKey],
+})
 
 /** Logs of the host around the moment the port first showed up. */
 function logsRoute(f: ExposureFinding) {

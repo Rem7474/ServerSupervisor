@@ -128,6 +128,7 @@
       :pulls="list.visible.value"
       :exam="exam"
       :filtered="list.filtered.value"
+      :reset-key="`${list.scope.value}|${list.repository.value}|${list.author.value}`"
       @open="(id) => emit('open', id)"
       @clear="list.clear"
     />

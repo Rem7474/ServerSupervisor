@@ -49,7 +49,7 @@
               </td>
             </tr>
             <tr
-              v-for="f in findings"
+              v-for="f in pagedFindings"
               :key="`${f.connectionId}:${f.code}:${f.scope_kind}:${f.scope_ref}`"
               class="cursor-pointer flex-row flex-wrap"
               role="button"
@@ -102,6 +102,12 @@
           </tbody>
         </table>
       </div>
+      <ListFooter
+        v-bind="footer"
+        :manual="unreadable.length > 0"
+        @select="setPage"
+        @more="nextPage"
+      />
     </div>
 
     <div
@@ -170,16 +176,20 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../../EmptyState.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../../composables/usePagination'
 import { PVE_FIREWALL_SEVERITIES, type PveFirewallFindingRow } from '../../../composables/usePveFirewall'
 import type { PveFirewallScopeKind, PveFirewallScopeStatus, PveFirewallSeverity } from '../../../types/pveFirewall'
 import { severityBadgeClass } from '../../../utils/exposure'
 
-defineProps<{
+const props = defineProps<{
   findings: PveFirewallFindingRow[]
   counts: Record<PveFirewallSeverity, number>
   severityFilter: PveFirewallSeverity | ''
+  connectionFilter?: string
   unreadable: (PveFirewallScopeStatus & { connectionId: string; connectionName: string; scopeLabel: string })[]
 }>()
 defineEmits<{
@@ -188,4 +198,10 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pagedItems: pagedFindings, footer, setPage, nextPage } = usePagination({
+  items: computed(() => props.findings),
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [() => props.severityFilter, () => props.connectionFilter],
+})
 </script>

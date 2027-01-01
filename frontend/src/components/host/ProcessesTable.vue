@@ -72,7 +72,7 @@
         </thead>
         <tbody>
           <tr
-            v-for="proc in filteredProcesses"
+            v-for="proc in pagedProcesses"
             :key="proc.pid"
           >
             <td class="text-secondary font-monospace">
@@ -115,6 +115,12 @@
     >
       {{ t('host.noProcesses') }}
     </div>
+    <ListFooter
+      v-bind="footer"
+      class="px-0 bg-transparent"
+      @select="setPage"
+      @more="nextPage"
+    />
     <div
       v-if="processes.length"
       class="text-secondary small mt-2"
@@ -128,6 +134,8 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SortableHeader from '../common/SortableHeader.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../composables/usePagination'
 import type { HostProcess } from '../../composables/useHostProcesses'
 import { formatNumber } from '../../utils/formatters'
 
@@ -161,6 +169,13 @@ const filteredProcesses = computed(() => {
     if (typeof av === 'string') return sortDir.value * av.localeCompare(String(bv))
     return sortDir.value * ((bv as number) - (av as number))
   })
+})
+
+const { pagedItems: pagedProcesses, footer, setPage, nextPage } = usePagination({
+  items: filteredProcesses,
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [filter, sortKey, sortDir],
 })
 
 function sortBy(key: SortKey): void {

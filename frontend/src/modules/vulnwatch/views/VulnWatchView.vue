@@ -65,6 +65,7 @@
               :items="filters.visible.value"
               :filtered="filters.count.value > 0"
               :now="now"
+              :reset-key="`${filters.priority.value}|${filters.product.value}|${filters.machine.value}|${filters.status.value}`"
               @open="show"
               @clear="filters.clear"
             />

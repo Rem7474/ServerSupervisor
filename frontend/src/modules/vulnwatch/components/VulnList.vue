@@ -34,7 +34,7 @@
         </tr>
       </thead>
       <tbody
-        v-for="item in items"
+        v-for="item in pagedLines"
         :key="item.id"
         data-test="item"
       >
@@ -154,13 +154,21 @@
         </tr>
       </tbody>
     </table>
+    <ListFooter
+      v-bind="footer"
+      @select="setPage"
+      @more="nextPage"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconChevronRight } from '@tabler/icons-vue'
 import EmptyState from '../../../components/EmptyState.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
+import { usePagination } from '../../../composables/usePagination'
 import type { Vulnerability } from '../../../types/generated'
 import { installedVersion, isOpen, machineRoute, shownStatus } from '../lib/vulnwatch'
 import VulnDecisionNotice from './VulnDecisionNotice.vue'
@@ -169,10 +177,22 @@ import VulnPriorityBadge from './VulnPriorityBadge.vue'
 import VulnPulls from './VulnPulls.vue'
 import VulnStatusBadge from './VulnStatusBadge.vue'
 
-defineProps<{ items: Vulnerability[]; filtered: boolean; now: number }>()
+const props = defineProps<{
+  items: Vulnerability[]
+  filtered: boolean
+  now: number
+  /** Changes with the filters: the list goes back to its start. */
+  resetKey?: string
+}>()
 const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 
 const { t } = useI18n()
+const { pagedItems: pagedLines, footer, setPage, nextPage } = usePagination({
+  items: computed(() => props.items),
+  pageSize: 25,
+  allFromTablet: true,
+  resetOn: [() => props.resetKey],
+})
 
 function versions(item: Vulnerability): string {
   const unknown = t('vulnwatch.unknownVersion')

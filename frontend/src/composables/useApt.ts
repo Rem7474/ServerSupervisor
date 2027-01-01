@@ -14,6 +14,7 @@ import type { Host } from '../types/host'
 import { can } from '../shared/auth'
 import { countCves, normalizeCveSeverity } from '../utils/cveSeverity'
 import { useQueryParam } from '../shared/lib/useQueryParam'
+import { usePagination } from './usePagination'
 
 // API-facing shapes (the server transforms the Go AptStatus.cve_list JSON
 // string into a parsed array, so the generated model doesn't apply here).
@@ -129,11 +130,11 @@ export function useApt() {
 
   const selectAll = computed({
     get() {
-      const ids = filteredHosts.value.map((h: Host) => h.id)
+      const ids = pagedHosts.value.map((h: Host) => h.id)
       return ids.length > 0 && ids.every((id: string) => selectedHosts.value.includes(id))
     },
     set(val: boolean) {
-      selectedHosts.value = val ? filteredHosts.value.map((h: Host) => h.id) : []
+      selectedHosts.value = val ? pagedHosts.value.map((h: Host) => h.id) : []
     },
   })
 
@@ -230,6 +231,14 @@ export function useApt() {
     })
 
     return list
+  })
+
+  // From 768 px the whole list; on a phone it grows, and "select all" stops at what is shown.
+  const { pagedItems: pagedHosts, footer: hostsFooter, setPage: setHostsPage, nextPage: moreHosts } = usePagination({
+    items: filteredHosts,
+    pageSize: 25,
+    allFromTablet: true,
+    resetOn: [hostSearch, hostQuickFilter, hostSortKey, hostSortDir],
   })
 
   // ── Console / streaming ─────────────────────────────────────────────────────
@@ -574,6 +583,10 @@ export function useApt() {
     hostSortDir,
     hostFilterOptions,
     filteredHosts,
+    pagedHosts,
+    hostsFooter,
+    setHostsPage,
+    moreHosts,
     isAgentOutdated,
     outdatedSelectedHosts,
     bulkAgentUpdateLoading,
