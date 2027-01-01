@@ -247,5 +247,6 @@
     "minutes": "{n} min",
     "hoursMinutes": "{h} h {m} min",
     "poweredBy": "Propulsé par ServerSupervisor"
-  }
+  },
+  "mountCount": "{count} point de montage | {count} points de montage"
 }
