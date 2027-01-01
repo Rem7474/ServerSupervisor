@@ -47,7 +47,7 @@ func (db *DB) ListSSLCertificates(ctx context.Context) ([]models.SSLCertificate,
 		`SELECT c.id, c.name, c.host, c.port, c.server_name, c.enabled, c.last_checked_at,
 		        c.valid_from, c.valid_to, c.issuer, c.subject, c.serial_number, c.dns_names,
 		        c.last_error, c.created_at, c.updated_at,
-		        n.id, COALESCE(n.domain_names[1], '')
+		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
 		 FROM ssl_certificates c
 		 LEFT JOIN npm_proxy_hosts n ON n.ssl_certificate_id = c.id
 		 ORDER BY c.name ASC`)
@@ -63,7 +63,7 @@ func (db *DB) ListSSLCertificates(ctx context.Context) ([]models.SSLCertificate,
 			&c.ID, &c.Name, &c.Host, &c.Port, &c.ServerName, &c.Enabled, &c.LastCheckedAt,
 			&c.ValidFrom, &c.ValidTo, &c.Issuer, &c.Subject, &c.SerialNumber, pq.Array(&c.DNSNames),
 			&c.LastError, &c.CreatedAt, &c.UpdatedAt,
-			&c.NPMProxyHostID, &c.NPMProxyHostDomain,
+			&c.NPMProxyHostID, &c.NPMProxyHostDomain, pq.Array(&c.NPMProxyHostDomains),
 		); err != nil {
 			return nil, err
 		}
@@ -82,7 +82,7 @@ func (db *DB) GetSSLCertificate(ctx context.Context, id string) (*models.SSLCert
 		`SELECT c.id, c.name, c.host, c.port, c.server_name, c.enabled, c.last_checked_at,
 		        c.valid_from, c.valid_to, c.issuer, c.subject, c.serial_number, c.dns_names,
 		        c.last_error, c.created_at, c.updated_at,
-		        n.id, COALESCE(n.domain_names[1], '')
+		        n.id, COALESCE(n.domain_names[1], ''), n.domain_names
 		 FROM ssl_certificates c
 		 LEFT JOIN npm_proxy_hosts n ON n.ssl_certificate_id = c.id
 		 WHERE c.id = $1`, id,
@@ -90,7 +90,7 @@ func (db *DB) GetSSLCertificate(ctx context.Context, id string) (*models.SSLCert
 		&c.ID, &c.Name, &c.Host, &c.Port, &c.ServerName, &c.Enabled, &c.LastCheckedAt,
 		&c.ValidFrom, &c.ValidTo, &c.Issuer, &c.Subject, &c.SerialNumber, pq.Array(&c.DNSNames),
 		&c.LastError, &c.CreatedAt, &c.UpdatedAt,
-		&c.NPMProxyHostID, &c.NPMProxyHostDomain,
+		&c.NPMProxyHostID, &c.NPMProxyHostDomain, pq.Array(&c.NPMProxyHostDomains),
 	)
 	if err != nil {
 		return nil, err

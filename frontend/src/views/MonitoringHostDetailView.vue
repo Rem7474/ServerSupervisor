@@ -22,6 +22,18 @@
         >
           {{ t('host.viewInNpm') }}
         </router-link>
+        <div
+          v-if="host.domain_names.length > 1"
+          class="d-flex flex-wrap gap-1 mt-1"
+          data-test="other-domains"
+        >
+          <span
+            v-for="domain in host.domain_names.slice(1)"
+            :key="domain"
+            class="badge bg-secondary-lt text-secondary mw-100 text-truncate"
+            :title="domain"
+          >{{ domain }}</span>
+        </div>
       </div>
       <template
         v-if="host?.uptime_probe_id || host?.ssl_certificate_id"

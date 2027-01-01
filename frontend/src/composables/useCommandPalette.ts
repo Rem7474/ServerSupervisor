@@ -549,7 +549,7 @@ export function useCommandPalette() {
       const status = probe?.enabled ? probe.last_status || '' : ''
       const days = cert?.days_remaining != null ? `${cert.days_remaining}d` : ''
       const certHost = cert?.server_name || cert?.host
-      const texts = [row.name, probe?.name, probe?.target, status, cert?.name, cert?.host, certHost]
+      const texts = [row.name, ...row.domains, probe?.name, probe?.target, status, cert?.name, cert?.host, certHost]
       const matches = texts.some((text) => text?.toLowerCase().includes(q)) ||
         (cert && q === 'ssl') || (cert?.enabled && (q === 'expiring' || q === 'expired'))
       if (!matches) continue
@@ -557,7 +557,9 @@ export function useCommandPalette() {
       const certState = cert && ['SSL', cert.enabled ? days : t('monitoring.pausedLabel')].filter(Boolean).join(' ')
       items.push({
         key: probe ? `probe:${probe.id}` : `ssl:${cert!.id}`,
-        label: row.name || probe?.target || certHost || '',
+        // The domain searched for comes first: a phone cuts the end.
+        label: [...row.domains].sort((a, b) => Number(b.toLowerCase().includes(q)) - Number(a.toLowerCase().includes(q))).join(', ')
+          || row.name || probe?.target || certHost || '',
         sublabel: [
           // Not repeated when it is the name: on a phone it would push the state out of the row.
           address?.replace(/^https?:\/\//, '') === row.name ? '' : address,

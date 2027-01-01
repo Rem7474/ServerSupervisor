@@ -4,7 +4,8 @@ export interface MonitoringRow {
   id: string
   name: string
   npmProxyHostId?: string
-  npmProxyHostDomain?: string
+  /** Every domain of the NPM proxy host, the one that names the row first. */
+  domains: string[]
   probe?: UptimeProbe
   cert?: SSLCertificate
 }
@@ -26,7 +27,7 @@ export function mergeMonitoringRows(probes: readonly UptimeProbe[], certs: reado
       id: p.id,
       name: p.npm_proxy_host_domain || p.name,
       npmProxyHostId: p.npm_proxy_host_id,
-      npmProxyHostDomain: p.npm_proxy_host_domain,
+      domains: p.npm_proxy_host_domains ?? [],
       probe: p,
       cert,
     })
@@ -37,7 +38,7 @@ export function mergeMonitoringRows(probes: readonly UptimeProbe[], certs: reado
       id: c.id,
       name: c.npm_proxy_host_domain || c.name,
       npmProxyHostId: c.npm_proxy_host_id,
-      npmProxyHostDomain: c.npm_proxy_host_domain,
+      domains: c.npm_proxy_host_domains ?? [],
       cert: c,
     })
   }
@@ -46,7 +47,7 @@ export function mergeMonitoringRows(probes: readonly UptimeProbe[], certs: reado
 
 export function matchesMonitoringSearch(row: MonitoringRow, search: string): boolean {
   const q = search.trim().toLowerCase()
-  return !q || [row.name, row.npmProxyHostDomain, row.probe?.target, row.cert?.host].some((text) => text?.toLowerCase().includes(q))
+  return !q || [row.name, ...row.domains, row.probe?.target, row.cert?.host].some((text) => text?.toLowerCase().includes(q))
 }
 
 /** Days left from which a certificate is a problem, the amber limit of sslDaysClass. */

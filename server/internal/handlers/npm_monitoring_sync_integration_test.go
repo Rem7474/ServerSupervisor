@@ -28,7 +28,7 @@ func TestProbeAndCertificateFormsKeepNPMTogglesInStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{ConnectionID: conn.ID, NPMID: 1, DomainNames: []string{"a.example.com"}, ForwardHost: "10.0.0.1", ForwardPort: 80, SSLEnabled: true, NPMEnabled: true})
+	host, err := db.UpsertNPMProxyHost(ctx, models.NPMProxyHost{ConnectionID: conn.ID, NPMID: 1, DomainNames: []string{"a.example.com", "b.example.com"}, ForwardHost: "10.0.0.1", ForwardPort: 80, SSLEnabled: true, NPMEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,11 +46,11 @@ func TestProbeAndCertificateFormsKeepNPMTogglesInStep(t *testing.T) {
 
 	// Their pages redirect to the page of the domain, which they only know from here.
 	gotProbe, err := db.GetUptimeProbe(ctx, probe.ID)
-	if err != nil || gotProbe.NPMProxyHostID == nil || *gotProbe.NPMProxyHostID != host.ID {
+	if err != nil || gotProbe.NPMProxyHostID == nil || *gotProbe.NPMProxyHostID != host.ID || len(gotProbe.NPMProxyHostDomains) != 2 {
 		t.Errorf("probe read alone = %+v (%v), want its proxy host %s", gotProbe, err, host.ID)
 	}
 	gotCert, err := db.GetSSLCertificate(ctx, cert.ID)
-	if err != nil || gotCert.NPMProxyHostID == nil || *gotCert.NPMProxyHostID != host.ID {
+	if err != nil || gotCert.NPMProxyHostID == nil || *gotCert.NPMProxyHostID != host.ID || len(gotCert.NPMProxyHostDomains) != 2 {
 		t.Errorf("certificate read alone = %+v (%v), want its proxy host %s", gotCert, err, host.ID)
 	}
 
