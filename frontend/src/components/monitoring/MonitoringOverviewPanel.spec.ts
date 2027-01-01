@@ -136,4 +136,15 @@ describe('MonitoringOverviewPanel (characterization)', () => {
     expect(figure().attributes('aria-pressed')).toBe('false')
     expect(wrapper.text()).not.toContain('Aucun résultat')
   })
+
+  it('sorts from the menu a phone shows instead of the headers', async () => {
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-test="sort-menu"]').trigger('click')
+    const option = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.dropdown-item'))
+      .find((e) => e.textContent?.trim() === 'SSL')!
+    option.click()
+    await flushPromises()
+    expect(wrapper.findAll('thead button.asc').map((b) => b.text())).toEqual(['SSL'])
+    wrapper.unmount()
+  })
 })

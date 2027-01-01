@@ -85,7 +85,7 @@ describe('MonitoringRowsTable', () => {
 
     const certOnly = mountTable([certRow()])
     const cells = certOnly.findAll('tbody tr td')
-    expect(cells[1].find('.d-none').text()).toBe('—') // no probe status on desktop
+    expect(cells[1].text()).toBe('—') // no probe status on desktop
     expect(cells[2].text()).toBe('—') // availability
     expect(cells[3].text()).toBe('—') // uptime
     const probeOnly = mountTable([probeRow()])
@@ -99,13 +99,6 @@ describe('MonitoringRowsTable', () => {
     expect(state.text()).toBe('Expiré (3j)')
     expect(state.classes()).toContain('bg-red')
     expect(mountTable([mergedRow()]).find('[data-test="cert-state"]').exists()).toBe(false)
-  })
-
-  it('sorts from the selector a phone shows instead of the headers', async () => {
-    const w = mountTable([probeRow()])
-    await w.get('.sort-select select').setValue('ssl_days')
-    await w.get('.sort-select button').trigger('click')
-    expect(w.emitted('toggleSort')?.map(e => e[0])).toEqual(['ssl_days', 'name'])
   })
 
   it('renders one tick per history entry, colored by success', () => {

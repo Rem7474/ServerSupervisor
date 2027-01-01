@@ -25,8 +25,20 @@
       searchable
       :search="search"
       :search-placeholder="t('monitoring.searchHostPlaceholder')"
+      :active-filters="[typeFilter, statusFilter].filter((value) => value !== 'all').length"
       @update:search="search = $event"
     >
+      <template #phone>
+        <SortSelect
+          class="d-md-none btn-sm"
+          icon-only
+          :options="sortOptions"
+          :sort-key="rowSort.col"
+          :direction="rowSort.dir"
+          @update:sort-key="toggleRowSort($event!)"
+          @update:direction="toggleRowSort(rowSort.col)"
+        />
+      </template>
       <template #right>
         <div
           class="btn-group btn-group-sm"
@@ -157,6 +169,7 @@ import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import DataToolbar from '../common/DataToolbar.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import MonitoringKpiStrip from './MonitoringKpiStrip.vue'
 import MonitoringRowsTable from './MonitoringRowsTable.vue'
 import MonitoringTrackerModal from './MonitoringTrackerModal.vue'
@@ -218,6 +231,14 @@ const typeFilter = useQueryParam<'all' | 'probe' | 'ssl'>('type', 'all', ['all',
 const statusFilter = useQueryParam<'all' | 'issues'>('status', 'all', ['all', 'issues'])
 
 const downSince = useDownSince()
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('monitoring.nameTargetColumn') },
+  { key: 'status' as const, label: t('monitoring.statusColumn') },
+  { key: 'uptime' as const, label: t('monitoring.uptime24hColumn') },
+  { key: 'ssl_days' as const, label: t('monitoring.sslColumn') },
+  { key: 'last_checked' as const, label: t('monitoring.lastCheckedColumn') },
+])
 
 /** A figure of the strip filters the list to what it counts; the total, or the active one again, shows all. */
 function applyKpiFilter(type: 'probe' | 'ssl' | null): void {

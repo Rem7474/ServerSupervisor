@@ -1,14 +1,6 @@
 <template>
   <div class="card">
-    <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
-      <SortSelect
-        :sort-key="(sort.col as SortCol)"
-        :direction="sort.dir"
-        :options="sortOptions"
-        @update:sort-key="emit('toggleSort', $event!)"
-        @update:direction="emit('toggleSort', sort.col as SortCol)"
-      />
-    </div>
+    <PhoneListHeader :label="t('monitoring.trackerCount', { count: filteredCount }, filteredCount)" />
     <div class="table-responsive scroll-table">
       <table
         class="table table-vcenter card-table table-mobile-md"
@@ -64,29 +56,46 @@
           <tr
             v-for="row in rows"
             :key="row.id"
-            class="flex-row flex-wrap"
+            class="flex-row"
             :class="{ 'opacity-60': row.probe && !row.probe.enabled }"
             role="row"
           >
             <td
-              class="col-8 col-md-auto"
+              class="flex-fill overflow-hidden"
               role="cell"
             >
-              <router-link
-                :to="monitoringRowLink(row)"
-                class="fw-semibold text-decoration-none"
-              >
-                {{ row.name }}
-              </router-link>
+              <div class="d-flex d-md-block flex-wrap align-items-center column-gap-2">
+                <router-link
+                  :to="monitoringRowLink(row)"
+                  class="fw-semibold text-decoration-none text-break me-auto"
+                >
+                  {{ row.name }}
+                </router-link>
+                <span class="d-md-none flex-shrink-0">
+                  <template v-if="row.probe">
+                    <span :class="['badge', probeBadge(row.probe)]">{{ probeStatusLabel(row.probe) }}</span>
+                    <span
+                      v-if="!row.probe.enabled"
+                      class="badge bg-secondary-lt text-secondary ms-1"
+                    >{{ t('monitoring.probeDisabledBadge') }}</span>
+                  </template>
+                  <!-- Without a probe, the certificate is the state of the row. -->
+                  <span
+                    v-else-if="row.cert"
+                    :class="['badge', daysBadge(row.cert.days_remaining)]"
+                    data-test="cert-state"
+                  >{{ daysLabel(row.cert.days_remaining) }}</span>
+                </span>
+              </div>
               <div
                 v-if="row.probe"
-                class="text-secondary small"
+                class="text-secondary small text-break"
               >
                 <code>{{ row.probe.target }}</code>
               </div>
               <div
                 v-else-if="row.cert"
-                class="text-secondary small"
+                class="text-secondary small text-break"
               >
                 <code>{{ row.cert.host }}:{{ row.cert.port }}</code>
               </div>
@@ -94,6 +103,15 @@
                 v-if="row.npmProxyHostId"
                 class="badge bg-azure-lt text-azure mt-1"
               >NPM</span>
+              <div
+                v-if="row.probe"
+                class="d-md-none d-flex flex-wrap column-gap-2 small text-secondary"
+                data-test="phone-figures"
+              >
+                <span v-if="row.probe.last_latency_ms != null">{{ t('monitoring.latencyColumn') }} {{ row.probe.last_latency_ms }} ms</span>
+                <span v-if="probeStats[row.probe.id]">{{ t('monitoring.uptime24hShort') }} {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%</span>
+                <span v-if="row.cert">{{ t('monitoring.sslColumn') }} {{ daysLabel(row.cert.days_remaining) }}</span>
+              </div>
               <!-- A card keeps the last check out of sight: say since when it is down. -->
               <div
                 v-if="row.probe?.last_status === 'down' && row.probe.enabled && downSince[row.probe.id]"
@@ -104,7 +122,7 @@
               </div>
             </td>
             <td
-              class="col-4 col-md-auto text-end text-md-start"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <template v-if="row.probe">
@@ -116,19 +134,13 @@
                   class="badge bg-secondary-lt text-secondary ms-1"
                 >{{ t('monitoring.probeDisabledBadge') }}</span>
               </template>
-              <template v-else>
-                <span class="text-secondary small d-none d-md-inline">—</span>
-                <!-- A card has no SSL column next to the name: the certificate is its state. -->
-                <span
-                  v-if="row.cert"
-                  :class="['badge', 'd-md-none', daysBadge(row.cert.days_remaining)]"
-                  data-test="cert-state"
-                >{{ daysLabel(row.cert.days_remaining) }}</span>
-              </template>
+              <span
+                v-else
+                class="text-secondary small"
+              >—</span>
             </td>
             <td
-              class="col-12 col-md-auto"
-              :class="{ 'd-none d-md-table-cell': !row.probe || !probeHistory[row.probe.id]?.length }"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <div
@@ -149,8 +161,7 @@
               >—</span>
             </td>
             <td
-              class="flex-fill"
-              :class="{ 'd-none d-md-table-cell': !row.probe || !probeStats[row.probe.id] }"
+              class="d-none d-md-table-cell"
               :data-label="t('monitoring.uptime24hColumn')"
               role="cell"
             >
@@ -165,8 +176,7 @@
               >—</span>
             </td>
             <td
-              class="flex-fill"
-              :class="{ 'd-none d-md-table-cell': !row.cert || !row.probe }"
+              class="d-none d-md-table-cell"
               data-label="SSL"
               role="cell"
             >
@@ -196,69 +206,15 @@
               >{{ t('monitoring.neverLabel') }}</span>
             </td>
             <td
-              class="text-md-end col-12 col-md-auto"
               :class="isAdmin ? '' : 'd-none d-md-table-cell'"
               role="cell"
             >
-              <div class="btn-list flex-nowrap justify-content-md-end">
-                <button
-                  v-if="isAdmin"
-                  type="button"
-                  class="btn btn-sm"
-                  :disabled="checkingProbeId === row.probe?.id || checkingCertId === row.cert?.id"
-                  @click="emit('check', row)"
-                >
-                  {{ t('monitoring.verifyButton') }}
-                </button>
-                <div
-                  v-if="isAdmin && row.probe"
-                  class="btn-group btn-group-sm"
-                >
-                  <button
-                    type="button"
-                    class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
-                    :title="t('monitoring.editProbeTooltip')"
-                    :aria-label="t('monitoring.editProbeTooltip')"
-                    @click="emit('editProbe', row.probe)"
-                  >
-                    <IconPencil :size="14" />
-                    <span class="d-md-none ms-1">{{ t('monitoring.probeShort') }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
-                    :title="t('monitoring.deleteProbeTooltip')"
-                    :aria-label="t('monitoring.deleteProbeTooltip')"
-                    @click="emit('deleteProbe', row.probe)"
-                  >
-                    <IconTrash :size="14" />
-                  </button>
-                </div>
-                <div
-                  v-if="isAdmin && row.cert"
-                  class="btn-group btn-group-sm"
-                >
-                  <button
-                    type="button"
-                    class="btn btn-icon px-2 px-md-0 btn-sm btn-ghost-secondary"
-                    :title="t('monitoring.editCertTooltip')"
-                    :aria-label="t('monitoring.editCertTooltip')"
-                    @click="emit('editCert', row.cert)"
-                  >
-                    <IconPencil :size="14" />
-                    <span class="d-md-none ms-1">{{ t('monitoring.certShort') }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
-                    :title="t('monitoring.deleteCertTooltip')"
-                    :aria-label="t('monitoring.deleteCertTooltip')"
-                    @click="emit('deleteCert', row.cert)"
-                  >
-                    <IconTrash :size="14" />
-                  </button>
-                </div>
-              </div>
+              <RowActions
+                v-if="isAdmin"
+                class="gap-md-0"
+                :actions="rowActions(row)"
+                :name="row.name"
+              />
             </td>
           </tr>
         </tbody>
@@ -282,12 +238,12 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed } from 'vue'
 import { IconPencil, IconTrash } from '@tabler/icons-vue'
 import RelativeTime from '../RelativeTime.vue'
 import PaginationNav from '../PaginationNav.vue'
 import SortableHeader from '../common/SortableHeader.vue'
-import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { formatDateTime } from '../../utils/formatters'
 import { monitoringRowLink, type MonitoringRow } from '../../utils/monitoringRows'
 import type { SSLCertificate } from '../../types/ssl'
@@ -295,7 +251,7 @@ import type { UptimeProbe } from '../../types/uptime'
 
 type SortCol = 'name' | 'status' | 'uptime' | 'ssl_days' | 'last_checked'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   rows: MonitoringRow[]
   sort: { col: string; dir: 'asc' | 'desc' }
   probeStats: Record<string, { uptime_percent: number }>
@@ -330,11 +286,34 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const sortOptions = computed(() => [
-  { key: 'name' as const, label: t('monitoring.nameTargetColumn') },
-  { key: 'status' as const, label: t('monitoring.statusColumn') },
-  { key: 'uptime' as const, label: t('monitoring.uptime24hColumn') },
-  { key: 'ssl_days' as const, label: t('monitoring.sslColumn') },
-  { key: 'last_checked' as const, label: t('monitoring.lastCheckedColumn') },
-])
+// "Check now" is a button with its text only, on every screen.
+const NoIcon = () => null
+
+function rowActions(row: MonitoringRow): RowAction[] {
+  const { probe, cert } = row
+  // From 768 px a margin keeps the probe and certificate buttons in their own groups.
+  const actions: RowAction[] = [{
+    key: 'check',
+    label: t('monitoring.verifyButton'),
+    text: t('monitoring.verifyButton'),
+    icon: NoIcon,
+    button: 'me-2',
+    primary: true,
+    disabled: props.checkingProbeId === probe?.id || props.checkingCertId === cert?.id,
+    run: () => emit('check', row),
+  }]
+  if (probe) {
+    actions.push(
+      { key: 'edit-probe', label: t('monitoring.editProbeTooltip'), icon: IconPencil, run: () => emit('editProbe', probe) },
+      { key: 'delete-probe', label: t('monitoring.deleteProbeTooltip'), icon: IconTrash, tone: 'danger', button: cert ? 'btn-ghost-danger me-2' : undefined, run: () => emit('deleteProbe', probe) },
+    )
+  }
+  if (cert) {
+    actions.push(
+      { key: 'edit-cert', label: t('monitoring.editCertTooltip'), icon: IconPencil, run: () => emit('editCert', cert) },
+      { key: 'delete-cert', label: t('monitoring.deleteCertTooltip'), icon: IconTrash, tone: 'danger', run: () => emit('deleteCert', cert) },
+    )
+  }
+  return actions
+}
 </script>

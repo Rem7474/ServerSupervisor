@@ -57,8 +57,6 @@
   "neverLabel": "Never",
   "verifyButton": "Verify",
   "editProbeTooltip": "Edit the probe",
-  "probeShort": "Probe",
-  "certShort": "Certificate",
   "deleteProbeTooltip": "Delete the probe",
   "editCertTooltip": "Edit the certificate",
   "deleteCertTooltip": "Delete the certificate",
@@ -247,5 +245,8 @@
     "minutes": "{n} min",
     "hoursMinutes": "{h} h {m} min",
     "poweredBy": "Powered by ServerSupervisor"
-  }
+  },
+  "trackerCount": "{count} tracker | {count} trackers",
+  "serviceCount": "{count} service | {count} services",
+  "uptime24hShort": "24h:"
 }
