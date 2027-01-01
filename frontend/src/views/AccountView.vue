@@ -451,7 +451,6 @@ import EntityTabShell, { type EntityTab } from '../components/EntityTabShell.vue
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
-import { rowIcon } from '../utils/rowIcon'
 import { commandStatusLabel } from '../utils/commandStatus'
 import { useAccount } from '../composables/useAccount'
 import { can } from '../shared/auth'
@@ -459,7 +458,6 @@ import { moduleAccountSections, placed } from '../app/registry'
 
 const uid = useId()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
-const logsIcon = rowIcon(IconFileText, { size: 14 })
 
 const { t } = useI18n()
 
@@ -498,7 +496,7 @@ function rowActions(cmd: (typeof myCommands.value)[number]): RowAction[] {
   return [{
     key: 'logs',
     label: t('account.viewLogsTooltip'),
-    icon: logsIcon,
+    icon: IconFileText,
     disabled: !cmd.output && cmd.status === 'pending',
     run: () => openLogViewer(cmd),
   }]

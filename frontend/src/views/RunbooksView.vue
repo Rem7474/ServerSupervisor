@@ -520,7 +520,6 @@ import SortSelect from '../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
-import { rowIcon } from '../utils/rowIcon'
 import DispatchStepEditor from '../components/DispatchStepEditor.vue'
 import CommandLogPanel from '../components/host/CommandLogPanel.vue'
 import { compareValues } from '../utils/sort'
@@ -537,11 +536,6 @@ import { formatDateTimeSeconds } from '../utils/formatters'
 const uid = useId()
 
 const isPhone = useMediaQuery('(max-width: 767.98px)')
-const desktopIcon = { size: 14, class: 'icon' }
-const runIcon = rowIcon(IconPlayerPlay, desktopIcon)
-const historyIcon = rowIcon(IconHistory, desktopIcon)
-const editIcon = rowIcon(IconPencil, desktopIcon)
-const deleteIcon = rowIcon(IconTrash, desktopIcon)
 
 const {
   hostsStore, runbooks, loading, fetched, error,
@@ -643,10 +637,10 @@ async function handleDelete(rb: Runbook): Promise<void> {
 function rowActions(rb: Runbook): RowAction[] {
   const running = runningIds.value.has(rb.id)
   return [
-    { key: 'run', label: t('runbooks.runButton'), icon: runIcon, tone: 'success', disabled: running, loading: running, run: () => { void handleRun(rb) } },
-    { key: 'history', label: t('runbooks.historyButton'), icon: historyIcon, run: () => { void openHistory(rb) } },
-    { key: 'edit', label: t('runbooks.editButton'), icon: editIcon, run: () => startEdit(rb) },
-    { key: 'delete', label: t('runbooks.deleteButton'), icon: deleteIcon, tone: 'danger', run: () => { void handleDelete(rb) } },
+    { key: 'run', label: t('runbooks.runButton'), icon: IconPlayerPlay, tone: 'success', disabled: running, loading: running, run: () => { void handleRun(rb) } },
+    { key: 'history', label: t('runbooks.historyButton'), icon: IconHistory, run: () => { void openHistory(rb) } },
+    { key: 'edit', label: t('runbooks.editButton'), icon: IconPencil, run: () => startEdit(rb) },
+    { key: 'delete', label: t('runbooks.deleteButton'), icon: IconTrash, tone: 'danger', run: () => { void handleDelete(rb) } },
   ]
 }
 

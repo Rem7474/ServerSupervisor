@@ -349,13 +349,11 @@ import SortSelect from '../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../composables/useMediaQuery'
-import { rowIcon } from '../utils/rowIcon'
 import { compareValues } from '../utils/sort'
 import { useUsers } from '../composables/useUsers'
 
 const uid = useId()
 const isPhone = useMediaQuery('(max-width: 767.98px)')
-const deleteIcon = rowIcon(IconTrash, { size: 14, class: 'icon' })
 
 const { t } = useI18n()
 
@@ -410,7 +408,7 @@ function rowActions(user: (typeof users.value)[number]): RowAction[] {
     ariaLabel: t('account.deleteUserAriaLabel'),
     title: getDeleteButtonTitle(user),
     hint: getDeleteButtonTitle(user),
-    icon: deleteIcon,
+    icon: IconTrash,
     tone: 'danger',
     disabled: saving.value || user.username === auth.username || (isLastAdmin(user.id) && user.role === 'admin'),
     run: () => { void deleteUser(user) },

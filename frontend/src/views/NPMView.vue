@@ -188,7 +188,7 @@
               v-for="h in sortedHosts"
               :key="h.id"
               class="flex-row"
-              :class="{ 'opacity-60': !h.npm_enabled, 'table-warning': needsAttention(h) }"
+              :class="{ 'opacity-60': !h.npm_enabled, 'table-warning': !isPhone && needsAttention(h) }"
               role="row"
             >
               <td

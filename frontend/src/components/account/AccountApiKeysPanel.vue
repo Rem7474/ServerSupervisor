@@ -456,7 +456,6 @@ import SortSelect from '../../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
-import { rowIcon } from '../../utils/rowIcon'
 import type { APIKey } from '../../types/generated'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
@@ -507,7 +506,6 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedKeys } = useTableSort(
 
 const showHelp = ref(false)
 const isPhone = useMediaQuery('(max-width: 767.98px)')
-const revokeIcon = rowIcon(IconTrash, { size: 16 })
 
 function rowActions(key: APIKey): RowAction[] {
   if (key.revoked_at) return []
@@ -515,7 +513,7 @@ function rowActions(key: APIKey): RowAction[] {
     key: 'revoke',
     label: t('account.apiKeyRevokeButton'),
     ariaLabel: t('account.apiKeyRevokeAriaLabel', { name: key.name }),
-    icon: revokeIcon,
+    icon: IconTrash,
     tone: 'danger',
     run: () => { void revoke(key) },
   }]
