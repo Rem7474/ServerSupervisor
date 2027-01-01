@@ -340,26 +340,11 @@
                     class="flex-fill overflow-hidden"
                     role="cell"
                   >
-                    <div class="d-flex flex-wrap align-items-start column-gap-2">
-                      <div
-                        class="fw-semibold text-break me-auto me-md-0"
-                        :title="row.item.rule_name"
-                      >
-                        {{ notificationTitle(row.item) }}
-                      </div>
-                      <span class="d-md-none flex-shrink-0">
-                        <IconLink
-                          v-if="row.item.correlated_with"
-                          :size="14"
-                          class="icon text-muted me-1"
-                          :title="t('alerts.correlatedIncidentTitle')"
-                        />
-                        <BadgePill
-                          :tone="notificationStateTone(row.item)"
-                          :text="notificationStateLabel(row.item)"
-                          compact
-                        />
-                      </span>
+                    <div
+                      class="fw-semibold text-break"
+                      :title="row.item.rule_name"
+                    >
+                      {{ notificationTitle(row.item) }}
                     </div>
                     <div
                       v-if="row.item.metric"
@@ -382,6 +367,17 @@
                       · {{ formatDate(row.item.triggered_at) }}
                     </div>
                     <div class="d-md-none d-flex flex-wrap align-items-center column-gap-2 small mt-1">
+                      <BadgePill
+                        :tone="notificationStateTone(row.item)"
+                        :text="notificationStateLabel(row.item)"
+                        compact
+                      />
+                      <IconLink
+                        v-if="row.item.correlated_with"
+                        :size="14"
+                        class="icon text-muted"
+                        :title="t('alerts.correlatedIncidentTitle')"
+                      />
                       <BadgePill
                         :tone="notificationTypeTone(row.item)"
                         :text="notificationTypeLabel(row.item)"

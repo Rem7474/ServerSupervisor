@@ -64,28 +64,13 @@
               class="flex-fill overflow-hidden"
               role="cell"
             >
-              <div class="d-flex d-md-block flex-wrap align-items-center column-gap-2">
+              <div>
                 <router-link
                   :to="monitoringRowLink(row)"
-                  class="fw-semibold text-decoration-none text-break me-auto"
+                  class="fw-semibold text-decoration-none text-break"
                 >
                   {{ row.name }}
                 </router-link>
-                <span class="d-md-none flex-shrink-0">
-                  <template v-if="row.probe">
-                    <span :class="['badge', probeBadge(row.probe)]">{{ probeStatusLabel(row.probe) }}</span>
-                    <span
-                      v-if="!row.probe.enabled"
-                      class="badge bg-secondary-lt text-secondary ms-1"
-                    >{{ t('monitoring.probeDisabledBadge') }}</span>
-                  </template>
-                  <!-- Without a probe, the certificate is the state of the row. -->
-                  <span
-                    v-else-if="row.cert"
-                    :class="['badge', daysBadge(row.cert.days_remaining)]"
-                    data-test="cert-state"
-                  >{{ daysLabel(row.cert.days_remaining) }}</span>
-                </span>
               </div>
               <div
                 v-if="row.probe"
@@ -104,13 +89,29 @@
                 class="badge bg-azure-lt text-azure mt-1"
               >NPM</span>
               <div
-                v-if="row.probe"
-                class="d-md-none d-flex flex-wrap column-gap-2 small text-secondary"
+                class="d-md-none d-flex flex-wrap align-items-center column-gap-2 small text-secondary"
                 data-test="phone-figures"
               >
-                <span v-if="row.probe.last_latency_ms != null">{{ t('monitoring.latencyColumn') }} {{ row.probe.last_latency_ms }} ms</span>
-                <span v-if="probeStats[row.probe.id]">{{ t('monitoring.uptime24hShort') }} {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%</span>
-                <span v-if="row.cert">{{ t('monitoring.sslColumn') }} {{ daysLabel(row.cert.days_remaining) }}</span>
+                <span>
+                  <template v-if="row.probe">
+                    <span :class="['badge', probeBadge(row.probe)]">{{ probeStatusLabel(row.probe) }}</span>
+                    <span
+                      v-if="!row.probe.enabled"
+                      class="badge bg-secondary-lt text-secondary ms-1"
+                    >{{ t('monitoring.probeDisabledBadge') }}</span>
+                  </template>
+                  <!-- Without a probe, the certificate is the state of the row. -->
+                  <span
+                    v-else-if="row.cert"
+                    :class="['badge', daysBadge(row.cert.days_remaining)]"
+                    data-test="cert-state"
+                  >{{ daysLabel(row.cert.days_remaining) }}</span>
+                </span>
+                <template v-if="row.probe">
+                  <span v-if="row.probe.last_latency_ms != null">{{ t('monitoring.latencyColumn') }} {{ row.probe.last_latency_ms }} ms</span>
+                  <span v-if="probeStats[row.probe.id]">{{ t('monitoring.uptime24hShort') }} {{ probeStats[row.probe.id].uptime_percent.toFixed(1) }}%</span>
+                  <span v-if="row.cert">{{ t('monitoring.sslColumn') }} {{ daysLabel(row.cert.days_remaining) }}</span>
+                </template>
               </div>
               <!-- A card keeps the last check out of sight: say since when it is down. -->
               <div
