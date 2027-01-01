@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 // exercise; every method has a working implementation so the service's real
 // control flow runs against it.
 type fakeRepo struct {
+	mu          sync.Mutex // the certificates of a host are checked at the same time
 	connections map[string]models.NPMConnection
 	hosts       map[string]models.NPMProxyHost
 	probeRows   map[string]models.UptimeProbe
@@ -157,6 +159,8 @@ func (f *fakeRepo) UpdateSSLCertificate(_ context.Context, c models.SSLCertifica
 	return nil
 }
 func (f *fakeRepo) UpdateSSLCertificateCheckResult(_ context.Context, c models.SSLCertificate) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	existing := f.certRows[c.ID]
 	existing.LastCheckedAt = c.LastCheckedAt
 	existing.ValidFrom = c.ValidFrom
@@ -170,6 +174,8 @@ func (f *fakeRepo) UpdateSSLCertificateCheckResult(_ context.Context, c models.S
 	return nil
 }
 func (f *fakeRepo) InsertSSLCertificateEventIfNew(_ context.Context, ev models.SSLCertificateEvent) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.certEvents = append(f.certEvents, ev)
 	return nil
 }
