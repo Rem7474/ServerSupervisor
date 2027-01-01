@@ -279,5 +279,12 @@
   "liveMigrationLabel": "Live migration (no downtime)",
   "taskLogTruncated": "— last {shown} of {total} lines; the start of the log is truncated —",
   "partialCollectionTitle": "Partial collection",
-  "partialCollectionHint": "A Proxmox API call failed during the last cycle — some tabs may be empty. Check the API token privileges."
+  "partialCollectionHint": "A Proxmox API call failed during the last cycle — some tabs may be empty. Check the API token privileges.",
+  "vmCount": "{count} VM | {count} VMs",
+  "lxcCount": "{count} container | {count} containers",
+  "serviceCount": "{count} service | {count} services",
+  "taskCount": "{count} task | {count} tasks",
+  "diskCount": "{count} disk | {count} disks",
+  "storageCount": "{count} storage | {count} storages",
+  "nodeCount": "{count} node | {count} nodes"
 }

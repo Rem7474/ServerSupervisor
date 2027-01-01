@@ -172,7 +172,13 @@
                         </span>
                         <span class="d-flex align-items-center gap-1 flex-shrink-0">
                           <span class="badge bg-purple-lt text-purple">{{ c.hits }}</span>
+                          <RowActions
+                            v-if="isPhone"
+                            :actions="ipActions(c, c.blocked)"
+                            :name="c.ip"
+                          />
                           <button
+                            v-if="!isPhone"
                             type="button"
                             class="btn btn-icon btn-sm btn-ghost-secondary"
                             :title="t('security.copyIpTooltip')"
@@ -191,7 +197,7 @@
                             />
                           </button>
                           <button
-                            v-if="!c.blocked"
+                            v-if="!isPhone && !c.blocked"
                             type="button"
                             class="btn btn-icon btn-sm"
                             :class="blockState?.[c.ip] === 'error' ? 'btn-ghost-danger' : 'btn-ghost-secondary'"
@@ -308,17 +314,17 @@
                   </span>
                 </div>
 
-                <div
-                  class="table-responsive scroll-table"
-                >
+                <PhoneListHeader :label="t('security.requestCount', { count: details.total || 0 }, details.total || 0)">
                   <SortSelect
-                    class="d-md-none px-3 py-2 border-bottom"
+                    class="btn-sm"
                     :sort-key="sortKey"
                     :direction="sortDir"
                     :options="sortOptions"
-                    @update:sort-key="$emit('toggle-sort', $event as DomainDetailsSortKey)"
-                    @update:direction="$emit('toggle-sort', sortKey)"
+                    @update:sort-key="$event !== sortKey && $emit('toggle-sort', $event as DomainDetailsSortKey)"
+                    @update:direction="$event !== sortDir && $emit('toggle-sort', sortKey)"
                   />
+                </PhoneListHeader>
+                <div class="table-responsive scroll-table">
                   <table
                     class="table table-sm table-vcenter mb-0 table-mobile-md"
                     role="table"
@@ -364,20 +370,44 @@
                       <tr
                         v-for="(r, idx) in details.requests || []"
                         :key="`${r.timestamp}-${idx}`"
+                        class="flex-row"
                         role="row"
                       >
                         <td
-                          class="small"
+                          class="small flex-fill overflow-hidden"
                           role="cell"
                         >
-                          {{ formatDate(r.timestamp) }}
+                          <span class="d-none d-md-inline">{{ formatDate(r.timestamp) }}</span>
+                          <div class="d-md-none d-flex align-items-start gap-2">
+                            <span class="font-monospace text-break user-select-all me-auto">{{ r.ip }}</span>
+                            <span class="flex-shrink-0">
+                              <span
+                                class="badge"
+                                :class="httpStatusClass(r.status)"
+                              >{{ r.status }}</span>
+                              <span
+                                v-if="r.blocked"
+                                class="badge bg-danger-lt text-danger ms-1"
+                              >{{ t('security.blockedBadge') }}</span>
+                              <span
+                                v-if="r.suspicious"
+                                class="badge bg-warning-lt text-warning ms-1"
+                              >{{ t('security.suspiciousShortLabel') }}</span>
+                            </span>
+                          </div>
+                          <div class="d-md-none font-monospace text-break">
+                            {{ r.method }} {{ r.path }}
+                          </div>
+                          <div class="d-md-none text-secondary">
+                            {{ formatDate(r.timestamp) }} · {{ formatBytes(r.bytes || 0) }}
+                          </div>
                         </td>
                         <td
-                          class="font-monospace small"
+                          class="font-monospace small d-none d-md-table-cell"
                           role="cell"
                         >
                           <span class="d-flex align-items-center gap-1 flex-grow-1 min-w-0">
-                            <span class="user-select-all text-nowrap me-auto me-md-0">{{ r.ip }}</span>
+                            <span class="user-select-all text-nowrap">{{ r.ip }}</span>
                             <button
                               type="button"
                               class="btn btn-icon btn-sm btn-ghost-secondary"
@@ -418,17 +448,21 @@
                             </button>
                           </span>
                         </td>
-                        <td role="cell">
+                        <td
+                          class="d-none d-md-table-cell"
+                          role="cell"
+                        >
                           <span class="badge bg-blue-lt text-blue">{{ r.method }}</span>
                         </td>
                         <td
-                          class="font-monospace small text-break"
+                          class="font-monospace small text-break d-none d-md-table-cell"
                           :title="r.path"
                           role="cell"
                         >
                           {{ r.path }}
                         </td>
                         <td
+                          class="d-none d-md-table-cell"
                           role="cell"
                         >
                           <span
@@ -459,13 +493,22 @@
                         >
                           {{ r.user_agent || '-' }}
                         </td>
+                        <td
+                          v-if="isPhone"
+                          role="cell"
+                        >
+                          <RowActions
+                            :actions="ipActions(r, r.blocked)"
+                            :name="r.ip"
+                          />
+                        </td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <div
                   v-if="totalPages > 1"
-                  class="card-footer d-flex align-items-center justify-content-between"
+                  class="card-footer d-flex flex-wrap gap-2 align-items-center justify-content-between"
                 >
                   <div class="text-secondary small">
                     {{ t('security.pageOfTotalResultsLabel', { page, totalPages, total: details.total || 0 }) }}
@@ -492,6 +535,9 @@ import { useI18n } from 'vue-i18n'
 import { IconBan, IconCheck, IconCopy } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import PaginationNav from '../PaginationNav.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
@@ -534,6 +580,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const titleId = useId()
 const modalRef = ref<HTMLElement | null>(null)
 useModalChrome(modalRef, () => props.show, { onClose: () => emit('close') })
@@ -554,6 +601,26 @@ function copyIP(ip: string): void {
   setTimeout(() => {
     if (copiedIP.value === ip) copiedIP.value = ''
   }, 1500)
+}
+
+// Phone menu of an address: copy it, and block it when it is not already.
+function ipActions(row: { ip: string; host_id?: string }, blocked?: boolean): RowAction[] {
+  const actions: RowAction[] = [
+    { key: 'copy', label: t('security.copyIpTooltip'), icon: copiedIP.value === row.ip ? IconCheck : IconCopy, run: () => copyIP(row.ip) },
+  ]
+  if (!blocked) {
+    const state = props.blockState?.[row.ip]
+    actions.push({
+      key: 'block',
+      label: blockIpLabel(row),
+      icon: IconBan,
+      tone: 'danger',
+      disabled: state === 'loading' || !row.host_id,
+      loading: state === 'loading',
+      run: () => emit('block-ip', { ip: row.ip, hostId: row.host_id as string }),
+    })
+  }
+  return actions
 }
 
 // Keeps the previous page's KPIs/table visible (instead of flashing back to

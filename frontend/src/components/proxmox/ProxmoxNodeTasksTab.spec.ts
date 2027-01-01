@@ -78,7 +78,7 @@ describe('ProxmoxNodeTasksTab', () => {
 
   it('shows the translated tooltip on the view-logs button and emits view-logs on click', async () => {
     const wrapper = mount(ProxmoxNodeTasksTab, { props: { tasks: [task()] } })
-    const button = wrapper.find('button.btn-ghost-secondary')
+    const button = wrapper.find('tbody button.btn-ghost-secondary')
     expect(button.attributes('title')).toBe('Voir les logs')
     await button.trigger('click')
     expect(wrapper.emitted('view-logs')?.[0][0]).toMatchObject({ upid: 'UPID:pve1:...' })

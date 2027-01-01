@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { setLocale } from '../../i18n'
 import DomainDetailsModal from './DomainDetailsModal.vue'
 
@@ -28,6 +29,7 @@ function mountModal(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   setLocale('fr')
 })
+afterEach(() => { vi.unstubAllGlobals() })
 
 describe('DomainDetailsModal', () => {
   it('renders the translated title, close button and KPI tooltips', () => {
@@ -104,5 +106,22 @@ describe('DomainDetailsModal', () => {
     const wrapper = mountModal()
     expect(wrapper.text()).toContain('Domain details:')
     expect(wrapper.text()).toContain('Close')
+  })
+
+  it('only toggles the sort on a phone when another column or order is picked', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const wrapper = mountModal()
+    const choose = async (label: string) => {
+      await wrapper.get('[data-test="sort-menu"]').trigger('click')
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('.dropdown-item')).find((e) => e.textContent?.trim() === label)!.click()
+      await nextTick()
+    }
+    await choose('Heure')
+    await choose('Ordre décroissant')
+    expect(wrapper.emitted('toggle-sort')).toBeUndefined()
+    await choose('Ordre croissant')
+    await choose('Octets')
+    expect(wrapper.emitted('toggle-sort')).toEqual([['time'], ['bytes']])
+    wrapper.unmount()
   })
 })

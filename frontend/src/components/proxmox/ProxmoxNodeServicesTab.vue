@@ -64,6 +64,17 @@
         {{ t('proxmox.clickRefreshHint') }}
       </div>
     </div>
+    <PhoneListHeader
+      v-if="filteredServices.length"
+      :label="t('proxmox.serviceCount', { count: filteredServices.length }, filteredServices.length)"
+    >
+      <SortSelect
+        v-model:sort-key="sortKey"
+        v-model:direction="sortDir"
+        class="btn-sm"
+        :options="sortOptions"
+      />
+    </PhoneListHeader>
     <div
       v-if="filteredServices.length"
       class="table-responsive scroll-table"
@@ -123,120 +134,69 @@
           <tr
             v-for="svc in sortedServices"
             :key="svc.name"
-            class="flex-row flex-wrap"
+            class="flex-row"
             role="row"
           >
             <td
-              class="font-monospace small fw-medium col-8 col-md-auto order-first"
+              class="font-monospace small fw-medium flex-fill overflow-hidden"
               role="cell"
             >
-              {{ svc.name }}
+              <div class="d-flex align-items-center gap-2">
+                <span
+                  class="me-auto"
+                  :class="{ 'text-truncate': isPhone }"
+                >{{ svc.name }}</span>
+                <span
+                  class="d-md-none flex-shrink-0"
+                  :class="svcStateClass(svc['active-state'])"
+                >{{ svc['active-state'] || svc.state }}</span>
+              </div>
+              <div class="d-md-none fw-normal text-secondary text-truncate">
+                {{ [svc['sub-state'], svc['unit-state']].filter(Boolean).join(' · ') }}
+              </div>
+              <div
+                v-if="svc.desc"
+                class="d-md-none font-sans-serif fw-normal text-secondary text-break"
+              >
+                {{ svc.desc }}
+              </div>
             </td>
             <td
-              class="col-4 col-md-auto order-first text-end text-md-start"
+              class="d-none d-md-table-cell"
               role="cell"
             >
               <span :class="svcStateClass(svc['active-state'])">{{ svc['active-state'] || svc.state }}</span>
             </td>
             <td
-              class="text-secondary small flex-fill"
+              class="text-secondary small d-none d-md-table-cell"
               role="cell"
             >
               {{ svc['sub-state'] || '—' }}
             </td>
             <td
-              class="text-secondary small flex-fill"
+              class="text-secondary small d-none d-md-table-cell"
               role="cell"
             >
               {{ svc['unit-state'] || '—' }}
             </td>
             <td
               role="cell"
-              class="text-secondary small text-break col-12 col-md-auto"
+              class="text-secondary small text-break d-none d-md-table-cell"
               :title="svc.desc"
             >
               {{ svc.desc || '—' }}
             </td>
             <td
               v-if="can('proxmox.nodes')"
-              class="text-nowrap col-12 col-md-auto"
+              class="text-nowrap"
               role="cell"
             >
-              <div class="d-flex align-items-center gap-1 flex-wrap">
-                <button
-                  v-if="svc['active-state'] !== 'active'"
-                  type="button"
-                  :disabled="!!actionLoading?.[svc.name]"
-                  class="btn btn-icon btn-sm btn-ghost-success"
-                  :title="t('proxmox.startTooltip')"
-                  :aria-label="t('proxmox.startAriaLabel')"
-                  @click="emit('action', { name: svc.name, action: 'start' })"
-                >
-                  <span
-                    v-if="actionLoading?.[svc.name] === 'start'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconPlayerPlay
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  v-if="svc['active-state'] === 'active'"
-                  type="button"
-                  :disabled="!!actionLoading?.[svc.name]"
-                  class="btn btn-icon btn-sm btn-ghost-danger"
-                  :title="t('proxmox.stopTooltip')"
-                  :aria-label="t('proxmox.stopAriaLabel')"
-                  @click="emit('action', { name: svc.name, action: 'stop' })"
-                >
-                  <span
-                    v-if="actionLoading?.[svc.name] === 'stop'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconPlayerStop
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  :disabled="!!actionLoading?.[svc.name]"
-                  class="btn btn-icon btn-sm btn-ghost-warning"
-                  :title="t('proxmox.restartTooltip')"
-                  :aria-label="t('proxmox.restartAriaLabel')"
-                  @click="emit('action', { name: svc.name, action: 'restart' })"
-                >
-                  <span
-                    v-if="actionLoading?.[svc.name] === 'restart'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconRefresh
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
-                <button
-                  type="button"
-                  :disabled="!!actionLoading?.[svc.name]"
-                  class="btn btn-icon btn-sm btn-ghost-secondary"
-                  :title="t('proxmox.reloadTooltip')"
-                  :aria-label="t('proxmox.reloadAriaLabel')"
-                  @click="emit('action', { name: svc.name, action: 'reload' })"
-                >
-                  <span
-                    v-if="actionLoading?.[svc.name] === 'reload'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconReload
-                    v-else
-                    :size="16"
-                    class="icon icon-sm"
-                  />
-                </button>
+              <!-- inline from 768 px: the buttons stay on the left of their column -->
+              <div class="d-md-inline-block">
+                <RowActions
+                  :actions="serviceActions(svc)"
+                  :name="svc.name"
+                />
               </div>
             </td>
           </tr>
@@ -252,10 +212,15 @@ import { useI18n } from 'vue-i18n'
 import { IconPlayerPlay, IconPlayerStop, IconRefresh, IconReload } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { useTableSort } from '../../composables/useTableSort'
 import { can } from '../../shared/auth'
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 interface Service {
   name: string
@@ -297,6 +262,34 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedServices } = useTableSo
     desc: (s) => s.desc ?? '',
   },
 )
+
+const sortOptions = computed(() => [
+  { key: 'name' as const, label: t('proxmox.serviceColumn') },
+  { key: 'activeState' as const, label: t('proxmox.stateColumn') },
+  { key: 'subState' as const, label: t('proxmox.subStateColumn') },
+  { key: 'unitState' as const, label: t('proxmox.startupColumn') },
+])
+
+function serviceActions(svc: Service): RowAction[] {
+  const pending = props.actionLoading?.[svc.name]
+  const action = (key: 'start' | 'stop' | 'restart' | 'reload', icon: RowAction['icon'], tone: RowAction['tone']): RowAction => ({
+    key,
+    label: t(`proxmox.${key}Tooltip`),
+    ariaLabel: t(`proxmox.${key}AriaLabel`),
+    icon,
+    tone,
+    disabled: Boolean(pending),
+    loading: pending === key,
+    run: () => emit('action', { name: svc.name, action: key }),
+  })
+  return [
+    svc['active-state'] === 'active'
+      ? action('stop', IconPlayerStop, 'danger')
+      : action('start', IconPlayerPlay, 'success'),
+    action('restart', IconRefresh, 'warning'),
+    action('reload', IconReload, 'secondary'),
+  ]
+}
 
 function svcStateClass(state?: string): string {
   if (state === 'active') return 'badge bg-success-lt text-success'

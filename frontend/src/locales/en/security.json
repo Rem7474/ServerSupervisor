@@ -192,5 +192,8 @@
   "todoTitle": "To handle",
   "todoSubtitle": "High-risk IPs that are not blocked",
   "todoNone": "Nothing to handle: no high-risk IP is active without a block.",
-  "todoReason": "{hits} requests · {paths} paths · {hosts} domains"
+  "todoReason": "{hits} requests · {paths} paths · {hosts} domains",
+  "ipCount": "{count} IP | {count} IPs",
+  "decisionCount": "{count} decision | {count} decisions",
+  "requestCount": "{count} request | {count} requests"
 }

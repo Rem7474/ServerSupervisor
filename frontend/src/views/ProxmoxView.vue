@@ -285,12 +285,14 @@
           </button>
         </div>
       </div>
-      <SortSelect
-        v-model:sort-key="nodeSortKey"
-        v-model:direction="nodeSortDir"
-        class="d-md-none px-3 py-2 border-bottom"
-        :options="nodeSortOptions"
-      />
+      <PhoneListHeader :label="t('proxmox.nodeCount', { count: sortedNodes.length }, sortedNodes.length)">
+        <SortSelect
+          v-model:sort-key="nodeSortKey"
+          v-model:direction="nodeSortDir"
+          class="btn-sm"
+          :options="nodeSortOptions"
+        />
+      </PhoneListHeader>
       <div class="table-responsive scroll-table">
         <table
           class="table table-vcenter card-table table-mobile-md"
@@ -399,30 +401,77 @@
             <tr
               v-for="node in sortedNodes"
               :key="node.id"
-              class="position-relative flex-row flex-wrap"
+              class="position-relative flex-row"
               role="row"
             >
               <td
-                class="col-8 col-md-auto order-first"
+                class="flex-fill overflow-hidden"
                 role="cell"
               >
-                <router-link
-                  :to="`/proxmox/nodes/${node.id}`"
-                  class="d-md-none text-reset text-decoration-none fw-medium stretched-link"
-                >
-                  {{ node.node_name }}
-                </router-link>
-                <div class="d-none d-md-block fw-medium">
-                  {{ node.node_name }}
+                <div class="d-flex align-items-center gap-2">
+                  <router-link
+                    :to="`/proxmox/nodes/${node.id}`"
+                    class="d-md-none text-reset text-decoration-none text-truncate me-auto fw-medium stretched-link"
+                  >
+                    {{ node.node_name }}
+                  </router-link>
+                  <div class="d-none d-md-block fw-medium">
+                    {{ node.node_name }}
+                  </div>
+                  <span
+                    class="d-md-none flex-shrink-0 status"
+                    :class="node.status === 'online' ? 'status-success' : 'status-danger'"
+                  >{{ node.status === 'online' ? t('common.statusOnline') : t('common.statusOffline') }}</span>
                 </div>
-                <div class="text-muted small text-break">
+                <div class="d-none d-md-block text-muted small text-break">
                   {{ node.ip_address }}
+                </div>
+                <div class="d-md-none small text-secondary text-truncate">
+                  {{ [node.ip_address, node.cluster_name].filter(Boolean).join(' · ') }}
+                </div>
+                <div class="d-md-none small d-flex flex-wrap column-gap-3">
+                  <span
+                    v-for="kind in guestCounts(node)"
+                    :key="kind.tab"
+                  >
+                    <span class="text-secondary">{{ kind.label }}</span>
+                    <router-link
+                      v-if="kind.count > 0"
+                      :to="`/proxmox/nodes/${node.id}?tab=${kind.tab}`"
+                      class="badge bg-azure-lt text-azure text-decoration-none position-relative z-2 ms-1"
+                    >{{ kind.count }}</router-link>
+                    <span
+                      v-else
+                      class="ms-1"
+                    >0</span>
+                  </span>
+                </div>
+                <div class="d-md-none small d-flex flex-wrap column-gap-3">
+                  <span>
+                    <span class="text-secondary">{{ t('proxmox.cpuColumn') }}</span>
+                    <span
+                      class="ms-1"
+                      :class="cpuTextColor(node.cpu_usage ?? 0)"
+                    >{{ ((node.cpu_usage ?? 0) * 100).toFixed(1) }}%</span>
+                  </span>
+                  <span>
+                    <span class="text-secondary">{{ t('proxmox.ramColumn') }}</span>
+                    <span
+                      class="ms-1"
+                      :class="ramTextColor(node.mem_used ?? 0, node.mem_total ?? 0)"
+                    >{{ formatBytes(node.mem_used) }} / {{ formatBytes(node.mem_total) }}</span>
+                  </span>
+                </div>
+                <div
+                  v-if="node.status !== 'online'"
+                  class="d-md-none small text-secondary"
+                >
+                  {{ t('proxmox.lastContactColumn') }} {{ formatDate(node.last_seen_at) }}
                 </div>
               </td>
               <td
-                class="col-4 col-md-auto"
+                class="d-none d-md-table-cell"
                 role="cell"
-                :class="{ 'd-none d-md-table-cell': !node.cluster_name }"
               >
                 <span
                   v-if="node.cluster_name"
@@ -434,9 +483,8 @@
                 >—</span>
               </td>
               <td
-                class="col-4 col-md-auto"
+                class="d-none d-md-table-cell"
                 role="cell"
-                :data-label="t('proxmox.vmsColumn')"
               >
                 <router-link
                   v-if="(node.vm_count ?? 0) > 0"
@@ -451,9 +499,8 @@
                 >0</span>
               </td>
               <td
-                class="col-4 col-md-auto"
+                class="d-none d-md-table-cell"
                 role="cell"
-                :data-label="t('proxmox.lxcColumn')"
               >
                 <router-link
                   v-if="(node.lxc_count ?? 0) > 0"
@@ -468,9 +515,8 @@
                 >0</span>
               </td>
               <td
-                class="col-5 col-md-auto"
+                class="d-none d-md-table-cell"
                 role="cell"
-                :data-label="t('proxmox.cpuColumn')"
               >
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
                   <div class="progress progress-sm flex-grow-1">
@@ -484,9 +530,8 @@
                 </div>
               </td>
               <td
-                class="flex-fill"
+                class="d-none d-md-table-cell"
                 role="cell"
-                :data-label="t('proxmox.ramColumn')"
               >
                 <div class="d-flex align-items-center gap-2 flex-grow-1">
                   <div class="progress progress-sm flex-grow-1">
@@ -500,7 +545,7 @@
                 </div>
               </td>
               <td
-                class="col-4 col-md-auto order-first text-end text-md-start"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -519,10 +564,8 @@
                 </span>
               </td>
               <td
-                class="text-muted small col-12 col-md-auto"
-                :class="{ 'd-none d-md-table-cell': node.status === 'online' }"
+                class="text-muted small d-none d-md-table-cell"
                 role="cell"
-                :data-label="t('proxmox.lastContactColumn')"
               >
                 {{ formatDate(node.last_seen_at) }}
               </td>
@@ -550,6 +593,7 @@ import { useI18n } from 'vue-i18n'
 import { IconRefresh } from '@tabler/icons-vue'
 import SortableHeader from '../components/common/SortableHeader.vue'
 import SortSelect from '../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../shared/ui/PhoneListHeader.vue'
 import PageRefreshBar from '../components/PageRefreshBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -597,6 +641,13 @@ function toggleHealthFilter(ids: string[] | undefined, label: string): void {
     return
   }
   filterByHealthIds(ids, label)
+}
+
+function guestCounts(node: ProxmoxNode): { tab: 'vms' | 'lxc'; label: string; count: number }[] {
+  return [
+    { tab: 'vms', label: t('proxmox.vmsColumn'), count: node.vm_count ?? 0 },
+    { tab: 'lxc', label: t('proxmox.lxcColumn'), count: node.lxc_count ?? 0 },
+  ]
 }
 
 function memPct(node: ProxmoxNode): string | number {
