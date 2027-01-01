@@ -24,7 +24,10 @@
       role="cell"
     >
       <div class="d-flex align-items-center gap-2">
-        <span class="fw-semibold text-truncate me-auto">{{ container.name }}</span>
+        <span
+          class="fw-semibold me-auto"
+          :class="isPhone ? 'text-break' : 'text-nowrap'"
+        >{{ container.name }}</span>
         <span
           class="d-md-none flex-shrink-0"
           :class="getEntityStateClass(container.state)"
@@ -141,6 +144,7 @@ import { formatBytes as formatBytesShared } from '../../utils/formatters'
 import type { DockerPortMapping } from '../../utils/dockerPorts'
 import type { Container, VersionComparison } from '../../types/dockerContainersTab'
 import { can } from '../../shared/auth'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 
 const props = defineProps<{
   container: Container
@@ -169,6 +173,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const composeInfo = computed(() => getComposeInfo(props.container.labels))
 const hasExposedPorts = computed(() => props.ports.some((p) => Boolean(p.hostPort)))
