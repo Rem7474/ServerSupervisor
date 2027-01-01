@@ -253,7 +253,7 @@ describe('AuditLogsView — phone', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     const menu = await openRowMenu(wrapper, 'web-01')
-    ;[...menu.values()].at(-1)!.click()
+    ;[...menu.values()].pop()!.click()
     await flushPromises()
     useConfirmDialog().onConfirm()
     await flushPromises()

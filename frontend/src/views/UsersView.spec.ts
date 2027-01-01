@@ -173,7 +173,7 @@ describe('UsersView — phone', () => {
     expect([...(await openRowMenu(wrapper, 'admin')).values()].every((e) => e.disabled)).toBe(true)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
-    ;[...(await openRowMenu(wrapper, 'alice')).values()].at(-1)!.click()
+    ;[...(await openRowMenu(wrapper, 'alice')).values()].pop()!.click()
     await flushPromises()
     useConfirmDialog().onConfirm()
     await flushPromises()

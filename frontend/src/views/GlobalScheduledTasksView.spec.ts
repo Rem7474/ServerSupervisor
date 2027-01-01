@@ -260,7 +260,7 @@ describe('GlobalScheduledTasksView — phone', () => {
     expect(row.text()).toContain('Échoué')
 
     const menu = await openRowMenu(wrapper, 'Update packages')
-    expect([...menu.keys()].at(-1)).toMatch(/Supprimer/)
+    expect([...menu.keys()].pop()).toMatch(/Supprimer/)
     ;[...menu].find(([text]) => /Exécuter|Lancer/.test(text))![1].click()
     await flushPromises()
     useConfirmDialog().onConfirm()
