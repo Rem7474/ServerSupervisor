@@ -189,7 +189,7 @@
       </h3>
       <router-link
         to="/alerts?tab=incidents"
-        class="btn btn-sm"
+        class="btn btn-sm flex-shrink-0"
       >
         {{ t('host.allAlertsLabel') }}
       </router-link>

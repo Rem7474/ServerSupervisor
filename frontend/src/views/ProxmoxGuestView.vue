@@ -79,7 +79,7 @@
         </div>
         <div
           v-if="can('proxmox.guests')"
-          class="d-flex gap-2"
+          class="d-flex flex-wrap gap-2"
         >
           <span
             v-if="consoleConfigured === false"

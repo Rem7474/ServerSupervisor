@@ -44,37 +44,64 @@
         <tr
           v-for="p in pulls"
           :key="p.id"
-          class="flex-row flex-wrap cursor-pointer"
+          class="flex-row cursor-pointer"
           data-test="pull"
           @click="emit('open', p.id)"
         >
           <td
             v-if="exam"
-            class="col-3 col-xl-auto text-end text-xl-start"
+            class="d-none d-xl-table-cell"
           >
             <VulnPriorityBadge
               v-if="p.priority"
               :priority="p.priority"
             />
           </td>
-          <td class="order-first col-9 col-xl-auto">
-            <button
-              type="button"
-              class="btn btn-link d-block w-100 p-0 text-start text-wrap text-reset text-decoration-none fw-medium text-break"
-              data-test="pull-open"
-              aria-haspopup="dialog"
-              @click.stop="emit('open', p.id)"
-            >
-              {{ p.title }}
-            </button>
-            <div class="small text-secondary text-break">
-              {{ p.repository }} #{{ p.number }} · {{ p.author }}
+          <td class="flex-fill overflow-hidden">
+            <div class="d-flex align-items-start gap-2">
+              <button
+                type="button"
+                class="flex-fill border-0 bg-transparent p-0 text-start text-reset fw-medium text-break"
+                data-test="pull-open"
+                aria-haspopup="dialog"
+                @click.stop="emit('open', p.id)"
+              >
+                {{ p.title }}
+              </button>
+              <VulnPriorityBadge
+                v-if="exam && p.priority"
+                :priority="p.priority"
+                class="d-xl-none flex-shrink-0"
+              />
             </div>
-            <PullFlags :pull="p" />
+            <div class="small text-secondary text-break">
+              {{ p.repository }} #{{ p.number }} · {{ p.author }}<span class="d-xl-none"> · {{ formatRelativeTime(p.created_at) }}</span>
+            </div>
+            <!-- The versions are in the title or one tap away. -->
+            <div class="d-xl-none d-flex flex-wrap align-items-start gap-1 mt-1">
+              <span
+                class="badge"
+                :class="ciBadge(p.ci_state).class"
+              ><span class="visually-hidden">{{ t('pullrequests.checks') }} : </span>{{ ciBadge(p.ci_state).text }}</span>
+              <PullExam
+                v-if="exam && (p.check || missingExam(p))"
+                :pull="p"
+              />
+              <span
+                v-if="p.updates_read === 'not_read'"
+                class="small text-warning"
+              >{{ t('pullrequests.notRead') }}</span>
+              <PullFlags :pull="p" />
+            </div>
+            <div class="d-none d-xl-block">
+              <PullFlags
+                :pull="p"
+                class="mt-1"
+              />
+            </div>
           </td>
           <td
-            class="col-12 col-xl-auto text-break"
-            :class="{ 'd-none d-xl-table-cell': !updatesSummary(p) && p.updates_read !== 'not_read' }"
+            class="d-none d-xl-table-cell text-break"
           >
             <span v-if="updatesSummary(p)">{{ updatesSummary(p) }}</span>
             <span
@@ -88,12 +115,11 @@
           </td>
           <td
             v-if="exam"
-            class="col-12 col-xl-auto"
-            :class="{ 'd-none d-xl-table-cell': !p.check && !missingExam(p) }"
+            class="d-none d-xl-table-cell"
           >
             <PullExam :pull="p" />
           </td>
-          <td class="col-6 col-xl-auto">
+          <td class="d-none d-xl-table-cell">
             <span
               class="badge"
               :class="ciBadge(p.ci_state).class"
@@ -101,7 +127,7 @@
             >{{ ciBadge(p.ci_state).text }}</span>
           </td>
           <td
-            class="col-6 col-xl-auto text-end text-xl-start text-secondary text-nowrap"
+            class="d-none d-xl-table-cell text-secondary text-nowrap"
             :title="formatDateTime(p.created_at)"
           >
             {{ formatRelativeTime(p.created_at) }}

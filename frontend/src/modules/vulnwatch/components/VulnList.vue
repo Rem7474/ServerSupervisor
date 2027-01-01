@@ -38,19 +38,30 @@
         :key="item.id"
         data-test="item"
       >
-        <tr class="flex-row flex-wrap">
-          <td class="align-top order-first col-6 col-xl-auto">
+        <tr class="flex-row">
+          <td class="align-top d-none d-xl-table-cell">
             <VulnPriorityBadge :priority="item.priority" />
           </td>
-          <td class="align-top col-12 col-xl-auto">
+          <td class="align-top flex-fill overflow-hidden">
             <button
               type="button"
-              class="list-group-item list-group-item-action border-0 rounded d-flex align-items-start gap-2 px-2 py-1"
+              class="list-group-item list-group-item-action border-0 rounded d-flex align-items-start gap-2 px-0 px-xl-2 py-1"
               aria-haspopup="dialog"
               @click="emit('open', item.id)"
             >
               <span class="min-w-0 flex-fill">
-                <span class="d-block fw-medium text-body text-break">{{ item.product }}</span>
+                <span class="d-flex align-items-start gap-2">
+                  <VulnPriorityBadge
+                    :priority="item.priority"
+                    class="d-xl-none flex-shrink-0"
+                  />
+                  <span class="flex-fill fw-medium text-body text-break">{{ item.product }}</span>
+                  <VulnDue
+                    :due-at="item.due_at"
+                    :now="now"
+                    class="d-xl-none flex-shrink-0 small"
+                  />
+                </span>
                 <span class="d-block small text-secondary text-break">
                   {{ item.identifiers[0] }}<template v-if="item.identifiers.length > 1"> +{{ item.identifiers.length - 1 }}</template>
                 </span>
@@ -61,6 +72,29 @@
                 aria-hidden="true"
               />
             </button>
+            <!-- The cells of a wide screen, in one line. -->
+            <div class="d-xl-none small text-secondary text-break">
+              <span class="visually-hidden">{{ t('vulnwatch.versions') }} : </span>{{ versions(item) }}
+              <template
+                v-for="m in item.machines"
+                :key="m.host_id ?? m.name"
+              >
+                ·
+                <router-link
+                  v-if="machineRoute(m)"
+                  :to="machineRoute(m)!"
+                  class="text-decoration-none d-inline-block py-1"
+                >
+                  {{ m.name }}
+                </router-link>
+                <template v-else>
+                  {{ m.name }}
+                </template>
+              </template>
+              <template v-if="item.location">
+                · {{ item.location }}
+              </template>
+            </div>
             <VulnStatusBadge
               :status="shownStatus(item)"
               class="mt-2"
@@ -75,7 +109,7 @@
               class="mt-2"
             />
           </td>
-          <td class="align-top text-break col-12 col-xl-auto">
+          <td class="align-top text-break d-none d-xl-table-cell">
             <div
               v-for="m in item.machines"
               :key="m.host_id ?? m.name"
@@ -102,16 +136,14 @@
             >—</span>
           </td>
           <td
-            class="align-top text-break col-12 col-xl-auto"
+            class="align-top text-break d-none d-xl-table-cell"
             data-test="cell-versions"
           >
             <span class="visually-hidden">{{ t('vulnwatch.versions') }} : </span>
-            {{ (installedVersion(item) ?? t('vulnwatch.versionPerMachine')) || t('vulnwatch.unknownVersion') }}
-            →
-            {{ item.fixed_version || t('vulnwatch.unknownVersion') }}
+            {{ versions(item) }}
           </td>
           <td
-            class="align-top order-first col-6 col-xl-auto text-end text-xl-start text-nowrap"
+            class="align-top d-none d-xl-table-cell text-nowrap"
             data-test="cell-due"
           >
             <VulnDue
@@ -141,5 +173,10 @@ defineProps<{ items: Vulnerability[]; filtered: boolean; now: number }>()
 const emit = defineEmits<{ open: [id: number]; clear: [] }>()
 
 const { t } = useI18n()
+
+function versions(item: Vulnerability): string {
+  const unknown = t('vulnwatch.unknownVersion')
+  return `${(installedVersion(item) ?? t('vulnwatch.versionPerMachine')) || unknown} → ${item.fixed_version || unknown}`
+}
 </script>
 

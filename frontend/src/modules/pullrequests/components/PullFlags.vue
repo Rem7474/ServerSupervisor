@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="pull.draft || pull.mergeable === 'conflicting'"
-    class="d-flex flex-wrap gap-1 mt-1"
+    class="d-flex flex-wrap gap-1"
   >
     <span
       v-if="pull.draft"
