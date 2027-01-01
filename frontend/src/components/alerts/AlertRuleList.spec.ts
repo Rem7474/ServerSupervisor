@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import AlertRuleList from './AlertRuleList.vue'
@@ -167,6 +167,24 @@ describe('AlertRuleList', () => {
     })
     expect(wrapper.find('button[aria-label="Modifier la règle"]').exists()).toBe(false)
     expect(wrapper.find('label.form-switch').attributes('title')).toBe('Réservé aux administrateurs')
+  })
+})
+
+describe('AlertRuleList — phone', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps one on/off switch on the row, beside the menu', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const wrapper = mountList({
+      rules: [{ id: 1, name: 'CPU high', metric: 'cpu', operator: '>', enabled: true }],
+      fetched: true,
+      isAdmin: true,
+    })
+    const switches = wrapper.findAll('tbody td:last-child input[type="checkbox"]')
+    expect(switches).toHaveLength(1)
+    await switches[0]!.trigger('change')
+    expect(wrapper.emitted('toggle')).toHaveLength(1)
+    expect(wrapper.find('[data-test="row-actions"]').exists()).toBe(true)
   })
 })
 

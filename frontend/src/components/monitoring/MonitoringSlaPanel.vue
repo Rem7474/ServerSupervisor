@@ -37,12 +37,14 @@
       v-else
       class="table-responsive"
     >
-      <SortSelect
-        v-model:sort-key="sortKey"
-        v-model:direction="sortDir"
-        class="d-md-none px-3 py-2 border-bottom"
-        :options="sortOptions"
-      />
+      <PhoneListHeader :label="t('monitoring.serviceCount', { count: report.probes.length }, report.probes.length)">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          class="btn-sm"
+          :options="sortOptions"
+        />
+      </PhoneListHeader>
       <table
         class="table table-vcenter table-striped card-table table-mobile-md"
         role="table"
@@ -99,12 +101,12 @@
           <tr
             v-for="probe in sortedProbes"
             :key="probe.probe_id"
-            class="flex-row flex-wrap"
+            class="flex-row"
             :data-probe="probe.probe_id"
             role="row"
           >
             <td
-              class="col-12 col-md-auto"
+              class="flex-fill overflow-hidden"
               role="cell"
             >
               <router-link :to="`/monitoring/probes/${probe.probe_id}`">
@@ -114,9 +116,38 @@
                 v-if="!probe.enabled"
                 class="badge bg-secondary-lt text-secondary ms-2"
               >{{ t('monitoring.sla.disabledBadge') }}</span>
+              <div class="d-md-none small text-secondary">
+                {{ t('monitoring.sla.colTarget') }} {{ formatPercent(probe.slo_target, 3) }} %
+              </div>
+              <div class="d-md-none d-flex flex-wrap column-gap-3 small">
+                <span
+                  v-for="w in probe.windows"
+                  :key="w.days"
+                >
+                  <span class="text-secondary me-1">{{ t('monitoring.sla.colWindow', { days: w.days }) }}</span>
+                  <span
+                    v-if="w.uptime_percent != null"
+                    class="badge"
+                    :class="slaStatusClass(w.status)"
+                  >{{ formatPercent(w.uptime_percent, 3) }} %</span>
+                  <span
+                    v-else
+                    class="text-secondary"
+                  >{{ t('monitoring.sla.noData') }}</span>
+                  <span
+                    v-if="w.uptime_percent != null && w.covered_days < w.days"
+                    class="text-secondary ms-1"
+                  >({{ t('monitoring.sla.coverage', { covered: w.covered_days, days: w.days }) }})</span>
+                </span>
+              </div>
+              <MonitoringSlaBudget
+                v-if="budgetWindow(probe)?.budget_remaining_percent != null"
+                class="d-md-none mt-1"
+                :window="budgetWindow(probe)!"
+              />
             </td>
             <td
-              class="text-md-end text-nowrap flex-fill"
+              class="text-md-end text-nowrap d-none d-md-table-cell"
               role="cell"
               :data-label="t('monitoring.sla.colTarget')"
             >
@@ -125,7 +156,7 @@
             <td
               v-for="w in probe.windows"
               :key="w.days"
-              class="text-md-end text-nowrap flex-fill"
+              class="text-md-end text-nowrap d-none d-md-table-cell"
               role="cell"
               :data-label="t('monitoring.sla.colWindow', { days: w.days })"
             >
@@ -148,35 +179,13 @@
               </div>
             </td>
             <td
-              class="col-12 col-md-2"
+              class="col-md-2 d-none d-md-table-cell"
               role="cell"
             >
-              <template v-if="budgetWindow(probe)?.budget_remaining_percent != null">
-                <div
-                  class="d-flex justify-content-between gap-2 small flex-grow-1"
-                  :title="t('monitoring.sla.budgetTitle', { minutes: formatPercent(budgetWindow(probe)?.allowed_downtime_minutes, 1) })"
-                >
-                  <span>{{ t('monitoring.sla.budgetLeft', { pct: formatPercent(budgetWindow(probe)?.budget_remaining_percent, 0) }) }}</span>
-                  <span
-                    class="badge"
-                    :class="slaStatusClass(budgetWindow(probe)?.status ?? '')"
-                  >{{ t(`monitoring.sla.${slaStatusKey(budgetWindow(probe)?.status ?? '')}`) }}</span>
-                </div>
-                <div
-                  class="progress progress-sm mt-1 w-100"
-                  role="progressbar"
-                  :aria-label="t('monitoring.sla.colBudget')"
-                  :aria-valuenow="Math.round(budgetWindow(probe)?.budget_remaining_percent ?? 0)"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                >
-                  <div
-                    class="progress-bar"
-                    :class="budgetBarClass(budgetWindow(probe)?.status ?? '')"
-                    :style="{ width: `${budgetWindow(probe)?.budget_remaining_percent ?? 0}%` }"
-                  />
-                </div>
-              </template>
+              <MonitoringSlaBudget
+                v-if="budgetWindow(probe)?.budget_remaining_percent != null"
+                :window="budgetWindow(probe)!"
+              />
               <span
                 v-else
                 class="text-secondary"
@@ -205,6 +214,8 @@ import api, { getApiErrorMessage } from '../../api'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import MonitoringSlaBudget from './MonitoringSlaBudget.vue'
 import type { ProbeSLA, SLAReport, SLAWindow } from '../../types/uptime'
 import { formatPercent, slaStatusClass, slaStatusKey } from '../../utils/sla'
 import { compareValues } from '../../utils/sort'
@@ -267,12 +278,6 @@ const BUDGET_WINDOW_DAYS = 30
 
 function budgetWindow(probe: ProbeSLA): SLAWindow | undefined {
   return probe.windows.find((w) => w.days === BUDGET_WINDOW_DAYS)
-}
-
-function budgetBarClass(status: string): string {
-  if (status === 'breached') return 'bg-danger'
-  if (status === 'at_risk') return 'bg-warning'
-  return 'bg-success'
 }
 
 /** data_since is a UTC day: format it as such, not shifted to local time. */

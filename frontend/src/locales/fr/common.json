@@ -263,6 +263,12 @@
   "sortSelect": {
     "label": "Trier par",
     "ascending": "Ordre croissant",
-    "descending": "Ordre décroissant"
-  }
+    "descending": "Ordre décroissant",
+    "current": "Trier par : {column}"
+  },
+  "rowActions": "Actions : {name}",
+  "selectAll": "Tout sélectionner",
+  "select": "Sélectionner",
+  "selectDone": "Terminer",
+  "filters": "Filtres"
 }

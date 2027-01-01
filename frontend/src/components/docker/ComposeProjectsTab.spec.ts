@@ -249,4 +249,31 @@ describe('ComposeProjectsTab', () => {
     const btn = wrapper.find('[aria-label="Déclencher le tracker"]')
     expect(btn.attributes('title')).toBe('Attendez la première vérification automatique')
   })
+
+  it('names each tracker in the project menu on a phone, and runs it from there', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    runReleaseTracker.mockResolvedValue({ data: {} })
+    const wrapper = mount(ComposeProjectsTab, {
+      props: {
+        composeProjects: [project],
+        containers: [{ ...runningContainer, image: 'ghcr.io/acme/web' }],
+        versionComparisons: [{
+          tracker_id: 't1', host_id: 'h1', docker_image: 'ghcr.io/acme/web',
+          status: 'update_available', latest_version: '2.0.0',
+        }],
+      },
+      attachTo: document.body,
+    })
+    expect(wrapper.text()).toContain('web → 2.0.0')
+
+    await wrapper.get('[data-test="row-actions"]').trigger('click')
+    const run = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find((entry) => entry.textContent?.includes('Déclencher le tracker · web'))
+    run?.click()
+    await flushPromises()
+
+    expect(runReleaseTracker).toHaveBeenCalledWith('t1')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
 })

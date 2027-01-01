@@ -50,5 +50,6 @@
   "statusActionLabel": "Statut",
   "listActionLabel": "Lister",
   "readActionLabel": "Lire",
-  "runActionLabel": "Exécuter"
+  "runActionLabel": "Exécuter",
+  "runbookCount": "{count} runbook | {count} runbooks"
 }

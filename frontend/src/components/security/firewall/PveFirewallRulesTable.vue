@@ -31,25 +31,66 @@
         <tr
           v-for="(r, i) in rules"
           :key="r.pos"
-          class="flex-row flex-wrap"
+          class="flex-row"
           :class="{ 'text-muted': !r.enable }"
           data-test="rule-row"
           role="row"
         >
           <td
-            class="flex-fill order-first"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             {{ r.pos }}
           </td>
           <td
-            class="flex-fill order-first"
+            class="d-md-none flex-fill overflow-hidden"
+            role="cell"
+          >
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="fw-medium">#{{ r.pos }}</span>
+              <span>{{ r.type }}</span>
+              <span
+                class="badge"
+                :class="actionClass(r.action)"
+              >{{ r.action }}</span>
+              <span
+                v-if="!r.enable"
+                class="text-muted small"
+              >{{ t('firewall.ruleDisabled') }}</span>
+            </div>
+            <div
+              v-if="target(r)"
+              class="small text-break"
+            >
+              {{ target(r) }}
+            </div>
+            <div
+              v-if="r.source"
+              class="small font-monospace text-break"
+            >
+              <span class="text-secondary">{{ t('firewall.colSource') }}</span> {{ r.source }}
+            </div>
+            <div
+              v-if="r.dest"
+              class="small font-monospace text-break"
+            >
+              <span class="text-secondary">{{ t('firewall.colDest') }}</span> {{ r.dest }}
+            </div>
+            <div
+              v-if="r.comment"
+              class="small text-secondary text-break"
+            >
+              {{ r.comment }}
+            </div>
+          </td>
+          <td
+            class="d-none d-md-table-cell"
             role="cell"
           >
             {{ r.type }}
           </td>
           <td
-            class="flex-fill order-first"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             <span
@@ -62,91 +103,44 @@
             >{{ t('firewall.ruleDisabled') }}</span>
           </td>
           <td
-            class="font-monospace col-6 col-md-auto"
-            :class="{ 'd-none d-md-table-cell': !r.source }"
-            :data-label="t('firewall.colSource')"
+            class="font-monospace d-none d-md-table-cell"
             role="cell"
           >
             {{ r.source || '—' }}
           </td>
           <td
-            class="font-monospace col-6 col-md-auto"
-            :class="{ 'd-none d-md-table-cell': !r.dest }"
-            :data-label="t('firewall.colDest')"
+            class="font-monospace d-none d-md-table-cell"
             role="cell"
           >
             {{ r.dest || '—' }}
           </td>
           <td
-            class="flex-fill order-first"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             {{ r.proto || r.macro || '—' }}
           </td>
           <td
-            class="flex-fill"
-            :class="{ 'd-none d-md-table-cell': !r.dport }"
+            class="d-none d-md-table-cell"
             role="cell"
-            :data-label="t('firewall.colPort')"
           >
             {{ r.dport || '—' }}
           </td>
           <td
-            class="text-muted small col-12 col-md-auto"
-            :class="{ 'd-none d-md-table-cell': !r.comment }"
+            class="text-muted small d-none d-md-table-cell"
             role="cell"
           >
             {{ r.comment }}
           </td>
           <td
             v-if="editable"
-            class="text-md-end text-nowrap col-12 col-md-auto"
+            class="text-md-end text-nowrap"
             role="cell"
           >
-            <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('firewall.ruleMoveUp')"
-                :aria-label="t('firewall.ruleMoveUp')"
-                :disabled="i === 0"
-                data-test="rule-up"
-                @click="$emit('move', r, -1)"
-              >
-                <IconArrowUp :size="14" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('firewall.ruleMoveDown')"
-                :aria-label="t('firewall.ruleMoveDown')"
-                :disabled="i === rules.length - 1"
-                data-test="rule-down"
-                @click="$emit('move', r, 1)"
-              >
-                <IconArrowDown :size="14" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-secondary"
-                :title="t('firewall.ruleEdit')"
-                :aria-label="t('firewall.ruleEdit')"
-                data-test="rule-edit"
-                @click="$emit('edit', r)"
-              >
-                <IconPencil :size="14" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-icon btn-sm btn-ghost-danger"
-                :title="t('firewall.ruleDelete')"
-                :aria-label="t('firewall.ruleDelete')"
-                data-test="rule-delete"
-                @click="$emit('remove', r)"
-              >
-                <IconTrash :size="14" />
-              </button>
-            </div>
+            <RowActions
+              :actions="ruleActions(r, i)"
+              :name="`#${r.pos}`"
+            />
           </td>
         </tr>
       </tbody>
@@ -159,10 +153,25 @@ import { useI18n } from 'vue-i18n'
 import { IconArrowDown, IconArrowUp, IconPencil, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../../EmptyState.vue'
 import type { PveFirewallRule } from '../../../types/pveFirewall'
+import RowActions, { type RowAction } from '../../../shared/ui/RowActions.vue'
 
-defineProps<{ rules: PveFirewallRule[]; editable?: boolean }>()
-defineEmits<{ edit: [rule: PveFirewallRule]; remove: [rule: PveFirewallRule]; move: [rule: PveFirewallRule, delta: number] }>()
+const props = defineProps<{ rules: PveFirewallRule[]; editable?: boolean }>()
+const emit = defineEmits<{ edit: [rule: PveFirewallRule]; remove: [rule: PveFirewallRule]; move: [rule: PveFirewallRule, delta: number] }>()
 const { t } = useI18n()
+
+/** What the rule applies to: macro or protocol, and port. */
+function target(r: PveFirewallRule): string {
+  return [r.macro || r.proto, r.dport && `${t('firewall.colPort')} ${r.dport}`].filter(Boolean).join(' · ')
+}
+
+function ruleActions(r: PveFirewallRule, index: number): RowAction[] {
+  return [
+    { key: 'up', label: t('firewall.ruleMoveUp'), icon: IconArrowUp, disabled: index === 0, test: 'rule-up', run: () => emit('move', r, -1) },
+    { key: 'down', label: t('firewall.ruleMoveDown'), icon: IconArrowDown, disabled: index === props.rules.length - 1, test: 'rule-down', run: () => emit('move', r, 1) },
+    { key: 'edit', label: t('firewall.ruleEdit'), icon: IconPencil, test: 'rule-edit', run: () => emit('edit', r) },
+    { key: 'delete', label: t('firewall.ruleDelete'), icon: IconTrash, tone: 'danger', test: 'rule-delete', run: () => emit('remove', r) },
+  ]
+}
 
 function actionClass(action: string): string {
   if (action === 'ACCEPT') return 'bg-success-lt text-success'

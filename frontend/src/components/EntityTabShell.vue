@@ -6,7 +6,7 @@
           ref="stripRef"
           role="tablist"
           class="nav nav-tabs flex-nowrap overflow-x-auto overflow-y-hidden flex-fill min-w-0"
-          :class="[cardHeader ? 'card-header-tabs' : navMarginClass, navClass]"
+          :class="[cardHeader ? 'card-header-tabs' : navMarginClass, { 'me-0': cardHeader && overflowing }, navClass]"
           @touchmove.passive="stripMoved = true"
           @wheel.passive="stripMoved = true"
         >
@@ -42,6 +42,7 @@
           v-if="overflowing"
           ref="listRef"
           class="dropdown d-lg-none flex-shrink-0"
+          :class="{ 'mt-n2 me-n2': cardHeader }"
         >
           <button
             type="button"

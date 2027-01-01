@@ -28,12 +28,14 @@
       v-else
       class="table-responsive"
     >
-      <SortSelect
-        v-model:sort-key="sortKey"
-        v-model:direction="sortDir"
-        :options="sortOptions"
-        class="d-md-none m-2"
-      />
+      <PhoneListHeader :label="t('monitoring.mountCount', { count: metrics.length }, metrics.length)">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          class="btn-sm"
+          :options="sortOptions"
+        />
+      </PhoneListHeader>
       <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
@@ -75,23 +77,46 @@
           <tr
             v-for="metric in sortedMetrics"
             :key="metric.mount_point"
-            class="flex-row flex-wrap"
+            class="flex-row"
           >
-            <td class="text-break col-8 col-md-auto order-first">
-              <div class="fw-bold">
-                {{ metric.mount_point }}
+            <td class="text-break flex-fill overflow-hidden">
+              <div class="d-flex align-items-start gap-2">
+                <div class="fw-bold me-auto">
+                  {{ metric.mount_point }}
+                </div>
+                <span
+                  class="d-md-none flex-shrink-0"
+                  :class="getMetricColorClass(metric.used_percent, 'text')"
+                >{{ metric.used_percent.toFixed(1) }}%</span>
               </div>
               <div class="text-muted small">
-                {{ metric.filesystem }}
+                {{ metric.filesystem }}<span class="d-md-none"> · {{ formatGB(metric.used_gb) }} / {{ formatGB(metric.size_gb) }}</span>
+              </div>
+              <div class="d-md-none progress progress-sm mt-1">
+                <div
+                  class="progress-bar"
+                  :class="getMetricColorClass(metric.used_percent, 'bg')"
+                  :style="{ width: metric.used_percent + '%' }"
+                />
+              </div>
+              <div
+                v-if="metric.forecast_days_until_full != null"
+                class="d-md-none small mt-1"
+                :class="forecastClass(metric.forecast_days_until_full)"
+              >
+                {{ t('monitoring.forecastFull', { days: Math.round(metric.forecast_days_until_full) }) }}
+              </div>
+              <div
+                v-if="metric.inodes_percent >= INODES_WARN_PERCENT"
+                class="d-md-none small text-muted"
+              >
+                {{ t('monitoring.inodes') }} : {{ metric.inodes_used }} / {{ metric.inodes_total }}
               </div>
             </td>
-            <td class="d-md-none col-4 col-md-auto order-first text-end text-md-start">
-              <span :class="getMetricColorClass(metric.used_percent, 'text')">{{ metric.used_percent.toFixed(1) }}%</span>
-            </td>
-            <td class="flex-fill">
+            <td class="d-none d-md-table-cell">
               <span class="text-muted">{{ formatGB(metric.used_gb) }} / {{ formatGB(metric.size_gb) }}</span>
             </td>
-            <td class="col-12 col-md-auto">
+            <td class="d-none d-md-table-cell">
               <div class="d-flex align-items-center gap-2">
                 <div class="progress progress-sm flex-grow-1">
                   <div
@@ -100,7 +125,7 @@
                     :style="{ width: metric.used_percent + '%' }"
                   />
                 </div>
-                <span class="text-muted small d-none d-md-inline">{{ metric.used_percent.toFixed(1) }}%</span>
+                <span class="text-muted small">{{ metric.used_percent.toFixed(1) }}%</span>
               </div>
               <div
                 v-if="metric.forecast_days_until_full != null"
@@ -111,11 +136,7 @@
                 {{ t('monitoring.forecastFull', { days: Math.round(metric.forecast_days_until_full) }) }}
               </div>
             </td>
-            <td
-              class="col-12 col-md-auto"
-              :class="metric.inodes_percent >= INODES_WARN_PERCENT ? '' : 'd-none d-md-table-cell'"
-              :data-label="t('monitoring.inodes')"
-            >
+            <td class="d-none d-md-table-cell">
               <div
                 v-if="metric.inodes_total > 0"
                 class="d-flex align-items-center gap-2"
@@ -149,6 +170,7 @@ import LoadingSkeleton from '../LoadingSkeleton.vue'
 import EmptyState from '../EmptyState.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useDiskMetrics, type DiskMetric } from '../../composables/useDiskMetrics'
 import { getMetricColorClass } from '../../utils/metricColor'

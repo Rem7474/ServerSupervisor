@@ -82,13 +82,18 @@
           v-else
           class="table-responsive"
         >
-          <SortSelect
-            v-model:sort-key="sortKey"
-            v-model:direction="sortDir"
-            :options="sortOptions"
-            class="d-md-none my-2"
-          />
-          <table class="table table-vcenter table-striped card-table table-mobile-md">
+          <PhoneListHeader :label="t('account.apiKeysCount', { count: keys.length }, keys.length)">
+            <SortSelect
+              v-model:sort-key="sortKey"
+              v-model:direction="sortDir"
+              class="btn-sm"
+              :options="sortOptions"
+            />
+          </PhoneListHeader>
+          <table
+            class="table table-vcenter table-striped card-table table-mobile-md"
+            role="table"
+          >
             <thead>
               <tr>
                 <th>
@@ -144,62 +149,95 @@
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <tr
                 v-for="key in sortedKeys"
                 :key="key.id"
-                class="flex-row flex-wrap"
+                class="flex-row"
                 :class="{ 'text-secondary': apiKeyStatus(key) !== 'active' }"
+                role="row"
               >
-                <td class="text-break flex-fill order-first">
-                  <div class="fw-medium">
-                    {{ key.name }}
+                <td
+                  class="text-break flex-fill overflow-hidden"
+                  role="cell"
+                >
+                  <div class="d-flex align-items-start gap-2">
+                    <div class="fw-medium me-auto">
+                      {{ key.name }}
+                    </div>
+                    <span
+                      v-if="isPhone"
+                      class="badge flex-shrink-0"
+                      :class="statusClass[apiKeyStatus(key)]"
+                    >{{ t(statusLabel[apiKeyStatus(key)]) }}</span>
                   </div>
-                  <div class="small text-secondary text-nowrap">
+                  <div
+                    v-if="!isPhone"
+                    class="small text-secondary text-nowrap"
+                  >
                     {{ t('account.addedOnLabel', { date: formatExactDate(key.created_at) }) }}
                   </div>
+                  <template v-else>
+                    <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary">
+                      <code>{{ key.prefix }}</code>
+                      <span
+                        class="badge"
+                        :class="key.scope === 'write' ? 'bg-warning-lt text-warning' : 'bg-secondary-lt text-secondary'"
+                      >{{ key.scope === 'write' ? t('account.apiKeyScopeWrite') : t('account.apiKeyScopeRead') }}</span>
+                    </div>
+                    <div class="small text-secondary mt-1">
+                      {{ t('account.addedOnLabel', { date: formatDate(key.created_at) }) }} · {{ t('account.apiKeyColumnExpires') }} : {{ key.expires_at ? formatDate(key.expires_at) : t('account.apiKeyNoExpiry') }}
+                    </div>
+                    <div class="small text-secondary">
+                      {{ t('account.apiKeyColumnLastUsed') }} : {{ key.last_used_at ? formatRelativeTime(key.last_used_at) : t('account.apiKeyNeverUsed') }}
+                    </div>
+                  </template>
                 </td>
-                <td class="d-none d-md-table-cell">
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
                   <code>{{ key.prefix }}</code>
                 </td>
-                <td class="flex-fill">
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="key.scope === 'write' ? 'bg-warning-lt text-warning' : 'bg-secondary-lt text-secondary'"
                   >{{ key.scope === 'write' ? t('account.apiKeyScopeWrite') : t('account.apiKeyScopeRead') }}</span>
                 </td>
-                <td class="small d-none d-md-table-cell">
+                <td
+                  class="small d-none d-md-table-cell"
+                  role="cell"
+                >
                   {{ key.last_used_at ? formatRelativeTime(key.last_used_at) : t('account.apiKeyNeverUsed') }}
                 </td>
                 <td
-                  class="small flex-fill"
-                  :data-label="t('account.apiKeyColumnExpires')"
+                  class="small d-none d-md-table-cell"
+                  role="cell"
                 >
                   {{ key.expires_at ? formatExactDate(key.expires_at) : t('account.apiKeyNoExpiry') }}
                 </td>
-                <td class="flex-fill order-first text-end text-md-start">
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
                   <span
                     class="badge"
                     :class="statusClass[apiKeyStatus(key)]"
                   >{{ t(statusLabel[apiKeyStatus(key)]) }}</span>
                 </td>
                 <td
-                  class="text-md-end flex-fill"
+                  class="text-md-end"
                   :class="key.revoked_at ? 'd-none d-md-table-cell' : ''"
+                  role="cell"
                 >
-                  <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                    <button
-                      v-if="!key.revoked_at"
-                      type="button"
-                      class="btn btn-sm btn-ghost-danger"
-                      :title="t('account.apiKeyRevokeButton')"
-                      :aria-label="t('account.apiKeyRevokeAriaLabel', { name: key.name })"
-                      @click="revoke(key)"
-                    >
-                      <IconTrash :size="16" />
-                      <span class="d-md-none ms-1">{{ t('account.apiKeyRevokeButton') }}</span>
-                    </button>
-                  </div>
+                  <RowActions
+                    :actions="rowActions(key)"
+                    :name="key.name"
+                  />
                 </td>
               </tr>
             </tbody>
@@ -415,11 +453,16 @@ import { IconCheck, IconCopy, IconKey, IconPlus, IconTrash } from '@tabler/icons
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
+import type { APIKey } from '../../types/generated'
 import SortableHeader from '../common/SortableHeader.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { API_KEY_EXPIRY_OPTIONS, apiKeyStatus, useApiKeys } from '../../composables/useApiKeys'
 import type { ApiKeyStatus } from '../../composables/useApiKeys'
 import { useDateFormatter } from '../../composables/useDateFormatter'
+import { formatDate } from '../../utils/formatters'
 import { useModalChrome } from '../../composables/useModalChrome'
 import { can } from '../../shared/auth'
 
@@ -462,6 +505,19 @@ const { sortKey, sortDir, toggleSort, sortedItems: sortedKeys } = useTableSort(
 )
 
 const showHelp = ref(false)
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+
+function rowActions(key: APIKey): RowAction[] {
+  if (key.revoked_at) return []
+  return [{
+    key: 'revoke',
+    label: t('account.apiKeyRevokeButton'),
+    ariaLabel: t('account.apiKeyRevokeAriaLabel', { name: key.name }),
+    icon: IconTrash,
+    tone: 'danger',
+    run: () => { void revoke(key) },
+  }]
+}
 
 const sortOptions = computed(() => [
   { key: 'name' as const, label: t('account.apiKeyColumnName') },

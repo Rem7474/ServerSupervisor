@@ -3,13 +3,17 @@
     searchable
     :search="search"
     :search-placeholder="t('docker.searchContainerPlaceholder')"
+    :active-filters="[hostFilter, stateFilter, composeFilter].filter(Boolean).length"
     @update:search="emit('update:search', $event)"
   >
+    <template #phone>
+      <slot name="phone" />
+    </template>
     <template #right>
-      <div class="d-flex flex-wrap gap-2 align-items-center">
+      <div class="d-flex flex-wrap gap-2 align-items-center col-12 col-md-auto">
         <select
           v-model="hostFilter"
-          class="form-select form-select-sm w-auto"
+          class="form-select form-select-sm w-auto flex-fill flex-md-grow-0"
           :aria-label="t('docker.allHosts')"
         >
           <option value="">
@@ -25,7 +29,7 @@
         </select>
         <select
           v-model="stateFilter"
-          class="form-select form-select-sm w-auto"
+          class="form-select form-select-sm w-auto flex-fill flex-md-grow-0"
           :aria-label="t('docker.allStates')"
         >
           <option value="">
@@ -52,7 +56,7 @@
         </select>
         <select
           v-model="composeFilter"
-          class="form-select form-select-sm w-auto"
+          class="form-select form-select-sm w-auto flex-fill flex-md-grow-0"
           :aria-label="t('docker.allContainers')"
         >
           <option value="">

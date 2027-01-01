@@ -28,5 +28,6 @@
   "flowsUnknownProcess": "inconnu",
   "flowsSniTitle": "Nom de serveur TLS (SNI) observé sur le trafic",
   "flowsInboundBadge": "Entrant",
-  "flowsOutboundBadge": "Sortant"
+  "flowsOutboundBadge": "Sortant",
+  "flowsCount": "{count} flux | {count} flux"
 }

@@ -279,5 +279,12 @@
   "liveMigrationLabel": "Migration à chaud (sans arrêt)",
   "taskLogTruncated": "— {shown} dernières lignes sur {total} ; le début du journal est tronqué —",
   "partialCollectionTitle": "Collecte partielle",
-  "partialCollectionHint": "Un appel à l'API Proxmox a échoué lors du dernier cycle — certains onglets peuvent être vides. Vérifiez les privilèges du token API."
+  "partialCollectionHint": "Un appel à l'API Proxmox a échoué lors du dernier cycle — certains onglets peuvent être vides. Vérifiez les privilèges du token API.",
+  "vmCount": "{count} VM | {count} VM",
+  "lxcCount": "{count} conteneur | {count} conteneurs",
+  "serviceCount": "{count} service | {count} services",
+  "taskCount": "{count} tâche | {count} tâches",
+  "diskCount": "{count} disque | {count} disques",
+  "storageCount": "{count} stockage | {count} stockages",
+  "nodeCount": "{count} nœud | {count} nœuds"
 }

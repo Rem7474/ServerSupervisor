@@ -57,8 +57,6 @@
   "neverLabel": "Jamais",
   "verifyButton": "Vérifier",
   "editProbeTooltip": "Modifier la sonde",
-  "probeShort": "Sonde",
-  "certShort": "Certificat",
   "deleteProbeTooltip": "Supprimer la sonde",
   "editCertTooltip": "Modifier le certificat",
   "deleteCertTooltip": "Supprimer le certificat",
@@ -247,5 +245,9 @@
     "minutes": "{n} min",
     "hoursMinutes": "{h} h {m} min",
     "poweredBy": "Propulsé par ServerSupervisor"
-  }
+  },
+  "trackerCount": "{count} suivi | {count} suivis",
+  "serviceCount": "{count} service | {count} services",
+  "uptime24hShort": "24 h :",
+  "mountCount": "{count} point de montage | {count} points de montage"
 }

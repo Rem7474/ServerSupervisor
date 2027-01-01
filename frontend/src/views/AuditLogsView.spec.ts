@@ -4,15 +4,17 @@ import { reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
 
-const { getCommandsHistory, getLoginEventsAdmin, getSecuritySummary, getAuditLogs } = vi.hoisted(() => ({
+const { getCommandsHistory, getLoginEventsAdmin, getSecuritySummary, getAuditLogs, cancelCommand, getCommandStatus } = vi.hoisted(() => ({
   getCommandsHistory: vi.fn(),
   getLoginEventsAdmin: vi.fn(),
   getSecuritySummary: vi.fn(),
   getAuditLogs: vi.fn(),
+  cancelCommand: vi.fn(),
+  getCommandStatus: vi.fn(),
 }))
 
 vi.mock('../api', () => ({
-  default: { getCommandsHistory, getLoginEventsAdmin, getSecuritySummary, getAuditLogs },
+  default: { getCommandsHistory, getLoginEventsAdmin, getSecuritySummary, getAuditLogs, cancelCommand, getCommandStatus },
   getApiErrorMessage: (e: unknown, fallback?: string) =>
     (e as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback || String(e),
 }))
@@ -28,6 +30,8 @@ vi.mock('vue-router', () => ({
 
 import AuditLogsView from './AuditLogsView.vue'
 import { signIn } from '../shared/auth/testing'
+import { onPhone, openRowMenu } from '../shared/ui/testing'
+import { useConfirmDialog } from '../composables/useConfirmDialog'
 
 const mountOpts = {
   global: {
@@ -216,7 +220,44 @@ describe('AuditLogsView', () => {
     const titles = () => wrapper.findAll('td[data-test="command-label"] code, td[data-test="log-action"] code').map((c) => c.text())
     expect(titles()).toEqual(['upgrade', 'update'])
 
-    await wrapper.find('.sort-select button').trigger('click')
+    await wrapper.get('[data-test="sort-menu"]').trigger('click')
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.dropdown-item'))
+      .find((e) => e.textContent?.trim() === 'Ordre croissant')!.click()
+    await flushPromises()
     expect(titles()).toEqual(['update', 'upgrade'])
+  })
+})
+
+describe('AuditLogsView — phone', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('offers to cancel a running command only, and says when and by whom it was asked', async () => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    route.query = {}
+    setActivePinia(createPinia())
+    signIn('admin')
+    onPhone()
+    cancelCommand.mockResolvedValue({})
+    getCommandStatus.mockResolvedValue({ data: { status: 'running' } })
+    const command = { module: 'apt', action: 'update', host_id: 'h1', created_at: '2026-01-01T00:00:00Z', triggered_by: 'alice' }
+    getCommandsHistory.mockResolvedValue({ data: { total: 2, commands: [
+      { ...command, id: 'c1', host_name: 'web-01', status: 'running' },
+      { ...command, id: 'c2', host_name: 'db-01', status: 'completed' },
+    ] } })
+    const wrapper = mountAuditView()
+    await flushPromises()
+    expect(wrapper.get('tbody tr').text()).toContain('alice')
+
+    expect((await openRowMenu(wrapper, 'db-01')).size).toBe(1)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    const menu = await openRowMenu(wrapper, 'web-01')
+    ;[...menu.values()].pop()!.click()
+    await flushPromises()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(cancelCommand).toHaveBeenCalledWith('c1')
+    wrappers.pop()?.unmount()
   })
 })

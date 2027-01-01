@@ -33,13 +33,14 @@
     </div>
 
     <template v-else>
-      <div class="d-md-none d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom">
+      <PhoneListHeader :label="t('alerts.ruleCount', { count: rules.length }, rules.length)">
         <SortSelect
           v-model:sort-key="sortKey"
           v-model:direction="sortDir"
+          class="btn-sm"
           :options="sortOptions"
         />
-      </div>
+      </PhoneListHeader>
       <div class="table-responsive scroll-table">
         <table
           class="table table-vcenter card-table table-mobile-md"
@@ -84,12 +85,12 @@
             <tr
               v-for="rule in sortedRules"
               :key="rule.id"
-              class="flex-row flex-wrap"
+              class="flex-row"
               :class="{ 'opacity-60': !rule.enabled }"
               role="row"
             >
               <td
-                class="col-3 col-md-auto order-1 text-end text-md-start"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <label
@@ -107,14 +108,14 @@
                 </label>
               </td>
               <td
-                class="order-first col-9 col-md-auto"
+                class="flex-fill overflow-hidden"
                 role="cell"
               >
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <span class="fw-bold">{{ rule.name || t('alerts.unnamedRule') }}</span>
+                  <span class="fw-bold text-break me-auto me-md-0">{{ rule.name || t('alerts.unnamedRule') }}</span>
                   <span
                     v-if="(rule.active_incident_count ?? 0) > 0"
-                    class="badge bg-danger-lt text-danger"
+                    class="badge bg-danger-lt text-danger flex-shrink-0"
                     :title="t('alerts.activeIncidentsBadge', { count: rule.active_incident_count ?? 0 }, rule.active_incident_count ?? 0)"
                   >{{ t('alerts.activeIncidentsBadge', { count: rule.active_incident_count ?? 0 }, rule.active_incident_count ?? 0) }}</span>
                 </div>
@@ -124,9 +125,31 @@
                 >
                   {{ t('alerts.lastFiredLabel', { date: formatDate(rule.last_fired) }) }}
                 </div>
+                <div class="d-md-none small text-secondary text-truncate">
+                  {{ sourceLabel(rule) }} · {{ getMetricLabel(rule.metric) }}
+                </div>
+                <div class="d-md-none small text-secondary">
+                  {{ thresholdsLabel(rule) }} ·
+                  <span class="text-nowrap">{{ t('alerts.durationColumn') }} {{ formatDurationSecs(rule.duration_seconds) }}</span>
+                </div>
+                <div
+                  v-if="rule.actions?.channels?.length || rule.actions?.command_trigger"
+                  class="d-md-none mt-1"
+                >
+                  <span
+                    v-for="channel in rule.actions.channels"
+                    :key="channel"
+                    class="badge me-1"
+                    :class="notificationChannelBadgeClass(channel)"
+                  >{{ channelLabel(channel) }}</span>
+                  <span
+                    v-if="rule.actions.command_trigger"
+                    class="badge bg-orange-lt text-orange"
+                  >cmd</span>
+                </div>
               </td>
               <td
-                class="order-2 flex-fill"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -152,7 +175,7 @@
                 >{{ proxmoxScopeLabel(rule) }}</span>
               </td>
               <td
-                class="order-2 flex-fill"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -161,7 +184,7 @@
                 >{{ getMetricLabel(rule.metric) }}</span>
               </td>
               <td
-                class="order-2 flex-fill"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <div
@@ -177,16 +200,16 @@
                 >{{ rule.threshold_crit === 1 ? t('alerts.warRoomCriticalColumn') : t('alerts.warRoomWarningColumn') }}</span>
                 <div
                   v-else
-                  class="lh-sm d-flex flex-wrap column-gap-2 d-md-block"
+                  class="lh-sm"
                 >
                   <div><code>{{ rule.operator }} {{ rule.threshold_warn }}{{ getMetricUnit(rule.metric) }} (warn)</code></div>
                   <div><code>{{ rule.operator }} {{ rule.threshold_crit }}{{ getMetricUnit(rule.metric) }} (crit)</code></div>
-                  <div class="text-muted small mt-1 d-none d-md-block">
+                  <div class="text-muted small mt-1">
                     {{ t('alerts.clearWarnLabel') }}
                     <code v-if="rule.threshold_clear_warn != null">{{ formatClearThreshold(rule, rule.threshold_clear_warn) }}</code>
                     <span v-else>{{ autoHysteresisHint(rule, 'warn') }}</span>
                   </div>
-                  <div class="text-muted small d-none d-md-block">
+                  <div class="text-muted small">
                     {{ t('alerts.clearCritLabel') }}
                     <code v-if="rule.threshold_clear_crit != null">{{ formatClearThreshold(rule, rule.threshold_clear_crit) }}</code>
                     <span v-else>{{ autoHysteresisHint(rule, 'crit') }}</span>
@@ -194,15 +217,14 @@
                 </div>
               </td>
               <td
-                class="order-2 flex-fill"
+                class="d-none d-md-table-cell"
                 :data-label="t('alerts.durationColumn')"
                 role="cell"
               >
                 {{ formatDurationSecs(rule.duration_seconds) }}
               </td>
               <td
-                class="order-2 flex-fill"
-                :class="{ 'd-none d-md-table-cell': !rule.actions?.channels?.length && !rule.actions?.command_trigger }"
+                class="d-none d-md-table-cell"
                 role="cell"
               >
                 <span
@@ -221,38 +243,28 @@
                   cmd
                 </span>
               </td>
-              <td
-                class="order-2 flex-fill"
-                role="cell"
-              >
-                <div
-                  v-if="isAdmin"
-                  class="btn-group"
-                >
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('alerts.editTooltip')"
-                    :aria-label="t('alerts.editRuleAriaLabel')"
-                    @click="$emit('edit', rule)"
+              <td role="cell">
+                <div class="d-flex align-items-center justify-content-end gap-2">
+                  <label
+                    v-if="isPhone"
+                    class="form-check form-switch m-0"
+                    :title="isAdmin ? '' : t('alerts.adminOnlyTitle')"
                   >
-                    <IconPencil
-                      :size="14"
-                      class="icon"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
-                    :title="t('alerts.deleteTooltip')"
-                    :aria-label="t('alerts.deleteRuleAriaLabel')"
-                    @click="$emit('delete', rule)"
-                  >
-                    <IconTrash
-                      :size="14"
-                      class="icon"
-                    />
-                  </button>
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      :checked="rule.enabled"
+                      :disabled="!isAdmin"
+                      :aria-label="rule.name || t('alerts.unnamedRule')"
+                      @change="$emit('toggle', rule)"
+                    >
+                  </label>
+                  <RowActions
+                    v-if="isAdmin"
+                    class="gap-md-0"
+                    :actions="ruleActions(rule)"
+                    :name="rule.name || t('alerts.unnamedRule')"
+                  />
                 </div>
               </td>
             </tr>
@@ -270,6 +282,9 @@ import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { IconPencil, IconTrash } from '@tabler/icons-vue'
 import { formatDurationSecs } from '../../utils/formatters'
 import { getAlertMetricMeta } from '../../utils/alertMetrics'
@@ -315,12 +330,43 @@ const props = withDefaults(defineProps<{
   ups: undefined,
 })
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'add'): void
   (e: 'edit', rule: AlertRule): void
   (e: 'toggle', rule: AlertRule): void
   (e: 'delete', rule: AlertRule): void
 }>()
+
+// On a phone the switch moves next to the row menu.
+const isPhone = useMediaQuery('(max-width: 767.98px)')
+
+function ruleActions(rule: AlertRule): RowAction[] {
+  return [
+    { key: 'edit', label: t('alerts.editTooltip'), ariaLabel: t('alerts.editRuleAriaLabel'), icon: IconPencil, run: () => emit('edit', rule) },
+    { key: 'delete', label: t('alerts.deleteTooltip'), ariaLabel: t('alerts.deleteRuleAriaLabel'), icon: IconTrash, tone: 'danger', run: () => emit('delete', rule) },
+  ]
+}
+
+function thresholdsLabel(rule: AlertRule): string {
+  if (rule.metric === 'heartbeat_timeout') return `${rule.operator} ${rule.threshold_crit}s`
+  if (ruleSourceType(rule) === 'ups') {
+    return rule.threshold_crit === 1 ? t('alerts.warRoomCriticalColumn') : t('alerts.warRoomWarningColumn')
+  }
+  const unit = getMetricUnit(rule.metric)
+  return t('alerts.thresholdsSummary', {
+    warn: `${rule.operator} ${rule.threshold_warn}${unit}`,
+    crit: `${rule.operator} ${rule.threshold_crit}${unit}`,
+  })
+}
+
+function sourceLabel(rule: AlertRule): string {
+  const source = ruleSourceType(rule)
+  if (source === 'agent') return t('alerts.agentSourceLabel', { host: agentTargetLabel(rule) })
+  if (source === 'docker') return dockerScopeLabel(rule)
+  if (source === 'synthetic') return t('alerts.syntheticLabel')
+  if (source === 'ups') return upsScopeLabel(rule)
+  return proxmoxScopeLabel(rule)
+}
 
 type SortKey = 'name' | 'metric' | 'duration_seconds'
 const sortKey = ref<SortKey>('name')

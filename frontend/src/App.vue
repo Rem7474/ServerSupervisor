@@ -205,7 +205,7 @@
                       aria-haspopup="menu"
                       @click="toggleUserMenu"
                     >
-                      <span class="avatar avatar-xs rounded-circle bg-primary-lt text-primary">
+                      <span class="avatar avatar-xs rounded-circle bg-primary-lt text-primary m-0">
                         {{ auth.username?.slice(0, 2).toUpperCase() }}
                       </span>
                       <span class="d-none d-md-inline">{{ auth.username }}</span>

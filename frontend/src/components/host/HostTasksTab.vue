@@ -20,13 +20,6 @@
         {{ t('host.tasksNewButton') }}
       </button>
     </div>
-    <SortSelect
-      v-if="tasks.length"
-      v-model:sort-key="sortKey"
-      v-model:direction="sortDir"
-      class="d-md-none mb-2"
-      :options="sortOptions"
-    />
     <div class="card">
       <div
         v-if="tasksLoading && !tasks.length"
@@ -46,208 +39,194 @@
           @cta="openCreateTask"
         />
       </div>
-      <div
-        v-else
-        class="table-responsive"
-      >
-        <table
-          class="table table-vcenter card-table table-mobile-md"
-          role="table"
-        >
-          <thead>
-            <tr>
-              <th>
-                <SortableHeader
-                  :label="t('host.nameColumn')"
-                  :active="sortKey === 'name'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('name')"
-                />
-              </th>
-              <th>{{ t('host.tasksModuleActionColumn') }}</th>
-              <th>{{ t('host.tasksScheduleColumn') }}</th>
-              <th>
-                <SortableHeader
-                  :label="t('host.tasksNextRunColumn')"
-                  :active="sortKey === 'next_run_at'"
-                  :direction="sortDir"
-                  @toggle="toggleSort('next_run_at')"
-                />
-              </th>
-              <th>{{ t('host.tasksLastResultColumn') }}</th>
-              <th>{{ t('host.tasksEnabledColumn') }}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            <tr
-              v-for="task in sortedTasks"
-              :key="task.id"
-              class="flex-row flex-wrap"
-              :class="{ 'opacity-60': !task.enabled && !isManualOnly(task) }"
-              role="row"
-            >
-              <td
-                class="col-8 col-md-auto order-first"
-                role="cell"
+      <template v-else>
+        <PhoneListHeader :label="t('host.tasksCount', { count: tasks.length }, tasks.length)">
+          <SortSelect
+            v-model:sort-key="sortKey"
+            v-model:direction="sortDir"
+            class="btn-sm"
+            :options="sortOptions"
+          />
+        </PhoneListHeader>
+        <div class="table-responsive">
+          <table
+            class="table table-vcenter card-table table-mobile-md"
+            role="table"
+          >
+            <thead>
+              <tr>
+                <th>
+                  <SortableHeader
+                    :label="t('host.nameColumn')"
+                    :active="sortKey === 'name'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('name')"
+                  />
+                </th>
+                <th>{{ t('host.tasksModuleActionColumn') }}</th>
+                <th>{{ t('host.tasksScheduleColumn') }}</th>
+                <th>
+                  <SortableHeader
+                    :label="t('host.tasksNextRunColumn')"
+                    :active="sortKey === 'next_run_at'"
+                    :direction="sortDir"
+                    @toggle="toggleSort('next_run_at')"
+                  />
+                </th>
+                <th>{{ t('host.tasksLastResultColumn') }}</th>
+                <th>{{ t('host.tasksEnabledColumn') }}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr
+                v-for="task in sortedTasks"
+                :key="task.id"
+                class="flex-row"
+                :class="{ 'opacity-60': !task.enabled && !isManualOnly(task) }"
+                role="row"
               >
-                {{ task.name }}
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
-                <span class="text-secondary small">{{ task.action }}</span>
-                <span
-                  v-if="task.target"
-                  class="text-muted small ms-1"
-                >- {{ task.target }}</span>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-              >
-                <span
-                  v-if="isManualOnly(task)"
-                  class="badge bg-secondary-lt text-secondary"
-                >{{ t('host.tasksManualBadge') }}</span>
-                <template v-else>
-                  <code
-                    class="small"
-                    :class="{ 'd-none d-md-inline': describeCron(task.cron_expression) }"
-                  >{{ task.cron_expression }}</code>
-                  <span
-                    v-if="describeCron(task.cron_expression)"
-                    class="text-muted small ms-1"
-                  ><span class="d-none d-md-inline">- </span>{{ describeCron(task.cron_expression) }}</span>
-                </template>
-              </td>
-              <td
-                class="flex-fill"
-                :class="{ 'd-none d-md-table-cell': !task.next_run_at || isManualOnly(task) }"
-                role="cell"
-                :data-label="t('host.tasksNextRunColumn')"
-              >
-                <span v-if="task.next_run_at && !isManualOnly(task)">{{ formatTaskDate(task.next_run_at) }}</span>
-                <span
-                  v-else
-                  class="text-muted"
-                >-</span>
-              </td>
-              <td
-                class="flex-fill"
-                role="cell"
-                :data-label="t('host.tasksLastResultColumn')"
-              >
-                <span
-                  v-if="task.last_run_status"
-                  :class="getExecutionStateClass(task.last_run_status)"
+                <td
+                  class="flex-fill overflow-hidden"
+                  role="cell"
                 >
-                  {{ commandStatusLabel(task.last_run_status) }}
-                  <span
-                    v-if="task.last_run_at"
-                    class="ms-1 text-muted small"
-                  >{{ formatTaskDate(task.last_run_at) }}</span>
-                </span>
-                <span
-                  v-else
-                  class="text-muted"
-                >{{ t('host.tasksNeverLabel') }}</span>
-              </td>
-              <td
-                class="col-4 col-md-auto order-first text-end text-md-start"
-                :class="isManualOnly(task) ? 'd-none d-md-table-cell' : ''"
-                :data-label="t('host.tasksEnabledColumn')"
-                role="cell"
-              >
-                <label
-                  v-if="canRunApt && !isManualOnly(task)"
-                  class="mb-0"
-                >
-                  <input
-                    type="checkbox"
-                    class="form-check-input"
-                    :aria-label="t('host.tasksEnabledColumn')"
-                    :checked="task.enabled"
-                    @change="toggleTask(task)"
-                  >
-                </label>
-                <span
-                  v-else-if="isManualOnly(task)"
-                  class="text-muted small"
-                >-</span>
-                <span v-else>{{ task.enabled ? t('host.tasksEnabledYes') : t('host.tasksEnabledNo') }}</span>
-              </td>
-              <td
-                class="text-md-end flex-fill"
-                role="cell"
-              >
-                <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
-                  <button
-                    v-if="task.last_command_id"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('host.viewLogsTooltip')"
-                    :aria-label="t('host.viewLogsTooltip')"
-                    @click="openTaskLogs(task)"
-                  >
-                    <IconList
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <button
-                    v-if="canRunApt"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-success"
-                    :disabled="taskRunningId === task.id"
-                    :title="t('host.executeTooltip')"
-                    :aria-label="t('host.executeTaskAriaLabel')"
-                    @click="runTaskNow(task)"
-                  >
+                  <div class="d-flex align-items-center gap-2">
                     <span
-                      v-if="taskRunningId === task.id"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconPlayerPlay
+                      class="me-auto"
+                      :class="{ 'text-break': isPhone }"
+                    >{{ task.name }}</span>
+                    <span
+                      v-if="isManualOnly(task)"
+                      class="d-md-none badge bg-secondary-lt text-secondary flex-shrink-0"
+                    >{{ t('host.tasksManualBadge') }}</span>
+                    <label
+                      v-else-if="canRunApt"
+                      class="d-md-none form-check form-switch m-0 flex-shrink-0"
+                    >
+                      <input
+                        type="checkbox"
+                        class="form-check-input"
+                        :aria-label="t('host.tasksEnabledColumn')"
+                        :checked="task.enabled"
+                        @change="toggleTask(task)"
+                      >
+                    </label>
+                    <span
                       v-else
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <button
-                    v-if="canRunApt"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-secondary"
-                    :title="t('host.tasksEditTooltip')"
-                    :aria-label="t('host.tasksEditAriaLabel')"
-                    @click="openEditTask(task)"
+                      class="d-md-none badge flex-shrink-0"
+                      :class="task.enabled ? 'bg-success-lt text-success' : 'bg-secondary-lt text-secondary'"
+                    >{{ task.enabled ? t('host.tasksStateEnabled') : t('host.tasksStateDisabled') }}</span>
+                  </div>
+                  <div class="d-md-none small text-secondary">
+                    <template v-if="!isManualOnly(task)">
+                      {{ describeCron(task.cron_expression) || task.cron_expression }} ·
+                    </template>
+                    {{ t('host.tasksLastRunShort') }} :
+                    <template v-if="task.last_run_status">
+                      <span :class="getExecutionStateClass(task.last_run_status)">{{ commandStatusLabel(task.last_run_status) }}</span>
+                      {{ task.last_run_at ? formatTaskDate(task.last_run_at) : '' }}
+                    </template>
+                    <template v-else>
+                      {{ t('host.tasksNeverLabel') }}
+                    </template>
+                  </div>
+                  <div class="d-md-none small text-secondary text-break mt-1">
+                    <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
+                    {{ task.action }}{{ task.target ? ` - ${task.target}` : '' }}
+                    <template v-if="task.next_run_at && !isManualOnly(task)">
+                      · {{ t('host.tasksNextRunShort') }} : {{ formatTaskDate(task.next_run_at) }}
+                    </template>
+                  </div>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span class="badge bg-blue-lt me-1">{{ task.module }}</span>
+                  <span class="text-secondary small">{{ task.action }}</span>
+                  <span
+                    v-if="task.target"
+                    class="text-muted small ms-1"
+                  >- {{ task.target }}</span>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span
+                    v-if="isManualOnly(task)"
+                    class="badge bg-secondary-lt text-secondary"
+                  >{{ t('host.tasksManualBadge') }}</span>
+                  <template v-else>
+                    <code class="small">{{ task.cron_expression }}</code>
+                    <span
+                      v-if="describeCron(task.cron_expression)"
+                      class="text-muted small ms-1"
+                    >- {{ describeCron(task.cron_expression) }}</span>
+                  </template>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span v-if="task.next_run_at && !isManualOnly(task)">{{ formatTaskDate(task.next_run_at) }}</span>
+                  <span
+                    v-else
+                    class="text-muted"
+                  >-</span>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <span
+                    v-if="task.last_run_status"
+                    :class="getExecutionStateClass(task.last_run_status)"
                   >
-                    <IconPencil
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                  <button
-                    v-if="canRunApt"
-                    type="button"
-                    class="btn btn-icon btn-sm btn-ghost-danger"
-                    :title="t('host.tasksDeleteTooltip')"
-                    :aria-label="t('host.tasksDeleteAriaLabel')"
-                    @click="confirmDeleteTask(task)"
+                    {{ commandStatusLabel(task.last_run_status) }}
+                    <span
+                      v-if="task.last_run_at"
+                      class="ms-1 text-muted small"
+                    >{{ formatTaskDate(task.last_run_at) }}</span>
+                  </span>
+                  <span
+                    v-else
+                    class="text-muted"
+                  >{{ t('host.tasksNeverLabel') }}</span>
+                </td>
+                <td
+                  class="d-none d-md-table-cell"
+                  role="cell"
+                >
+                  <label
+                    v-if="canRunApt && !isManualOnly(task)"
+                    class="mb-0"
                   >
-                    <IconTrash
-                      :size="16"
-                      class="icon icon-sm"
-                    />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      :aria-label="t('host.tasksEnabledColumn')"
+                      :checked="task.enabled"
+                      @change="toggleTask(task)"
+                    >
+                  </label>
+                  <span
+                    v-else-if="isManualOnly(task)"
+                    class="text-muted small"
+                  >-</span>
+                  <span v-else>{{ task.enabled ? t('host.tasksEnabledYes') : t('host.tasksEnabledNo') }}</span>
+                </td>
+                <td role="cell">
+                  <RowActions
+                    :actions="taskActions(task)"
+                    :name="task.name"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </div>
   </div>
 
@@ -367,6 +346,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { IconClock, IconList, IconPencil, IconPlayerPlay, IconTrash } from '@tabler/icons-vue'
@@ -374,6 +354,8 @@ import CronBuilder from '../CronBuilder.vue'
 import DispatchStepEditor from '../DispatchStepEditor.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import apiClient from '../../api'
@@ -431,6 +413,8 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+// Break anywhere on a phone only: on a desktop it would squeeze the column.
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 const dialog = useConfirmDialog()
 const pendingCommand = usePendingCommand()
 const { formatExactDate: formatTaskDate } = useDateFormatter()
@@ -625,6 +609,28 @@ function openTaskLogs(task: Task): void {
     status: task.last_run_status || 'completed',
     output: '',
   })
+}
+
+function taskActions(task: Task): RowAction[] {
+  const list: (RowAction | false | undefined | '' | 0)[] = [
+    task.last_command_id
+      && { key: 'logs', label: t('host.viewLogsTooltip'), icon: IconList, run: () => openTaskLogs(task) },
+    props.canRunApt && {
+      key: 'run',
+      label: t('host.executeTooltip'),
+      ariaLabel: t('host.executeTaskAriaLabel'),
+      icon: IconPlayerPlay,
+      tone: 'success',
+      disabled: taskRunningId.value === task.id,
+      loading: taskRunningId.value === task.id,
+      run: () => { void runTaskNow(task) },
+    },
+    props.canRunApt
+      && { key: 'edit', label: t('host.tasksEditTooltip'), ariaLabel: t('host.tasksEditAriaLabel'), icon: IconPencil, run: () => openEditTask(task) },
+    props.canRunApt
+      && { key: 'delete', label: t('host.tasksDeleteTooltip'), ariaLabel: t('host.tasksDeleteAriaLabel'), icon: IconTrash, tone: 'danger', run: () => { void confirmDeleteTask(task) } },
+  ]
+  return list.filter((action): action is RowAction => Boolean(action))
 }
 
 async function confirmDeleteTask(task: Task): Promise<void> {

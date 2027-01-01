@@ -1,12 +1,12 @@
 <template>
   <tr
-    class="flex-row flex-wrap"
+    class="flex-row"
     :class="{ 'table-active': selected }"
     role="row"
   >
     <td
       v-if="canRunDocker"
-      class="col-auto col-md-auto order-first"
+      :class="{ 'd-none d-md-table-cell': !selecting }"
       role="cell"
     >
       <label class="form-check mb-0">
@@ -20,13 +20,37 @@
       </label>
     </td>
     <td
-      class="fw-semibold text-nowrap flex-fill order-first"
+      class="flex-fill overflow-hidden"
       role="cell"
     >
-      {{ container.name }}
+      <div class="d-flex align-items-center gap-2">
+        <span
+          class="fw-semibold me-auto"
+          :class="isPhone ? 'text-break' : 'text-nowrap'"
+        >{{ container.name }}</span>
+        <span
+          class="d-md-none flex-shrink-0"
+          :class="getEntityStateClass(container.state)"
+        >{{ getEntityStateLabel(container.state) }}</span>
+      </div>
+      <div class="d-md-none small text-secondary text-truncate">
+        <router-link
+          :to="`/hosts/${container.host_id}`"
+          class="text-reset"
+        >
+          {{ container.hostname }}
+        </router-link>
+        · {{ container.image }}
+      </div>
+      <div class="d-md-none mt-1">
+        <DockerContainerVersion
+          :tag="container.image_tag"
+          :version="version"
+        />
+      </div>
     </td>
     <td
-      class="col-4 col-md-auto"
+      class="d-none d-md-table-cell"
       role="cell"
     >
       <router-link
@@ -44,24 +68,19 @@
       <DockerComposeBadge :labels="container.labels" />
     </td>
     <td
-      class="small col-8 col-md-auto"
+      class="small d-none d-md-table-cell"
       role="cell"
     >
       <div>{{ container.image }}</div>
-      <div class="mt-1 d-flex align-items-center gap-1 flex-wrap">
-        <code>{{ version?.running_version || container.image_tag }}</code>
-        <span
-          v-if="version && !version.running_version && version.running_built_at"
-          class="text-secondary text-nowrap"
-        >{{ builtOn(version.running_built_at) }}</span>
-        <DockerVersionBadge
-          v-if="version"
+      <div class="mt-1">
+        <DockerContainerVersion
+          :tag="container.image_tag"
           :version="version"
         />
       </div>
     </td>
     <td
-      class="flex-fill text-end text-md-start order-first"
+      class="d-none d-md-table-cell"
       role="cell"
     >
       <span :class="getEntityStateClass(container.state)">{{ getEntityStateLabel(container.state) }}</span>
@@ -102,201 +121,30 @@
         class="text-muted"
       >—</span>
     </td>
-    <td
-      class="text-md-end col-12 col-md-auto"
-      role="cell"
-    >
-      <div class="d-flex align-items-center justify-content-md-end gap-1 flex-wrap flex-md-nowrap">
-        <template v-if="canRunDocker">
-          <button
-            v-if="['exited', 'dead', 'created', 'paused'].includes(container.state)"
-            type="button"
-            :disabled="!!actionLoading"
-            class="btn btn-icon btn-sm btn-ghost-success"
-            :title="t('docker.verbStart')"
-            :aria-label="t('docker.startContainerAriaLabel')"
-            @click="emit('action', 'start')"
-          >
-            <span
-              v-if="actionLoading === 'start'"
-              class="spinner-border spinner-border-sm"
-            />
-            <IconPlayerPlay
-              v-else
-              :size="16"
-              class="icon icon-sm"
-            />
-          </button>
-          <button
-            v-if="container.state === 'running'"
-            type="button"
-            :disabled="!!actionLoading"
-            class="btn btn-icon btn-sm btn-ghost-danger"
-            :title="t('docker.verbStop')"
-            :aria-label="t('docker.stopContainerTitle')"
-            @click="emit('action', 'stop')"
-          >
-            <span
-              v-if="actionLoading === 'stop'"
-              class="spinner-border spinner-border-sm"
-            />
-            <IconPlayerStop
-              v-else
-              :size="16"
-              class="icon icon-sm"
-            />
-          </button>
-          <button
-            v-if="container.state === 'running'"
-            type="button"
-            :disabled="!!actionLoading"
-            class="btn btn-icon btn-sm btn-ghost-warning"
-            :title="t('docker.verbRestart')"
-            :aria-label="t('docker.restartContainerTitle')"
-            @click="emit('action', 'restart')"
-          >
-            <span
-              v-if="actionLoading === 'restart'"
-              class="spinner-border spinner-border-sm"
-            />
-            <IconRefresh
-              v-else
-              :size="16"
-              class="icon icon-sm"
-            />
-          </button>
-          <button
-            type="button"
-            :disabled="!!actionLoading"
-            class="btn btn-icon btn-sm btn-ghost-secondary"
-            :title="t('docker.viewProjectLogsTooltip')"
-            :aria-label="t('docker.viewContainerLogsAriaLabel')"
-            @click="emit('action', 'logs')"
-          >
-            <span
-              v-if="actionLoading === 'logs'"
-              class="spinner-border spinner-border-sm"
-            />
-            <IconList
-              v-else
-              :size="16"
-              class="icon icon-sm"
-            />
-          </button>
-        </template>
-        <button
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :title="t('docker.inspectTooltip')"
-          :aria-label="t('docker.inspectContainerAriaLabel')"
-          @click="emit('inspect')"
-        >
-          <IconSearch
-            :size="16"
-            class="icon icon-sm"
-          />
-        </button>
-        <button
-          v-if="version?.tracker_id && can('releases.manage')"
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
-          :title="t('docker.viewVersionTrackingTooltip')"
-          :aria-label="t('docker.viewVersionTrackingTooltip')"
-          @click="emit('open-tracker')"
-        >
-          <IconChevronRight
-            :size="16"
-            class="icon icon-sm"
-          />
-        </button>
-        <button
-          v-if="version?.tracker_id && can('releases.run', { hostId: container.host_id })"
-          type="button"
-          :disabled="trackerRunDisabled"
-          class="btn btn-icon btn-sm btn-ghost-success"
-          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
-          :title="trackerRunTooltip"
-          :aria-label="t('docker.triggerTracker')"
-          @click="emit('run-tracker')"
-        >
-          <span
-            v-if="trackerRunLoading"
-            class="spinner-border spinner-border-sm"
-          />
-          <IconPlayerPlay
-            v-else
-            :size="16"
-            class="icon icon-sm"
-          />
-        </button>
-        <div
-          v-if="version?.tracker_id && trackerRunDisabled && moreOpen && can('releases.run', { hostId: container.host_id })"
-          class="w-100 small text-secondary text-wrap d-md-none"
-        >
-          {{ trackerRunTooltip }}
-        </div>
-        <button
-          v-if="can('releases.manage')"
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary"
-          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
-          :title="t('docker.trackUpdatesTooltip')"
-          :aria-label="t('docker.createTrackerAriaLabel')"
-          @click="emit('track-image')"
-        >
-          <IconActivity
-            :size="16"
-            class="icon icon-sm"
-          />
-        </button>
-        <button
-          v-if="composeInfo.project || Object.keys(container.labels || {}).length > 0"
-          type="button"
-          class="btn btn-sm btn-ghost-secondary"
-          :class="{ 'd-none d-md-inline-flex': !moreOpen }"
-          :title="composeInfo.project ? t('docker.composeInfoLabelsTooltip') : t('docker.labelsOnlyTooltip')"
-          @click="emit('show-info')"
-        >
-          <IconClipboard
-            :size="16"
-            class="icon icon-sm"
-          />
-        </button>
-        <button
-          v-if="hasMoreActions"
-          type="button"
-          class="btn btn-icon btn-sm btn-ghost-secondary d-md-none"
-          :title="t('docker.moreActions')"
-          :aria-label="t('docker.moreActions')"
-          :aria-expanded="moreOpen"
-          data-test="more-actions"
-          @click="moreOpen = !moreOpen"
-        >
-          <IconDots
-            :size="16"
-            class="icon icon-sm"
-          />
-        </button>
-      </div>
+    <td role="cell">
+      <RowActions
+        :actions="actions"
+        :name="container.name"
+      />
     </td>
   </tr>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconActivity, IconChevronRight, IconClipboard, IconDots, IconList, IconPlayerPlay, IconRefresh, IconSearch, IconPlayerStop } from '@tabler/icons-vue'
+import { IconActivity, IconChevronRight, IconClipboard, IconList, IconPlayerPlay, IconRefresh, IconSearch, IconPlayerStop } from '@tabler/icons-vue'
 import DockerPortBadges from '../common/DockerPortBadges.vue'
 import DockerComposeBadge from './DockerComposeBadge.vue'
-import DockerVersionBadge from './DockerVersionBadge.vue'
-import { useImageVersionLabels } from '../../composables/useImageVersion'
+import DockerContainerVersion from './DockerContainerVersion.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { getEntityStateClass, getEntityStateLabel } from '../../utils/statusClasses'
 import { getComposeInfo } from '../../utils/dockerCompose'
 import { formatBytes as formatBytesShared } from '../../utils/formatters'
 import type { DockerPortMapping } from '../../utils/dockerPorts'
 import type { Container, VersionComparison } from '../../types/dockerContainersTab'
 import { can } from '../../shared/auth'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 
 const props = defineProps<{
   container: Container
@@ -304,6 +152,8 @@ const props = defineProps<{
   ports: DockerPortMapping[]
   showCompose?: boolean
   selected: boolean
+  /** On a phone, the selection boxes only show while selecting. */
+  selecting?: boolean
   canRunDocker: boolean
   /** In-flight lifecycle action for this container, if any. */
   actionLoading?: string | boolean | null
@@ -323,19 +173,56 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { builtOn } = useImageVersionLabels()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const composeInfo = computed(() => getComposeInfo(props.container.labels))
 const hasExposedPorts = computed(() => props.ports.some((p) => Boolean(p.hostPort)))
 const hasInternalPorts = computed(() => props.ports.some((p) => Boolean(p.internalPort)))
 
-// On a phone the secondary actions stay behind a button, so the row keeps to one line.
-const moreOpen = ref(false)
-const hasMoreActions = computed(() =>
-  can('releases.manage')
-  || Boolean(props.version?.tracker_id && can('releases.run', { hostId: props.container.host_id }))
-  || Object.keys(props.container.labels || {}).length > 0,
-)
+const actions = computed<RowAction[]>(() => {
+  const { container, version } = props
+  const canRunTracker = version?.tracker_id && can('releases.run', { hostId: container.host_id })
+  // One command at a time on a container: the others wait for the running one.
+  const command = (key: 'start' | 'stop' | 'restart' | 'logs') => ({
+    key,
+    disabled: Boolean(props.actionLoading),
+    loading: props.actionLoading === key,
+    run: () => emit('action', key),
+  })
+  const list: (RowAction | false | null | undefined | '')[] = [
+    props.canRunDocker && ['exited', 'dead', 'created', 'paused'].includes(container.state)
+      && { ...command('start'), label: t('docker.verbStart'), ariaLabel: t('docker.startContainerAriaLabel'), icon: IconPlayerPlay, tone: 'success' },
+    props.canRunDocker && container.state === 'running'
+      && { ...command('stop'), label: t('docker.verbStop'), ariaLabel: t('docker.stopContainerTitle'), icon: IconPlayerStop, tone: 'danger' },
+    props.canRunDocker && container.state === 'running'
+      && { ...command('restart'), label: t('docker.verbRestart'), ariaLabel: t('docker.restartContainerTitle'), icon: IconRefresh, tone: 'warning' },
+    props.canRunDocker
+      && { ...command('logs'), label: t('docker.viewProjectLogsTooltip'), ariaLabel: t('docker.viewContainerLogsAriaLabel'), icon: IconList },
+    { key: 'inspect', label: t('docker.inspectTooltip'), ariaLabel: t('docker.inspectContainerAriaLabel'), icon: IconSearch, run: () => emit('inspect') },
+    version?.tracker_id && can('releases.manage')
+      && { key: 'tracker', label: t('docker.viewVersionTrackingTooltip'), icon: IconChevronRight, run: () => emit('open-tracker') },
+    canRunTracker && {
+      key: 'run-tracker',
+      label: t('docker.triggerTracker'),
+      icon: IconPlayerPlay,
+      tone: 'success',
+      title: props.trackerRunTooltip,
+      disabled: props.trackerRunDisabled,
+      hint: props.trackerRunTooltip,
+      loading: props.trackerRunLoading,
+      run: () => emit('run-tracker'),
+    },
+    can('releases.manage')
+      && { key: 'track', label: t('docker.trackUpdatesTooltip'), ariaLabel: t('docker.createTrackerAriaLabel'), icon: IconActivity, run: () => emit('track-image') },
+    (composeInfo.value.project || Object.keys(container.labels || {}).length > 0) && {
+      key: 'info',
+      label: composeInfo.value.project ? t('docker.composeInfoLabelsTooltip') : t('docker.labelsOnlyTooltip'),
+      icon: IconClipboard,
+      run: () => emit('show-info'),
+    },
+  ]
+  return list.filter((action): action is RowAction => Boolean(action))
+})
 
 function formatBytes(bytes: number | undefined): string {
   return formatBytesShared(bytes || 0)

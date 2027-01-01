@@ -484,15 +484,21 @@ describe('DockerContainersTab filters and sorting', () => {
 })
 
 describe('DockerContainersTab on a phone', () => {
-  it('keeps the secondary row actions behind "more"', async () => {
+  it('shows the selection boxes on demand, and forgets the selection with them', async () => {
     const wrapper = mount(DockerContainersTab, {
-      props: { containers: makeContainers(1), versionComparisons: [], canRunDocker: true, actionLoading: {} },
+      props: { containers: makeContainers(2), versionComparisons: [], canRunDocker: true, actionLoading: {} },
     })
-    const track = () => wrapper.get('[aria-label="Créer un tracker de mise à jour"]')
-    expect(track().classes()).toContain('d-none')
-    await wrapper.get('[data-test="more-actions"]').trigger('click')
-    expect(track().classes()).not.toContain('d-none')
-    expect(wrapper.get('[data-test="more-actions"]').attributes('aria-expanded')).toBe('true')
+    const box = () => wrapper.get('tbody input[type="checkbox"]')
+    const cell = () => box().element.closest('td')!
+    expect(cell().className).toContain('d-none')
+
+    await wrapper.get('[data-test="phone-select"]').trigger('click')
+    expect(cell().className).not.toContain('d-none')
+    await box().setValue(true)
+    expect(wrapper.find('tbody tr').classes()).toContain('table-active')
+
+    await wrapper.get('[data-test="phone-select"]').trigger('click')
+    expect(wrapper.find('tbody tr').classes()).not.toContain('table-active')
     wrapper.unmount()
   })
 })

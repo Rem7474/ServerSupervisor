@@ -1,11 +1,15 @@
 <template>
-  <SortSelect
+  <PhoneListHeader
     v-if="guests.length"
-    v-model:sort-key="sortKey"
-    v-model:direction="sortDir"
-    class="d-md-none px-3 py-2 border-bottom"
-    :options="sortOptions"
-  />
+    :label="t(kind === 'vm' ? 'proxmox.vmCount' : 'proxmox.lxcCount', { count: guests.length }, guests.length)"
+  >
+    <SortSelect
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="btn-sm"
+      :options="sortOptions"
+    />
+  </PhoneListHeader>
   <div class="table-responsive scroll-table">
     <table
       class="table table-vcenter card-table table-mobile-md"
@@ -89,37 +93,61 @@
         <tr
           v-for="g in sortedGuests"
           :key="g.id"
-          class="flex-row flex-wrap"
+          class="flex-row"
           role="row"
         >
           <td
-            class="text-muted flex-fill"
+            class="text-muted d-none d-md-table-cell"
             role="cell"
-            :data-label="idLabel"
           >
             {{ g.vmid }}
           </td>
           <td
-            class="fw-medium col-8 col-md-auto order-first"
+            class="fw-medium flex-fill overflow-hidden"
             role="cell"
           >
-            <router-link
-              :to="`/proxmox/guests/${g.id}?nodeId=${nodeId}`"
-              class="text-decoration-none"
-            >
-              {{ g.name || '—' }}
-            </router-link>
+            <div class="d-flex align-items-center gap-2">
+              <router-link
+                :to="`/proxmox/guests/${g.id}?nodeId=${nodeId}`"
+                class="text-decoration-none me-auto"
+                :class="{ 'text-break': isPhone }"
+              >
+                {{ g.name || '—' }}
+              </router-link>
+              <span
+                class="d-md-none flex-shrink-0"
+                :class="getEntityStateClass(g.status)"
+              >{{ getEntityStateLabel(g.status) }}</span>
+            </div>
+            <div class="d-md-none small fw-normal text-secondary text-truncate">
+              {{ [kind === 'vm' ? 'VM' : 'LXC', g.vmid, guestPrimaryIp(g)].filter(Boolean).join(' · ') }}
+            </div>
+            <div class="d-md-none small fw-normal d-flex flex-wrap column-gap-3">
+              <span>
+                <span class="text-secondary">{{ t('proxmox.cpuColumn') }}</span>
+                <span
+                  class="ms-1"
+                  :class="getMetricColorClass(g.cpu_usage * 100)"
+                >{{ (g.cpu_usage * 100).toFixed(1) }}%</span>
+              </span>
+              <span v-if="ramPct(g) != null">
+                <span class="text-secondary">{{ t('proxmox.ramColumn') }}</span>
+                <span
+                  class="ms-1"
+                  :class="getMetricColorClass(ramPct(g))"
+                >{{ ramPct(g)!.toFixed(1) }}%</span>
+              </span>
+            </div>
           </td>
           <td
-            class="col-4 col-md-auto order-first text-end text-md-start"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             <span :class="getEntityStateClass(g.status)">{{ getEntityStateLabel(g.status) }}</span>
           </td>
           <td
-            class="flex-fill"
+            class="d-none d-md-table-cell"
             role="cell"
-            :class="{ 'd-none d-md-table-cell': !guestNetworksLoading && !guestPrimaryIp(g) }"
           >
             <span
               v-if="guestNetworksLoading"
@@ -135,9 +163,8 @@
             >—</span>
           </td>
           <td
-            class="flex-fill"
+            class="d-none d-md-table-cell"
             role="cell"
-            :class="{ 'd-none d-md-table-cell': !guestExposureLoading && !guestDomains(g).length }"
           >
             <span
               v-if="guestExposureLoading"
@@ -149,16 +176,14 @@
               class="text-decoration-none"
               :title="guestDomains(g).join(', ')"
             >
-              <!-- A phone has no hover for the rest: it lists them all. -->
               <span
-                v-for="(name, i) in guestDomains(g)"
+                v-for="name in guestDomains(g).slice(0, 2)"
                 :key="name"
                 class="badge bg-azure-lt text-azure me-1 font-monospace text-break text-wrap"
-                :class="{ 'd-md-none': i >= 2 }"
               >{{ name }}</span>
               <span
                 v-if="guestDomains(g).length > 2"
-                class="badge bg-secondary-lt text-secondary d-none d-md-inline-block"
+                class="badge bg-secondary-lt text-secondary"
               >+{{ guestDomains(g).length - 2 }}</span>
             </router-link>
             <span
@@ -167,16 +192,14 @@
             >—</span>
           </td>
           <td
-            class="col-4 col-md-auto"
+            class="d-none d-md-table-cell"
             role="cell"
-            :data-label="t('proxmox.cpuColumn')"
           >
             <span :class="getMetricColorClass(g.cpu_usage * 100)">{{ (g.cpu_usage * 100).toFixed(1) }}%</span>
           </td>
           <td
-            class="col-4 col-md-auto"
+            class="d-none d-md-table-cell"
             role="cell"
-            :data-label="t('proxmox.ramColumn')"
           >
             <span
               v-if="ramPct(g) != null"
@@ -188,9 +211,8 @@
             >—</span>
           </td>
           <td
-            class="col-4 col-md-auto"
+            class="d-none d-md-table-cell"
             role="cell"
-            :data-label="t('proxmox.diskColumn')"
           >
             <span
               v-if="diskPct(g) != null"
@@ -203,79 +225,12 @@
           </td>
           <td
             v-if="showActionsCol"
-            class="col-12 col-md-auto"
             role="cell"
           >
-            <div class="d-flex align-items-center gap-1 flex-wrap">
-              <template v-if="can('proxmox.guests')">
-                <button
-                  v-if="g.status === 'stopped'"
-                  type="button"
-                  class="btn btn-sm btn-icon btn-ghost-success"
-                  :title="t('proxmox.startTooltip')"
-                  :aria-label="t('proxmox.startTooltip')"
-                  :disabled="actionLoadingFor(g) !== null"
-                  @click="emit('guest-action', g, 'start')"
-                >
-                  <span
-                    v-if="actionLoadingFor(g) === 'start'"
-                    class="spinner-border spinner-border-sm"
-                  />
-                  <IconPlayerPlay
-                    v-else
-                    :size="16"
-                  />
-                  <span class="d-md-none ms-1">{{ t('proxmox.startTooltip') }}</span>
-                </button>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-icon btn-ghost-warning"
-                    :title="t('proxmox.restartTooltip')"
-                    :aria-label="t('proxmox.restartTooltip')"
-                    :disabled="actionLoadingFor(g) !== null"
-                    @click="emit('guest-action', g, 'reboot')"
-                  >
-                    <span
-                      v-if="actionLoadingFor(g) === 'reboot'"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconRefresh
-                      v-else
-                      :size="16"
-                    />
-                    <span class="d-md-none ms-1">{{ t('proxmox.restartTooltip') }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-icon btn-ghost-danger"
-                    :title="t('proxmox.stopTooltip')"
-                    :aria-label="t('proxmox.stopTooltip')"
-                    :disabled="actionLoadingFor(g) !== null"
-                    @click="emit('guest-action', g, 'shutdown')"
-                  >
-                    <span
-                      v-if="actionLoadingFor(g) === 'shutdown'"
-                      class="spinner-border spinner-border-sm"
-                    />
-                    <IconPlayerStop
-                      v-else
-                      :size="16"
-                    />
-                    <span class="d-md-none ms-1">{{ t('proxmox.stopTooltip') }}</span>
-                  </button>
-                </template>
-              </template>
-              <button
-                v-if="showMigrate && peerNodes.length > 0"
-                type="button"
-                class="btn btn-sm btn-ghost-secondary"
-                :title="t('proxmox.migrateTooltip')"
-                @click="emit('migrate', g)"
-              >
-                {{ t('proxmox.migrateButton') }}
-              </button>
-            </div>
+            <RowActions
+              :actions="guestActions(g)"
+              :name="g.name || `#${g.vmid}`"
+            />
           </td>
         </tr>
       </tbody>
@@ -286,9 +241,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconPlayerPlay, IconPlayerStop, IconRefresh } from '@tabler/icons-vue'
+import { IconArrowsExchange, IconPlayerPlay, IconPlayerStop, IconRefresh } from '@tabler/icons-vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import EmptyState from '../EmptyState.vue'
 import type { GuestPowerAction } from '../../composables/useProxmoxGuestActions'
 import type { ProxmoxGuest, ProxmoxNode } from '../../types/proxmox'
@@ -317,6 +275,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 // Only a VM can be migrated from here.
 const showMigrate = computed(() => props.kind === 'vm' && can('proxmox.nodes'))
@@ -327,6 +286,34 @@ const colspan = computed(() => (showActionsCol.value ? 9 : 8))
 
 function actionLoadingFor(guest: Guest): GuestPowerAction | null {
   return props.actionLoading?.[guest.id] ?? null
+}
+
+function guestActions(guest: Guest): RowAction[] {
+  const loading = actionLoadingFor(guest)
+  const power = (action: GuestPowerAction, label: string, icon: RowAction['icon'], tone: RowAction['tone']): RowAction => ({
+    key: action,
+    label,
+    icon,
+    tone,
+    disabled: loading !== null,
+    loading: loading === action,
+    run: () => emit('guest-action', guest, action),
+  })
+  const actions: RowAction[] = []
+  if (can('proxmox.guests')) {
+    if (guest.status === 'stopped') {
+      actions.push(power('start', t('proxmox.startTooltip'), IconPlayerPlay, 'success'))
+    } else {
+      actions.push(
+        power('reboot', t('proxmox.restartTooltip'), IconRefresh, 'warning'),
+        power('shutdown', t('proxmox.stopTooltip'), IconPlayerStop, 'danger'),
+      )
+    }
+  }
+  if (showMigrate.value && props.peerNodes.length > 0) {
+    actions.push({ key: 'migrate', label: t('proxmox.migrateButton'), text: t('proxmox.migrateButton'), textOnly: true, title: t('proxmox.migrateTooltip'), icon: IconArrowsExchange, run: () => emit('migrate', guest) })
+  }
+  return actions
 }
 
 const sortKey = ref('vmid')
@@ -347,7 +334,6 @@ const sortOptions = computed(() => [
   { key: 'status', label: t('proxmox.statusColumn') },
   { key: 'cpu_used', label: t('proxmox.cpuColumn') },
   { key: 'mem_used', label: t('proxmox.ramColumn') },
-  { key: 'disk_used', label: t('proxmox.diskColumn') },
 ])
 
 // Only the ethX interface(s) are shown here — full interface/IP detail

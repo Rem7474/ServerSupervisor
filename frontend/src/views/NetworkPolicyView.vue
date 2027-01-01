@@ -403,31 +403,63 @@
               <tr
                 v-for="f in flows"
                 :key="f.id"
-                class="flex-row flex-wrap"
+                class="flex-row"
                 :data-test="`flow-${f.id}`"
                 role="row"
               >
                 <td
-                  class="col-6 col-md-auto"
-                  :data-label="t('netpolicy.source')"
+                  class="flex-fill overflow-hidden"
                   role="cell"
                 >
-                  <template v-if="f.src_kind === 'ip' && ipOwner(f.src_ref)">
-                    {{ f.src_ref }} ·
-                    <router-link
-                      :to="ipOwner(f.src_ref)!.to"
-                      :title="ipOwnerTitle(ipOwner(f.src_ref)!.source)"
-                    >
-                      {{ ipOwner(f.src_ref)!.name }}
-                    </router-link>
-                  </template>
+                  <div v-if="!isPhone">
+                    <template v-if="f.src_kind === 'ip' && ipOwner(f.src_ref)">
+                      {{ f.src_ref }} ·
+                      <router-link
+                        :to="ipOwner(f.src_ref)!.to"
+                        :title="ipOwnerTitle(ipOwner(f.src_ref)!.source)"
+                      >
+                        {{ ipOwner(f.src_ref)!.name }}
+                      </router-link>
+                    </template>
+                    <template v-else>
+                      {{ endpointLabel(f.src_kind, f.src_ref) }}
+                    </template>
+                  </div>
                   <template v-else>
-                    {{ endpointLabel(f.src_kind, f.src_ref) }}
+                    <div class="fw-medium text-break">
+                      <template
+                        v-for="(end, index) in endpoints(f)"
+                        :key="index"
+                      >
+                        <span v-if="index"> → </span>
+                        <template v-if="end.kind === 'ip' && ipOwner(end.ref)">
+                          {{ end.ref }} ·
+                          <router-link
+                            :to="ipOwner(end.ref)!.to"
+                            :title="ipOwnerTitle(ipOwner(end.ref)!.source)"
+                          >
+                            {{ ipOwner(end.ref)!.name }}
+                          </router-link>
+                        </template>
+                        <template v-else>
+                          {{ endpointLabel(end.kind, end.ref) }}
+                        </template>
+                      </template>
+                    </div>
+                    <div class="small d-flex flex-wrap align-items-center gap-2">
+                      <span
+                        class="badge"
+                        :class="flowStatusClass(f)"
+                      >{{ flowStatusLabel(f) }}</span>
+                      <span class="text-secondary text-break">{{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span></span>
+                    </div>
+                    <div class="small text-secondary text-break">
+                      {{ f.reason }}
+                    </div>
                   </template>
                 </td>
                 <td
-                  class="col-6 col-md-auto"
-                  :data-label="t('netpolicy.destination')"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <template v-if="f.dst_kind === 'ip' && ipOwner(f.dst_ref)">
@@ -444,13 +476,13 @@
                   </template>
                 </td>
                 <td
-                  class="text-nowrap flex-fill"
+                  class="text-nowrap d-none d-md-table-cell"
                   role="cell"
                 >
                   {{ f.proto }}<span v-if="f.ports">/{{ f.ports }}</span>
                 </td>
                 <td
-                  class="text-break col-12 col-md-auto"
+                  class="text-break d-none d-md-table-cell"
                   role="cell"
                 >
                   {{ f.reason }}
@@ -462,42 +494,24 @@
                   <span class="badge bg-secondary-lt">{{ t(`netpolicy.origins.${f.origin}`) }}</span>
                 </td>
                 <td
-                  class="flex-fill text-end text-md-start"
+                  class="d-none d-md-table-cell"
                   role="cell"
                 >
                   <span
                     class="badge"
-                    :class="f.status === 'pending' ? 'bg-yellow-lt text-yellow' : (f.enabled ? 'bg-green-lt text-green' : 'bg-secondary-lt')"
-                  >{{ f.status === 'pending' ? t('netpolicy.statusPending') : (f.enabled ? t('netpolicy.statusActive') : t('netpolicy.statusDisabled')) }}</span>
+                    :class="flowStatusClass(f)"
+                  >{{ flowStatusLabel(f) }}</span>
                 </td>
                 <td
-                  class="text-nowrap col-12 col-md-auto"
+                  class="text-nowrap"
                   :class="isAdmin ? '' : 'd-none d-md-table-cell'"
                   role="cell"
                 >
-                  <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                    <template v-if="isAdmin">
-                      <button
-                        v-if="f.status === 'pending'"
-                        type="button"
-                        class="btn btn-sm btn-primary"
-                        :disabled="busy"
-                        @click="approveFlow(f.id)"
-                      >
-                        {{ t('netpolicy.approve') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-icon btn-sm btn-ghost-danger"
-                        :title="t('netpolicy.deleteFlow')"
-                        :aria-label="t('netpolicy.deleteFlow')"
-                        :disabled="busy"
-                        @click="removeFlow(f.id)"
-                      >
-                        <IconTrash :size="14" />
-                      </button>
-                    </template>
-                  </div>
+                  <RowActions
+                    v-if="isAdmin"
+                    :actions="flowActions(f)"
+                    :name="`${endpointLabel(f.src_kind, f.src_ref)} → ${endpointLabel(f.dst_kind, f.dst_ref)}`"
+                  />
                 </td>
               </tr>
             </tbody>
@@ -658,19 +672,22 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconAlertTriangle, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconCheck, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
+import RowActions, { type RowAction } from '../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../composables/useMediaQuery'
 import { useNetworkPolicy, type PolicyTab } from '../composables/useNetworkPolicy'
 import { useConfirmDialog } from '../composables/useConfirmDialog'
 import { formatDateTimeSeconds } from '../utils/formatters'
-import type { FindingSeverity, NetworkPolicyFinding } from '../types/netpolicy'
+import type { FindingSeverity, NetworkFlowRule, NetworkPolicyFinding } from '../types/netpolicy'
 import { can } from '../shared/auth'
 
 const { t } = useI18n()
 const uid = useId()
 const { confirm } = useConfirmDialog()
 const isAdmin = can('network.policy')
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const {
   zones, flows, compliance, lastNPMSync, loading, fetched, error, busy, pendingFlows, hosts,
@@ -715,6 +732,27 @@ async function removeFlow(id: string): Promise<void> {
     destructive: true,
   })
   if (ok) await deleteFlow(id)
+}
+
+function endpoints(f: NetworkFlowRule) {
+  return [{ kind: f.src_kind, ref: f.src_ref }, { kind: f.dst_kind, ref: f.dst_ref }]
+}
+function flowStatusClass(f: NetworkFlowRule): string {
+  if (f.status === 'pending') return 'bg-yellow-lt text-yellow'
+  return f.enabled ? 'bg-green-lt text-green' : 'bg-secondary-lt'
+}
+function flowStatusLabel(f: NetworkFlowRule): string {
+  if (f.status === 'pending') return t('netpolicy.statusPending')
+  return f.enabled ? t('netpolicy.statusActive') : t('netpolicy.statusDisabled')
+}
+function flowActions(f: NetworkFlowRule): RowAction[] {
+  const actions: RowAction[] = [
+    { key: 'delete', label: t('netpolicy.deleteFlow'), icon: IconTrash, tone: 'danger', disabled: busy.value, run: () => { void removeFlow(f.id) } },
+  ]
+  if (f.status === 'pending') {
+    actions.unshift({ key: 'approve', label: t('netpolicy.approve'), text: t('netpolicy.approve'), textOnly: true, button: 'btn-primary', icon: IconCheck, primary: true, disabled: busy.value, run: () => { void approveFlow(f.id) } })
+  }
+  return actions
 }
 
 const ackTarget = ref<NetworkPolicyFinding | null>(null)

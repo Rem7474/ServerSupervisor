@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../i18n'
@@ -19,6 +19,7 @@ vi.mock('../api', () => ({
 }))
 
 import UsersView from './UsersView.vue'
+import { onPhone, openRowMenu } from '../shared/ui/testing'
 
 const mountOpts = {
   global: {
@@ -143,5 +144,40 @@ describe('UsersView', () => {
     await headers[0].trigger('click')
     await headers[0].trigger('click')
     expect(wrapper.findAll('tbody tr')[0].text()).toContain('zoe')
+  })
+})
+
+describe('UsersView — phone', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('changes a role and deletes an account from its row, never one\'s own', async () => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    setActivePinia(createPinia())
+    useAuthStore().setAuth({ role: 'admin', username: 'admin' } as never, 'admin')
+    onPhone()
+    getUsers.mockResolvedValue({ data: [user({ id: 'u0', username: 'admin', role: 'admin' }), user()] })
+    updateUserRole.mockResolvedValue({})
+    deleteUser.mockResolvedValue({})
+    const wrapper = mount(UsersView, mountOpts)
+    await flushPromises()
+
+    const [own, other] = wrapper.findAll('tbody tr').map((r) => r.find('select'))
+    expect(own!.attributes('disabled')).toBeDefined()
+    await other!.setValue('operator')
+    await flushPromises()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(updateUserRole).toHaveBeenCalledWith('u1', 'operator')
+
+    expect([...(await openRowMenu(wrapper, 'admin')).values()].every((e) => e.disabled)).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    ;[...(await openRowMenu(wrapper, 'alice')).values()].pop()!.click()
+    await flushPromises()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(deleteUser).toHaveBeenCalledWith('u1')
+    wrapper.unmount()
   })
 })

@@ -1,4 +1,15 @@
 <template>
+  <PhoneListHeader
+    v-if="disks.length"
+    :label="t('proxmox.diskCount', { count: disks.length }, disks.length)"
+  >
+    <SortSelect
+      v-model:sort-key="sortKey"
+      v-model:direction="sortDir"
+      class="btn-sm"
+      :options="sortOptions"
+    />
+  </PhoneListHeader>
   <div class="table-responsive">
     <table
       class="table table-vcenter card-table table-mobile-md"
@@ -65,17 +76,45 @@
         <tr
           v-for="d in sortedDisks"
           :key="d.id"
-          class="flex-row flex-wrap"
+          class="flex-row"
           role="row"
         >
           <td
-            class="fw-medium font-monospace col-8 col-md-auto order-first"
+            class="fw-medium font-monospace flex-fill overflow-hidden"
             role="cell"
           >
-            {{ d.dev_path }}
+            <div class="d-flex align-items-center gap-2">
+              <span class="me-auto">{{ d.dev_path }}</span>
+              <span
+                class="d-md-none flex-shrink-0 font-sans-serif"
+                :class="healthClass(d.health)"
+              >{{ d.health }}</span>
+            </div>
+            <div class="d-md-none small fw-normal font-sans-serif text-secondary text-break">
+              {{ [d.model, d.disk_type?.toUpperCase(), formatBytes(d.size_bytes)].filter(Boolean).join(' · ') }}
+            </div>
+            <div
+              v-if="d.serial"
+              class="d-md-none small fw-normal text-secondary text-break"
+            >
+              {{ d.serial }}
+            </div>
+            <div
+              v-if="d.wearout >= 0"
+              class="d-md-none d-flex align-items-center gap-2 small fw-normal font-sans-serif"
+            >
+              <span class="text-secondary text-nowrap">{{ t('proxmox.ssdWearColumn') }} {{ d.wearout }}%</span>
+              <div class="progress progress-sm flex-grow-1">
+                <div
+                  class="progress-bar"
+                  :class="getWearoutColorClass(d.wearout)"
+                  :style="`width:${d.wearout}%`"
+                />
+              </div>
+            </div>
           </td>
           <td
-            class="flex-fill"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             {{ d.model || '—' }}<div class="text-muted small">
@@ -83,39 +122,26 @@
             </div>
           </td>
           <td
-            class="flex-fill"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             <span class="badge bg-secondary-lt text-secondary text-uppercase">{{ d.disk_type || '?' }}</span>
           </td>
           <td
-            class="flex-fill"
+            class="d-none d-md-table-cell"
             role="cell"
           >
             {{ formatBytes(d.size_bytes) }}
           </td>
           <td
-            class="col-4 col-md-auto order-first text-end text-md-start"
+            class="d-none d-md-table-cell"
             role="cell"
           >
-            <span
-              v-if="d.health === 'PASSED'"
-              class="badge bg-success-lt text-success"
-            >PASSED</span>
-            <span
-              v-else-if="d.health === 'FAILED'"
-              class="badge bg-danger-lt text-danger"
-            >FAILED</span>
-            <span
-              v-else
-              class="badge bg-secondary-lt text-secondary"
-            >{{ d.health }}</span>
+            <span :class="healthClass(d.health)">{{ d.health }}</span>
           </td>
           <td
-            class="col-12 col-md-auto"
+            class="d-none d-md-table-cell"
             role="cell"
-            :class="{ 'd-none d-md-table-cell': !(d.wearout >= 0) }"
-            :data-label="t('proxmox.ssdWearColumn')"
           >
             <template v-if="d.wearout >= 0">
               <div class="d-flex align-items-center gap-2">
@@ -145,6 +171,8 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SortableHeader from '../common/SortableHeader.vue'
 import EmptyState from '../EmptyState.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import SortSelect from '../../shared/ui/SortSelect.vue'
 import type { ProxmoxDisk } from '../../types/proxmox'
 import { compareValues } from '../../utils/sort'
 import { getWearoutColorClass } from '../../utils/metricColor'
@@ -175,6 +203,19 @@ const sortedDisks = computed(() => {
   ))
   return list
 })
+
+const sortOptions = computed(() => [
+  { key: 'dev_path', label: t('proxmox.deviceColumn') },
+  { key: 'size_bytes', label: t('proxmox.sizeColumn') },
+  { key: 'health', label: t('proxmox.smartHealthColumn') },
+  { key: 'wearout', label: t('proxmox.ssdWearColumn') },
+])
+
+function healthClass(health: string): string {
+  if (health === 'PASSED') return 'badge bg-success-lt text-success'
+  if (health === 'FAILED') return 'badge bg-danger-lt text-danger'
+  return 'badge bg-secondary-lt text-secondary'
+}
 
 function formatBytes(bytes: number): string {
   return formatBytesShared(bytes || 0)

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -40,6 +40,8 @@ vi.mock('topojson-client', () => ({
 
 import apiClient from '../../api'
 import ThreatsPanel from './ThreatsPanel.vue'
+import { onPhone, openRowMenu } from '../../shared/ui/testing'
+import { useConfirmDialog } from '../../composables/useConfirmDialog'
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -163,5 +165,30 @@ describe('ThreatsPanel', () => {
 
     expect(wrapper.text()).toContain('Suspicious requests')
     expect(wrapper.text()).toContain('Most targeted domains')
+  })
+})
+
+describe('ThreatsPanel — phone', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('unblocks the address of the row after confirmation', async () => {
+    vi.clearAllMocks()
+    setLocale('fr')
+    setActivePinia(createPinia())
+    onPhone()
+    vi.mocked(apiClient.getWebLogsSummary).mockResolvedValue({
+      data: { threats: { ...threatsData.data.threats, crowdsec_blocked_ips: 1, crowdsec_host_id: 'h1',
+        crowdsec_top_blocked: [{ ip: '9.9.9.9', type: 'ban', reason: 'manual scan', origin: 'cscli', country: 'US', blocked_until: '2099-01-01T00:00:00Z' }] } },
+    } as never)
+    const wrapper = mount(ThreatsPanel, mountOpts)
+    await flushPromises()
+    const menu = await openRowMenu(wrapper, '9.9.9.9')
+    menu.get('Débloquer')!.click()
+    await flushPromises()
+    expect(apiClient.unblockCrowdSecIP).not.toHaveBeenCalled()
+    useConfirmDialog().onConfirm()
+    await flushPromises()
+    expect(vi.mocked(apiClient.unblockCrowdSecIP).mock.calls[0]).toContain('9.9.9.9')
+    wrapper.unmount()
   })
 })

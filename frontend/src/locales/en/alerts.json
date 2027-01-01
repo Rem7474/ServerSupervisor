@@ -481,5 +481,8 @@
   "conditionsUPSSeverityLabel": "Alert severity",
   "conditionsUPSDurationHint": "How long the condition must hold. 0 = alert as soon as it is seen.",
   "conditionsUPSUnknownHint": "If the UPS goes out of contact, an open alert stays open: nothing says that the condition ended. Create a “Contact lost” rule as well.",
-  "presetUPSOnBatteryLabel": "Power cut"
+  "presetUPSOnBatteryLabel": "Power cut",
+  "ruleCount": "{count} rule | {count} rules",
+  "templateCount": "{count} template | {count} templates",
+  "windowCount": "{count} window | {count} windows"
 }

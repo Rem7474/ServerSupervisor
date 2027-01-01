@@ -120,5 +120,8 @@
       "local_image": "Image built on the machine: there is nothing to compare online",
       "rate_limited": "Too many checks for now. It will be retried automatically"
     }
-  }
+  },
+  "containerCount": "{count} container | {count} containers",
+  "serviceCount": "{count} service | {count} services",
+  "projectCount": "{count} project | {count} projects"
 }

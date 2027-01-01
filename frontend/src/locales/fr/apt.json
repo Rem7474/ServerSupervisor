@@ -140,5 +140,10 @@
       "accept_release_info": "{repository} ({suite})\n\n{changes}\n\nSeuls ces changements, pour ce dépôt, sont acceptés. Aucun paquet n'est installé."
     },
     "changeLine": "{field} : « {old} » devient « {new} »"
-  }
+  },
+  "hostCount": "{count} hôte | {count} hôtes",
+  "sortOptionName": "Nom",
+  "sortOptionPending": "Paquets en attente",
+  "sortOptionSecurity": "Mises à jour de sécurité",
+  "sortOptionCve": "CVE"
 }

@@ -30,12 +30,14 @@
       v-else
       class="table-responsive"
     >
-      <SortSelect
-        v-model:sort-key="sortKey"
-        v-model:direction="sortDir"
-        :options="sortOptions"
-        class="d-md-none m-2"
-      />
+      <PhoneListHeader :label="t('alerts.templateCount', { count: templates.length }, templates.length)">
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="sortOptions"
+          class="btn-sm"
+        />
+      </PhoneListHeader>
       <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
@@ -72,55 +74,30 @@
           <tr
             v-for="tpl in sortedTemplates"
             :key="tpl.id"
-            class="flex-row flex-wrap"
+            class="flex-row"
           >
-            <td class="fw-semibold text-break col-12 col-md-auto">
+            <td class="fw-semibold text-break flex-fill overflow-hidden">
               {{ tpl.name }}
+              <div class="d-md-none fw-normal">
+                <code class="small">{{ tpl.metric }} {{ tpl.operator }}</code>
+              </div>
+              <div class="d-md-none fw-normal small text-secondary">
+                {{ t('alerts.thresholdsSummary', { warn: tpl.threshold_warn, crit: tpl.threshold_crit }) }}
+              </div>
             </td>
-            <td class="flex-fill">
+            <td class="d-none d-md-table-cell">
               <code class="small">{{ tpl.metric }} {{ tpl.operator }}</code>
             </td>
-            <td class="text-muted small flex-fill">
+            <td class="text-muted small d-none d-md-table-cell">
               {{ t('alerts.thresholdsSummary', { warn: tpl.threshold_warn, crit: tpl.threshold_crit }) }}
             </td>
-            <td
-              class="text-md-end col-12 col-md-auto"
-              :class="isAdmin ? '' : 'd-none d-md-table-cell'"
-            >
-              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                <button
-                  v-if="isAdmin"
-                  type="button"
-                  class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
-                  :title="t('alerts.applyToHostsTooltip')"
-                  @click="$emit('apply', tpl)"
-                >
-                  <IconTargetArrow :size="14" />
-                  {{ t('alerts.applyButton') }}
-                </button>
-                <button
-                  v-if="isAdmin"
-                  type="button"
-                  class="btn btn-sm btn-ghost-secondary d-inline-flex align-items-center justify-content-center gap-1"
-                  :title="t('alerts.editTooltip')"
-                  :aria-label="t('alerts.editTemplateAriaLabel')"
-                  @click="$emit('edit', tpl)"
-                >
-                  <IconPencil :size="14" />
-                  <span class="d-md-none">{{ t('alerts.editTooltip') }}</span>
-                </button>
-                <button
-                  v-if="isAdmin"
-                  type="button"
-                  class="btn btn-sm btn-ghost-danger d-inline-flex align-items-center justify-content-center gap-1"
-                  :title="t('alerts.deleteTooltip')"
-                  :aria-label="t('alerts.deleteTemplateAriaLabel')"
-                  @click="$emit('delete', tpl)"
-                >
-                  <IconTrash :size="14" />
-                  <span class="d-md-none">{{ t('alerts.deleteTooltip') }}</span>
-                </button>
-              </div>
+            <td :class="{ 'd-none d-md-table-cell': !isAdmin }">
+              <RowActions
+                v-if="isAdmin"
+                class="gap-md-2"
+                :actions="templateActions(tpl)"
+                :name="tpl.name"
+              />
             </td>
           </tr>
         </tbody>
@@ -137,6 +114,8 @@ import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import type { AlertRuleTemplate } from '../../types/generated'
 
@@ -170,9 +149,17 @@ const sortOptions = computed(() => [
   { key: 'threshold_warn', label: t('alerts.thresholdsColumn') },
 ])
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'edit', template: AlertRuleTemplate): void
   (e: 'delete', template: AlertRuleTemplate): void
   (e: 'apply', template: AlertRuleTemplate): void
 }>()
+
+function templateActions(tpl: AlertRuleTemplate): RowAction[] {
+  return [
+    { key: 'apply', label: t('alerts.applyToHostsTooltip'), text: t('alerts.applyButton'), icon: IconTargetArrow, run: () => emit('apply', tpl) },
+    { key: 'edit', label: t('alerts.editTooltip'), ariaLabel: t('alerts.editTemplateAriaLabel'), icon: IconPencil, run: () => emit('edit', tpl) },
+    { key: 'delete', label: t('alerts.deleteTooltip'), ariaLabel: t('alerts.deleteTemplateAriaLabel'), icon: IconTrash, tone: 'danger', run: () => emit('delete', tpl) },
+  ]
+}
 </script>

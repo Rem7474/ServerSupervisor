@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref, computed } from 'vue'
@@ -9,12 +9,13 @@ const proxmoxSummary = ref<{
 } | null>(null)
 const attentionItems = ref<Array<{ key: string; label: string; to: string; severity: string; count?: number }>>([])
 const statusFilter = ref('all')
+const hostRows = ref<Record<string, unknown>[]>([])
 const routeQuery = ref<Record<string, string>>({})
 const replace = vi.fn()
 
 vi.mock('../composables/useDashboard', () => ({
   useDashboard: () => ({
-    hosts: ref([]),
+    hosts: hostRows,
     versionComparisons: ref([]),
     proxmoxSummary,
     hasProxmox: computed(() => false),
@@ -22,7 +23,7 @@ vi.mock('../composables/useDashboard', () => ({
     proxmoxNodes: ref([]),
     proxmoxLinks: ref([]),
     hostMetrics: ref({}),
-    aptPendingHosts: ref({}),
+    aptPendingHosts: ref({ h1: 4 }),
     diskUsage: ref({}),
     loading: ref(false),
     searchQuery: ref(''),
@@ -46,8 +47,8 @@ vi.mock('../composables/useDashboard', () => ({
     retryCount: ref(0),
     dataStaleAlert: ref(false),
     reconnect: vi.fn(),
-    effectiveMetricsByHost: computed(() => ({})),
-    sortedHosts: computed(() => []),
+    effectiveMetricsByHost: computed(() => ({ h1: { cpu: 12.34, memPct: 50 } })),
+    sortedHosts: hostRows,
     summaryChartOptions: computed(() => ({})),
     fetchSummary: vi.fn(),
     changeSummaryRange: vi.fn(),
@@ -61,7 +62,7 @@ vi.mock('../composables/useDashboard', () => ({
 }))
 
 vi.mock('../composables/useAttentionCenter', () => ({
-  useAttentionCenter: () => ({ items: attentionItems }),
+  useAttentionCenter: () => ({ items: attentionItems, refresh: vi.fn() }),
 }))
 
 vi.mock('vue-router', () => ({
@@ -184,5 +185,24 @@ describe('DashboardView — inline filters and route query sync', () => {
 
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
     window.matchMedia = realMatchMedia
+  })
+})
+
+describe('DashboardView — host rows', () => {
+  afterEach(() => { hostRows.value = [] })
+
+  it('sums up a host on its phone lines: last activity when offline, figures, pending updates', () => {
+    hostRows.value = [
+      { id: 'h1', name: 'web', hostname: 'srv-42.lan', status: 'offline', last_seen: '2026-01-01T00:00:00Z' },
+      { id: 'h2', name: 'db', hostname: 'db', status: 'online', last_seen: '2026-01-01T00:00:00Z' },
+    ]
+    const [web, db] = mountView().findAll('tbody tr').map((r) => r.findAll('.d-md-none').map((e) => e.text()).join(' | '))
+    expect(web).toContain('srv-42.lan')
+    expect(web).toContain('Dernière activité')
+    expect(web).toContain('CPU 12.3%')
+    expect(web).toContain('APT 4')
+    expect(db).not.toContain('Dernière activité')
+    expect(db).toContain('CPU -')
+    expect(db).not.toContain('APT')
   })
 })

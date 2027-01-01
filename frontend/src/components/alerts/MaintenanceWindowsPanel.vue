@@ -163,12 +163,17 @@
       v-else
       class="table-responsive"
     >
-      <SortSelect
-        v-model:sort-key="sortKey"
-        v-model:direction="sortDir"
-        :options="sortOptions"
-        class="d-md-none m-2"
-      />
+      <PhoneListHeader
+        v-if="windows.length"
+        :label="t('alerts.windowCount', { count: windows.length }, windows.length)"
+      >
+        <SortSelect
+          v-model:sort-key="sortKey"
+          v-model:direction="sortDir"
+          :options="sortOptions"
+          class="btn-sm"
+        />
+      </PhoneListHeader>
       <table class="table table-vcenter table-striped card-table table-mobile-md">
         <thead>
           <tr>
@@ -229,43 +234,49 @@
           <tr
             v-for="w in sortedWindows"
             :key="w.id"
-            class="flex-row flex-wrap"
+            class="flex-row"
           >
-            <td class="text-break flex-fill order-first">
+            <td class="text-break flex-fill overflow-hidden">
               <span
                 v-if="!w.host_id"
                 class="badge bg-orange-lt text-orange"
               >{{ t('alerts.allHostsBadge') }}</span>
-              <span v-else>{{ w.host_name || w.host_id }}</span>
+              <span
+                v-else
+                class="fw-medium"
+              >{{ w.host_name || w.host_id }}</span>
+              <div class="d-md-none">
+                {{ w.reason }}
+              </div>
+              <div class="d-md-none small text-secondary">
+                {{ t('alerts.startsAtLabel') }} {{ formatLocaleDateTime(w.starts_at) }}
+              </div>
+              <div class="d-md-none small text-secondary">
+                {{ t('alerts.untilLabel') }} {{ formatLocaleDateTime(w.ends_at) }}<template v-if="w.created_by">
+                  · {{ t('alerts.createdByColumn') }} {{ w.created_by }}
+                </template>
+              </div>
             </td>
-            <td class="text-break col-12 col-md-auto">
+            <td class="text-break d-none d-md-table-cell">
               {{ w.reason }}
             </td>
             <td
-              class="flex-fill"
+              class="d-none d-md-table-cell"
               :data-label="t('alerts.startsAtLabel')"
             >
               {{ formatLocaleDateTime(w.starts_at) }}
             </td>
-            <td class="flex-fill">
-              <span class="d-md-none me-1">{{ t('alerts.untilLabel') }}</span>{{ formatLocaleDateTime(w.ends_at) }}
+            <td class="d-none d-md-table-cell">
+              {{ formatLocaleDateTime(w.ends_at) }}
             </td>
             <td class="text-muted d-none d-md-table-cell">
               {{ w.created_by }}
             </td>
-            <td class="text-md-end col-auto col-md-auto order-first">
-              <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost-danger"
-                  :title="t('alerts.deleteTooltip')"
-                  :aria-label="t('alerts.deleteWindowAriaLabel')"
-                  @click="remove(w)"
-                >
-                  <IconTrash :size="16" />
-                  <span class="d-md-none ms-1">{{ t('alerts.deleteTooltip') }}</span>
-                </button>
-              </div>
+            <td>
+              <RowActions
+                :actions="windowActions(w)"
+                :name="w.host_name || w.host_id || t('alerts.allHostsBadge')"
+              />
             </td>
           </tr>
         </tbody>
@@ -282,6 +293,8 @@ import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useTableSort } from '../../composables/useTableSort'
 import { useMaintenanceWindows } from '../../composables/useMaintenanceWindows'
 import { useDateFormatter } from '../../composables/useDateFormatter'
@@ -319,6 +332,12 @@ const sortOptions = computed(() => [
   { key: 'ends_at', label: t('alerts.endsAtLabel') },
   { key: 'created_by', label: t('alerts.createdByColumn') },
 ])
+
+function windowActions(w: (typeof windows.value)[number]): RowAction[] {
+  return [
+    { key: 'delete', label: t('alerts.deleteTooltip'), ariaLabel: t('alerts.deleteWindowAriaLabel'), icon: IconTrash, tone: 'danger', run: () => { void remove(w) } },
+  ]
+}
 
 // Global silence is an explicit choice: the empty value is the unselected state.
 const ALL_HOSTS = '*'

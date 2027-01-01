@@ -336,5 +336,7 @@
     "vulnwatch_run_create": "Security watch pass started",
     "vulnwatch_run_update": "Security watch pass updated",
     "vulnwatch_pr_check": "Pull request examined"
-  }
+  },
+  "usersCount": "{count} user | {count} users",
+  "apiKeysCount": "{count} key | {count} keys"
 }

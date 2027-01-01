@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import ExposureFindingsTable from './ExposureFindingsTable.vue'
 import type { ExposureFinding } from '../../types/generated'
+import { onPhone, openRowMenu } from '../../shared/ui/testing'
 
 const finding = (over: Partial<ExposureFinding> = {}): ExposureFinding => ({
   id: 7, host_id: 'h1', host_name: 'srv', rule_key: 'sensitive_port_exposed', subject: 'tcp/5432',
@@ -93,5 +94,30 @@ describe('ExposureFindingsTable', () => {
 
   it('offers no logs link on other findings', () => {
     expect(mountTable({ findings: [finding()] }).find('[data-test="finding-logs"]').exists()).toBe(false)
+  })
+})
+
+describe('ExposureFindingsTable — phone', () => {
+  beforeEach(onPhone)
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('acknowledges from the menu, with the same mandatory reason', async () => {
+    const w = mountTable({ findings: [finding()], canAck: true })
+    const menu = await openRowMenu(w, 'Port sensible exposé tcp/5432')
+    expect([...menu.keys()]).toEqual(['Acquitter'])
+    menu.get('Acquitter')!.click()
+    await w.vm.$nextTick()
+    expect(w.get('[data-test="ack-confirm"]').attributes('disabled')).toBeDefined()
+    w.unmount()
+  })
+
+  it('re-arms an acknowledged finding, and offers nothing without the right', async () => {
+    const acknowledged = finding({ acknowledged_at: '2026-01-03T00:00:00Z', acknowledged_by: 'alice', ack_reason: 'ok' })
+    const w = mountTable({ findings: [acknowledged], canAck: true })
+    const menu = await openRowMenu(w, 'Port sensible exposé tcp/5432')
+    menu.get('Réarmer')!.click()
+    expect(w.emitted('unack')?.[0]).toEqual([7])
+    w.unmount()
+    expect(mountTable({ findings: [acknowledged] }).find('[data-test="row-actions"]').exists()).toBe(false)
   })
 })

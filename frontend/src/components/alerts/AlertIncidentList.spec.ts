@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
 import AlertIncidentList from './AlertIncidentList.vue'
@@ -108,5 +108,24 @@ describe('AlertIncidentList', () => {
       ...mountOpts,
     })
     expect(wrapper.text()).toContain('Source inconnue')
+  })
+})
+
+describe('AlertIncidentList — phone', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps "acknowledge" on the row and names logs and closing in the menu', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const wrapper = mount(AlertIncidentList, {
+      props: { incidents: [incident()], isAdmin: true },
+      attachTo: document.body,
+      ...mountOpts,
+    })
+    await wrapper.findAll('tbody button').find((b) => b.text() === 'Acquitter')!.trigger('click')
+    expect(wrapper.emitted('acknowledge')).toHaveLength(1)
+    await wrapper.get('[data-test="row-actions"]').trigger('click')
+    const entries = Array.from(document.body.querySelectorAll('[role="menuitem"]')).map((e) => e.textContent?.trim())
+    expect(entries).toEqual(['Logs ±10 min', 'Clôturer manuellement'])
+    wrapper.unmount()
   })
 })

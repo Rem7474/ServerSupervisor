@@ -168,6 +168,17 @@
                 {{ t('security.suspiciousIpsLabel') }}
               </h3>
             </div>
+            <PhoneListHeader
+              v-if="topIPs.length"
+              :label="t('security.ipCount', { count: topIPs.length }, topIPs.length)"
+            >
+              <SortSelect
+                v-model:sort-key="ipSortKey"
+                v-model:direction="ipSortDir"
+                class="btn-sm"
+                :options="ipSortOptions"
+              />
+            </PhoneListHeader>
             <div class="table-responsive scroll-table">
               <table
                 class="table table-vcenter card-table table-mobile-md"
@@ -214,37 +225,55 @@
                   <tr
                     v-for="ip in pagedTopIPs"
                     :key="ip.ip"
-                    class="flex-row flex-wrap"
+                    class="flex-row"
                   >
                     <td
-                      class="font-monospace small flex-fill order-first"
+                      class="font-monospace small flex-fill overflow-hidden"
                       role="cell"
                     >
-                      {{ ip.ip }}
+                      <div class="d-flex align-items-center gap-2">
+                        <span
+                          class="me-auto"
+                          :class="{ 'text-break': isPhone }"
+                        >{{ ip.ip }}</span>
+                        <span
+                          class="d-md-none flex-shrink-0 font-sans-serif badge"
+                          :class="levelClass(ip.level)"
+                        >{{ ip.level || 'LOW' }}</span>
+                      </div>
+                      <div class="d-md-none font-sans-serif text-secondary">
+                        {{ t('common.hits') }} {{ formatNumber(ip.hits || 0) }} · {{ t('security.pathsColumn') }} {{ formatNumber(ip.unique_paths || 0) }} · {{ t('security.domainsColumn') }} {{ formatNumber(ip.host_count || 0) }}
+                      </div>
+                      <div
+                        v-if="ip.blocked || ip.blocked_type || ip.blocked_source"
+                        class="d-md-none font-sans-serif"
+                      >
+                        <span
+                          class="badge"
+                          :class="decisionBadgeClass(ip.blocked_type, ip.blocked_until)"
+                        >{{ decisionLabel(ip.blocked_type) }}</span>
+                      </div>
                     </td>
                     <td
-                      class="text-md-end flex-fill"
-                      :data-label="t('common.hits')"
+                      class="text-md-end d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ formatNumber(ip.hits || 0) }}
                     </td>
                     <td
                       class="text-md-end d-none d-md-table-cell"
-                      :data-label="t('security.pathsColumn')"
                       role="cell"
                     >
                       {{ formatNumber(ip.unique_paths || 0) }}
                     </td>
                     <td
                       class="text-md-end d-none d-md-table-cell"
-                      :data-label="t('security.domainsColumn')"
                       role="cell"
                     >
                       {{ formatNumber(ip.host_count || 0) }}
                     </td>
                     <td
-                      class="flex-fill text-end text-md-start order-first"
+                      class="d-none d-md-table-cell"
                       role="cell"
                     >
                       <span
@@ -253,8 +282,7 @@
                       >{{ ip.level || 'LOW' }}</span>
                     </td>
                     <td
-                      class="flex-fill"
-                      :class="{ 'd-none d-md-table-cell': !(ip.blocked || ip.blocked_type || ip.blocked_source) }"
+                      class="d-none d-md-table-cell"
                       role="cell"
                     >
                       <template v-if="ip.blocked || ip.blocked_type || ip.blocked_source">
@@ -274,10 +302,18 @@
                       </span>
                     </td>
                     <td
-                      class="text-md-end col-12 col-md-auto"
+                      class="text-md-end"
                       role="cell"
                     >
-                      <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                      <RowActions
+                        v-if="isPhone"
+                        :actions="[timelineAction(ip.ip)]"
+                        :name="ip.ip"
+                      />
+                      <div
+                        v-else
+                        class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
+                      >
                         <button
                           type="button"
                           class="btn btn-sm btn-outline-primary"
@@ -374,12 +410,6 @@
               </h3>
             </div>
             <div class="table-responsive scroll-table">
-              <SortSelect
-                v-model:sort-key="ipSortKey"
-                v-model:direction="ipSortDir"
-                class="d-md-none px-3 py-2 border-bottom"
-                :options="ipSortOptions"
-              />
               <table class="table table-hover table-vcenter card-table">
                 <thead class="sticky-md-top">
                   <tr>
@@ -410,7 +440,10 @@
                     @keydown.enter="h.host_id && openDomain(h.host_id)"
                     @keydown.space.prevent="h.host_id && openDomain(h.host_id)"
                   >
-                    <td class="font-monospace small">
+                    <td
+                      class="font-monospace small"
+                      :class="{ 'text-break': isPhone }"
+                    >
                       {{ h.host_name || h.host_id || '—' }}
                     </td>
                     <td class="text-md-end">
@@ -429,13 +462,18 @@
                 {{ t('security.ipDomainsCoordinatedScanTitle') }}
               </h3>
             </div>
-            <div class="table-responsive scroll-table">
+            <PhoneListHeader
+              v-if="ipHostMatrix.length"
+              :label="t('security.ipCount', { count: ipHostMatrix.length }, ipHostMatrix.length)"
+            >
               <SortSelect
                 v-model:sort-key="matrixSortKey"
                 v-model:direction="matrixSortDir"
-                class="d-md-none px-3 py-2 border-bottom"
+                class="btn-sm"
                 :options="matrixSortOptions"
               />
+            </PhoneListHeader>
+            <div class="table-responsive scroll-table">
               <table
                 class="table table-vcenter card-table table-mobile-md"
                 role="table"
@@ -471,33 +509,44 @@
                   <tr
                     v-for="m in sortedIpHostMatrix"
                     :key="m.ip"
-                    class="flex-row flex-wrap"
+                    class="flex-row"
                   >
                     <td
-                      class="font-monospace small col-12 col-md-auto"
+                      class="font-monospace small flex-fill overflow-hidden"
                       role="cell"
                     >
-                      {{ m.ip }}
+                      <div :class="{ 'text-break': isPhone }">
+                        {{ m.ip }}
+                      </div>
+                      <div class="d-md-none font-sans-serif text-secondary">
+                        {{ t('security.domainsColumn') }} {{ formatNumber(m.host_count || 0) }} · {{ t('common.hits') }} {{ formatNumber(m.hits || 0) }}
+                      </div>
                     </td>
                     <td
-                      class="text-md-end col-6 col-md-auto"
-                      :data-label="t('security.domainsColumn')"
+                      class="text-md-end d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ formatNumber(m.host_count || 0) }}
                     </td>
                     <td
-                      class="text-md-end col-6 col-md-auto"
-                      :data-label="t('common.hits')"
+                      class="text-md-end d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ formatNumber(m.hits || 0) }}
                     </td>
                     <td
-                      class="text-md-end col-12 col-md-auto"
+                      class="text-md-end"
                       role="cell"
                     >
-                      <div class="btn-list justify-content-md-end flex-wrap flex-md-nowrap">
+                      <RowActions
+                        v-if="isPhone"
+                        :actions="[timelineAction(m.ip)]"
+                        :name="m.ip"
+                      />
+                      <div
+                        v-else
+                        class="btn-list justify-content-md-end flex-wrap flex-md-nowrap"
+                      >
                         <button
                           type="button"
                           class="btn btn-sm btn-outline-primary"
@@ -529,13 +578,15 @@
                 {{ t('security.activeDecisionsCountBadge', { n: formatNumber(crowdSecTotal) }) }}
               </span>
             </div>
-            <div class="table-responsive scroll-table">
+            <PhoneListHeader :label="t('security.decisionCount', { count: crowdSecIPs.length }, crowdSecIPs.length)">
               <SortSelect
                 v-model:sort-key="crowdSecSortKey"
                 v-model:direction="crowdSecSortDir"
-                class="d-md-none px-3 py-2 border-bottom"
+                class="btn-sm"
                 :options="crowdSecSortOptions"
               />
+            </PhoneListHeader>
+            <div class="table-responsive scroll-table">
               <table
                 class="table table-vcenter card-table table-mobile-md"
                 role="table"
@@ -577,16 +628,31 @@
                   <tr
                     v-for="entry in sortedCrowdSecIPs"
                     :key="entry.ip"
-                    class="flex-row flex-wrap"
+                    class="flex-row"
                   >
                     <td
-                      class="font-monospace small col-8 col-md-auto order-first"
+                      class="font-monospace small flex-fill overflow-hidden"
                       role="cell"
                     >
-                      {{ entry.ip }}
+                      <div class="d-flex align-items-center gap-2">
+                        <span
+                          class="me-auto"
+                          :class="{ 'text-break': isPhone }"
+                        >{{ entry.ip }}</span>
+                        <span
+                          class="d-md-none flex-shrink-0 font-sans-serif badge"
+                          :class="decisionBadgeClass(entry.type, entry.blocked_until)"
+                        >{{ decisionLabel(entry.type) }}</span>
+                      </div>
+                      <div class="d-md-none font-sans-serif text-secondary text-break">
+                        {{ [entry.reason, entry.country].filter(Boolean).join(' · ') }}
+                      </div>
+                      <div class="d-md-none font-sans-serif text-secondary">
+                        {{ t('security.expirationColumn') }} {{ formatBlockedUntil(entry.blocked_until) }}
+                      </div>
                     </td>
                     <td
-                      class="col-4 col-md-auto order-first text-end text-md-start"
+                      class="d-none d-md-table-cell"
                       role="cell"
                     >
                       <span
@@ -595,7 +661,7 @@
                       >{{ decisionLabel(entry.type) }}</span>
                     </td>
                     <td
-                      class="small text-secondary col-12 col-md-auto"
+                      class="small text-secondary d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ entry.reason || '—' }}
@@ -623,17 +689,24 @@
                       {{ entry.as_name ? truncate(entry.as_name, 28) : '—' }}
                     </td>
                     <td
-                      class="small flex-fill"
-                      :data-label="t('security.expirationColumn')"
+                      class="small d-none d-md-table-cell"
                       role="cell"
                     >
                       {{ formatBlockedUntil(entry.blocked_until) }}
                     </td>
                     <td
-                      class="text-md-end flex-fill"
+                      class="text-md-end"
                       role="cell"
                     >
-                      <div class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap">
+                      <RowActions
+                        v-if="isPhone"
+                        :actions="crowdSecActions(entry.ip)"
+                        :name="entry.ip"
+                      />
+                      <div
+                        v-else
+                        class="d-flex gap-1 justify-content-md-end flex-wrap flex-md-nowrap"
+                      >
                         <button
                           type="button"
                           class="btn btn-icon btn-sm"
@@ -719,7 +792,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IconLockOpen } from '@tabler/icons-vue'
+import { IconLockOpen, IconTimeline } from '@tabler/icons-vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import PageRefreshBar from '../PageRefreshBar.vue'
 import EmptyState from '../EmptyState.vue'
@@ -728,6 +801,9 @@ import CountryMapRow from './CountryMapRow.vue'
 import ThreatsTodoCard from './ThreatsTodoCard.vue'
 import SortableHeader from '../common/SortableHeader.vue'
 import SortSelect from '../../shared/ui/SortSelect.vue'
+import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
+import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import PaginationNav from '../PaginationNav.vue'
 import TimeRangePicker from '../common/TimeRangePicker.vue'
 import { useBot } from '../../composables/useBot'
@@ -744,6 +820,7 @@ const DomainDetailsModal = defineAsyncComponent(() => import('./DomainDetailsMod
 type AnyRecord = Record<string, any>
 
 const { t } = useI18n()
+const isPhone = useMediaQuery('(max-width: 767.98px)')
 
 const {
   periodOptions,
@@ -787,6 +864,25 @@ const {
   handleBanFromModal,
   unblockCrowdSecEntry,
 } = useBot()
+
+function timelineAction(ip: string): RowAction {
+  return { key: 'timeline', label: t('security.timelineButton'), icon: IconTimeline, run: () => { void openTimeline(ip) } }
+}
+function crowdSecActions(ip: string): RowAction[] {
+  const state = rowState.value[ip]
+  return [
+    timelineAction(ip),
+    {
+      key: 'unblock',
+      label: state === 'error' ? t('security.errorRetryTooltip') : t('security.unblockButton'),
+      icon: IconLockOpen,
+      tone: state === 'error' ? 'danger' : 'success',
+      disabled: state === 'loading',
+      loading: state === 'loading',
+      run: () => { void unblockCrowdSecEntry(ip) },
+    },
+  ]
+}
 
 // /security/threats?ip=… opens that address, as linked from the security overview.
 const linkedIP = useQueryParam<string>('ip', '')

@@ -54,8 +54,8 @@ describe('DiskMetricsCard', () => {
         initialMetrics: [sampleMetrics[1], { ...sampleMetrics[0], inodes_percent: 92 }],
       },
     })
-    const inodes = wrapper.findAll('tbody tr').map(row => row.find('td[data-label="Inodes"]').classes())
-    expect(inodes[0]).toContain('d-none')
-    expect(inodes[1]).not.toContain('d-none')
+    const cards = wrapper.findAll('tbody tr').map(row => row.find('td').text())
+    expect(cards[0]).not.toContain('Inodes')
+    expect(cards[1]).toContain('Inodes : 500 / 1000')
   })
 })
