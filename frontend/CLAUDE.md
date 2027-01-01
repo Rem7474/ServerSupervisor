@@ -127,7 +127,11 @@ Don't use `red`/`green`/`yellow` for a state (they duplicate `danger`/`success`/
 
 - Base classes: `table table-vcenter card-table`. Add `table-sm` only for dense secondary tables (side panels); never add `mb-0` by hand (`card-table` already sets it).
 - Sorting: `SortableHeader.vue` (Tabler's `table-sort` button) — don't hand-roll a `sortKey`/chevron toggle.
-- Pagination: `PaginationNav.vue`, in the card footer — there is no other pagination component in the app, keep it that way.
+- Long list: `shared/ui/ListFooter.vue` under the table, fed by `usePagination` (`v-bind="footer"`). Never `PaginationNav.vue` directly. From 768 px it shows numbered pages; on a phone the next rows arrive while scrolling (25 at a time), with the number shown and the total.
+  - `resetOn` lists the search, the filters and the sort: a change goes back to the start. `allFromTablet` keeps a list whole from 768 px and grows it on a phone.
+  - `manual` shows a "show more" button instead of loading while scrolling: for a list with something else below it in the page.
+  - `note` says where a list stops when the server caps it ("the last 200 alerts").
+  - A list the server pages appends its pages on a phone, and the filters are the server's.
 - Clickable row: `.cursor-pointer` on the row + `table-hover` on the table + `role="button"` + `tabindex="0"` + `@keydown.enter` + `@keydown.space.prevent`. Reference implementation: `ThreatsPanel.vue`. A clickable list row is a `list-group-item list-group-item-action`.
 - A table that scrolls in its own box takes `table-responsive scroll-table` (height capped from 768 px up) and `sticky-md-top` on its `<thead>`.
 - Empty state: `<EmptyState>` (wrapped in `<tr><td :colspan="N">` when inside a `<tbody>`), never an ad-hoc `<div class="text-center text-muted">`.
