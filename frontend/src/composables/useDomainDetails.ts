@@ -3,6 +3,7 @@ import api from '../api'
 import { getApiErrorMessage } from '../api/client'
 import { addToast } from './useGlobalToast'
 import { useConfirmDialog } from './useConfirmDialog'
+import { useServerPages } from './useServerPages'
 import type { DomainDetailsParams } from '../types/security'
 import { i18n } from '../i18n'
 
@@ -26,9 +27,11 @@ export function useDomainDetails() {
   const show = ref(false)
   const domain = ref('')
   const period = ref('24h')
-  const loading = ref(false)
   const error = ref('')
-  const details = ref<AnyRecord>({})
+  // The aggregates of the last answer; its request rows live in the pages.
+  const summary = ref<AnyRecord>({})
+  // The server flags a ban only on traffic logged after it: remember ours.
+  const banned = new Set<string>()
 
   // Kept as plain strings (not DomainDetailsParams['status']'s narrower
   // union) so setFilter can stay one generic function for all four keys;
@@ -41,15 +44,10 @@ export function useDomainDetails() {
   })
   const sortKey = ref<DomainDetailsSortKey>('time')
   const sortDir = ref<DomainDetailsSortDir>('desc')
-  const page = ref(1)
   // Per-IP CrowdSec ban state, keyed by IP so several rows can be blocked
   // independently without one row's spinner/error affecting another.
   const blockState = reactive<Record<string, 'loading' | 'error'>>({})
 
-  const totalPages = computed(() => {
-    const total = Number(details.value?.total ?? 0)
-    return Math.max(1, Math.ceil(total / PAGE_SIZE))
-  })
   const hasActiveFilters = computed(() =>
     !!(filters.status || filters.method || filters.path || filters.ip)
   )
@@ -60,16 +58,15 @@ export function useDomainDetails() {
   // everything else here resetting on open.
   let context: { hostId?: string; source?: string; from?: string; to?: string } = {}
 
-  async function load(): Promise<void> {
-    if (!domain.value) return
-    loading.value = true
-    error.value = ''
-    try {
+  const pages = useServerPages<AnyRecord, { items: AnyRecord[]; total: number; details: AnyRecord }>({
+    pageSize: PAGE_SIZE,
+    keyOf: (r) => [r.timestamp, r.host_id, r.source, r.ip, r.method, r.path, r.status, r.bytes, r.user_agent].join('|'),
+    read: async (page) => {
       const range = context.from && context.to ? { from: context.from, to: context.to } : undefined
       const res = await api.getDomainDetails(domain.value, period.value, {
         hostId: context.hostId,
         source: context.source,
-        page: page.value,
+        page,
         limit: PAGE_SIZE,
         status: (filters.status || undefined) as DomainDetailsParams['status'],
         method: filters.method || undefined,
@@ -78,13 +75,36 @@ export function useDomainDetails() {
         sort: sortKey.value,
         dir: sortDir.value,
       }, range)
-      details.value = res.data?.details || {}
-    } catch (e: unknown) {
+      const data: AnyRecord = res.data?.details || {}
+      return { items: data.requests || [], total: Number(data.total ?? 0), details: data }
+    },
+    onBatch: (batch, page) => {
+      for (const row of [...batch.items, ...(batch.details.top_clients || [])] as AnyRecord[]) {
+        if (banned.has(row.ip)) row.blocked = true
+      }
+      // An appended page only brings rows: the cards above stay as read.
+      summary.value = pages.isPhone.value && page > 1 ? { ...summary.value, total: batch.total } : batch.details
+    },
+    onError: (e, step) => {
+      if (step === 'more') {
+        addToast(i18n.global.t('common.loadError'), 'error')
+        return
+      }
       error.value = getApiErrorMessage(e, i18n.global.t('common.loadError'))
-      details.value = {}
-    } finally {
-      loading.value = false
-    }
+      summary.value = {}
+      pages.rows.value = []
+      pages.total.value = 0
+    },
+  })
+  const { page, loading, totalPages, footer } = pages
+  const details = computed<AnyRecord>(() => (
+    Object.keys(summary.value).length ? { ...summary.value, requests: pages.rows.value } : summary.value
+  ))
+
+  async function load(target = 1): Promise<void> {
+    if (!domain.value) return
+    error.value = ''
+    await pages.load(target)
   }
 
   // from/to (ISO 8601 UTC), when the caller's page has a custom range active,
@@ -101,7 +121,9 @@ export function useDomainDetails() {
     filters.ip = ''
     sortKey.value = 'time'
     sortDir.value = 'desc'
-    page.value = 1
+    pages.reset()
+    summary.value = {}
+    banned.clear()
     show.value = true
     void load()
   }
@@ -109,12 +131,12 @@ export function useDomainDetails() {
   function close(): void {
     show.value = false
     domain.value = ''
-    details.value = {}
+    pages.reset()
+    summary.value = {}
   }
 
   function setFilter(key: DomainDetailsFilterKey, value: string): void {
     filters[key] = value
-    page.value = 1
     void load()
   }
 
@@ -123,7 +145,6 @@ export function useDomainDetails() {
     filters.method = ''
     filters.path = ''
     filters.ip = ''
-    page.value = 1
     void load()
   }
 
@@ -134,13 +155,13 @@ export function useDomainDetails() {
       sortKey.value = key
       sortDir.value = 'desc'
     }
-    void load()
+    // A grown list starts again; a numbered one keeps its page.
+    void load(pages.isPhone.value ? 1 : page.value)
   }
 
   function setPage(p: number): void {
     if (p < 1 || p > totalPages.value) return
-    page.value = p
-    void load()
+    void load(p)
   }
 
   // The `blocked` flag on top_clients/requests rows is baked into
@@ -149,6 +170,7 @@ export function useDomainDetails() {
   // block would still show "not blocked" for a while. Patch both arrays in
   // place instead, same optimistic-update idea as useBot.ts's crowdsec ban.
   function markBlockedLocally(ip: string): void {
+    banned.add(ip)
     for (const row of (details.value.top_clients || []) as AnyRecord[]) {
       if (row.ip === ip) row.blocked = true
     }
@@ -195,6 +217,8 @@ export function useDomainDetails() {
     page,
     pageSize: PAGE_SIZE,
     totalPages,
+    footer,
+    more: pages.more,
     hasActiveFilters,
     blockState,
     open,

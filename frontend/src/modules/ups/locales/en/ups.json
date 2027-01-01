@@ -97,7 +97,6 @@
   "noHistoryHint": "The charts fill up as readings come in.",
   "noEvents": "No event",
   "noEventsHint": "Power cuts, low battery and lost contacts will show up here.",
-  "olderEvents": "Older events",
   "lasted": "lasted {duration}",
   "chargeAt": "battery {value}",
   "runtimeAt": "runtime {value}",

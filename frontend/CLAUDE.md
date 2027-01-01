@@ -130,8 +130,9 @@ Don't use `red`/`green`/`yellow` for a state (they duplicate `danger`/`success`/
 - Long list: `shared/ui/ListFooter.vue` under the table, fed by `usePagination` (`v-bind="footer"`). Never `PaginationNav.vue` directly. From 768 px it shows numbered pages; on a phone the next rows arrive while scrolling (25 at a time), with the number shown and the total.
   - `resetOn` lists the search, the filters and the sort: a change goes back to the start. `allFromTablet` keeps a list whole from 768 px and grows it on a phone.
   - `manual` shows a "show more" button instead of loading while scrolling: for a list with something else below it in the page.
+  - `append` gives up page numbers at every width, for a list the server reads by cursor: a button from 768 px, loading on scroll on a phone.
   - `note` says where a list stops when the server caps it ("the last 200 alerts").
-  - A list the server pages appends its pages on a phone, and the filters are the server's.
+  - A list the server pages appends its pages on a phone, and the filters are the server's: `composables/useServerPages.ts` holds the rows, the refresh and the retry.
 - Clickable row: `.cursor-pointer` on the row + `table-hover` on the table + `role="button"` + `tabindex="0"` + `@keydown.enter` + `@keydown.space.prevent`. Reference implementation: `ThreatsPanel.vue`. A clickable list row is a `list-group-item list-group-item-action`.
 - A table that scrolls in its own box takes `table-responsive scroll-table` (height capped from 768 px up) and `sticky-md-top` on its `<thead>`.
 - Empty state: `<EmptyState>` (wrapped in `<tr><td :colspan="N">` when inside a `<tbody>`), never an ad-hoc `<div class="text-center text-muted">`.

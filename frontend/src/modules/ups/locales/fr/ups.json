@@ -97,7 +97,6 @@
   "noHistoryHint": "Les courbes se remplissent au fil des lectures.",
   "noEvents": "Aucun événement",
   "noEventsHint": "Coupures, batterie faible et pertes de contact apparaîtront ici.",
-  "olderEvents": "Événements plus anciens",
   "lasted": "durée {duration}",
   "chargeAt": "batterie {value}",
   "runtimeAt": "autonomie {value}",

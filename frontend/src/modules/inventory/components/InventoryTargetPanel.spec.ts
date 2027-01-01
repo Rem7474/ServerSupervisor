@@ -54,7 +54,7 @@ it('appends the next page and drops the answer of an outdated search', async () 
 
   let answerLate!: (v: unknown) => void
   api.getInventoryComponents.mockReturnValueOnce(new Promise((r) => { answerLate = r }))
-  await w.find('[data-test="load-more"]').trigger('click')
+  await w.find('[data-test="list-more"]').trigger('click')
   expect(api.getInventoryComponents).toHaveBeenLastCalledWith('t', expect.objectContaining({ cursor: 'c1' }), expect.anything())
 
   api.getInventoryComponents.mockResolvedValueOnce({ data: { items: [item({ id: 9, name: 'web', kind: 'container' })] } })
@@ -83,4 +83,19 @@ it('keeps the search in the address, and shows the rows it had while the next on
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('keeps the rows and offers to retry when the next ones cannot be read', async () => {
+  api.getInventoryComponents.mockResolvedValueOnce({ data: { items: [item({})], next_cursor: 'c1' } })
+  const { w } = await mountPanel()
+  api.getInventoryComponents.mockRejectedValueOnce(new Error('down'))
+  await w.get('[data-test="list-more"]').trigger('click')
+  await flushPromises()
+  expect(w.findAll('tbody tr')).toHaveLength(1)
+
+  api.getInventoryComponents.mockResolvedValueOnce({ data: { items: [item({ id: 2, name: 'zlib' })] } })
+  await w.get('[data-test="list-more"]').trigger('click')
+  await flushPromises()
+  expect(w.findAll('tbody tr')).toHaveLength(2)
+  expect(w.find('[data-test="list-more"]').exists()).toBe(false)
 })

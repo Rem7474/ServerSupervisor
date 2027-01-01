@@ -506,19 +506,11 @@
                     </tbody>
                   </table>
                 </div>
-                <div
-                  v-if="totalPages > 1"
-                  class="card-footer d-flex flex-wrap gap-2 align-items-center justify-content-between"
-                >
-                  <div class="text-secondary small">
-                    {{ t('security.pageOfTotalResultsLabel', { page, totalPages, total: details.total || 0 }) }}
-                  </div>
-                  <PaginationNav
-                    :current-page="page"
-                    :total-pages="totalPages"
-                    @select="$emit('update:page', $event)"
-                  />
-                </div>
+                <ListFooter
+                  v-bind="footer"
+                  @select="$emit('update:page', $event)"
+                  @more="$emit('load-more')"
+                />
               </div>
             </template>
           </div>
@@ -538,11 +530,12 @@ import SortSelect from '../../shared/ui/SortSelect.vue'
 import PhoneListHeader from '../../shared/ui/PhoneListHeader.vue'
 import RowActions, { type RowAction } from '../../shared/ui/RowActions.vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
-import PaginationNav from '../PaginationNav.vue'
+import ListFooter from '../../shared/ui/ListFooter.vue'
 import EmptyState from '../EmptyState.vue'
 import LoadingSkeleton from '../LoadingSkeleton.vue'
 import { useModalChrome } from '../../composables/useModalChrome'
 import type { DomainDetailsFilterKey, DomainDetailsSortKey } from '../../composables/useDomainDetails'
+import type { ServerPagesFooter } from '../../composables/useServerPages'
 import { httpStatusClass } from '../../utils/statusClasses'
 import { formatDateTimeSeconds, formatBytes as formatBytesShared } from '../../utils/formatters'
 
@@ -559,8 +552,7 @@ const props = withDefaults(defineProps<{
   filters: { status: string; method: string; path: string; ip: string }
   sortKey: DomainDetailsSortKey
   sortDir: 'asc' | 'desc'
-  page: number
-  totalPages: number
+  footer: ServerPagesFooter
   hasActiveFilters: boolean
   blockState?: Record<string, 'loading' | 'error'>
 }>(), {
@@ -575,6 +567,7 @@ const emit = defineEmits<{
   (e: 'clear-filters'): void
   (e: 'toggle-sort', key: DomainDetailsSortKey): void
   (e: 'update:page', page: number): void
+  (e: 'load-more'): void
   (e: 'block-ip', payload: { ip: string; hostId: string }): void
 }>()
 

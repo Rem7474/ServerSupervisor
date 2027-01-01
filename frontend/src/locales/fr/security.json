@@ -73,7 +73,6 @@
   "pathColumn": "Chemin",
   "noRequestsAvailableTitle": "Aucune requête disponible",
   "suspiciousBadgeTooltip": "Suspecte",
-  "pageOfTotalResultsLabel": "Page {page} sur {totalPages} — {total} résultats",
   "bucketLabelSeconds": "{n} secondes",
   "bucketLabelMinutes": "{n} minutes",
   "bucketLabelHours": "{n} heure | {n} heures",

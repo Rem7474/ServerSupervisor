@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -203,6 +203,137 @@ describe('useAuditLogs', () => {
     expect(api.journalHasMore.value).toBe(true)
     await api.selectJournalPage(2)
     expect(api.journalPage.value).toBe(2)
+  })
+
+  describe('on a phone', () => {
+    const commands = (from: number, count: number, status = 'completed') => Array.from({ length: count }, (_, i) => (
+      { id: `c${from - i}`, status, created_at: new Date((from - i) * 1000).toISOString() }
+    ))
+    const answer = (list: unknown[], total = 120) => ({ data: { commands: list, total } })
+    const ids = (api: ReturnType<typeof useAuditLogs>) => api.cmds.value.map((c) => c.id)
+
+    beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) })
+    afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+    it('appends the next page without doubling the rows that moved onto it', async () => {
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      // Two commands arrived since: page 2 starts with two rows already shown.
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(72, 50), 122))
+      const api = mountHost()
+      await flushPromises()
+      await api.moreCmds()
+      expect(getCommandsHistory).toHaveBeenLastCalledWith(2, 50, expect.anything())
+      expect(api.cmds.value).toHaveLength(98)
+      expect(new Set(ids(api)).size).toBe(98)
+      expect(api.cmdsFooter.value).toMatchObject({ shown: 98, total: 122, hasMore: true })
+    })
+
+    it('adds new commands on top at each refresh and keeps the rows already loaded', async () => {
+      vi.useFakeTimers()
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(70, 50)))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(121, 50), 121))
+      const api = mountHost()
+      await vi.advanceTimersByTimeAsync(0)
+      await api.moreCmds()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(getCommandsHistory).toHaveBeenLastCalledWith(1, 50, expect.anything())
+      expect(api.cmds.value).toHaveLength(101)
+      expect(ids(api).slice(0, 2)).toEqual(['c121', 'c120'])
+      expect(api.cmdsPage.value).toBe(2)
+    })
+
+    it('starts again when more commands arrived than a page holds, and ignores a failed refresh', async () => {
+      vi.useFakeTimers()
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      getCommandsHistory.mockRejectedValueOnce(new Error('down'))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(300, 50), 300))
+      const api = mountHost()
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(api.cmds.value).toHaveLength(50)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(ids(api)[0]).toBe('c300')
+      expect(api.cmds.value).toHaveLength(50)
+    })
+
+    it('offers nothing more once the refresh and the pages hold the whole list', async () => {
+      vi.useFakeTimers()
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(60, 50), 60))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(10, 10), 60))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(63, 50), 63))
+      const api = mountHost()
+      await vi.advanceTimersByTimeAsync(0)
+      await api.moreCmds()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(api.cmdsFooter.value).toMatchObject({ shown: 63, total: 63, hasMore: false })
+    })
+
+    it('goes back to the first page when the window leaves the phone width', async () => {
+      const listeners: ((e: { matches: boolean }) => void)[] = []
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true, removeEventListener: vi.fn(),
+        addEventListener: (_: string, cb: (e: { matches: boolean }) => void) => { listeners.push(cb) },
+      }))
+      getCommandsHistory.mockResolvedValue(answer(commands(120, 50)))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50))).mockResolvedValueOnce(answer(commands(70, 50)))
+      const api = mountHost()
+      await flushPromises()
+      await api.moreCmds()
+      for (const notify of listeners) notify({ matches: false })
+      await flushPromises()
+      expect(getCommandsHistory).toHaveBeenLastCalledWith(1, 50, expect.anything())
+      expect(api.cmds.value).toHaveLength(50)
+      expect(api.cmdsPage.value).toBe(1)
+    })
+
+    it('drops the late answer to a previous filter', async () => {
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      let answerLate!: (v: unknown) => void
+      getCommandsHistory.mockReturnValueOnce(new Promise((r) => { answerLate = r }))
+      const api = mountHost()
+      await flushPromises()
+      const late = api.moreCmds()
+      // A second request does not pile up on the one in flight.
+      await api.moreCmds()
+      expect(getCommandsHistory).toHaveBeenCalledTimes(2)
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(7, 1), 1))
+      api.cmdStatusFilter.value = 'failed'
+      api.onFilterChange()
+      await flushPromises()
+      answerLate(answer(commands(70, 50)))
+      await late
+      expect(ids(api)).toEqual(['c7'])
+      expect(api.cmdsPage.value).toBe(1)
+    })
+
+    it('keeps the rows when the next page fails, and asks for it again on retry', async () => {
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      getCommandsHistory.mockRejectedValueOnce(new Error('down'))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(70, 50)))
+      const api = mountHost()
+      await flushPromises()
+      await api.moreCmds()
+      expect(api.cmds.value).toHaveLength(50)
+      expect(api.cmdsFooter.value).toMatchObject({ manual: true, hasMore: true })
+      await api.moreCmds()
+      expect(getCommandsHistory).toHaveBeenLastCalledWith(2, 50, expect.anything())
+      expect(api.cmds.value).toHaveLength(100)
+      expect(api.cmdsFooter.value.manual).toBe(false)
+    })
+
+    it('goes back to the first page when the order changes', async () => {
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(70, 50)))
+      getCommandsHistory.mockResolvedValueOnce(answer(commands(120, 50)))
+      const api = mountHost()
+      await flushPromises()
+      await api.moreCmds()
+      api.toggleCmdSort('status')
+      await flushPromises()
+      expect(getCommandsHistory).toHaveBeenLastCalledWith(1, 50, expect.anything())
+      expect(api.cmds.value).toHaveLength(50)
+    })
   })
 
   it('exports the journal as CSV and reports a toast on failure', async () => {

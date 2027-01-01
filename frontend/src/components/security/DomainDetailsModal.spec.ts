@@ -4,6 +4,8 @@ import { nextTick } from 'vue'
 import { setLocale } from '../../i18n'
 import DomainDetailsModal from './DomainDetailsModal.vue'
 
+const footer = { currentPage: 1, totalPages: 1, pageSize: 25, shown: 0, total: 0, hasMore: false, loading: false, manual: false }
+
 function mountModal(overrides: Record<string, unknown> = {}) {
   return mount(DomainDetailsModal, {
     props: {
@@ -18,8 +20,7 @@ function mountModal(overrides: Record<string, unknown> = {}) {
       filters: { status: '', method: '', path: '', ip: '' },
       sortKey: 'time',
       sortDir: 'desc',
-      page: 1,
-      totalPages: 1,
+      footer,
       hasActiveFilters: false,
       ...overrides,
     },
@@ -52,13 +53,27 @@ describe('DomainDetailsModal', () => {
   })
 
   it('renders the translated table headers, toolbar options, and pagination label', () => {
-    const wrapper = mountModal({ totalPages: 3, details: { hits: 10, bytes: 0, status_4xx: 0, status_5xx: 0, top_paths: [], top_clients: [], requests: [], total: 42 } })
+    const wrapper = mountModal({ footer: { ...footer, totalPages: 3, shown: 25, total: 42, hasMore: true }, details: { hits: 10, bytes: 0, status_4xx: 0, status_5xx: 0, top_paths: [], top_clients: [], requests: [], total: 42 } })
     for (const label of ['Heure', 'IP', 'Méthode', 'Chemin']) {
       expect(wrapper.text()).toContain(label)
     }
     expect(wrapper.text()).toContain('Tous statuts')
     expect(wrapper.text()).toContain('Toutes méthodes')
-    expect(wrapper.text()).toContain('Page 1 sur 3 — 42 résultats')
+    expect(wrapper.text()).toContain('1–25 sur 42')
+  })
+
+  it('asks for a page from 768 px, and for the next rows on a phone', async () => {
+    const more = { ...footer, totalPages: 3, shown: 25, total: 60, hasMore: true }
+    const wide = mountModal({ footer: more })
+    await wide.findAll('.page-link').find((a) => a.text() === '2')!.trigger('click')
+    expect(wide.emitted('update:page')).toEqual([[2]])
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const phone = mountModal({ footer: more })
+    await phone.get('[data-test="list-more"]').trigger('click')
+    expect(phone.emitted('load-more')).toHaveLength(1)
+    wide.unmount()
+    phone.unmount()
   })
 
   it('shows a translated "reset" button and active-filter chips with translated aria-labels when filters are active', () => {

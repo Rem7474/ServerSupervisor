@@ -785,8 +785,7 @@
       :filters="domainModal.filters"
       :sort-key="domainModal.sortKey.value"
       :sort-dir="domainModal.sortDir.value"
-      :page="domainModal.page.value"
-      :total-pages="domainModal.totalPages.value"
+      :footer="domainModal.footer.value"
       :has-active-filters="domainModal.hasActiveFilters.value"
       :block-state="domainModal.blockState"
       @close="domainModal.close"
@@ -794,6 +793,7 @@
       @clear-filters="domainModal.clearFilters"
       @toggle-sort="domainModal.toggleSort"
       @update:page="domainModal.setPage"
+      @load-more="domainModal.more"
       @block-ip="domainModal.blockIP($event.ip, $event.hostId)"
     />
   </div>

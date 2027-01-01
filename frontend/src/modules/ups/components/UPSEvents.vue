@@ -44,19 +44,15 @@
         </div>
       </li>
     </ul>
-    <div
-      v-if="query.hasNextPage.value"
-      class="card-footer text-center"
-    >
-      <button
-        type="button"
-        class="btn"
-        :disabled="query.isFetchingNextPage.value"
-        @click="query.fetchNextPage()"
-      >
-        {{ t('ups.olderEvents') }}
-      </button>
-    </div>
+    <ListFooter
+      append
+      :shown="events.length"
+      :has-more="query.hasNextPage.value"
+      :loading="query.isFetching.value"
+      :manual="query.isFetchNextPageError.value"
+      :page-size="EVENTS_PAGE"
+      @more="query.fetchNextPage()"
+    />
   </div>
 </template>
 
@@ -65,10 +61,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../../../components/EmptyState.vue'
 import LoadingSkeleton from '../../../components/LoadingSkeleton.vue'
+import ListFooter from '../../../shared/ui/ListFooter.vue'
 import type { UPSEvent } from '../../../types/generated'
 import { formatDateTimeSeconds, formatDurationSecs } from '../../../utils/formatters'
 import { eventClass, eventLabel, failure, formatMeasure } from '../lib/ups'
-import { useUPSEvents } from '../queries'
+import { EVENTS_PAGE, useUPSEvents } from '../queries'
 
 const props = defineProps<{ upsId: string }>()
 const { t } = useI18n()

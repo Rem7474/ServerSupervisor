@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { setLocale } from '../i18n'
 
 vi.mock('../api', () => ({
@@ -70,7 +71,8 @@ describe('useDomainDetails', () => {
         },
       } as never)
       const d = useDomainDetails()
-      await d.open('example.com')
+      d.open('example.com')
+      await flushPromises()
       vi.mocked(api.getDomainDetails).mockClear()
 
       await d.blockIP('1.2.3.4', 'host-1', '8h')
@@ -109,12 +111,70 @@ describe('useDomainDetails', () => {
     })
   })
 
+  describe('the requests on a phone', () => {
+    afterEach(() => { vi.unstubAllGlobals() })
+    const request = (n: number) => ({ timestamp: `t${n}`, ip: '1.2.3.4', path: `/${n}`, host_id: 'h1' })
+    const answer = (requests: unknown[], extra = {}) => ({ data: { details: { hits: 60, total: 60, requests, top_clients: [], ...extra } } }) as never
+
+    it('appends the next page, keeps the cards, and marks an address banned here', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      vi.mocked(api.blockCrowdSecIP).mockResolvedValue({} as never)
+      vi.mocked(api.getDomainDetails)
+        .mockResolvedValueOnce(answer([request(1), request(2)]))
+        .mockResolvedValueOnce(answer([request(2), request(3)], { hits: 0, total: 61 }))
+      const d = useDomainDetails()
+      d.open('example.com')
+      await flushPromises()
+      await d.blockIP('1.2.3.4', 'h1')
+      await d.more()
+
+      expect(d.details.value.requests.map((r: { path: string }) => r.path)).toEqual(['/1', '/2', '/3'])
+      expect(d.details.value.requests[2].blocked).toBe(true)
+      expect(d.details.value).toMatchObject({ hits: 60, total: 61 })
+    })
+
+    it('says so and keeps the rows when the next page fails', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      vi.mocked(api.getDomainDetails).mockResolvedValueOnce(answer([request(1)])).mockRejectedValueOnce({})
+      const d = useDomainDetails()
+      d.open('example.com')
+      await flushPromises()
+      await d.more()
+
+      expect(d.details.value.requests).toHaveLength(1)
+      expect(d.error.value).toBe('')
+      expect(lastToast()).toEqual({ message: 'Erreur de chargement', type: 'error' })
+      expect(d.footer.value).toMatchObject({ manual: true, hasMore: true })
+    })
+
+    it('goes back to the first page on a new sort, and ignores the answer to the old one', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      let answerLate!: (v: never) => void
+      vi.mocked(api.getDomainDetails)
+        .mockResolvedValueOnce(answer([request(1)]))
+        .mockReturnValueOnce(new Promise((r) => { answerLate = r }) as never)
+        .mockResolvedValueOnce(answer([request(9)]))
+      const d = useDomainDetails()
+      d.open('example.com')
+      await flushPromises()
+      const late = d.more()
+      d.toggleSort('bytes')
+      await flushPromises()
+      answerLate(answer([request(2)]))
+      await late
+
+      expect(d.details.value.requests).toEqual([request(9)])
+      expect(d.page.value).toBe(1)
+    })
+  })
+
   describe('open', () => {
     it('records a translated error when the fetch fails and empties the details', async () => {
       vi.mocked(api.getDomainDetails).mockRejectedValue({})
       const d = useDomainDetails()
 
-      await d.open('example.com')
+      d.open('example.com')
+      await flushPromises()
 
       expect(d.error.value).toBe('Erreur de chargement')
       expect(d.details.value).toEqual({})

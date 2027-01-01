@@ -28,6 +28,7 @@ export function useInventoryTarget(targetId: Ref<string>) {
 
   return {
     target: reading.data, loading: reading.isPending, error, components, kind, name,
-    componentsLoading: list.isFetching, hasMore: list.hasNextPage, loadMore: () => list.fetchNextPage(),
+    componentsLoading: list.isFetching, hasMore: list.hasNextPage, moreFailed: list.isFetchNextPageError,
+    loadMore: () => list.fetchNextPage(),
   }
 }
