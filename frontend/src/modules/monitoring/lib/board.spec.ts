@@ -25,7 +25,7 @@ describe('rowLevel', () => {
     ['the worst of the two', { probe: probe({}), cert: cert({ days_remaining: 5 }) }, 'warning'],
     ['the followed one of the two', { probe: probe({}), cert: cert({ enabled: false }) }, 'ok'],
   ])('%s', (_, row, level) => {
-    expect(rowLevel({ id: 'x', name: 'x', domains: [], probes: [], certs: [], ...row })).toBe(level)
+    expect(rowLevel({ id: 'x', name: 'x', ...row })).toBe(level)
   })
 })
 

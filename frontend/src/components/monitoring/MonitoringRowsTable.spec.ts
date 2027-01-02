@@ -57,11 +57,11 @@ async function openMenu(w: ReturnType<typeof mountTable>): Promise<HTMLButtonEle
 const names = (items: HTMLButtonElement[]) => items.map((i) => i.textContent?.trim())
 
 const rowWith = (row: Partial<MonitoringRow>): MonitoringRow =>
-  ({ id: 'r', name: 'X', domains: [], probes: row.probe ? [row.probe] : [], certs: row.cert ? [row.cert] : [], ...row })
+  ({ id: 'r', name: 'X', ...row })
 const probeRow = () => rowWith({ id: 'r1', name: 'API', probe: mkProbe() })
 const certRow = () => rowWith({ id: 'r2', name: 'Cert', cert: mkCert() })
 const mergedRow = () => rowWith({
-  id: 'r3', name: 'Merged', npmProxyHostId: 'npm-9', domains: ['Merged', 'alias.example.com'], probe: mkProbe({ id: 'p9' }), cert: mkCert({ id: 'c9' }),
+  id: 'r3', name: 'Merged', npmProxyHostId: 'npm-9', probe: mkProbe({ id: 'p9' }), cert: mkCert({ id: 'c9' }),
 })
 
 describe('MonitoringRowsTable', () => {
@@ -71,13 +71,6 @@ describe('MonitoringRowsTable', () => {
   it('renders no body rows for an empty list', () => {
     const w = mountTable([])
     expect(w.findAll('tbody tr')).toHaveLength(0)
-  })
-
-  it('names the other domains of an NPM host', () => {
-    const w = mountTable([mergedRow(), probeRow()])
-    const badges = w.findAll('tbody tr').map((tr) => tr.findAll('.badge').map((b) => b.text()))
-    expect(badges[0]).toContain('alias.example.com')
-    expect(badges[0]).not.toContain('Merged')
   })
 
   it('links a row to the host detail when it has an NPM host, else to its probe, else to its cert', () => {
@@ -109,18 +102,6 @@ describe('MonitoringRowsTable', () => {
     expect(cells[3].text()).toBe('—') // uptime
     const probeOnly = mountTable([probeRow()])
     expect(probeOnly.findAll('tbody tr td')[4].text()).toBe('—') // ssl
-  })
-
-  it('says which domain each action of a host with several is about', async () => {
-    const second = mkProbe({ id: 'p2', npm_domain: 'example.org' })
-    const w = mountTable([rowWith({ probe: second, probes: [mkProbe({ npm_domain: 'example.com' }), second], cert: mkCert({ npm_domain: 'example.com' }) })])
-    const items = await openMenu(w)
-
-    expect(names(items)).toEqual(expect.arrayContaining([
-      'Modifier la sonde · example.com', 'Modifier la sonde · example.org', 'Supprimer la sonde · example.org', 'Modifier le certificat',
-    ]))
-    items.find((i) => i.textContent?.includes('Modifier la sonde · example.org'))!.click()
-    expect(w.emitted('editProbe')).toEqual([[second]])
   })
 
   it('gives an expired certificate its state next to the name on a phone', () => {

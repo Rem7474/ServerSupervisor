@@ -2,8 +2,8 @@
   <div>
     <PageHeader
       class="mb-3"
-      :title="host?.domain_names?.[0] || (loading ? '' : '—')"
-      :crumbs="[{ label: 'Monitoring', to: '/monitoring' }, { label: host?.domain_names?.[0] || t('host.monitoringFallback') }]"
+      :title="monitor?.domain || (loading ? '' : '—')"
+      :crumbs="[{ label: 'Monitoring', to: '/monitoring' }, { label: monitor?.domain || t('host.monitoringFallback') }]"
     >
       <LoadingSkeleton
         v-if="loading && !host"
@@ -22,6 +22,28 @@
         >
           {{ t('host.viewInNpm') }}
         </router-link>
+        <div
+          v-if="others.length"
+          class="d-flex flex-wrap align-items-center column-gap-2 small"
+          data-test="other-domains"
+        >
+          {{ t('host.otherDomains') }}
+          <router-link
+            v-for="m in others"
+            :key="m.domain"
+            :to="monitoringHostLink(host.id, m.domain)"
+            class="d-inline-flex align-items-center gap-1 py-1 text-break"
+            :title="stateOf(m).label"
+          >
+            <span
+              class="status-dot flex-shrink-0"
+              :class="stateOf(m).dot"
+              role="img"
+              :aria-label="stateOf(m).label"
+            />
+            {{ m.domain }}
+          </router-link>
+        </div>
       </div>
       <template
         v-if="host && (monitor?.uptime_probe_id || monitor?.ssl_certificate_id)"
@@ -73,34 +95,6 @@
         {{ t('host.domainDisabledInNpm') }}
       </div>
 
-      <div
-        v-if="host.monitors.length > 1"
-        class="card mb-3"
-      >
-        <div
-          class="list-group list-group-flush"
-          data-test="domain-picker"
-        >
-          <button
-            v-for="m in host.monitors"
-            :key="m.domain"
-            type="button"
-            class="list-group-item list-group-item-action shadow-none d-flex flex-wrap align-items-center gap-2"
-            :class="{ active: m === monitor }"
-            :aria-current="m === monitor ? 'true' : undefined"
-            @click="selectedDomain = m.domain"
-          >
-            <span class="flex-fill text-break">{{ m.domain }}</span>
-            <span
-              v-for="badge in badgesOf(m)"
-              :key="badge.label"
-              class="badge"
-              :class="badge.tone"
-            >{{ badge.label }}</span>
-          </button>
-        </div>
-      </div>
-
       <div class="row row-cards">
         <div
           v-for="part in parts"
@@ -109,9 +103,18 @@
           :data-test="`part-${part.kind}`"
         >
           <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-            <h3 class="mb-0">
-              {{ part.heading }}
-            </h3>
+            <div>
+              <h3 class="mb-0">
+                {{ part.heading }}
+              </h3>
+              <div
+                v-if="others.length"
+                class="small text-secondary"
+                data-test="shared-switch"
+              >
+                {{ t('host.sharedSwitch', { count: host.monitors.length }) }}
+              </div>
+            </div>
             <div class="d-flex align-items-center gap-2">
               <span
                 v-if="saving === part.field"
@@ -172,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../shared/ui/PageHeader.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -184,8 +187,7 @@ import SslDetailSection from '../components/monitoring/SslDetailSection.vue'
 import { useMonitoringHostDetail } from '../composables/useMonitoringHostDetail'
 import { PROBE_REFRESH_SEC } from '../composables/useUptimeProbeDetail'
 import { useQueryParam } from '../shared/lib/useQueryParam'
-import { CERT_WARNING_DAYS } from '../utils/monitoringRows'
-import { probeStatusClass, sslDaysClass } from '../utils/statusClasses'
+import { CERT_WARNING_DAYS, monitoringHostLink } from '../utils/monitoringRows'
 import type { NPMDomainMonitor } from '../types/npm'
 import { can } from '../shared/auth'
 
@@ -195,7 +197,7 @@ const CERT_REFRESH_SEC = 60
 const { t } = useI18n()
 const { host, loading, error, saving, revisions, setTracking } = useMonitoringHostDetail()
 
-const selectedDomain = useQueryParam<string>('domain', '')
+const addressDomain = useQueryParam<string>('domain', '')
 
 const monitorProbe = (m: NPMDomainMonitor) => host.value?.uptime_monitoring_enabled && m.uptime_probe_id ? m.uptime_status : undefined
 const monitorCert = (m: NPMDomainMonitor) => host.value?.ssl_monitoring_enabled && m.ssl_certificate_id ? m : undefined
@@ -205,22 +207,27 @@ function hasIssue(m: NPMDomainMonitor): boolean {
   return monitorProbe(m) === 'down' || Boolean(cert && (cert.ssl_error || (cert.ssl_days_remaining ?? Infinity) <= CERT_WARNING_DAYS))
 }
 
-// The domain whose details show: the chosen one, else the first with a problem.
-const monitor = computed<NPMDomainMonitor | undefined>(() => {
-  const all = host.value?.monitors ?? []
-  return all.find((m) => m.domain === selectedDomain.value) ?? all.find(hasIssue) ?? all[0]
+// Without a domain in the address, the first with a problem. Settled on arrival:
+// a switch turned off must not change the page for the one of another domain.
+const firstDomain = ref('')
+watch(host, (h) => {
+  if (h && !firstDomain.value) firstDomain.value = (h.monitors.find(hasIssue) ?? h.monitors[0])?.domain ?? ''
 })
+const monitor = computed<NPMDomainMonitor | undefined>(() => {
+  const named = (domain: string) => host.value?.monitors.find((m) => m.domain === domain)
+  return named(addressDomain.value) ?? named(firstDomain.value)
+})
+const others = computed(() => host.value?.monitors.filter((m) => m !== monitor.value) ?? [])
 
-function badgesOf(m: NPMDomainMonitor): { label: string; tone: string }[] {
-  const badges = []
-  const status = monitorProbe(m)
-  if (status) badges.push({ label: status.toUpperCase(), tone: probeStatusClass(status) })
-  const cert = monitorCert(m)
-  if (cert?.ssl_error) badges.push({ label: t('host.certErrorBadge'), tone: 'bg-red-lt text-red' })
-  else if (cert?.ssl_days_remaining != null) {
-    badges.push({ label: `SSL ${cert.ssl_days_remaining} ${t('npm.daySuffix')}`, tone: sslDaysClass(cert.ssl_days_remaining) })
+function stateOf(m: NPMDomainMonitor): { dot: string; label: string } {
+  if (hasIssue(m)) {
+    return monitorProbe(m) === 'down'
+      ? { dot: 'status-red', label: t('host.domainDown') }
+      : { dot: 'status-yellow', label: t('host.domainCertIssue') }
   }
-  return badges
+  return monitorProbe(m) || monitorCert(m)
+    ? { dot: 'status-green', label: t('host.domainOk') }
+    : { dot: 'status-secondary', label: t('host.domainNotTracked') }
 }
 
 // Both parts always show, whether or not their record exists.
